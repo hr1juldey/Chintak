@@ -22,6 +22,13 @@ schedule, trained on real code evolution (git history of mature pre-LLM repos).
 5. **One training run < 24 h; assemble/fine-tune only** (the liquid cell is the
    allowed ~1–5M fresh component). Training data = mined git history of real
    repos — never story/synthetic datasets (LNCM DATA LAW).
+6. **MLflow tracks every run** — sqlite backend (`sqlite:///runs/mlflow.db`;
+   the file store is broken on MLflow ≥ 3.18). Every gate run logs: git commit,
+   full params (writer id, dtype, K, NFE, codec, seed, lr, frozen/trainable
+   split), per-step metrics, gate verdict, decode traces + event ledgers as
+   artifacts. `results/*.json` stays the committed numeric source of truth;
+   MLflow is the experiment plane. Writer runs bf16 — never quantized in
+   training or benchmarking (precision law, ARCHITECTURE_SURGERY.md §5).
 
 ## Quickstart
 

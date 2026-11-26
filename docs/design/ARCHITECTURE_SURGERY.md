@@ -50,20 +50,36 @@ Coder backbones (Qwen2.5-Coder line) are FIM-trained: prefix + suffix +
 BOTH sides" — exactly the canvas-completion geometry. Non-FIM chat models
 (qwen3, gemma4) lack this; do not use them as the surgery subject.
 
-## 5. What fits the RTX 3060 (12 GB, Ampere)
+## 5. Writer selection + precision law (locked 2026-11-26)
 
-| Model | Role | Fits? |
-|---|---|---|
-| **Qwen2.5-Coder-1.5B** (HF weights) | surgery bring-up subject | fp16 3.1 GB frozen — trivially |
-| **Qwen2.5-Coder-7B** (HF weights) | headline arm | QLoRA NF4 ~4.5 GB + activations — tight but legal |
-| **ARLoop 140M/370M** open checkpoints | loop-mechanics rehearsal (user's inkling-note path, step 1) | trivially |
-| **Inkling-2-Mini** | REFERENCE architecture + eval-only baseline | 20 GB NVFP4 checkpoint — NOT the training subject; inference via IQ4_NL GGUF ≈15 GB + --n-cpu-moe offload (user note §6) |
-| Rust engine (candle port, CUDA-graph loop) | separate later track | out of this campaign's scope |
+**Writer: Qwen2.5-Coder-1.5B-Base, bf16, HF weights** (Apache-2.0, FIM-trained,
+strongest small coder). Alternatives measured against the criteria (fits 12 GB,
+fast, codes well, NOT heavily quantized):
 
-Note: the local Ollama currently holds qwen3:8b/14b, gemma4:31b, lfm3-omni —
-none are FIM coder models. Serving pulls (e.g. qwen2.5-coder:1.5b) are for
-demoing; SURGERY uses HF weights in our own training code (UV/torch), where
-lm_head can be cut at load time.
+| Model | Verdict |
+|---|---|
+| **Qwen2.5-Coder-1.5B-Base** | PRIMARY — bf16 3.1 GB, headroom for batches |
+| **Qwen2.5-Coder-3B** | stretch arm if 1.5B base benchmark too weak (bf16 6.2 GB, tight) |
+| **CodeGemma-2B** | Gemma-family FIM coder, weaker + Gemma license — not primary |
+| **LFM2-1.2B** (Liquid) | OPTIONAL second writer later — proves graft is writer-agnostic; not a coder, no FIM |
+| **Inkling-2-Mini** | REFERENCE + eval-only — Mini (26.4B) IS the smallest in the lineage; 20 GB NVFP4 won't run on Ampere anyway |
+| **ARLoop 140M/370M** | loop-mechanics rehearsal checkpoints (not coders) |
+| 7B-class writers | bf16 = 14.1 GB > 12 GB card — only via quantization/offload (rejected); the SAME graft on 7B/14B is the H100 scale-up chapter |
+
+**Precision law (user theory, confirmed):** the writer runs **bf16** — never
+quantized in training or benchmarking. Mechanism: quantization noise lands
+exactly on the hidden-state projections the nib learns to read (noise-specific
+shortcuts); small models degrade more; and a frozen writer needs no optimizer
+states, so full width is affordable. fp32 for the writer is waste (2× memory,
+zero gain). Trainable graft: fp32 master weights, bf16 compute. Quantization
+appears only in human-facing demos, labeled.
+
+**Execution order (user-set, 2026-11-26):**
+1. Gym prerequisites FIRST (miner, episodes, G1v audit, probe, MLflow) — CPU.
+2. Then pull ONE writer from HF; **benchmark the base as-is** (AR head intact)
+   on gym episodes = the control arm.
+3. Then cut the head, weld the nib, benchmark again — **the delta is the NCM
+   head's value**, which is the target measurement.
 
 ## 6. Loops at our scale (poor man's varloop)
 
