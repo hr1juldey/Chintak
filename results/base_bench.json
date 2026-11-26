@@ -1,0 +1,36 @@
+{
+  "episodes": 4,
+  "f2p_pass_rate": 0.0,
+  "error_rate": 0.0,
+  "wall_clock_s": 30.6,
+  "results": [
+    {
+      "repo": "click",
+      "pr": 1623,
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 1183,
+      "gold_chars": 871,
+      "seconds": 9.5
+    },
+    {
+      "repo": "click",
+      "pr": 1709,
+      "path": "src/click/parser.py",
+      "f2p_pass": false,
+      "gen_chars": 1764,
+      "gold_chars": 206,
+      "seconds": 9.4
+    },
+    {
+      "repo": "click",
+      "pr": 2508,
+      "skipped": "test_only"
+    },
+    {
+      "repo": "pytest",
+      "pr": 9651,
+      "skipped": "test_only"
+    }
+  ]
+}

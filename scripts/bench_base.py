@@ -7,6 +7,7 @@ Output: results/base_bench.json — THE CONTROL-ARM NUMBER. No tuning here.
 from __future__ import annotations
 import argparse
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -70,44 +71,19 @@ def main():
     if not eps:
         print(json.dumps({"error": "no g1v-pass episodes available"}))
         return
-    model, tok = load_writer()
     results = []
     t0 = time.time()
-    for ep, rec in eps:
-        split = hunk_split(ep)
-        if split is None:                       # test-only episode: skip bench
-            continue
-        path, prefix, gold, suffix = split
-        wd = WORKROOT / f"bench_{ep.repo}_{ep.pr_number}"
+    for ep, rec in eps:            # one SUBPROCESS per episode: crash containment
+        r = subprocess.run(
+            ["uv", "run", "python", "scripts/bench_one.py", ep.repo, str(ep.pr_number)],
+            cwd=ROOT, capture_output=True, text=True, timeout=900)
+        line = (r.stdout or "").strip().splitlines()
         try:
-            arena.cleanup(ROOT / "data" / "repos" / ep.repo, wd)
+            results.append(json.loads(line[-1]))
         except Exception:
-            pass
-        try:
-            t_ep = time.time()
-            gen = generate_middle(model, tok, prefix[-1500:], suffix[:1500])
-            arena.checkout(ROOT / "data" / "repos" / ep.repo, ep.sha_base, wd)
-            new_content = prefix + "\n" + gen.strip("\n") + "\n" + suffix
-            (wd / path).parent.mkdir(parents=True, exist_ok=True)
-            (wd / path).write_text(new_content)
-            venv = Path(rec.get("venv") or "")
-            if not venv.exists():                 # fallback: era heuristic
-                venv = era_venv(ep.repo, era_for(ep.merged_at))
-            targets = ep.f2p_nodes or ep.f2p_files
-            res = _pytest(venv, wd, targets)
-            results.append({
-                "repo": ep.repo, "pr": ep.pr_number, "path": path,
-                "f2p_pass": res["exit"] == 0, "gen_chars": len(gen),
-                "gold_chars": len(gold), "seconds": round(time.time() - t_ep, 1)})
-            print(f"{ep.repo}#{ep.pr_number}: pass={res['exit'] == 0}", flush=True)
-        except Exception as e:
             results.append({"repo": ep.repo, "pr": ep.pr_number,
-                            "error": f"{type(e).__name__}: {str(e)[:200]}"})
-        finally:
-            try:
-                arena.cleanup(ROOT / "data" / "repos" / ep.repo, wd)
-            except Exception:
-                pass
+                            "error": f"rc={r.returncode}: {(r.stderr or '')[-200:]}"})
+        print(f"{ep.repo}#{ep.pr_number}: rc={r.returncode}", flush=True)
     n = max(1, len(results))
     payload = {"episodes": len(results),
                "f2p_pass_rate": round(sum(1 for r in results
