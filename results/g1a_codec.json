@@ -1,0 +1,33 @@
+{
+  "n_code": 1000,
+  "roundtrip_code": 0.015,
+  "utilization_code": [
+    3.005,
+    2.01,
+    4.385,
+    5.01,
+    6.415,
+    6.925,
+    7.405,
+    6.905,
+    8.925
+  ],
+  "n_struct": 200,
+  "roundtrip_structure": 0.0,
+  "utilization_structure": [
+    0.255,
+    0.215,
+    0.38,
+    0.595,
+    0.855,
+    1.2,
+    1.365,
+    2.165,
+    1.32
+  ],
+  "threshold": {
+    "roundtrip": 0.9,
+    "util": 0.4
+  },
+  "verdict": "FAIL"
+}

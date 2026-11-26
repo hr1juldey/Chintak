@@ -95,6 +95,7 @@ def stage_mine():
         return
     EPISODE_DIR.mkdir(parents=True, exist_ok=True)
     total = 0
+    from src.episodes import save_episodes
     for slug in PRIMARY:
         name = slug.split("/")[1]
         repo = REPOS / name
@@ -110,9 +111,14 @@ def stage_mine():
             log(f"mine: {name} via gh -> {len(eps)} episodes")
         except Exception as e:
             log(f"mine: {name} gh FAILED ({type(e).__name__}) -> git fallback")
-            eps = mine_repo_git_fallback(repo, slug, MINED_PER_REPO)
-            log(f"mine: {name} via git -> {len(eps)} episodes")
-        from src.episodes import save_episodes
+            eps = []
+        if len(eps) < 30:                       # thin (active repo, 800-newest
+            seen = {e.pr_number for e in eps}   # can't reach the window) ->
+            extra = [e for e in                 # pure-git top-up, full window
+                     mine_repo_git_fallback(repo, slug, MINED_PER_REPO)
+                     if e.pr_number not in seen]
+            eps = eps + extra
+            log(f"mine: {name} + git top-up -> {len(eps)} episodes")
         save_episodes(eps, out)
         total += len(eps)
     set_stage("mine", "done", total=total)
@@ -198,19 +204,20 @@ def stage_gpu():
         set_stage("g1a", "done" if rc == 0 else f"failed_rc{rc}")
         log(f"g1a exit {rc}")
     if get_state()["stages"].get("writer_pull", {}).get("status") != "done":
-        for i in range(3):
-            try:
-                from src.writer import load_writer
-                load_writer()
-                set_stage("writer_pull", "done")
-                log("writer_pull: done (bf16 on GPU)")
-                break
-            except Exception as e:
-                log(f"writer_pull attempt {i + 1} failed: {str(e)[:200]}")
-                time.sleep(30)
-        else:
+        # Download weights ONLY (no .cuda()) — Drishyam may still hold the GPU;
+        # the actual GPU load happens inside bench_base, hours from now.
+        try:
+            from huggingface_hub import snapshot_download
+            from src.writer import WRITER_ID
+            snapshot_download(WRITER_ID)
+            set_stage("writer_pull", "done")
+            log("writer_pull: weights cached (GPU load deferred to bench)")
+        except Exception as e:
+            for i in range(2):
+                log(f"writer_pull retry {i + 1}: {str(e)[:150]}")
+                time.sleep(60)
             set_stage("writer_pull", "failed", blocker=True)
-            log("writer_pull: FAILED x3 -> bench_base will be skipped")
+            log("writer_pull: FAILED -> bench_base will be skipped")
 
 
 def stage_bench():
