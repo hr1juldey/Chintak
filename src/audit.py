@@ -19,13 +19,20 @@ ROOT = Path(__file__).resolve().parents[1]
 AUDIT_DIR = ROOT / "runs" / "overnight" / "audit"
 VENV_DIR = ROOT / "runs" / "overnight" / "venvs"
 WORKROOT = ROOT / "runs" / "overnight" / "work"
-TEST_DEPS = ["pytest", "pytest-timeout"]
+# Era-correct test tooling (2026-11-26 lesson: pytest 9.2 hard-rejects 2019-era
+# parametrize styles -> gold "fails" via collection errors, not logic).
+ERA_PYTEST = {
+    "3.8": ["pytest==6.2.5", "pytest-timeout==2.1.0"],    # 2019-2020 repos
+    "3.9": ["pytest==7.4.4", "pytest-timeout==2.3.1"],    # 2021
+    "3.10": ["pytest==7.4.4", "pytest-timeout==2.3.1"],   # 2022
+    "3.11": ["pytest==7.4.4", "pytest-timeout==2.3.1"],   # 2023
+}
 
 _venv_cache: dict[str, Path] = {}
 
 
 def era_venv(repo_name: str, era: str) -> Path:
-    """(repo, era) -> venv python. Cached; subprocess-safe via mkdir lock."""
+    """(repo, era) -> venv python with era-pinned pytest. Cached; lock-safe."""
     key = f"{repo_name}_{era}"
     if key in _venv_cache:
         return _venv_cache[key]
@@ -36,7 +43,8 @@ def era_venv(repo_name: str, era: str) -> Path:
         if not py.exists():
             subprocess.run(["uv", "venv", str(vdir), "--python", era],
                            check=True, capture_output=True, timeout=600)
-            subprocess.run(["uv", "pip", "install", "--python", str(py), *TEST_DEPS],
+            subprocess.run(["uv", "pip", "install", "--python", str(py),
+                            *ERA_PYTEST[era]],
                            check=True, capture_output=True, timeout=600)
     _venv_cache[key] = py
     return py
@@ -83,6 +91,10 @@ def audit_episode(repo_dir: Path, ep: Episode) -> dict:
             out.update(g1v_status="excluded", reason="install",
                        err=inst["err"][-1500:])
             return _finish(ep, out)
+        tr = wd / "tests" / "requirements.txt"       # repo-declared test deps
+        if tr.exists():
+            arena.run(["uv", "pip", "install", "--python", str(venv_py),
+                       "-r", str(tr)], cwd=wd, timeout=240)
         base_f2p = _pytest(venv_py, wd, ep.f2p_files)
         f2p = list(ep.f2p_files)
         if base_f2p["exit"] == 0:                  # base already passes: not F2P
