@@ -180,7 +180,65 @@ version from classifiers/setup.py, deps from lockfiles), module/import map.
 Probe emits a **manifest** (machine check + human veto) → episodes. Same code
 path for every repo; the manifest is the only per-repo artifact.
 
-## 7. Honest risks (named before they bite)
+## 7. Graph layer: Graphify as the gym's world state (v0.3)
+
+Tool: Graphify-Labs/graphify (Apache-2.0, PyPI `graphifyy`, py3.11+, tree-sitter
+AST, ~40 languages, deterministic LOCAL code parsing — `GRAPHIFY_BACKEND=none`
+keeps it code-only, no LLM, nothing leaves the machine; `graph.json` carries
+`schema_version` + `graphify_version` for reproducibility).
+
+**Role law: the graph is the STORE, never the CONTEXT.** Whole-repo graphs are
+megabytes; the model's condition is a bounded VIEW of the graph. The global
+context "stays in context" as EDGES (≈15 tokens per relation), not as code
+text. Without the global slice, concept modeling fails (user law): a local
+edit that severs or creates relations is only learnable if the relation
+endpoints are visible while editing.
+
+**Three-tier conditioning (fixed budget, community→local granularity):**
+1. **Global tier** — community map + god nodes (Leiden subsystems, the
+   most-connected concepts): dozens of tokens, constant-size for any repo —
+   the megabyte graph's abstract.
+2. **Regional tier** — the 3-site slice around the canvas: definition,
+   encapsulation, consumption sites as node+edge+signature entries.
+3. **Local tier** — the canvas subtree (full detail).
+Truncation under budget: rank by (edge proximity, recency of change,
+prerequisite-chain distance); drop the farthest regional entries first, NEVER
+the global tier.
+
+**Incremental re-index (never full rebuilds):**
+- The graph at `sha_base` is a pure function of (repo, sha, graphify version)
+  → content-addressed cache, built on demand only for episode shas, not every
+  sha.
+- Per refinement round: the applied diff names the touched files → tree-sitter
+  incremental re-parse of those files only → dirty-symbol propagation
+  (renames/ deletes re-resolve edges in affected neighborhoods). O(changed
+  files), mirroring git's own changed-file design.
+
+**Fast feedback lane (pre-test):** edge validation is near-instant vs
+seconds-to-minutes for tests. A proposal that calls a deleted symbol or
+imports a missing module shows as a DANGLING EDGE in the updated graph —
+instant structural negative feedback BEFORE execution. Only structurally
+sound proposals spend test budget. This is also how "relations get learned":
+the feedback channel directly punishes relation-breaking edits.
+
+**Edge-confidence discipline:** EXTRACTED edges (explicit in source) are
+ground truth — usable in hard checks and rewards. INFERRED edges (resolved by
+heuristics) are soft signals only — never gate on them.
+
+**Context saturation accounting (user law: account for short windows):**
+gym metric per episode = required-slice-tokens ÷ available-condition-budget.
+Reported distribution per curriculum level. If saturation > 1 dominates,
+concept modeling is STARVED and the architecture must answer: (a) compress
+harder (structure tokens only in regional tier — cheap per the AST analysis),
+(b) shrink regional tier k, (c) context-length extension in the fine-tune
+(positional adaptation — costly, a gate decision, not a default). Saturation
+is a measured covariate in every gate report from G1b on.
+
+**PR-ripple mining:** Graphify's PR-impact analysis (per-PR subgraph deltas)
+accelerates the §2 miner's cross-file episode extraction and §4 fate mining
+(did the edited subtree's edges survive?).
+
+## 8. Honest risks (named before they bite)
 
 1. **Hunk-fit vs 48-token codec window** — real repo hunks often exceed 48
    tokens; the G1b hunk-fit measurement on the MINED corpus decides between
@@ -202,3 +260,8 @@ path for every repo; the manifest is the only per-repo artifact.
    survives; good code gets superseded by strategy shifts); kept as weights
    and covariates, never gates. Time-split eval shrinks the eval set —
    budget the horizon accordingly.
+7. **Graph-layer risks** (§7) — INFERRED edges are heuristic, never gate on
+   them; Graphify version must be pinned (reproducibility law extends to the
+   graph tool); per-sha graph cache needs LRU discipline on 556 GB NVMe;
+   context saturation > 1 on giant repos may force the compression ladder
+   before any training starts.
