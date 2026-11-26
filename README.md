@@ -38,6 +38,8 @@ docs/
 ├── design/GYM_DESIGN.md      RL gym + PR-episode data-miner design (v0.3)
 ├── design/HARNESS_CONTROL_PLANE.md   taskset/harness/runtime/gateway/trainer split,
 │                             verifier integrity, reward robustness (v1, 3060-scaled)
+├── design/ARCHITECTURE_SURGERY.md      writer+nib two-part architecture: cut AR head,
+│                             weld NCM head (cross-attention graft), CfC ink flow
 ├── design/AST_REPRESENTATION.md      AST tokens/relations/tree-edits analysis
 └── study/dlm_course/
     ├── notes/                distilled study notes (3 files, course complete)

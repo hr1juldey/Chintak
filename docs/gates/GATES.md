@@ -34,6 +34,10 @@ crashes in quant.py (padding-to-48 IS the protocol).
 
 ## G1a — codec-on-code gate (~1h, zero training, GPU-light)
 
+v1.1: this gate now selects the NIB MATERIAL (the codec that defines the
+concept ladder behind the graft). The writer (backbone) selection is separate
+— see docs/design/ARCHITECTURE_SURGERY.md §5.
+
 Roundtrip the frozen news-trained VQ codec on CODE text (EditPackFT-style pairs + our
 own repos' files) + typed-decisions corpus.
 - **Pass:** token-exact ≥ 90% AND corpus codebook utilization ≥ 40% per level.
@@ -42,6 +46,13 @@ own repos' files) + typed-decisions corpus.
   Sudoku-scale budget (paper recipe, 10–50k updates, hours on 3060).
 
 ## G1b — edit-proposal gate (~4h fine-tune, G-MUON A/B inside)
+
+v1.1 (2026-11-26, user architecture correction): the fine-tune trains the GRAFT
+(weld/adapter + NCM nib + action head + cell) on the FROZEN WRITER — a
+pretrained code model with its AR head cut (Qwen2.5-Coder 1.5B bring-up; 7B
+headline). The 88M stack is nib material, not the brain. Full spec:
+docs/design/ARCHITECTURE_SURGERY.md. G5 gains the same-writer ablation:
+AR head vs NCM nib, identical conditioning.
 
 Fine-tune the 88M generator: instruction + code context (raw prefix) → DIFF ACTIONS
 (keep/replace/insert/delete + line anchor + content), VQ-coded output. Diff actions
