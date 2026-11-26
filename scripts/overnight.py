@@ -50,8 +50,8 @@ def _at(h: int, m: int) -> datetime:
 
 DEADLINE_BENCH = _at(2, 30)              # tomorrow 02:30
 DEADLINE_END = _at(6, 0)                 # tomorrow 06:00
-MINED_PER_REPO = 120
-AUDIT_PER_REPO = 90
+MINED_PER_REPO = 400
+AUDIT_PER_REPO = 400
 
 
 def log(msg: str) -> None:
