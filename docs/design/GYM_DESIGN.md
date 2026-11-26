@@ -69,6 +69,13 @@ re-expressed after the context moved).
 
 ## 3. The gym (environment spec)
 
+> Harness control plane (taskset/harness/runtime/gateway/trainer separation,
+> event ledger, verifier integrity G1v, reward robustness G2r): see
+> `docs/design/HARNESS_CONTROL_PLANE.md` — external research integrated
+> 2026-11-26, 3060-scaled. Reward amendment: correctness = F2P+P2P+rules
+> (primary); gold tree-edit distance = SFT target / tie-breaker ONLY, never a
+> primary reward.
+
 **Arena:** per-episode deterministic checkout of the repo at sha_base in a
 workdir; execution containment = subprocess with wall-clock timeout, no
 network, memory rlimit, repo read-only except the canvas files; pinned
@@ -85,12 +92,18 @@ for round r in 1..R:
     stop when tests pass AND rules clean, or R exhausted
 ```
 
-**Reward (mechanical only — no LLM judges):**
+**Reward (mechanical only — no LLM judges; amended 2026-11-26):**
+- correctness (primary): F2P pass + P2P regression + repo's OWN lint/ast-grep rules
+- integrity: tampering/shortcuts/invalid tree edits fail closed (G1v/G2r)
 - tests: fail-to-pass rate on the episode's PR tests + module regression
 - rules: the repo's OWN lint config + our ast-greek rule patterns (the
   "rules set in the codebase" context, made machine-checkable)
-- diff minimality: patch size vs gold (smaller-same-pass = better)
+- diff minimality: tree-edit distance vs gold — SFT target / small
+  tie-breaker ONLY, never a primary reward (imitation ≠ correctness; a
+  valid patch may differ structurally from the merged one)
 - round efficiency: NFE consumed (decode steps), not wall-clock alone
+- fate: training weight + covariate, never a gate
+- components reported separately; raw verifier vectors stored (G2r)
 
 **Curriculum = mined difficulty ladder (data-driven, reproducible):**
 - L0 single-hunk, single-file, own-PR tests (the "0 → some patch" starter)

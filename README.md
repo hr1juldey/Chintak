@@ -34,8 +34,11 @@ uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available
 
 ```
 docs/
-├── gates/GATES.md            binding gate ladder G0–G5 (pass/fail, budgets)
-├── design/GYM_DESIGN.md      RL gym + PR-episode data-miner design (v0.1)
+├── gates/GATES.md            binding gate ladder G0–G5 (+G1v/G1h/G2r) — pass/fail, budgets
+├── design/GYM_DESIGN.md      RL gym + PR-episode data-miner design (v0.3)
+├── design/HARNESS_CONTROL_PLANE.md   taskset/harness/runtime/gateway/trainer split,
+│                             verifier integrity, reward robustness (v1, 3060-scaled)
+├── design/AST_REPRESENTATION.md      AST tokens/relations/tree-edits analysis
 └── study/dlm_course/
     ├── notes/                distilled study notes (3 files, course complete)
     ├── transcripts/          cleaned course transcripts (18 lectures)
@@ -52,6 +55,8 @@ logs/, runs/                  run logs                           (gitignored)
 ## Gate ladder (summary — full binding spec: docs/gates/GATES.md)
 
 G0 assembly/reproduction (done, threshold ruling pending) → G1a codec-on-code →
-G1b edit-proposal fine-tune (+ G-MUON optimizer A/B) → G2 execution-feedback
-kill-switch → G3 liquid concept-state (4 pre-registered arms) → G4
-pre-commitment loop → G5 context-graded end-to-end, 5 seeds, held-out repos.
+G1v verifier integrity + G1h harness determinism (2026-11-26) → G1b
+edit-proposal fine-tune (+ G-MUON optimizer A/B) → G2 execution-feedback
+kill-switch + G2r reward robustness → G3 liquid concept-state (4 pre-registered
+arms) → G4 pre-commitment loop → G5 context-graded end-to-end, 5 seeds,
+held-out repos.

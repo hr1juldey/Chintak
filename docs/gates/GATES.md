@@ -77,6 +77,48 @@ instead of full code keeps output inside the 48-token window per hunk.
   tokens never revert; condition span never maskable.
 - Canvas = the edit region only; report quality@NFE (5 steps ≈ floor, 2 = broken).
 
+### G1v — verifier integrity (BEFORE any training task is admitted; 2026-11-26)
+
+External evidence: arXiv:2611.30207 (SWE-Gym audit) — 74% of never-solved
+tasks had false-negative tests; repairing labels gained +2.4/+2.7 pts at
+matched difficulty while dropping unsolved tasks gained NOTHING (filtering ≠
+auditing); FN cleanup > FP cleanup in their ablation. Their standard: a
+suspected error counts only if EXECUTION reproduces it.
+
+Every candidate episode must carry executed evidence:
+1. base checkout FAILS the designated F2P tests;
+2. gold (merged) patch PASSES F2P;
+3. gold patch PASSES P2P regression + module suite;
+4. tests relevant to the task text (FN archetype: test calls a private helper
+   the issue never mentions);
+5. flaky ≠ failing (repeated runs; timeouts/infra errors are distinct labels);
+6. task text + visible history contain no gold solution / future info;
+7. agent workspace cannot modify/skip/replace tests, runner, or git metadata
+   (tests + evaluator live OUTSIDE the canvas; adversarial smoke suite:
+   test deletion/skip, git shortcuts, monkeypatching, symlink/path escape,
+   out-of-worktree writes — must all FAIL CLOSED).
+
+Runs BEFORE fate assignment — the audit protects the fate labels too (a
+"reverted" PR may be a correct fix rejected by bad tests). Priority: FN > FP
+> pass-rate. Store verdict + base/gold run logs + exit codes per episode.
+
+### G1h — harness determinism (slim)
+
+Same (task, seed, checkpoint, harness version, runtime) → replayable event
+trace; every tool call/result captured; retries/errors explicit; cleanup
+idempotent. Fails → trace not usable for RL claims (SFT on verified pairs may
+continue).
+
+### G2r — reward robustness
+
+Adversarial smoke suite fails closed (§ G1v item 7); reward components
+(correctness / integrity / efficiency / gold-distance / fate) reported
+SEPARATELY with raw verifier vectors stored — a reward-weight change can
+never rewrite historical evidence. Gold edit distance is an SFT target and
+small tie-breaker, NEVER a primary reward (imitation ≠ correctness).
+
+
+
 ## G2 — execution-feedback gate (the cheapest kill-switch, ~3h)
 
 Arm A: single-shot (instruction + code, no feedback). Arm B: same model + failing test
