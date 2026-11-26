@@ -10,8 +10,9 @@ import re
 import sys
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "study" / "dlm_course"
-DST = SRC / "clean"
+SRC = Path(__file__).resolve().parents[1] / "docs" / "study" / "dlm_course"
+RAW = SRC / "raw"
+DST = SRC / "transcripts"
 DST.mkdir(exist_ok=True)
 
 TAG_RE = re.compile(r"<[^>]+>")
@@ -39,7 +40,7 @@ def clean_vtt(path: Path) -> str:
 
 def main() -> None:
     seen: set[str] = set()
-    for vtt in sorted(SRC.glob("*.en.vtt")):
+    for vtt in sorted(RAW.glob("*.en.vtt")):
         video_id = vtt.name.split("_")[0]
         if video_id in seen:
             continue

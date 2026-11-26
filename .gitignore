@@ -17,6 +17,9 @@ data/
 *.bin
 
 # run artifacts (results.json IS committed — sole numeric source)
+results/**
+!results/**/
+!results/**/*.json
 logs/
 mlruns/
 runs/

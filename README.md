@@ -1,12 +1,13 @@
 # Chintak — "the thinker"
 
-Implementation home of the **LNCM campaign** (Liquid Next-Concept Modeling:
-a CfC liquid cell carrying a constant-size concept state across NCM levels /
-denoising steps / loop passes, Δt-gated by the refinement schedule).
+Implementation home of the **LNCM campaign** — Liquid Next-Concept Modeling for
+**diff-based code editing**: a CfC liquid cell carrying a constant-size concept
+state across NCM levels / denoising rounds, Δt-gated by the refinement
+schedule, trained on real code evolution (git history of mature pre-LLM repos).
 
-- Research + gate plan (read-only): `~/Downloads/Ideapot/ncm-liquid-loop/campaign_plan.md`
-- Campaign budget: through 2026-11-30. Gates G0–G5, deterministic pass/fail.
-- Hardware: RTX 3060 12 GB (Ampere SM86 — no NVFP4/FP8; NF4 via QLoRA only).
+- Campaign research + plan (read-only): `~/Downloads/Ideapot/ncm-liquid-loop/`
+- Campaign budget: through **2026-11-30**. Deterministic gates G0–G5.
+- Hardware: RTX 3060 12 GB (Ampere SM86 — no NVFP4/FP8; NF4/QLoRA only).
 
 ## Laws binding this repo
 
@@ -18,9 +19,9 @@ denoising steps / loop passes, Δt-gated by the refinement schedule).
    rewrites to change a few lines.
 4. **results.json is the sole numeric source** — every table/figure regenerates
    from it; every experiment number traces to a git commit hash.
-5. **One training run < 24 h; assemble/fine-tune only** (no ab-initio
-   pretraining of models; the liquid cell itself is the allowed ~1–5M
-   fresh component).
+5. **One training run < 24 h; assemble/fine-tune only** (the liquid cell is the
+   allowed ~1–5M fresh component). Training data = mined git history of real
+   repos — never story/synthetic datasets (LNCM DATA LAW).
 
 ## Quickstart
 
@@ -29,21 +30,28 @@ uv sync                      # recreate the exact locked environment
 uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
 
-## Layout
+## Repository layout
 
 ```
-pyproject.toml   deps + pytorch-cu132 index        (committed)
-uv.lock          exact pins + hashes               (committed)
-.python-version  3.12                              (committed)
-.venv/           environment                       (gitignored)
-reference/ncm/   vendored HazyResearch NLM repo    (gitignored)
-src/             campaign code                     (created at G0)
-results/         results.json + eval artifacts     (json committed)
-logs/            run logs                          (gitignored)
+docs/
+├── gates/GATES.md            binding gate ladder G0–G5 (pass/fail, budgets)
+├── design/GYM_DESIGN.md      RL gym + PR-episode data-miner design (v0.1)
+└── study/dlm_course/
+    ├── notes/                distilled study notes (3 files, course complete)
+    ├── transcripts/          cleaned course transcripts (18 lectures)
+    └── raw/                  original VTT subtitles (pinned source)
+src/                          campaign code (G0 experiments: codec roundtrip,
+                              protocol probes; later: miner, gym, training)
+scripts/                      operational tooling (transcript cleaner, …)
+data/                         datasets                          (gitignored)
+results/                      results.json + eval artifacts      (json committed)
+reference/ncm/                vendored HazyResearch NCM repo     (gitignored)
+logs/, runs/                  run logs                           (gitignored)
 ```
 
-## Gate ladder (summary — full spec in the campaign plan)
+## Gate ladder (summary — full binding spec: docs/gates/GATES.md)
 
-G0 assembly/reproduction → G1 fine-tune & domain (+ G-MUON optimizer A/B) →
-G2 liquid-state gate (4 pre-registered arms) → G3 looping gate →
-G4 diffusion arm (GO/NO-GO) → G5 end-to-end 5-seed signal by Nov 30.
+G0 assembly/reproduction (done, threshold ruling pending) → G1a codec-on-code →
+G1b edit-proposal fine-tune (+ G-MUON optimizer A/B) → G2 execution-feedback
+kill-switch → G3 liquid concept-state (4 pre-registered arms) → G4
+pre-commitment loop → G5 context-graded end-to-end, 5 seeds, held-out repos.

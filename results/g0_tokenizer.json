@@ -1,0 +1,55 @@
+{
+  "gate": "G0/tokenizer-roundtrip",
+  "n": 1000,
+  "n_skipped_over_48_tokens_in_first_bucket": 90,
+  "token_exact_rate": 0.935,
+  "string_exact_rate": 0.936,
+  "threshold": 0.97,
+  "pass": false,
+  "metric": "token-exact on the content region (paper protocol); string rate reported alongside",
+  "codebook_size": 4096,
+  "level_sizes": [
+    4,
+    6,
+    10,
+    14,
+    20,
+    26,
+    32,
+    40,
+    48
+  ],
+  "corpus_codebook_utilization_per_level": [
+    0.3809,
+    0.4548,
+    0.5857,
+    0.5969,
+    0.5735,
+    0.5232,
+    0.5107,
+    0.3975,
+    0.6941
+  ],
+  "example_failures": [
+    {
+      "ref": "West Brom have appointed Nicky Hammond as technical director, ending his 20-year association with Reading.",
+      "recon": "West Brom have appointed Nicky Corbyn as technical director, ending his 20-year association with Reading."
+    },
+    {
+      "ref": "These roads in Northern Ireland are closed due to poor weather conditions as of Friday 15 January.",
+      "recon": "These roads in Northern Ireland are closed due to poor weather conditions as of on 15 January."
+    },
+    {
+      "ref": "Manchester City midfielder Kevin de Bruyne says he will be out for about 10 weeks after injuring his right knee during Wednesday's League Cup semi-final victory",
+      "recon": "Manchester City midfielder Kevin de Bruyne says he will be out for about 10 weeks after injuring his right knee during Wednesday's League Cup semi-final defeat "
+    },
+    {
+      "ref": "Uzbekistan's Hasanboy Dusmatov won Olympic gold in the men's light-flyweight with victory over Colombian Yuberjen Herney Martinez.",
+      "recon": "Uzbekistan's Hasan Hasan Dusmatov won Olympic gold in the men's light-flyweight with victory over Colombian Yuberjen Herney Martinez."
+    },
+    {
+      "ref": "It's a sobering thought for all us carriers of the Y chromosome, but prostate cancer kills almost as many men every year as breast cancer does women.",
+      "recon": "It's a sobering thought for all us carriers of the Y chromosome, but prostate cancer kills almost as many men every year as breast cancer doesn women."
+    }
+  ]
+}
