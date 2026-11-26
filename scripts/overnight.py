@@ -39,8 +39,17 @@ HEART = NIGHT / "heartbeat.log"
 NIGHTLOG = NIGHT / "night.log"
 EPISODE_DIR = ROOT / "data" / "episodes"
 REPOS = ROOT / "data" / "repos"
-DEADLINE_BENCH = datetime.now().replace(hour=2, minute=30, second=0, microsecond=0)
-DEADLINE_END = datetime.now().replace(hour=6, minute=0, second=0, microsecond=0)
+
+
+def _at(h: int, m: int) -> datetime:
+    d = datetime.now().replace(hour=h, minute=m, second=0, microsecond=0)
+    if d <= datetime.now():              # already past today -> tomorrow
+        d += timedelta(days=1)
+    return d
+
+
+DEADLINE_BENCH = _at(2, 30)              # tomorrow 02:30
+DEADLINE_END = _at(6, 0)                 # tomorrow 06:00
 MINED_PER_REPO = 120
 AUDIT_PER_REPO = 90
 
@@ -323,8 +332,14 @@ def main():
     stage_audit()
     heart.stage = "gpu"
     stage_gpu()
-    # bench gate: enough passes OR 02:30 deadline
-    while total_passes() < 100 and datetime.now() < DEADLINE_BENCH:
+    # bench gate: enough passes OR audit fully drained OR 02:30 backstop
+    def _audit_pending() -> int:
+        mined = sum(len(load_episodes(f)) for f in EPISODE_DIR.glob("*.jsonl"))
+        done = len(list(AUDIT_DIR.glob("*.json")))
+        return max(0, mined - done)
+
+    while (total_passes() < 100 and datetime.now() < DEADLINE_BENCH
+           and _audit_pending() > 0):
         time.sleep(300)
         stage_audit()          # keep draining audit while waiting
     stage_fallback_repos()
