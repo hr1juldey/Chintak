@@ -54,6 +54,24 @@ instead of full code keeps output inside the 48-token window per hunk.
   +aux-AdamW at equal WALL-CLOCK → acceptance = Muon hits AdamW's final val CE in
   ≤0.8× time → Stage B winner. Muon only on 2D matrices; NEVER on the backbone.
 
+### G1b study-derived training law (dLM course, 2026-11-26 — load dlm-training-craft)
+- Mask proportion: t ~ U(0,1) per sample, Bernoulli(t) per token, clamp t ≥ 1e-5.
+  NEVER a fixed masking ratio.
+- Loss ONLY on masked positions (labels −100); rebalance per-sample loss ÷ t
+  (SFT: also ÷ L′ answer length). CE reduction='none' + manual scaling.
+- Attention: full bidirectional, NO causal mask; all-ones mask INCLUDING pads
+  (pads trained = variable-length mechanism; NCM analog: pad-to-48 protocol).
+- Tokenizer surgery first (add specials) then resize embeddings.
+- Condition tokens (codebase/rules/tests context) are NEVER masked — SFT
+  answer-span geometry. Expect 3–6× more steps than an AR fine-tune at matched
+  quality; don't call it failed early.
+
+### G1b study-derived decoding law (load dlm-decoding-craft)
+- NFE = inference-time hyperparameter: t = linspace(1→0, N+1), pairs (t,s).
+- Remask with prob s/t (or low-confidence remasking — run both arms); committed
+  tokens never revert; condition span never maskable.
+- Canvas = the edit region only; report quality@NFE (5 steps ≈ floor, 2 = broken).
+
 ## G2 — execution-feedback gate (the cheapest kill-switch, ~3h)
 
 Arm A: single-shot (instruction + code, no feedback). Arm B: same model + failing test
@@ -62,6 +80,9 @@ output in the prefix. Pure conditioning, no new architecture.
 - **Fail:** the refinement premise is dead at this scale → stop, report, rethink
   (finding: 88M may be too small to bind execution text). NO liquid/loop work until
   this passes.
+- **Study refinement:** feedback text = CONDITION tokens (never masked, per the
+  SFT geometry) — the evidence persists in the prefix across rounds; the edit
+  region is the only maskable span. G2 is literally "does conditioning bind".
 
 ## G3 — liquid concept-state gate (the paper's headline)
 
