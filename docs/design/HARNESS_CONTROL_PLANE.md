@@ -20,6 +20,16 @@ the reward:
 
 ## 2. HarnessSpec (recorded per rollout, pinned per comparison)
 
+**Isolation invariant (user law, 2026-11-26): the only "agent" inside the gym
+is the policy under training (Chintak). Hermes — the orchestration agent that
+builds and monitors the gym — NEVER executes inside an episode runtime.
+Episode runtimes are isolated subprocess worktrees (no network, rlimits,
+repo read-only except canvas, tests/evaluator outside the workspace): nothing
+an episode does can reach the orchestrator's environment, config, or memory.
+External coding agents (Claude Code / Codex CLI / small local models) may
+appear ONLY as eval-only baselines in their own sandboxed runtimes — never
+trainable, never merged with Chintak's scores.**
+
 ```yaml
 harness_id: chintak_structured_v1
 model_id + policy_checkpoint_id + tokenizer_hash
