@@ -1,0 +1,2800 @@
+WEBVTT
+Kind: captions
+Language: en
+
+00:00:00.160 --> 00:00:03.590 align:start position:0%
+ 
+So<00:00:01.439><c> in</c><00:00:01.680><c> attention</c><00:00:02.399><c> as</c><00:00:02.639><c> I</c><00:00:02.800><c> mentioned</c><00:00:03.200><c> the</c><00:00:03.360><c> main</c>
+
+00:00:03.590 --> 00:00:03.600 align:start position:0%
+So in attention as I mentioned the main
+ 
+
+00:00:03.600 --> 00:00:06.710 align:start position:0%
+So in attention as I mentioned the main
+idea<00:00:03.919><c> is</c><00:00:04.319><c> to</c><00:00:04.640><c> have</c><00:00:04.799><c> these</c><00:00:05.120><c> token</c><00:00:05.440><c> embeddings</c>
+
+00:00:06.710 --> 00:00:06.720 align:start position:0%
+idea is to have these token embeddings
+ 
+
+00:00:06.720 --> 00:00:09.110 align:start position:0%
+idea is to have these token embeddings
+or<00:00:07.040><c> to</c><00:00:07.279><c> have</c><00:00:07.440><c> these</c><00:00:08.080><c> embedding</c><00:00:08.559><c> vectors</c><00:00:08.960><c> for</c>
+
+00:00:09.110 --> 00:00:09.120 align:start position:0%
+or to have these embedding vectors for
+ 
+
+00:00:09.120 --> 00:00:11.110 align:start position:0%
+or to have these embedding vectors for
+each<00:00:09.280><c> token</c><00:00:09.599><c> and</c><00:00:09.840><c> somehow</c><00:00:10.240><c> link</c><00:00:10.480><c> them</c><00:00:10.639><c> to</c><00:00:10.880><c> each</c>
+
+00:00:11.110 --> 00:00:11.120 align:start position:0%
+each token and somehow link them to each
+ 
+
+00:00:11.120 --> 00:00:14.629 align:start position:0%
+each token and somehow link them to each
+other.<00:00:12.160><c> So</c><00:00:12.639><c> we</c><00:00:12.880><c> want</c><00:00:13.040><c> to</c><00:00:13.200><c> convert</c><00:00:13.679><c> these</c><00:00:14.400><c> for</c>
+
+00:00:14.629 --> 00:00:14.639 align:start position:0%
+other. So we want to convert these for
+ 
+
+00:00:14.639 --> 00:00:16.790 align:start position:0%
+other. So we want to convert these for
+every<00:00:14.960><c> token</c><00:00:15.519><c> we</c><00:00:15.759><c> want</c><00:00:15.839><c> to</c><00:00:16.000><c> convert</c><00:00:16.400><c> this</c>
+
+00:00:16.790 --> 00:00:16.800 align:start position:0%
+every token we want to convert this
+ 
+
+00:00:16.800 --> 00:00:18.390 align:start position:0%
+every token we want to convert this
+input<00:00:17.199><c> vector</c><00:00:17.520><c> into</c><00:00:17.840><c> something</c><00:00:18.080><c> which</c><00:00:18.240><c> is</c>
+
+00:00:18.390 --> 00:00:18.400 align:start position:0%
+input vector into something which is
+ 
+
+00:00:18.400 --> 00:00:20.790 align:start position:0%
+input vector into something which is
+called<00:00:18.560><c> as</c><00:00:18.720><c> a</c><00:00:18.960><c> context</c><00:00:19.359><c> vector.</c><00:00:20.320><c> What</c><00:00:20.560><c> it</c>
+
+00:00:20.790 --> 00:00:20.800 align:start position:0%
+called as a context vector. What it
+ 
+
+00:00:20.800 --> 00:00:22.710 align:start position:0%
+called as a context vector. What it
+means<00:00:20.960><c> is</c><00:00:21.119><c> that</c><00:00:21.359><c> right</c><00:00:21.520><c> now</c><00:00:21.680><c> if</c><00:00:21.920><c> I</c><00:00:22.000><c> to</c><00:00:22.320><c> take</c><00:00:22.560><c> a</c>
+
+00:00:22.710 --> 00:00:22.720 align:start position:0%
+means is that right now if I to take a
+ 
+
+00:00:22.720 --> 00:00:25.910 align:start position:0%
+means is that right now if I to take a
+look<00:00:22.880><c> at</c><00:00:24.160><c> bright</c>
+
+00:00:25.910 --> 00:00:25.920 align:start position:0%
+look at bright
+ 
+
+00:00:25.920 --> 00:00:28.390 align:start position:0%
+look at bright
+I<00:00:26.160><c> have</c><00:00:26.320><c> just</c><00:00:26.560><c> encoded</c><00:00:27.119><c> its</c><00:00:27.439><c> token</c><00:00:27.840><c> embedding</c>
+
+00:00:28.390 --> 00:00:28.400 align:start position:0%
+I have just encoded its token embedding
+ 
+
+00:00:28.400 --> 00:00:30.550 align:start position:0%
+I have just encoded its token embedding
+position<00:00:28.720><c> embedding</c><00:00:29.119><c> and</c><00:00:29.359><c> added</c><00:00:30.160><c> both</c><00:00:30.400><c> of</c>
+
+00:00:30.550 --> 00:00:30.560 align:start position:0%
+position embedding and added both of
+ 
+
+00:00:30.560 --> 00:00:32.790 align:start position:0%
+position embedding and added both of
+those<00:00:30.800><c> but</c><00:00:31.039><c> I</c><00:00:31.199><c> have</c><00:00:31.359><c> no</c><00:00:31.599><c> clue</c><00:00:32.320><c> how</c><00:00:32.559><c> much</c>
+
+00:00:32.790 --> 00:00:32.800 align:start position:0%
+those but I have no clue how much
+ 
+
+00:00:32.800 --> 00:00:35.030 align:start position:0%
+those but I have no clue how much
+importance<00:00:33.280><c> should</c><00:00:33.440><c> be</c><00:00:33.600><c> given</c><00:00:33.760><c> to</c><00:00:34.000><c> is</c><00:00:34.399><c> day</c>
+
+00:00:35.030 --> 00:00:35.040 align:start position:0%
+importance should be given to is day
+ 
+
+00:00:35.040 --> 00:00:38.709 align:start position:0%
+importance should be given to is day
+next<00:00:35.520><c> the</c><00:00:36.079><c> etc.</c><00:00:37.360><c> What</c><00:00:37.600><c> a</c><00:00:37.760><c> context</c><00:00:38.239><c> vector</c>
+
+00:00:38.709 --> 00:00:38.719 align:start position:0%
+next the etc. What a context vector
+ 
+
+00:00:38.719 --> 00:00:40.709 align:start position:0%
+next the etc. What a context vector
+essentially<00:00:39.120><c> means</c><00:00:39.360><c> is</c><00:00:39.600><c> that</c><00:00:39.760><c> it's</c><00:00:40.079><c> much</c><00:00:40.320><c> more</c>
+
+00:00:40.709 --> 00:00:40.719 align:start position:0%
+essentially means is that it's much more
+ 
+
+00:00:40.719 --> 00:00:44.869 align:start position:0%
+essentially means is that it's much more
+richer<00:00:41.120><c> than</c><00:00:41.360><c> the</c><00:00:41.600><c> input</c><00:00:42.000><c> vector.</c>
+
+00:00:44.869 --> 00:00:44.879 align:start position:0%
+richer than the input vector.
+ 
+
+00:00:44.879 --> 00:00:47.270 align:start position:0%
+richer than the input vector.
+It's<00:00:45.200><c> richer</c><00:00:45.600><c> than</c><00:00:45.760><c> the</c><00:00:45.920><c> input</c><00:00:46.239><c> vector.</c><00:00:47.039><c> What</c>
+
+00:00:47.270 --> 00:00:47.280 align:start position:0%
+It's richer than the input vector. What
+ 
+
+00:00:47.280 --> 00:00:49.430 align:start position:0%
+It's richer than the input vector. What
+a<00:00:47.440><c> context</c><00:00:47.920><c> vector</c><00:00:48.239><c> means</c><00:00:48.480><c> is</c><00:00:48.719><c> that</c><00:00:48.960><c> it</c><00:00:49.200><c> needs</c>
+
+00:00:49.430 --> 00:00:49.440 align:start position:0%
+a context vector means is that it needs
+ 
+
+00:00:49.440 --> 00:00:51.990 align:start position:0%
+a context vector means is that it needs
+to<00:00:49.680><c> capture</c>
+
+00:00:51.990 --> 00:00:52.000 align:start position:0%
+to capture
+ 
+
+00:00:52.000 --> 00:00:53.830 align:start position:0%
+to capture
+if<00:00:52.239><c> I'm</c><00:00:52.480><c> looking</c><00:00:52.719><c> at</c><00:00:52.879><c> a</c><00:00:53.120><c> particular</c><00:00:53.520><c> token</c>
+
+00:00:53.830 --> 00:00:53.840 align:start position:0%
+if I'm looking at a particular token
+ 
+
+00:00:53.840 --> 00:00:58.310 align:start position:0%
+if I'm looking at a particular token
+like<00:00:54.079><c> brightite,</c><00:00:54.559><c> how</c><00:00:54.800><c> much</c><00:00:55.039><c> attention</c>
+
+00:00:58.310 --> 00:00:58.320 align:start position:0%
+ 
+ 
+
+00:00:58.320 --> 00:01:02.869 align:start position:0%
+ 
+should<00:00:58.559><c> I</c><00:00:58.719><c> give</c><00:00:58.879><c> to</c><00:00:59.120><c> other</c><00:00:59.359><c> tokens?</c>
+
+00:01:02.869 --> 00:01:02.879 align:start position:0%
+ 
+ 
+
+00:01:02.879 --> 00:01:04.469 align:start position:0%
+ 
+I<00:01:03.120><c> want</c><00:01:03.280><c> to</c><00:01:03.440><c> capture</c><00:01:03.840><c> all</c><00:01:04.080><c> of</c><00:01:04.239><c> that</c>
+
+00:01:04.469 --> 00:01:04.479 align:start position:0%
+I want to capture all of that
+ 
+
+00:01:04.479 --> 00:01:06.230 align:start position:0%
+I want to capture all of that
+information<00:01:04.960><c> into</c><00:01:05.280><c> the</c><00:01:05.439><c> embedding</c><00:01:05.920><c> vector</c>
+
+00:01:06.230 --> 00:01:06.240 align:start position:0%
+information into the embedding vector
+ 
+
+00:01:06.240 --> 00:01:08.870 align:start position:0%
+information into the embedding vector
+for<00:01:06.560><c> bright.</c><00:01:07.680><c> So</c><00:01:07.920><c> that</c><00:01:08.159><c> will</c><00:01:08.320><c> be</c><00:01:08.400><c> much</c><00:01:08.640><c> more</c>
+
+00:01:08.870 --> 00:01:08.880 align:start position:0%
+for bright. So that will be much more
+ 
+
+00:01:08.880 --> 00:01:10.710 align:start position:0%
+for bright. So that will be much more
+richer<00:01:09.360><c> than</c><00:01:09.680><c> just</c><00:01:10.000><c> having</c><00:01:10.240><c> the</c><00:01:10.400><c> token</c>
+
+00:01:10.710 --> 00:01:10.720 align:start position:0%
+richer than just having the token
+ 
+
+00:01:10.720 --> 00:01:12.230 align:start position:0%
+richer than just having the token
+embedding<00:01:11.119><c> and</c><00:01:11.280><c> adding</c><00:01:11.520><c> to</c><00:01:11.680><c> the</c><00:01:11.840><c> positional</c>
+
+00:01:12.230 --> 00:01:12.240 align:start position:0%
+embedding and adding to the positional
+ 
+
+00:01:12.240 --> 00:01:14.710 align:start position:0%
+embedding and adding to the positional
+embedding.<00:01:13.360><c> To</c><00:01:13.600><c> do</c><00:01:13.680><c> that</c><00:01:13.920><c> we</c><00:01:14.159><c> perform</c><00:01:14.479><c> a</c>
+
+00:01:14.710 --> 00:01:14.720 align:start position:0%
+embedding. To do that we perform a
+ 
+
+00:01:14.720 --> 00:01:16.550 align:start position:0%
+embedding. To do that we perform a
+sequence<00:01:15.040><c> of</c><00:01:15.280><c> operations</c><00:01:15.760><c> which</c><00:01:16.080><c> might</c><00:01:16.320><c> look</c>
+
+00:01:16.550 --> 00:01:16.560 align:start position:0%
+sequence of operations which might look
+ 
+
+00:01:16.560 --> 00:01:19.590 align:start position:0%
+sequence of operations which might look
+very<00:01:16.799><c> non-intuitive</c><00:01:17.680><c> to</c><00:01:17.920><c> you</c><00:01:18.080><c> at</c><00:01:18.320><c> the</c><00:01:18.479><c> moment</c>
+
+00:01:19.590 --> 00:01:19.600 align:start position:0%
+very non-intuitive to you at the moment
+ 
+
+00:01:19.600 --> 00:01:21.270 align:start position:0%
+very non-intuitive to you at the moment
+but
+
+00:01:21.270 --> 00:01:21.280 align:start position:0%
+but
+ 
+
+00:01:21.280 --> 00:01:23.910 align:start position:0%
+but
+uh<00:01:21.439><c> you</c><00:01:21.680><c> can</c><00:01:21.840><c> think</c><00:01:22.000><c> of</c><00:01:22.240><c> them</c><00:01:22.400><c> as</c><00:01:23.360><c> learnable</c>
+
+00:01:23.910 --> 00:01:23.920 align:start position:0%
+uh you can think of them as learnable
+ 
+
+00:01:23.920 --> 00:01:27.190 align:start position:0%
+uh you can think of them as learnable
+matrices<00:01:24.560><c> which</c><00:01:24.799><c> we</c><00:01:24.960><c> add.</c><00:01:25.680><c> So</c><00:01:25.920><c> humans</c><00:01:26.400><c> cannot</c>
+
+00:01:27.190 --> 00:01:27.200 align:start position:0%
+matrices which we add. So humans cannot
+ 
+
+00:01:27.200 --> 00:01:29.670 align:start position:0%
+matrices which we add. So humans cannot
+figure<00:01:27.520><c> out</c><00:01:28.240><c> the</c><00:01:28.560><c> actual</c><00:01:28.960><c> formula</c><00:01:29.439><c> for</c>
+
+00:01:29.670 --> 00:01:29.680 align:start position:0%
+figure out the actual formula for
+ 
+
+00:01:29.680 --> 00:01:32.390 align:start position:0%
+figure out the actual formula for
+encoding<00:01:30.159><c> attention.</c><00:01:30.720><c> Right?</c><00:01:31.439><c> So</c><00:01:31.759><c> we</c><00:01:32.079><c> do</c><00:01:32.240><c> what</c>
+
+00:01:32.390 --> 00:01:32.400 align:start position:0%
+encoding attention. Right? So we do what
+ 
+
+00:01:32.400 --> 00:01:34.149 align:start position:0%
+encoding attention. Right? So we do what
+we<00:01:32.640><c> always</c><00:01:32.880><c> do.</c><00:01:33.119><c> We</c><00:01:33.280><c> are</c><00:01:33.360><c> lazy.</c><00:01:33.840><c> So</c><00:01:33.920><c> we</c>
+
+00:01:34.149 --> 00:01:34.159 align:start position:0%
+we always do. We are lazy. So we
+ 
+
+00:01:34.159 --> 00:01:36.390 align:start position:0%
+we always do. We are lazy. So we
+outsource<00:01:34.720><c> everything</c><00:01:35.040><c> to</c><00:01:35.280><c> matrices.</c><00:01:36.079><c> We</c>
+
+00:01:36.390 --> 00:01:36.400 align:start position:0%
+outsource everything to matrices. We
+ 
+
+00:01:36.400 --> 00:01:38.069 align:start position:0%
+outsource everything to matrices. We
+give<00:01:36.640><c> free</c><00:01:36.960><c> parameters,</c><00:01:37.520><c> trainable</c>
+
+00:01:38.069 --> 00:01:38.079 align:start position:0%
+give free parameters, trainable
+ 
+
+00:01:38.079 --> 00:01:40.310 align:start position:0%
+give free parameters, trainable
+parameters<00:01:38.960><c> and</c><00:01:39.200><c> hope</c><00:01:39.439><c> that</c><00:01:39.680><c> with</c><00:01:40.000><c> more</c>
+
+00:01:40.310 --> 00:01:40.320 align:start position:0%
+parameters and hope that with more
+ 
+
+00:01:40.320 --> 00:01:42.310 align:start position:0%
+parameters and hope that with more
+parameters<00:01:40.799><c> and</c><00:01:41.040><c> more</c><00:01:41.280><c> matrices,</c><00:01:41.920><c> we</c><00:01:42.079><c> might</c>
+
+00:01:42.310 --> 00:01:42.320 align:start position:0%
+parameters and more matrices, we might
+ 
+
+00:01:42.320 --> 00:01:44.710 align:start position:0%
+parameters and more matrices, we might
+learn<00:01:42.640><c> something.</c><00:01:43.600><c> In</c><00:01:43.840><c> the</c><00:01:44.000><c> process,</c><00:01:44.320><c> we</c><00:01:44.560><c> give</c>
+
+00:01:44.710 --> 00:01:44.720 align:start position:0%
+learn something. In the process, we give
+ 
+
+00:01:44.720 --> 00:01:47.190 align:start position:0%
+learn something. In the process, we give
+these<00:01:45.040><c> fancy</c><00:01:45.360><c> names</c><00:01:45.759><c> like</c><00:01:46.159><c> query</c><00:01:46.479><c> vectors,</c><00:01:47.040><c> e</c>
+
+00:01:47.190 --> 00:01:47.200 align:start position:0%
+these fancy names like query vectors, e
+ 
+
+00:01:47.200 --> 00:01:50.469 align:start position:0%
+these fancy names like query vectors, e
+vectors,<00:01:47.680><c> value</c><00:01:48.000><c> vectors,</c><00:01:48.560><c> etc.</c><00:01:49.920><c> So</c><00:01:50.079><c> what</c><00:01:50.320><c> is</c>
+
+00:01:50.469 --> 00:01:50.479 align:start position:0%
+vectors, value vectors, etc. So what is
+ 
+
+00:01:50.479 --> 00:01:52.389 align:start position:0%
+vectors, value vectors, etc. So what is
+done<00:01:50.640><c> is</c><00:01:50.799><c> that</c><00:01:50.960><c> we</c><00:01:51.119><c> have</c><00:01:51.280><c> this</c><00:01:51.439><c> input</c><00:01:51.840><c> matrix,</c>
+
+00:01:52.389 --> 00:01:52.399 align:start position:0%
+done is that we have this input matrix,
+ 
+
+00:01:52.399 --> 00:01:55.270 align:start position:0%
+done is that we have this input matrix,
+right?<00:01:52.880><c> and</c><00:01:53.360><c> which</c><00:01:53.600><c> has</c><00:01:54.079><c> five</c><00:01:54.399><c> tokens</c><00:01:54.880><c> in</c><00:01:55.119><c> a</c>
+
+00:01:55.270 --> 00:01:55.280 align:start position:0%
+right? and which has five tokens in a
+ 
+
+00:01:55.280 --> 00:01:57.749 align:start position:0%
+right? and which has five tokens in a
+sequence.<00:01:55.759><c> Five</c><00:01:56.000><c> tokens.</c><00:01:56.799><c> We</c><00:01:57.040><c> multiply</c><00:01:57.520><c> it</c>
+
+00:01:57.749 --> 00:01:57.759 align:start position:0%
+sequence. Five tokens. We multiply it
+ 
+
+00:01:57.759 --> 00:02:00.630 align:start position:0%
+sequence. Five tokens. We multiply it
+with<00:01:57.920><c> the</c><00:01:59.119><c> query</c><00:01:59.439><c> weight</c><00:01:59.759><c> matrix,</c><00:02:00.240><c> the</c><00:02:00.399><c> key</c>
+
+00:02:00.630 --> 00:02:00.640 align:start position:0%
+with the query weight matrix, the key
+ 
+
+00:02:00.640 --> 00:02:02.230 align:start position:0%
+with the query weight matrix, the key
+weight<00:02:00.880><c> matrix</c><00:02:01.280><c> and</c><00:02:01.439><c> the</c><00:02:01.680><c> value</c><00:02:01.920><c> weight</c>
+
+00:02:02.230 --> 00:02:02.240 align:start position:0%
+weight matrix and the value weight
+ 
+
+00:02:02.240 --> 00:02:04.149 align:start position:0%
+weight matrix and the value weight
+matrix<00:02:02.560><c> that</c><00:02:02.799><c> leads</c><00:02:03.040><c> to</c><00:02:03.200><c> my</c><00:02:03.360><c> query</c><00:02:03.680><c> vectors,</c>
+
+00:02:04.149 --> 00:02:04.159 align:start position:0%
+matrix that leads to my query vectors,
+ 
+
+00:02:04.159 --> 00:02:06.630 align:start position:0%
+matrix that leads to my query vectors,
+key<00:02:04.479><c> vectors</c><00:02:04.799><c> and</c><00:02:05.040><c> my</c><00:02:05.200><c> value</c><00:02:05.600><c> vectors.</c><00:02:06.320><c> These</c>
+
+00:02:06.630 --> 00:02:06.640 align:start position:0%
+key vectors and my value vectors. These
+ 
+
+00:02:06.640 --> 00:02:08.630 align:start position:0%
+key vectors and my value vectors. These
+are<00:02:06.719><c> all</c><00:02:06.960><c> trainable.</c><00:02:07.759><c> So</c><00:02:08.000><c> during</c><00:02:08.319><c> back</c>
+
+00:02:08.630 --> 00:02:08.640 align:start position:0%
+are all trainable. So during back
+ 
+
+00:02:08.640 --> 00:02:10.469 align:start position:0%
+are all trainable. So during back
+propagation<00:02:09.360><c> when</c><00:02:09.599><c> I</c><00:02:09.759><c> mentioned</c><00:02:10.080><c> earlier</c>
+
+00:02:10.469 --> 00:02:10.479 align:start position:0%
+propagation when I mentioned earlier
+ 
+
+00:02:10.479 --> 00:02:13.110 align:start position:0%
+propagation when I mentioned earlier
+that<00:02:10.800><c> parameters</c><00:02:11.360><c> will</c><00:02:11.599><c> be</c><00:02:11.680><c> updated.</c><00:02:12.800><c> If</c><00:02:12.959><c> you</c>
+
+00:02:13.110 --> 00:02:13.120 align:start position:0%
+that parameters will be updated. If you
+ 
+
+00:02:13.120 --> 00:02:15.190 align:start position:0%
+that parameters will be updated. If you
+take<00:02:13.280><c> a</c><00:02:13.440><c> look</c><00:02:13.680><c> at</c><00:02:14.319><c> this</c><00:02:14.640><c> part</c><00:02:14.879><c> where</c><00:02:15.040><c> I</c>
+
+00:02:15.190 --> 00:02:15.200 align:start position:0%
+take a look at this part where I
+ 
+
+00:02:15.200 --> 00:02:17.830 align:start position:0%
+take a look at this part where I
+mentioned<00:02:15.440><c> that</c><00:02:15.760><c> updating</c><00:02:16.319><c> parameters,</c>
+
+00:02:17.830 --> 00:02:17.840 align:start position:0%
+mentioned that updating parameters,
+ 
+
+00:02:17.840 --> 00:02:19.589 align:start position:0%
+mentioned that updating parameters,
+this<00:02:18.080><c> is</c><00:02:18.319><c> part</c><00:02:18.480><c> of</c><00:02:18.640><c> the</c><00:02:18.879><c> parameters</c><00:02:19.360><c> which</c>
+
+00:02:19.589 --> 00:02:19.599 align:start position:0%
+this is part of the parameters which
+ 
+
+00:02:19.599 --> 00:02:22.390 align:start position:0%
+this is part of the parameters which
+will<00:02:19.840><c> be</c><00:02:19.920><c> updated.</c>
+
+00:02:22.390 --> 00:02:22.400 align:start position:0%
+will be updated.
+ 
+
+00:02:22.400 --> 00:02:25.750 align:start position:0%
+will be updated.
+So<00:02:22.879><c> this</c><00:02:23.280><c> W,</c><00:02:23.599><c> Q,</c><00:02:24.080><c> WK</c><00:02:24.560><c> and</c><00:02:24.720><c> WV</c><00:02:25.200><c> are</c><00:02:25.360><c> part</c><00:02:25.520><c> of</c>
+
+00:02:25.750 --> 00:02:25.760 align:start position:0%
+So this W, Q, WK and WV are part of
+ 
+
+00:02:25.760 --> 00:02:28.470 align:start position:0%
+So this W, Q, WK and WV are part of
+parameters<00:02:26.239><c> which</c><00:02:26.480><c> will</c><00:02:26.640><c> be</c><00:02:26.720><c> updated.</c><00:02:28.160><c> So</c><00:02:28.239><c> I</c>
+
+00:02:28.470 --> 00:02:28.480 align:start position:0%
+parameters which will be updated. So I
+ 
+
+00:02:28.480 --> 00:02:30.390 align:start position:0%
+parameters which will be updated. So I
+have<00:02:28.560><c> my</c><00:02:28.720><c> query,</c><00:02:29.120><c> I</c><00:02:29.360><c> have</c><00:02:29.440><c> my</c><00:02:29.599><c> key</c><00:02:29.840><c> and</c><00:02:30.080><c> value</c>
+
+00:02:30.390 --> 00:02:30.400 align:start position:0%
+have my query, I have my key and value
+ 
+
+00:02:30.400 --> 00:02:32.150 align:start position:0%
+have my query, I have my key and value
+and<00:02:30.640><c> henceforth</c><00:02:31.280><c> we'll</c><00:02:31.440><c> be</c><00:02:31.599><c> only</c><00:02:31.920><c> dealing</c>
+
+00:02:32.150 --> 00:02:32.160 align:start position:0%
+and henceforth we'll be only dealing
+ 
+
+00:02:32.160 --> 00:02:33.830 align:start position:0%
+and henceforth we'll be only dealing
+with<00:02:32.400><c> query</c><00:02:32.720><c> key</c><00:02:32.959><c> and</c><00:02:33.120><c> values</c><00:02:33.519><c> in</c><00:02:33.760><c> the</c>
+
+00:02:33.830 --> 00:02:33.840 align:start position:0%
+with query key and values in the
+ 
+
+00:02:33.840 --> 00:02:36.550 align:start position:0%
+with query key and values in the
+attention<00:02:34.319><c> block.</c><00:02:34.879><c> Right?</c>
+
+00:02:36.550 --> 00:02:36.560 align:start position:0%
+attention block. Right?
+ 
+
+00:02:36.560 --> 00:02:39.030 align:start position:0%
+attention block. Right?
+Once<00:02:36.879><c> we</c><00:02:37.040><c> have</c><00:02:37.200><c> the</c><00:02:37.360><c> queries</c><00:02:37.840><c> and</c><00:02:38.080><c> the</c><00:02:38.239><c> keys</c>
+
+00:02:39.030 --> 00:02:39.040 align:start position:0%
+Once we have the queries and the keys
+ 
+
+00:02:39.040 --> 00:02:40.710 align:start position:0%
+Once we have the queries and the keys
+what<00:02:39.280><c> we</c><00:02:39.440><c> do</c><00:02:39.519><c> is</c><00:02:39.680><c> that</c><00:02:39.920><c> we</c><00:02:40.080><c> multiply</c><00:02:40.560><c> the</c>
+
+00:02:40.710 --> 00:02:40.720 align:start position:0%
+what we do is that we multiply the
+ 
+
+00:02:40.720 --> 00:02:42.710 align:start position:0%
+what we do is that we multiply the
+queries<00:02:41.120><c> with</c><00:02:41.280><c> the</c><00:02:41.440><c> keys</c><00:02:41.760><c> transpose</c><00:02:42.239><c> and</c><00:02:42.560><c> get</c>
+
+00:02:42.710 --> 00:02:42.720 align:start position:0%
+queries with the keys transpose and get
+ 
+
+00:02:42.720 --> 00:02:45.030 align:start position:0%
+queries with the keys transpose and get
+what<00:02:42.959><c> is</c><00:02:43.120><c> called</c><00:02:43.280><c> as</c><00:02:43.440><c> the</c><00:02:43.599><c> attention</c><00:02:44.160><c> scores.</c>
+
+00:02:45.030 --> 00:02:45.040 align:start position:0%
+what is called as the attention scores.
+ 
+
+00:02:45.040 --> 00:02:47.190 align:start position:0%
+what is called as the attention scores.
+So<00:02:45.200><c> if</c><00:02:45.360><c> I</c><00:02:45.519><c> have</c><00:02:45.680><c> this</c><00:02:45.920><c> is</c><00:02:46.000><c> my</c><00:02:46.160><c> query</c><00:02:46.480><c> matrix</c><00:02:46.959><c> the</c>
+
+00:02:47.190 --> 00:02:47.200 align:start position:0%
+So if I have this is my query matrix the
+ 
+
+00:02:47.200 --> 00:02:50.070 align:start position:0%
+So if I have this is my query matrix the
+next<00:02:47.440><c> day</c><00:02:47.680><c> is</c><00:02:47.920><c> bright</c><00:02:48.560><c> and</c><00:02:48.800><c> keys</c><00:02:49.200><c> transpose.</c>
+
+00:02:50.070 --> 00:02:50.080 align:start position:0%
+next day is bright and keys transpose.
+ 
+
+00:02:50.080 --> 00:02:53.110 align:start position:0%
+next day is bright and keys transpose.
+So<00:02:50.319><c> each</c><00:02:50.640><c> column</c><00:02:50.959><c> here</c><00:02:51.200><c> is</c><00:02:51.840><c> a</c><00:02:52.080><c> token.</c><00:02:52.480><c> So</c><00:02:52.720><c> the</c>
+
+00:02:53.110 --> 00:02:53.120 align:start position:0%
+So each column here is a token. So the
+ 
+
+00:02:53.120 --> 00:02:55.750 align:start position:0%
+So each column here is a token. So the
+next<00:02:53.519><c> day</c><00:02:53.840><c> is</c><00:02:54.080><c> bright.</c><00:02:54.879><c> So</c><00:02:55.040><c> if</c><00:02:55.200><c> you</c><00:02:55.360><c> multiply</c>
+
+00:02:55.750 --> 00:02:55.760 align:start position:0%
+next day is bright. So if you multiply
+ 
+
+00:02:55.760 --> 00:02:57.430 align:start position:0%
+next day is bright. So if you multiply
+the<00:02:56.000><c> queries</c><00:02:56.319><c> with</c><00:02:56.480><c> the</c><00:02:56.640><c> keys,</c><00:02:56.879><c> you</c><00:02:57.120><c> get</c><00:02:57.200><c> an</c>
+
+00:02:57.430 --> 00:02:57.440 align:start position:0%
+the queries with the keys, you get an
+ 
+
+00:02:57.440 --> 00:03:00.470 align:start position:0%
+the queries with the keys, you get an
+attention<00:02:57.920><c> score</c><00:02:58.239><c> matrix.</c><00:02:59.440><c> The</c><00:02:59.840><c> number</c><00:03:00.160><c> of</c>
+
+00:03:00.470 --> 00:03:00.480 align:start position:0%
+attention score matrix. The number of
+ 
+
+00:03:00.480 --> 00:03:02.229 align:start position:0%
+attention score matrix. The number of
+rows<00:03:00.640><c> of</c><00:03:00.800><c> this</c><00:03:00.959><c> attention</c><00:03:01.519><c> scores</c><00:03:01.840><c> is</c><00:03:02.000><c> equal</c>
+
+00:03:02.229 --> 00:03:02.239 align:start position:0%
+rows of this attention scores is equal
+ 
+
+00:03:02.239 --> 00:03:04.869 align:start position:0%
+rows of this attention scores is equal
+to<00:03:02.400><c> the</c><00:03:02.640><c> number</c><00:03:02.800><c> of</c><00:03:03.280><c> tokens</c><00:03:03.840><c> which</c><00:03:04.000><c> is</c><00:03:04.239><c> five.</c>
+
+00:03:04.869 --> 00:03:04.879 align:start position:0%
+to the number of tokens which is five.
+ 
+
+00:03:04.879 --> 00:03:07.830 align:start position:0%
+to the number of tokens which is five.
+Number<00:03:05.120><c> of</c><00:03:05.360><c> columns</c><00:03:05.680><c> is</c><00:03:05.920><c> also</c><00:03:06.159><c> equal</c><00:03:06.400><c> to</c><00:03:06.640><c> five.</c>
+
+00:03:07.830 --> 00:03:07.840 align:start position:0%
+Number of columns is also equal to five.
+ 
+
+00:03:07.840 --> 00:03:09.830 align:start position:0%
+Number of columns is also equal to five.
+The<00:03:08.080><c> way</c><00:03:08.239><c> to</c><00:03:08.480><c> interpret</c><00:03:08.959><c> this</c><00:03:09.280><c> attention</c>
+
+00:03:09.830 --> 00:03:09.840 align:start position:0%
+The way to interpret this attention
+ 
+
+00:03:09.840 --> 00:03:12.550 align:start position:0%
+The way to interpret this attention
+scores<00:03:10.239><c> is</c><00:03:10.400><c> that</c><00:03:11.040><c> if</c><00:03:11.280><c> you</c><00:03:11.440><c> look</c><00:03:11.599><c> at</c><00:03:11.840><c> so</c><00:03:12.080><c> this</c><00:03:12.400><c> 5</c>
+
+00:03:12.550 --> 00:03:12.560 align:start position:0%
+scores is that if you look at so this 5
+ 
+
+00:03:12.560 --> 00:03:16.630 align:start position:0%
+scores is that if you look at so this 5
+by<00:03:12.879><c> 5</c><00:03:13.040><c> right</c><00:03:13.280><c> 1</c><00:03:13.519><c> 2</c><00:03:13.840><c> 3</c><00:03:14.159><c> 4</c><00:03:14.480><c> 5</c><00:03:14.959><c> and</c><00:03:15.200><c> let</c><00:03:15.440><c> me</c>
+
+00:03:16.630 --> 00:03:16.640 align:start position:0%
+by 5 right 1 2 3 4 5 and let me
+ 
+
+00:03:16.640 --> 00:03:18.790 align:start position:0%
+by 5 right 1 2 3 4 5 and let me
+duplicate<00:03:17.280><c> this</c>
+
+00:03:18.790 --> 00:03:18.800 align:start position:0%
+duplicate this
+ 
+
+00:03:18.800 --> 00:03:22.309 align:start position:0%
+duplicate this
+1<00:03:19.680><c> 2</c><00:03:20.720><c> 3</c>
+
+00:03:22.309 --> 00:03:22.319 align:start position:0%
+1 2 3
+ 
+
+00:03:22.319 --> 00:03:26.149 align:start position:0%
+1 2 3
+4<00:03:23.120><c> and</c><00:03:23.840><c> 5.</c>
+
+00:03:26.149 --> 00:03:26.159 align:start position:0%
+4 and 5.
+ 
+
+00:03:26.159 --> 00:03:28.550 align:start position:0%
+4 and 5.
+And
+
+00:03:28.550 --> 00:03:28.560 align:start position:0%
+And
+ 
+
+00:03:28.560 --> 00:03:30.630 align:start position:0%
+And
+this<00:03:28.800><c> is</c><00:03:29.120><c> the</c>
+
+00:03:30.630 --> 00:03:30.640 align:start position:0%
+this is the
+ 
+
+00:03:30.640 --> 00:03:32.149 align:start position:0%
+this is the
+next
+
+00:03:32.149 --> 00:03:32.159 align:start position:0%
+next
+ 
+
+00:03:32.159 --> 00:03:35.350 align:start position:0%
+next
+day<00:03:33.040><c> is</c><00:03:33.360><c> bright.</c>
+
+00:03:35.350 --> 00:03:35.360 align:start position:0%
+day is bright.
+ 
+
+00:03:35.360 --> 00:03:37.350 align:start position:0%
+day is bright.
+And<00:03:35.599><c> this</c><00:03:35.760><c> is</c><00:03:36.000><c> the</c>
+
+00:03:37.350 --> 00:03:37.360 align:start position:0%
+And this is the
+ 
+
+00:03:37.360 --> 00:03:41.509 align:start position:0%
+And this is the
+next<00:03:38.400><c> day</c><00:03:38.879><c> is</c><00:03:39.280><c> bright.</c><00:03:40.560><c> So</c><00:03:40.799><c> if</c><00:03:41.040><c> you</c><00:03:41.200><c> take</c><00:03:41.360><c> a</c>
+
+00:03:41.509 --> 00:03:41.519 align:start position:0%
+next day is bright. So if you take a
+ 
+
+00:03:41.519 --> 00:03:43.589 align:start position:0%
+next day is bright. So if you take a
+look<00:03:41.680><c> at</c><00:03:41.920><c> every</c><00:03:42.319><c> element</c><00:03:42.720><c> of</c><00:03:42.879><c> this</c><00:03:43.120><c> attention</c>
+
+00:03:43.589 --> 00:03:43.599 align:start position:0%
+look at every element of this attention
+ 
+
+00:03:43.599 --> 00:03:45.589 align:start position:0%
+look at every element of this attention
+matrix,<00:03:44.239><c> it</c><00:03:44.560><c> essentially</c><00:03:45.040><c> captures</c><00:03:45.440><c> the</c>
+
+00:03:45.589 --> 00:03:45.599 align:start position:0%
+matrix, it essentially captures the
+ 
+
+00:03:45.599 --> 00:03:47.910 align:start position:0%
+matrix, it essentially captures the
+attention<00:03:46.080><c> score</c><00:03:46.480><c> between</c><00:03:46.720><c> the</c><00:03:47.120><c> row</c><00:03:47.440><c> and</c><00:03:47.760><c> the</c>
+
+00:03:47.910 --> 00:03:47.920 align:start position:0%
+attention score between the row and the
+ 
+
+00:03:47.920 --> 00:03:51.430 align:start position:0%
+attention score between the row and the
+column.<00:03:48.879><c> So</c><00:03:49.040><c> if</c><00:03:49.280><c> I'm</c><00:03:49.440><c> looking</c><00:03:49.680><c> at</c><00:03:49.920><c> bright,</c>
+
+00:03:51.430 --> 00:03:51.440 align:start position:0%
+column. So if I'm looking at bright,
+ 
+
+00:03:51.440 --> 00:03:53.110 align:start position:0%
+column. So if I'm looking at bright,
+this<00:03:51.680><c> captures</c><00:03:52.159><c> the</c><00:03:52.319><c> attention</c><00:03:52.720><c> between</c>
+
+00:03:53.110 --> 00:03:53.120 align:start position:0%
+this captures the attention between
+ 
+
+00:03:53.120 --> 00:03:55.270 align:start position:0%
+this captures the attention between
+bright<00:03:53.360><c> and</c><00:03:54.159><c> this</c><00:03:54.400><c> captures</c><00:03:54.720><c> the</c><00:03:54.959><c> attention</c>
+
+00:03:55.270 --> 00:03:55.280 align:start position:0%
+bright and this captures the attention
+ 
+
+00:03:55.280 --> 00:03:57.429 align:start position:0%
+bright and this captures the attention
+between<00:03:55.599><c> bright</c><00:03:55.920><c> and</c><00:03:56.159><c> next.</c><00:03:56.799><c> This</c><00:03:57.040><c> captures</c>
+
+00:03:57.429 --> 00:03:57.439 align:start position:0%
+between bright and next. This captures
+ 
+
+00:03:57.439 --> 00:03:59.589 align:start position:0%
+between bright and next. This captures
+the<00:03:57.599><c> attention</c><00:03:58.000><c> between</c><00:03:58.319><c> bright</c><00:03:58.640><c> and</c><00:03:58.879><c> day.</c>
+
+00:03:59.589 --> 00:03:59.599 align:start position:0%
+the attention between bright and day.
+ 
+
+00:03:59.599 --> 00:04:01.190 align:start position:0%
+the attention between bright and day.
+This<00:03:59.920><c> captures</c><00:04:00.319><c> the</c><00:04:00.480><c> attention</c><00:04:00.879><c> between</c>
+
+00:04:01.190 --> 00:04:01.200 align:start position:0%
+This captures the attention between
+ 
+
+00:04:01.200 --> 00:04:02.869 align:start position:0%
+This captures the attention between
+bright<00:04:01.439><c> and</c><00:04:01.680><c> is.</c><00:04:02.000><c> And</c><00:04:02.159><c> this</c><00:04:02.319><c> captures</c><00:04:02.720><c> the</c>
+
+00:04:02.869 --> 00:04:02.879 align:start position:0%
+bright and is. And this captures the
+ 
+
+00:04:02.879 --> 00:04:05.030 align:start position:0%
+bright and is. And this captures the
+attention<00:04:03.280><c> between</c><00:04:03.680><c> bright</c><00:04:03.920><c> and</c><00:04:04.159><c> bright.</c>
+
+00:04:05.030 --> 00:04:05.040 align:start position:0%
+attention between bright and bright.
+ 
+
+00:04:05.040 --> 00:04:08.949 align:start position:0%
+attention between bright and bright.
+That's<00:04:05.360><c> my</c><00:04:05.599><c> attention</c><00:04:06.879><c> scores</c><00:04:07.280><c> matrix.</c><00:04:08.400><c> This</c>
+
+00:04:08.949 --> 00:04:08.959 align:start position:0%
+That's my attention scores matrix. This
+ 
+
+00:04:08.959 --> 00:04:11.190 align:start position:0%
+That's my attention scores matrix. This
+is<00:04:09.200><c> the</c><00:04:09.439><c> link</c><00:04:09.680><c> between</c><00:04:10.000><c> my</c><00:04:10.239><c> input</c><00:04:10.640><c> vectors</c><00:04:11.040><c> and</c>
+
+00:04:11.190 --> 00:04:11.200 align:start position:0%
+is the link between my input vectors and
+ 
+
+00:04:11.200 --> 00:04:13.509 align:start position:0%
+is the link between my input vectors and
+the<00:04:11.439><c> context</c><00:04:11.840><c> vectors.</c>
+
+00:04:13.509 --> 00:04:13.519 align:start position:0%
+the context vectors.
+ 
+
+00:04:13.519 --> 00:04:16.310 align:start position:0%
+the context vectors.
+Once<00:04:13.840><c> I</c><00:04:14.000><c> get</c><00:04:14.159><c> my</c><00:04:14.400><c> attention</c><00:04:14.879><c> score</c><00:04:15.200><c> matrix,</c><00:04:16.000><c> I</c>
+
+00:04:16.310 --> 00:04:16.320 align:start position:0%
+Once I get my attention score matrix, I
+ 
+
+00:04:16.320 --> 00:04:17.990 align:start position:0%
+Once I get my attention score matrix, I
+want<00:04:16.479><c> to</c><00:04:16.639><c> be</c><00:04:16.799><c> able</c><00:04:16.959><c> to</c><00:04:17.120><c> make</c><00:04:17.280><c> quantitative</c>
+
+00:04:17.990 --> 00:04:18.000 align:start position:0%
+want to be able to make quantitative
+ 
+
+00:04:18.000 --> 00:04:19.830 align:start position:0%
+want to be able to make quantitative
+statements<00:04:18.479><c> like</c><00:04:18.959><c> if</c><00:04:19.120><c> I'm</c><00:04:19.440><c> looking</c><00:04:19.600><c> at</c>
+
+00:04:19.830 --> 00:04:19.840 align:start position:0%
+statements like if I'm looking at
+ 
+
+00:04:19.840 --> 00:04:21.430 align:start position:0%
+statements like if I'm looking at
+bright,
+
+00:04:21.430 --> 00:04:21.440 align:start position:0%
+bright,
+ 
+
+00:04:21.440 --> 00:04:23.749 align:start position:0%
+bright,
+I<00:04:21.680><c> want</c><00:04:21.840><c> to</c><00:04:21.919><c> make</c><00:04:22.160><c> statements</c><00:04:22.639><c> like</c><00:04:22.880><c> give</c><00:04:23.199><c> 10%</c>
+
+00:04:23.749 --> 00:04:23.759 align:start position:0%
+I want to make statements like give 10%
+ 
+
+00:04:23.759 --> 00:04:26.710 align:start position:0%
+I want to make statements like give 10%
+attention<00:04:24.240><c> to</c><00:04:24.560><c> the,</c><00:04:25.040><c> give</c><00:04:25.360><c> 20%</c><00:04:26.000><c> attention</c><00:04:26.400><c> to</c>
+
+00:04:26.710 --> 00:04:26.720 align:start position:0%
+attention to the, give 20% attention to
+ 
+
+00:04:26.720 --> 00:04:30.950 align:start position:0%
+attention to the, give 20% attention to
+next,<00:04:27.199><c> give</c><00:04:27.520><c> 40%</c><00:04:28.240><c> attention</c><00:04:28.720><c> to</c><00:04:28.960><c> day,</c><00:04:29.759><c> give</c>
+
+00:04:30.950 --> 00:04:30.960 align:start position:0%
+next, give 40% attention to day, give
+ 
+
+00:04:30.960 --> 00:04:34.550 align:start position:0%
+next, give 40% attention to day, give
+30%<00:04:31.520><c> or</c><00:04:31.759><c> give</c><00:04:32.000><c> 20%</c><00:04:32.639><c> attention</c><00:04:33.040><c> to</c><00:04:33.280><c> is</c><00:04:34.080><c> and</c><00:04:34.400><c> give</c>
+
+00:04:34.550 --> 00:04:34.560 align:start position:0%
+30% or give 20% attention to is and give
+ 
+
+00:04:34.560 --> 00:04:36.870 align:start position:0%
+30% or give 20% attention to is and give
+the<00:04:34.720><c> remaining</c><00:04:35.120><c> 10%</c><00:04:35.600><c> to</c><00:04:35.759><c> bright.</c><00:04:36.320><c> So</c><00:04:36.479><c> what</c><00:04:36.720><c> I</c>
+
+00:04:36.870 --> 00:04:36.880 align:start position:0%
+the remaining 10% to bright. So what I
+ 
+
+00:04:36.880 --> 00:04:38.870 align:start position:0%
+the remaining 10% to bright. So what I
+want<00:04:36.960><c> is</c><00:04:37.199><c> I</c><00:04:37.440><c> want</c><00:04:37.600><c> all</c><00:04:37.759><c> of</c><00:04:37.919><c> these</c><00:04:38.160><c> to</c><00:04:38.320><c> sum</c><00:04:38.560><c> up</c><00:04:38.720><c> to</c>
+
+00:04:38.870 --> 00:04:38.880 align:start position:0%
+want is I want all of these to sum up to
+ 
+
+00:04:38.880 --> 00:04:41.110 align:start position:0%
+want is I want all of these to sum up to
+one<00:04:39.440><c> so</c><00:04:39.600><c> I</c><00:04:39.759><c> can</c><00:04:39.919><c> make</c><00:04:40.080><c> these</c><00:04:40.400><c> probabilistic</c>
+
+00:04:41.110 --> 00:04:41.120 align:start position:0%
+one so I can make these probabilistic
+ 
+
+00:04:41.120 --> 00:04:44.310 align:start position:0%
+one so I can make these probabilistic
+statements.<00:04:42.320><c> So</c><00:04:42.639><c> I</c><00:04:43.120><c> take</c><00:04:43.360><c> my</c><00:04:43.600><c> attention</c><00:04:44.080><c> score</c>
+
+00:04:44.310 --> 00:04:44.320 align:start position:0%
+statements. So I take my attention score
+ 
+
+00:04:44.320 --> 00:04:47.670 align:start position:0%
+statements. So I take my attention score
+matrix<00:04:44.720><c> and</c><00:04:44.960><c> I</c><00:04:45.199><c> apply</c><00:04:45.520><c> softmax</c><00:04:46.160><c> to</c><00:04:46.320><c> it</c><00:04:47.040><c> so</c><00:04:47.199><c> that</c>
+
+00:04:47.670 --> 00:04:47.680 align:start position:0%
+matrix and I apply softmax to it so that
+ 
+
+00:04:47.680 --> 00:04:51.430 align:start position:0%
+matrix and I apply softmax to it so that
+all<00:04:47.919><c> of</c><00:04:48.160><c> the</c><00:04:49.440><c> rows</c><00:04:49.680><c> will</c><00:04:49.919><c> sum</c><00:04:50.080><c> up</c><00:04:50.240><c> to</c><00:04:50.400><c> one.</c><00:04:51.280><c> So</c>
+
+00:04:51.430 --> 00:04:51.440 align:start position:0%
+all of the rows will sum up to one. So
+ 
+
+00:04:51.440 --> 00:04:53.830 align:start position:0%
+all of the rows will sum up to one. So
+then<00:04:51.680><c> if</c><00:04:51.840><c> I</c><00:04:52.000><c> look</c><00:04:52.080><c> at</c><00:04:52.240><c> the</c><00:04:52.400><c> fifth</c><00:04:52.880><c> row</c><00:04:53.440><c> I</c><00:04:53.680><c> can</c>
+
+00:04:53.830 --> 00:04:53.840 align:start position:0%
+then if I look at the fifth row I can
+ 
+
+00:04:53.840 --> 00:04:57.510 align:start position:0%
+then if I look at the fifth row I can
+say<00:04:54.000><c> that</c><00:04:54.560><c> give</c><00:04:54.800><c> 10%</c><00:04:55.520><c> importance</c><00:04:56.080><c> to</c><00:04:56.320><c> the</c><00:04:57.199><c> give</c>
+
+00:04:57.510 --> 00:04:57.520 align:start position:0%
+say that give 10% importance to the give
+ 
+
+00:04:57.520 --> 00:05:00.150 align:start position:0%
+say that give 10% importance to the give
+5%<00:04:58.160><c> importance</c><00:04:58.639><c> to</c><00:04:58.880><c> next</c><00:04:59.360><c> give</c><00:04:59.600><c> 10%</c>
+
+00:05:00.150 --> 00:05:00.160 align:start position:0%
+5% importance to next give 10%
+ 
+
+00:05:00.160 --> 00:05:03.510 align:start position:0%
+5% importance to next give 10%
+importance<00:05:00.639><c> to</c><00:05:00.960><c> is</c><00:05:01.520><c> for</c><00:05:01.759><c> day</c><00:05:02.240><c> give</c><00:05:02.560><c> 25%</c>
+
+00:05:03.510 --> 00:05:03.520 align:start position:0%
+importance to is for day give 25%
+ 
+
+00:05:03.520 --> 00:05:05.830 align:start position:0%
+importance to is for day give 25%
+importance<00:05:03.919><c> to</c><00:05:04.160><c> is</c><00:05:04.400><c> and</c><00:05:04.639><c> give</c><00:05:04.800><c> 5%</c><00:05:05.360><c> importance</c>
+
+00:05:05.830 --> 00:05:05.840 align:start position:0%
+importance to is and give 5% importance
+ 
+
+00:05:05.840 --> 00:05:10.230 align:start position:0%
+importance to is and give 5% importance
+to<00:05:06.160><c> or</c><00:05:06.479><c> give</c><00:05:06.639><c> 50%</c><00:05:07.280><c> importance</c><00:05:07.680><c> to</c><00:05:07.919><c> bright.</c>
+
+00:05:10.230 --> 00:05:10.240 align:start position:0%
+to or give 50% importance to bright.
+ 
+
+00:05:10.240 --> 00:05:12.629 align:start position:0%
+to or give 50% importance to bright.
+Um<00:05:11.039><c> there</c><00:05:11.280><c> is</c><00:05:11.360><c> also</c><00:05:11.600><c> the</c><00:05:11.840><c> scaling</c><00:05:12.160><c> by</c><00:05:12.400><c> square</c>
+
+00:05:12.629 --> 00:05:12.639 align:start position:0%
+Um there is also the scaling by square
+ 
+
+00:05:12.639 --> 00:05:14.469 align:start position:0%
+Um there is also the scaling by square
+root<00:05:12.880><c> of</c><00:05:13.199><c> this</c><00:05:13.520><c> square</c><00:05:13.759><c> root</c><00:05:14.000><c> of</c><00:05:14.160><c> keys</c>
+
+00:05:14.469 --> 00:05:14.479 align:start position:0%
+root of this square root of keys
+ 
+
+00:05:14.479 --> 00:05:16.230 align:start position:0%
+root of this square root of keys
+dimension<00:05:14.960><c> which</c><00:05:15.199><c> we</c><00:05:15.360><c> do</c><00:05:15.520><c> to</c><00:05:15.759><c> make</c><00:05:15.919><c> sure</c><00:05:16.000><c> that</c>
+
+00:05:16.230 --> 00:05:16.240 align:start position:0%
+dimension which we do to make sure that
+ 
+
+00:05:16.240 --> 00:05:17.990 align:start position:0%
+dimension which we do to make sure that
+the<00:05:16.400><c> variance</c><00:05:16.800><c> of</c><00:05:16.960><c> the</c><00:05:17.120><c> queries</c><00:05:17.440><c> and</c><00:05:17.680><c> keys</c>
+
+00:05:17.990 --> 00:05:18.000 align:start position:0%
+the variance of the queries and keys
+ 
+
+00:05:18.000 --> 00:05:20.629 align:start position:0%
+the variance of the queries and keys
+transpose<00:05:18.479><c> does</c><00:05:18.639><c> not</c><00:05:18.800><c> grow</c><00:05:19.039><c> a</c><00:05:19.280><c> lot.</c><00:05:20.240><c> So</c><00:05:20.400><c> once</c>
+
+00:05:20.629 --> 00:05:20.639 align:start position:0%
+transpose does not grow a lot. So once
+ 
+
+00:05:20.639 --> 00:05:21.990 align:start position:0%
+transpose does not grow a lot. So once
+you<00:05:20.800><c> do</c><00:05:20.960><c> this</c><00:05:21.199><c> operation</c><00:05:21.520><c> you</c><00:05:21.680><c> have</c><00:05:21.840><c> these</c>
+
+00:05:21.990 --> 00:05:22.000 align:start position:0%
+you do this operation you have these
+ 
+
+00:05:22.000 --> 00:05:24.550 align:start position:0%
+you do this operation you have these
+attention<00:05:22.400><c> weights</c><00:05:23.120><c> right</c><00:05:23.680><c> but</c><00:05:24.000><c> I</c><00:05:24.240><c> just</c><00:05:24.479><c> have</c>
+
+00:05:24.550 --> 00:05:24.560 align:start position:0%
+attention weights right but I just have
+ 
+
+00:05:24.560 --> 00:05:25.909 align:start position:0%
+attention weights right but I just have
+these<00:05:24.800><c> attention</c><00:05:25.199><c> weights</c><00:05:25.520><c> which</c><00:05:25.759><c> are</c>
+
+00:05:25.909 --> 00:05:25.919 align:start position:0%
+these attention weights which are
+ 
+
+00:05:25.919 --> 00:05:27.749 align:start position:0%
+these attention weights which are
+percentages<00:05:26.479><c> of</c><00:05:26.720><c> how</c><00:05:26.880><c> much</c><00:05:27.039><c> attention</c><00:05:27.520><c> needs</c>
+
+00:05:27.749 --> 00:05:27.759 align:start position:0%
+percentages of how much attention needs
+ 
+
+00:05:27.759 --> 00:05:30.070 align:start position:0%
+percentages of how much attention needs
+to<00:05:27.919><c> be</c><00:05:28.000><c> given</c><00:05:28.240><c> to</c><00:05:28.400><c> every</c><00:05:28.560><c> token.</c><00:05:29.360><c> I</c><00:05:29.600><c> again</c><00:05:29.840><c> need</c>
+
+00:05:30.070 --> 00:05:30.080 align:start position:0%
+to be given to every token. I again need
+ 
+
+00:05:30.080 --> 00:05:32.469 align:start position:0%
+to be given to every token. I again need
+to<00:05:30.320><c> multiply</c><00:05:30.800><c> my</c><00:05:31.039><c> input</c><00:05:31.440><c> vector</c><00:05:31.840><c> somehow</c><00:05:32.240><c> with</c>
+
+00:05:32.469 --> 00:05:32.479 align:start position:0%
+to multiply my input vector somehow with
+ 
+
+00:05:32.479 --> 00:05:36.230 align:start position:0%
+to multiply my input vector somehow with
+these<00:05:33.759><c> proportions.</c><00:05:34.400><c> Right?</c><00:05:35.120><c> So</c><00:05:35.280><c> this</c><00:05:35.600><c> value</c>
+
+00:05:36.230 --> 00:05:36.240 align:start position:0%
+these proportions. Right? So this value
+ 
+
+00:05:36.240 --> 00:05:38.310 align:start position:0%
+these proportions. Right? So this value
+until<00:05:36.639><c> now</c><00:05:36.800><c> I</c><00:05:36.960><c> have</c><00:05:37.120><c> used</c><00:05:37.280><c> my</c><00:05:37.440><c> queries</c><00:05:37.919><c> matrix</c>
+
+00:05:38.310 --> 00:05:38.320 align:start position:0%
+until now I have used my queries matrix
+ 
+
+00:05:38.320 --> 00:05:40.230 align:start position:0%
+until now I have used my queries matrix
+and<00:05:38.479><c> I've</c><00:05:38.720><c> used</c><00:05:38.880><c> my</c><00:05:39.039><c> keys</c><00:05:39.360><c> matrix.</c><00:05:39.759><c> I</c><00:05:39.919><c> have</c><00:05:40.080><c> not</c>
+
+00:05:40.230 --> 00:05:40.240 align:start position:0%
+and I've used my keys matrix. I have not
+ 
+
+00:05:40.240 --> 00:05:42.629 align:start position:0%
+and I've used my keys matrix. I have not
+used<00:05:40.400><c> my</c><00:05:40.639><c> values</c><00:05:41.039><c> matrix</c><00:05:41.440><c> anywhere.</c><00:05:42.240><c> So</c><00:05:42.400><c> what</c>
+
+00:05:42.629 --> 00:05:42.639 align:start position:0%
+used my values matrix anywhere. So what
+ 
+
+00:05:42.639 --> 00:05:44.390 align:start position:0%
+used my values matrix anywhere. So what
+we<00:05:42.800><c> do</c><00:05:42.960><c> in</c><00:05:43.120><c> the</c><00:05:43.280><c> last</c><00:05:43.440><c> step</c><00:05:43.680><c> is</c><00:05:43.840><c> that</c><00:05:44.000><c> we</c><00:05:44.240><c> take</c>
+
+00:05:44.390 --> 00:05:44.400 align:start position:0%
+we do in the last step is that we take
+ 
+
+00:05:44.400 --> 00:05:46.230 align:start position:0%
+we do in the last step is that we take
+this<00:05:44.560><c> attention</c><00:05:45.039><c> weight</c><00:05:45.360><c> matrix</c><00:05:45.759><c> and</c><00:05:46.000><c> we</c>
+
+00:05:46.230 --> 00:05:46.240 align:start position:0%
+this attention weight matrix and we
+ 
+
+00:05:46.240 --> 00:05:48.550 align:start position:0%
+this attention weight matrix and we
+multiply<00:05:46.639><c> it</c><00:05:46.720><c> with</c><00:05:46.880><c> the</c><00:05:47.120><c> value</c><00:05:47.360><c> matrix</c><00:05:48.320><c> and</c>
+
+00:05:48.550 --> 00:05:48.560 align:start position:0%
+multiply it with the value matrix and
+ 
+
+00:05:48.560 --> 00:05:50.870 align:start position:0%
+multiply it with the value matrix and
+this<00:05:48.800><c> gives</c><00:05:49.039><c> me</c><00:05:49.199><c> my</c><00:05:49.440><c> context</c><00:05:49.919><c> vector</c><00:05:50.320><c> matrix.</c>
+
+00:05:50.870 --> 00:05:50.880 align:start position:0%
+this gives me my context vector matrix.
+ 
+
+00:05:50.880 --> 00:05:52.870 align:start position:0%
+this gives me my context vector matrix.
+That's<00:05:51.120><c> my</c><00:05:51.440><c> final</c><00:05:51.840><c> output</c><00:05:52.400><c> from</c><00:05:52.639><c> the</c>
+
+00:05:52.870 --> 00:05:52.880 align:start position:0%
+That's my final output from the
+ 
+
+00:05:52.880 --> 00:05:57.110 align:start position:0%
+That's my final output from the
+attention<00:05:53.360><c> block.</c><00:05:54.639><c> Now</c><00:05:55.600><c> every</c><00:05:56.000><c> vector</c><00:05:56.639><c> every</c>
+
+00:05:57.110 --> 00:05:57.120 align:start position:0%
+attention block. Now every vector every
+ 
+
+00:05:57.120 --> 00:06:00.230 align:start position:0%
+attention block. Now every vector every
+row<00:05:57.360><c> in</c><00:05:57.600><c> this</c><00:05:57.840><c> context</c><00:05:58.240><c> vector</c><00:05:58.639><c> matrix.</c>
+
+00:06:00.230 --> 00:06:00.240 align:start position:0%
+row in this context vector matrix.
+ 
+
+00:06:00.240 --> 00:06:05.909 align:start position:0%
+row in this context vector matrix.
+So<00:06:00.479><c> this</c><00:06:00.639><c> is</c><00:06:00.960><c> the</c><00:06:01.919><c> next</c><00:06:02.880><c> day</c><00:06:03.840><c> is</c><00:06:04.400><c> bright.</c><00:06:05.680><c> So</c>
+
+00:06:05.909 --> 00:06:05.919 align:start position:0%
+So this is the next day is bright. So
+ 
+
+00:06:05.919 --> 00:06:08.950 align:start position:0%
+So this is the next day is bright. So
+let's<00:06:06.160><c> see</c><00:06:06.400><c> how</c><00:06:06.560><c> we</c><00:06:06.800><c> go</c><00:06:06.960><c> from</c><00:06:07.280><c> the</c><00:06:07.600><c> input</c><00:06:08.720><c> how</c>
+
+00:06:08.950 --> 00:06:08.960 align:start position:0%
+let's see how we go from the input how
+ 
+
+00:06:08.960 --> 00:06:11.029 align:start position:0%
+let's see how we go from the input how
+we<00:06:09.120><c> go</c><00:06:09.280><c> from</c><00:06:09.440><c> the</c><00:06:09.600><c> input</c><00:06:10.000><c> vector</c><00:06:10.319><c> to</c><00:06:10.479><c> a</c><00:06:10.639><c> context</c>
+
+00:06:11.029 --> 00:06:11.039 align:start position:0%
+we go from the input vector to a context
+ 
+
+00:06:11.039 --> 00:06:14.390 align:start position:0%
+we go from the input vector to a context
+vector.<00:06:11.520><c> Right?</c><00:06:12.080><c> So</c><00:06:12.240><c> I'm</c><00:06:12.479><c> going</c><00:06:12.639><c> to</c><00:06:12.800><c> take</c>
+
+00:06:14.390 --> 00:06:14.400 align:start position:0%
+vector. Right? So I'm going to take
+ 
+
+00:06:14.400 --> 00:06:17.189 align:start position:0%
+vector. Right? So I'm going to take
+this<00:06:14.880><c> next</c><00:06:15.280><c> as</c><00:06:15.520><c> my</c><00:06:15.680><c> query.</c><00:06:16.400><c> This</c><00:06:16.560><c> is</c><00:06:16.639><c> my</c><00:06:16.800><c> input</c>
+
+00:06:17.189 --> 00:06:17.199 align:start position:0%
+this next as my query. This is my input
+ 
+
+00:06:17.199 --> 00:06:21.189 align:start position:0%
+this next as my query. This is my input
+vector<00:06:18.560><c> u</c><00:06:19.680><c> or</c><00:06:20.080><c> these</c><00:06:20.400><c> are</c><00:06:20.479><c> my</c><00:06:20.720><c> attention</c>
+
+00:06:21.189 --> 00:06:21.199 align:start position:0%
+vector u or these are my attention
+ 
+
+00:06:21.199 --> 00:06:26.629 align:start position:0%
+vector u or these are my attention
+weights<00:06:21.520><c> for</c><00:06:21.759><c> next</c><00:06:22.960><c> and</c><00:06:23.280><c> this</c><00:06:23.520><c> is</c><00:06:23.680><c> my</c><00:06:24.160><c> um</c>
+
+00:06:26.629 --> 00:06:26.639 align:start position:0%
+weights for next and this is my um
+ 
+
+00:06:26.639 --> 00:06:30.469 align:start position:0%
+weights for next and this is my um
+yeah<00:06:27.120><c> this</c><00:06:27.360><c> is</c><00:06:27.440><c> my</c><00:06:27.600><c> input</c><00:06:28.000><c> vector</c><00:06:28.400><c> for</c><00:06:28.639><c> next.</c>
+
+00:06:30.469 --> 00:06:30.479 align:start position:0%
+yeah this is my input vector for next.
+ 
+
+00:06:30.479 --> 00:06:33.830 align:start position:0%
+yeah this is my input vector for next.
+Right?<00:06:31.039><c> So</c><00:06:31.280><c> what</c><00:06:31.520><c> I'll</c><00:06:31.759><c> do</c><00:06:31.919><c> is</c><00:06:32.080><c> that</c><00:06:33.440><c> I</c><00:06:33.680><c> know</c>
+
+00:06:33.830 --> 00:06:33.840 align:start position:0%
+Right? So what I'll do is that I know
+ 
+
+00:06:33.840 --> 00:06:35.990 align:start position:0%
+Right? So what I'll do is that I know
+that<00:06:34.080><c> when</c><00:06:34.319><c> I'm</c><00:06:34.560><c> looking</c><00:06:34.720><c> at</c><00:06:35.039><c> next</c><00:06:35.440><c> I</c><00:06:35.680><c> need</c><00:06:35.840><c> to</c>
+
+00:06:35.990 --> 00:06:36.000 align:start position:0%
+that when I'm looking at next I need to
+ 
+
+00:06:36.000 --> 00:06:39.990 align:start position:0%
+that when I'm looking at next I need to
+give<00:06:36.319><c> 10%</c><00:06:36.960><c> attention</c><00:06:37.360><c> to</c><00:06:37.680><c> the</c><00:06:38.560><c> 50%</c><00:06:39.199><c> to</c><00:06:39.440><c> next</c>
+
+00:06:39.990 --> 00:06:40.000 align:start position:0%
+give 10% attention to the 50% to next
+ 
+
+00:06:40.000 --> 00:06:43.430 align:start position:0%
+give 10% attention to the 50% to next
+20%<00:06:40.560><c> to</c><00:06:40.800><c> day</c><00:06:41.120><c> 10%</c><00:06:41.600><c> to</c><00:06:41.759><c> is</c><00:06:42.000><c> and</c><00:06:42.160><c> 10%</c><00:06:42.639><c> to</c><00:06:42.880><c> bright.</c>
+
+00:06:43.430 --> 00:06:43.440 align:start position:0%
+20% to day 10% to is and 10% to bright.
+ 
+
+00:06:43.440 --> 00:06:45.670 align:start position:0%
+20% to day 10% to is and 10% to bright.
+So<00:06:43.600><c> what</c><00:06:43.759><c> I'll</c><00:06:44.000><c> do</c><00:06:44.080><c> is</c><00:06:44.240><c> that</c><00:06:44.479><c> I'll</c><00:06:45.199><c> take</c><00:06:45.440><c> the</c>
+
+00:06:45.670 --> 00:06:45.680 align:start position:0%
+So what I'll do is that I'll take the
+ 
+
+00:06:45.680 --> 00:06:47.749 align:start position:0%
+So what I'll do is that I'll take the
+values<00:06:46.080><c> vector</c><00:06:46.400><c> for</c><00:06:46.639><c> each</c><00:06:46.800><c> of</c><00:06:46.960><c> these</c><00:06:47.360><c> and</c>
+
+00:06:47.749 --> 00:06:47.759 align:start position:0%
+values vector for each of these and
+ 
+
+00:06:47.759 --> 00:06:51.510 align:start position:0%
+values vector for each of these and
+multiply<00:06:48.160><c> it</c><00:06:48.319><c> with</c><00:06:48.560><c> the</c><00:06:49.199><c> appropriate</c><00:06:49.840><c> ratio.</c>
+
+00:06:51.510 --> 00:06:51.520 align:start position:0%
+multiply it with the appropriate ratio.
+ 
+
+00:06:51.520 --> 00:06:54.309 align:start position:0%
+multiply it with the appropriate ratio.
+So<00:06:51.680><c> I'll</c><00:06:52.000><c> take</c><00:06:52.160><c> the</c><00:06:52.639><c> vector</c><00:06:53.120><c> for</c><00:06:53.440><c> the</c><00:06:54.000><c> I'll</c>
+
+00:06:54.309 --> 00:06:54.319 align:start position:0%
+So I'll take the vector for the I'll
+ 
+
+00:06:54.319 --> 00:06:56.629 align:start position:0%
+So I'll take the vector for the I'll
+multiply<00:06:54.720><c> it</c><00:06:54.960><c> with</c>
+
+00:06:56.629 --> 00:06:56.639 align:start position:0%
+multiply it with
+ 
+
+00:06:56.639 --> 00:06:59.110 align:start position:0%
+multiply it with
+0.1.<00:06:57.360><c> I'll</c><00:06:57.680><c> take</c><00:06:57.840><c> the</c><00:06:58.000><c> vector</c><00:06:58.319><c> for</c><00:06:58.560><c> next</c><00:06:58.880><c> I'll</c>
+
+00:06:59.110 --> 00:06:59.120 align:start position:0%
+0.1. I'll take the vector for next I'll
+ 
+
+00:06:59.120 --> 00:07:01.110 align:start position:0%
+0.1. I'll take the vector for next I'll
+multiply<00:06:59.520><c> it</c><00:06:59.680><c> with</c><00:06:59.919><c> 0.5.</c><00:07:00.560><c> I'll</c><00:07:00.800><c> take</c><00:07:00.960><c> the</c>
+
+00:07:01.110 --> 00:07:01.120 align:start position:0%
+multiply it with 0.5. I'll take the
+ 
+
+00:07:01.120 --> 00:07:03.830 align:start position:0%
+multiply it with 0.5. I'll take the
+vector<00:07:01.440><c> for</c><00:07:01.680><c> day</c><00:07:02.000><c> I'll</c><00:07:02.240><c> multiply</c><00:07:02.639><c> it</c><00:07:02.800><c> with</c><00:07:03.360><c> 2.</c>
+
+00:07:03.830 --> 00:07:03.840 align:start position:0%
+vector for day I'll multiply it with 2.
+ 
+
+00:07:03.840 --> 00:07:05.350 align:start position:0%
+vector for day I'll multiply it with 2.
+I'll<00:07:04.080><c> take</c><00:07:04.240><c> the</c><00:07:04.400><c> vector</c><00:07:04.639><c> for</c><00:07:04.880><c> is</c><00:07:05.199><c> I'll</c>
+
+00:07:05.350 --> 00:07:05.360 align:start position:0%
+I'll take the vector for is I'll
+ 
+
+00:07:05.360 --> 00:07:06.950 align:start position:0%
+I'll take the vector for is I'll
+multiply<00:07:05.680><c> it</c><00:07:05.840><c> with</c><00:07:06.080><c> 0.1.</c><00:07:06.479><c> I'll</c><00:07:06.720><c> take</c><00:07:06.800><c> the</c>
+
+00:07:06.950 --> 00:07:06.960 align:start position:0%
+multiply it with 0.1. I'll take the
+ 
+
+00:07:06.960 --> 00:07:08.629 align:start position:0%
+multiply it with 0.1. I'll take the
+vector<00:07:07.199><c> for</c><00:07:07.440><c> bright</c><00:07:07.759><c> I'll</c><00:07:07.919><c> multiply</c><00:07:08.240><c> it</c><00:07:08.400><c> with</c>
+
+00:07:08.629 --> 00:07:08.639 align:start position:0%
+vector for bright I'll multiply it with
+ 
+
+00:07:08.639 --> 00:07:10.870 align:start position:0%
+vector for bright I'll multiply it with
+0.1.<00:07:09.520><c> Essentially</c><00:07:10.000><c> what</c><00:07:10.240><c> we</c><00:07:10.400><c> are</c><00:07:10.560><c> doing</c><00:07:10.720><c> is</c>
+
+00:07:10.870 --> 00:07:10.880 align:start position:0%
+0.1. Essentially what we are doing is
+ 
+
+00:07:10.880 --> 00:07:14.070 align:start position:0%
+0.1. Essentially what we are doing is
+that<00:07:11.280><c> I'm</c><00:07:12.639><c> doing</c><00:07:12.880><c> a</c><00:07:13.039><c> weighted</c><00:07:13.440><c> sum</c><00:07:13.759><c> based</c><00:07:14.000><c> on</c>
+
+00:07:14.070 --> 00:07:14.080 align:start position:0%
+that I'm doing a weighted sum based on
+ 
+
+00:07:14.080 --> 00:07:17.270 align:start position:0%
+that I'm doing a weighted sum based on
+the<00:07:14.319><c> relative</c><00:07:14.720><c> importance.</c><00:07:15.360><c> Right?</c><00:07:16.800><c> So</c><00:07:17.039><c> if</c>
+
+00:07:17.270 --> 00:07:17.280 align:start position:0%
+the relative importance. Right? So if
+ 
+
+00:07:17.280 --> 00:07:21.029 align:start position:0%
+the relative importance. Right? So if
+this<00:07:17.520><c> is</c><00:07:17.599><c> my</c><00:07:17.840><c> input</c><00:07:18.240><c> vector</c><00:07:18.639><c> for</c><00:07:18.880><c> next</c><00:07:20.160><c> right</c>
+
+00:07:21.029 --> 00:07:21.039 align:start position:0%
+this is my input vector for next right
+ 
+
+00:07:21.039 --> 00:07:24.070 align:start position:0%
+this is my input vector for next right
+and<00:07:21.520><c> uh</c><00:07:22.000><c> these</c><00:07:22.400><c> are</c><00:07:22.560><c> my</c><00:07:22.720><c> input</c><00:07:23.120><c> vectors</c><00:07:23.680><c> for</c>
+
+00:07:24.070 --> 00:07:24.080 align:start position:0%
+and uh these are my input vectors for
+ 
+
+00:07:24.080 --> 00:07:25.830 align:start position:0%
+and uh these are my input vectors for
+the
+
+00:07:25.830 --> 00:07:25.840 align:start position:0%
+the
+ 
+
+00:07:25.840 --> 00:07:27.749 align:start position:0%
+the
+day
+
+00:07:27.749 --> 00:07:27.759 align:start position:0%
+day
+ 
+
+00:07:27.759 --> 00:07:31.270 align:start position:0%
+day
+is<00:07:28.720><c> and</c><00:07:29.120><c> bright.</c>
+
+00:07:31.270 --> 00:07:31.280 align:start position:0%
+is and bright.
+ 
+
+00:07:31.280 --> 00:07:33.430 align:start position:0%
+is and bright.
+This<00:07:31.599><c> next</c><00:07:31.919><c> input</c><00:07:32.319><c> vector</c><00:07:32.880><c> has</c><00:07:33.120><c> no</c>
+
+00:07:33.430 --> 00:07:33.440 align:start position:0%
+This next input vector has no
+ 
+
+00:07:33.440 --> 00:07:35.430 align:start position:0%
+This next input vector has no
+information<00:07:33.919><c> about</c><00:07:34.160><c> the</c><00:07:34.400><c> rel</c><00:07:34.960><c> relative</c>
+
+00:07:35.430 --> 00:07:35.440 align:start position:0%
+information about the rel relative
+ 
+
+00:07:35.440 --> 00:07:37.749 align:start position:0%
+information about the rel relative
+tokens.<00:07:36.319><c> But</c><00:07:36.479><c> now</c><00:07:36.639><c> what</c><00:07:36.880><c> I'm</c><00:07:37.120><c> saying</c><00:07:37.280><c> is</c><00:07:37.520><c> that</c>
+
+00:07:37.749 --> 00:07:37.759 align:start position:0%
+tokens. But now what I'm saying is that
+ 
+
+00:07:37.759 --> 00:07:40.629 align:start position:0%
+tokens. But now what I'm saying is that
+when<00:07:38.000><c> we</c><00:07:38.160><c> look</c><00:07:38.319><c> at</c><00:07:38.560><c> next</c><00:07:39.520><c> I</c><00:07:39.759><c> have</c><00:07:40.160><c> information</c>
+
+00:07:40.629 --> 00:07:40.639 align:start position:0%
+when we look at next I have information
+ 
+
+00:07:40.639 --> 00:07:43.430 align:start position:0%
+when we look at next I have information
+of<00:07:40.880><c> how</c><00:07:41.120><c> next</c><00:07:42.160><c> relates</c><00:07:42.560><c> to</c><00:07:42.639><c> the</c><00:07:42.800><c> other</c><00:07:43.039><c> tokens.</c>
+
+00:07:43.430 --> 00:07:43.440 align:start position:0%
+of how next relates to the other tokens.
+ 
+
+00:07:43.440 --> 00:07:45.029 align:start position:0%
+of how next relates to the other tokens.
+I<00:07:43.759><c> have</c><00:07:43.919><c> information</c><00:07:44.319><c> that</c><00:07:44.639><c> when</c><00:07:44.800><c> you</c><00:07:44.960><c> are</c>
+
+00:07:45.029 --> 00:07:45.039 align:start position:0%
+I have information that when you are
+ 
+
+00:07:45.039 --> 00:07:48.629 align:start position:0%
+I have information that when you are
+looking<00:07:45.280><c> at</c><00:07:45.520><c> next</c><00:07:46.639><c> give</c><00:07:47.120><c> 10%</c><00:07:47.840><c> attention</c><00:07:48.319><c> to</c>
+
+00:07:48.629 --> 00:07:48.639 align:start position:0%
+looking at next give 10% attention to
+ 
+
+00:07:48.639 --> 00:07:52.790 align:start position:0%
+looking at next give 10% attention to
+the<00:07:49.280><c> so</c><00:07:49.520><c> give</c><00:07:49.759><c> 10%</c><00:07:50.319><c> attention</c><00:07:50.800><c> to</c><00:07:51.039><c> the</c>
+
+00:07:52.790 --> 00:07:52.800 align:start position:0%
+the so give 10% attention to the
+ 
+
+00:07:52.800 --> 00:07:56.309 align:start position:0%
+the so give 10% attention to the
+give<00:07:53.280><c> 50%</c><00:07:54.000><c> attention</c><00:07:54.400><c> to</c><00:07:54.800><c> next</c><00:07:55.360><c> give</c><00:07:55.599><c> 50%</c>
+
+00:07:56.309 --> 00:07:56.319 align:start position:0%
+give 50% attention to next give 50%
+ 
+
+00:07:56.319 --> 00:07:59.830 align:start position:0%
+give 50% attention to next give 50%
+attention<00:07:56.720><c> to</c><00:07:56.960><c> next</c><00:07:58.080><c> give</c><00:07:58.400><c> 20%</c><00:07:59.120><c> attention</c><00:07:59.520><c> to</c>
+
+00:07:59.830 --> 00:07:59.840 align:start position:0%
+attention to next give 20% attention to
+ 
+
+00:07:59.840 --> 00:08:04.070 align:start position:0%
+attention to next give 20% attention to
+day<00:08:01.280><c> give</c><00:08:01.680><c> 10%</c><00:08:02.400><c> attention</c><00:08:02.800><c> to</c><00:08:02.960><c> is</c><00:08:03.280><c> and</c><00:08:03.520><c> 10%</c>
+
+00:08:04.070 --> 00:08:04.080 align:start position:0%
+day give 10% attention to is and 10%
+ 
+
+00:08:04.080 --> 00:08:06.950 align:start position:0%
+day give 10% attention to is and 10%
+attention<00:08:04.479><c> to</c><00:08:04.720><c> bright</c><00:08:05.919><c> and</c><00:08:06.160><c> then</c><00:08:06.400><c> I'll</c><00:08:06.720><c> add</c>
+
+00:08:06.950 --> 00:08:06.960 align:start position:0%
+attention to bright and then I'll add
+ 
+
+00:08:06.960 --> 00:08:09.350 align:start position:0%
+attention to bright and then I'll add
+all<00:08:07.199><c> these</c><00:08:07.520><c> red</c><00:08:07.840><c> vectors</c><00:08:08.240><c> together</c><00:08:09.039><c> that</c>
+
+00:08:09.350 --> 00:08:09.360 align:start position:0%
+all these red vectors together that
+ 
+
+00:08:09.360 --> 00:08:12.550 align:start position:0%
+all these red vectors together that
+gives<00:08:09.599><c> me</c><00:08:09.759><c> my</c><00:08:10.000><c> context</c><00:08:10.479><c> vector</c><00:08:10.800><c> for</c><00:08:11.039><c> next</c><00:08:12.319><c> you</c>
+
+00:08:12.550 --> 00:08:12.560 align:start position:0%
+gives me my context vector for next you
+ 
+
+00:08:12.560 --> 00:08:14.390 align:start position:0%
+gives me my context vector for next you
+see<00:08:12.720><c> this</c><00:08:13.039><c> context</c><00:08:13.520><c> vector</c><00:08:13.840><c> is</c><00:08:14.000><c> much</c><00:08:14.240><c> more</c>
+
+00:08:14.390 --> 00:08:14.400 align:start position:0%
+see this context vector is much more
+ 
+
+00:08:14.400 --> 00:08:16.790 align:start position:0%
+see this context vector is much more
+richer<00:08:14.720><c> than</c><00:08:14.879><c> the</c><00:08:15.039><c> input</c><00:08:15.440><c> vector</c><00:08:15.840><c> because</c><00:08:16.160><c> now</c>
+
+00:08:16.790 --> 00:08:16.800 align:start position:0%
+richer than the input vector because now
+ 
+
+00:08:16.800 --> 00:08:18.869 align:start position:0%
+richer than the input vector because now
+it<00:08:17.199><c> contains</c><00:08:17.520><c> the</c><00:08:17.759><c> relative</c><00:08:18.240><c> importance</c><00:08:18.720><c> of</c>
+
+00:08:18.869 --> 00:08:18.879 align:start position:0%
+it contains the relative importance of
+ 
+
+00:08:18.879 --> 00:08:21.029 align:start position:0%
+it contains the relative importance of
+how<00:08:19.199><c> next</c><00:08:19.520><c> relates</c><00:08:19.840><c> to</c><00:08:20.000><c> its</c><00:08:20.319><c> neighbors</c><00:08:20.720><c> around</c>
+
+00:08:21.029 --> 00:08:21.039 align:start position:0%
+how next relates to its neighbors around
+ 
+
+00:08:21.039 --> 00:08:24.150 align:start position:0%
+how next relates to its neighbors around
+it.<00:08:21.919><c> Why</c><00:08:22.160><c> is</c><00:08:22.400><c> this</c><00:08:22.639><c> important?</c><00:08:23.440><c> Because</c><00:08:23.759><c> as</c><00:08:24.000><c> we</c>
+
+00:08:24.150 --> 00:08:24.160 align:start position:0%
+it. Why is this important? Because as we
+ 
+
+00:08:24.160 --> 00:08:25.830 align:start position:0%
+it. Why is this important? Because as we
+saw<00:08:24.400><c> with</c><00:08:24.560><c> the</c><00:08:24.720><c> Harry</c><00:08:24.960><c> Potter</c><00:08:25.360><c> example,</c>
+
+00:08:25.830 --> 00:08:25.840 align:start position:0%
+saw with the Harry Potter example,
+ 
+
+00:08:25.840 --> 00:08:28.150 align:start position:0%
+saw with the Harry Potter example,
+right?<00:08:26.800><c> If</c><00:08:27.039><c> you</c><00:08:27.199><c> have</c><00:08:27.440><c> Harry</c><00:08:27.759><c> lived</c><00:08:28.000><c> at</c>
+
+00:08:28.150 --> 00:08:28.160 align:start position:0%
+right? If you have Harry lived at
+ 
+
+00:08:28.160 --> 00:08:30.950 align:start position:0%
+right? If you have Harry lived at
+Hogwarts<00:08:28.720><c> and</c><00:08:28.960><c> he</c>
+
+00:08:30.950 --> 00:08:30.960 align:start position:0%
+Hogwarts and he
+ 
+
+00:08:30.960 --> 00:08:33.670 align:start position:0%
+Hogwarts and he
+now<00:08:31.199><c> I</c><00:08:31.520><c> have</c><00:08:32.000><c> encoded</c><00:08:32.640><c> how</c><00:08:32.880><c> he</c><00:08:33.200><c> relates</c><00:08:33.519><c> to</c>
+
+00:08:33.670 --> 00:08:33.680 align:start position:0%
+now I have encoded how he relates to
+ 
+
+00:08:33.680 --> 00:08:36.630 align:start position:0%
+now I have encoded how he relates to
+these<00:08:34.000><c> different</c><00:08:34.240><c> tokens.</c>
+
+00:08:36.630 --> 00:08:36.640 align:start position:0%
+these different tokens.
+ 
+
+00:08:36.640 --> 00:08:38.469 align:start position:0%
+these different tokens.
+And<00:08:36.800><c> when</c><00:08:37.039><c> my</c><00:08:37.279><c> model</c><00:08:37.599><c> is</c><00:08:37.760><c> trained,</c><00:08:38.240><c> the</c>
+
+00:08:38.469 --> 00:08:38.479 align:start position:0%
+And when my model is trained, the
+ 
+
+00:08:38.479 --> 00:08:40.630 align:start position:0%
+And when my model is trained, the
+attention<00:08:38.959><c> scores</c><00:08:39.440><c> between</c><00:08:39.760><c> he</c><00:08:40.000><c> and</c><00:08:40.240><c> Harry</c>
+
+00:08:40.630 --> 00:08:40.640 align:start position:0%
+attention scores between he and Harry
+ 
+
+00:08:40.640 --> 00:08:43.350 align:start position:0%
+attention scores between he and Harry
+will<00:08:40.800><c> be</c><00:08:40.959><c> the</c><00:08:41.120><c> highest.</c>
+
+00:08:43.350 --> 00:08:43.360 align:start position:0%
+will be the highest.
+ 
+
+00:08:43.360 --> 00:08:45.190 align:start position:0%
+will be the highest.
+That<00:08:43.599><c> is</c><00:08:43.760><c> what</c><00:08:43.919><c> I'm</c><00:08:44.240><c> essentially</c><00:08:44.640><c> aiming</c><00:08:44.959><c> for</c>
+
+00:08:45.190 --> 00:08:45.200 align:start position:0%
+That is what I'm essentially aiming for
+ 
+
+00:08:45.200 --> 00:08:48.150 align:start position:0%
+That is what I'm essentially aiming for
+here.<00:08:45.519><c> The</c><00:08:45.680><c> attention</c><00:08:46.320><c> score</c><00:08:47.360><c> between</c><00:08:47.680><c> he</c><00:08:48.000><c> and</c>
+
+00:08:48.150 --> 00:08:48.160 align:start position:0%
+here. The attention score between he and
+ 
+
+00:08:48.160 --> 00:08:49.750 align:start position:0%
+here. The attention score between he and
+Harry<00:08:48.480><c> will</c><00:08:48.720><c> be</c><00:08:48.800><c> the</c><00:08:48.959><c> highest.</c><00:08:49.360><c> So</c><00:08:49.519><c> this</c>
+
+00:08:49.750 --> 00:08:49.760 align:start position:0%
+Harry will be the highest. So this
+ 
+
+00:08:49.760 --> 00:08:53.269 align:start position:0%
+Harry will be the highest. So this
+context<00:08:50.240><c> vector,</c><00:08:51.440><c> this</c><00:08:51.680><c> context</c><00:08:52.160><c> vectors</c><00:08:52.959><c> are</c>
+
+00:08:53.269 --> 00:08:53.279 align:start position:0%
+context vector, this context vectors are
+ 
+
+00:08:53.279 --> 00:08:56.070 align:start position:0%
+context vector, this context vectors are
+much<00:08:53.519><c> more</c><00:08:53.839><c> richer</c><00:08:54.640><c> than</c><00:08:54.959><c> the</c><00:08:55.200><c> input</c><00:08:55.600><c> vectors.</c>
+
+00:08:56.070 --> 00:08:56.080 align:start position:0%
+much more richer than the input vectors.
+ 
+
+00:08:56.080 --> 00:08:57.829 align:start position:0%
+much more richer than the input vectors.
+That's<00:08:56.320><c> the</c><00:08:56.560><c> main</c><00:08:56.720><c> goal</c><00:08:56.959><c> of</c><00:08:57.200><c> the</c><00:08:57.360><c> attention</c>
+
+00:08:57.829 --> 00:08:57.839 align:start position:0%
+That's the main goal of the attention
+ 
+
+00:08:57.839 --> 00:09:00.070 align:start position:0%
+That's the main goal of the attention
+mechanism.<00:08:58.880><c> Now</c><00:08:59.120><c> there</c><00:08:59.279><c> is</c><00:08:59.440><c> one</c><00:08:59.600><c> subtle</c><00:09:00.000><c> thing</c>
+
+00:09:00.070 --> 00:09:00.080 align:start position:0%
+mechanism. Now there is one subtle thing
+ 
+
+00:09:00.080 --> 00:09:01.829 align:start position:0%
+mechanism. Now there is one subtle thing
+which<00:09:00.320><c> I</c><00:09:00.560><c> want</c><00:09:00.640><c> all</c><00:09:00.800><c> of</c><00:09:00.959><c> you</c><00:09:01.120><c> to</c><00:09:01.279><c> pay</c><00:09:01.440><c> attention</c>
+
+00:09:01.829 --> 00:09:01.839 align:start position:0%
+which I want all of you to pay attention
+ 
+
+00:09:01.839 --> 00:09:05.509 align:start position:0%
+which I want all of you to pay attention
+to.<00:09:03.279><c> If</c><00:09:03.519><c> you</c><00:09:03.600><c> took</c><00:09:04.000><c> if</c><00:09:04.240><c> you</c><00:09:04.720><c> took</c><00:09:04.959><c> a</c><00:09:05.200><c> closer</c>
+
+00:09:05.509 --> 00:09:05.519 align:start position:0%
+to. If you took if you took a closer
+ 
+
+00:09:05.519 --> 00:09:07.750 align:start position:0%
+to. If you took if you took a closer
+look<00:09:05.680><c> at</c><00:09:05.839><c> this</c><00:09:06.160><c> right,</c>
+
+00:09:07.750 --> 00:09:07.760 align:start position:0%
+look at this right,
+ 
+
+00:09:07.760 --> 00:09:09.829 align:start position:0%
+look at this right,
+remember<00:09:08.160><c> that</c><00:09:08.399><c> we</c><00:09:08.640><c> are</c><00:09:08.800><c> doing</c><00:09:08.959><c> a</c><00:09:09.200><c> next</c><00:09:09.440><c> token</c>
+
+00:09:09.829 --> 00:09:09.839 align:start position:0%
+remember that we are doing a next token
+ 
+
+00:09:09.839 --> 00:09:12.949 align:start position:0%
+remember that we are doing a next token
+prediction<00:09:10.320><c> task.</c><00:09:11.040><c> Let</c><00:09:11.360><c> me</c><00:09:11.600><c> remove</c><00:09:11.920><c> this.</c><00:09:12.640><c> We</c>
+
+00:09:12.949 --> 00:09:12.959 align:start position:0%
+prediction task. Let me remove this. We
+ 
+
+00:09:12.959 --> 00:09:14.870 align:start position:0%
+prediction task. Let me remove this. We
+are<00:09:13.120><c> doing</c><00:09:13.279><c> the</c><00:09:13.760><c> next</c><00:09:14.000><c> token</c><00:09:14.399><c> prediction</c>
+
+00:09:14.870 --> 00:09:14.880 align:start position:0%
+are doing the next token prediction
+ 
+
+00:09:14.880 --> 00:09:19.990 align:start position:0%
+are doing the next token prediction
+task,<00:09:15.279><c> right?</c><00:09:16.080><c> So,</c>
+
+00:09:19.990 --> 00:09:20.000 align:start position:0%
+ 
+ 
+
+00:09:20.000 --> 00:09:23.590 align:start position:0%
+ 
+let<00:09:20.240><c> me</c><00:09:20.480><c> remove</c><00:09:20.959><c> all</c><00:09:21.200><c> of</c><00:09:21.440><c> this</c><00:09:21.839><c> green</c>
+
+00:09:23.590 --> 00:09:23.600 align:start position:0%
+let me remove all of this green
+ 
+
+00:09:23.600 --> 00:09:28.550 align:start position:0%
+let me remove all of this green
+uh<00:09:23.760><c> symbols</c><00:09:24.399><c> here.</c>
+
+00:09:28.550 --> 00:09:28.560 align:start position:0%
+ 
+ 
+
+00:09:28.560 --> 00:09:30.070 align:start position:0%
+ 
+So,<00:09:28.720><c> we</c><00:09:28.959><c> are</c><00:09:29.120><c> doing</c><00:09:29.279><c> the</c><00:09:29.440><c> next</c><00:09:29.680><c> token</c>
+
+00:09:30.070 --> 00:09:30.080 align:start position:0%
+So, we are doing the next token
+ 
+
+00:09:30.080 --> 00:09:34.630 align:start position:0%
+So, we are doing the next token
+prediction<00:09:30.560><c> task</c><00:09:30.880><c> here.</c><00:09:32.160><c> Um,</c><00:09:32.640><c> so</c><00:09:33.279><c> if</c><00:09:33.760><c> next</c><00:09:34.399><c> is</c>
+
+00:09:34.630 --> 00:09:34.640 align:start position:0%
+prediction task here. Um, so if next is
+ 
+
+00:09:34.640 --> 00:09:37.430 align:start position:0%
+prediction task here. Um, so if next is
+the<00:09:34.800><c> input,</c><00:09:35.440><c> I</c><00:09:35.680><c> want</c><00:09:35.839><c> to</c><00:09:36.000><c> predict</c><00:09:36.800><c> what</c><00:09:37.120><c> comes</c>
+
+00:09:37.430 --> 00:09:37.440 align:start position:0%
+the input, I want to predict what comes
+ 
+
+00:09:37.440 --> 00:09:40.150 align:start position:0%
+the input, I want to predict what comes
+next,<00:09:37.760><c> right?</c><00:09:38.000><c> If</c><00:09:38.800><c> day</c><00:09:39.120><c> should</c><00:09:39.360><c> be</c><00:09:39.440><c> the</c><00:09:39.680><c> next.</c>
+
+00:09:40.150 --> 00:09:40.160 align:start position:0%
+next, right? If day should be the next.
+ 
+
+00:09:40.160 --> 00:09:42.470 align:start position:0%
+next, right? If day should be the next.
+So<00:09:40.480><c> ideally</c><00:09:41.360><c> during</c><00:09:41.680><c> the</c><00:09:41.920><c> next</c><00:09:42.080><c> token</c>
+
+00:09:42.470 --> 00:09:42.480 align:start position:0%
+So ideally during the next token
+ 
+
+00:09:42.480 --> 00:09:44.389 align:start position:0%
+So ideally during the next token
+prediction<00:09:42.880><c> task</c><00:09:43.360><c> if</c><00:09:43.519><c> I'm</c><00:09:43.760><c> looking</c><00:09:44.000><c> at</c><00:09:44.160><c> a</c>
+
+00:09:44.389 --> 00:09:44.399 align:start position:0%
+prediction task if I'm looking at a
+ 
+
+00:09:44.399 --> 00:09:45.910 align:start position:0%
+prediction task if I'm looking at a
+particular<00:09:44.720><c> token</c><00:09:45.120><c> I</c><00:09:45.360><c> should</c><00:09:45.519><c> not</c><00:09:45.760><c> have</c>
+
+00:09:45.910 --> 00:09:45.920 align:start position:0%
+particular token I should not have
+ 
+
+00:09:45.920 --> 00:09:47.750 align:start position:0%
+particular token I should not have
+access<00:09:46.160><c> to</c><00:09:46.320><c> tokens</c><00:09:46.800><c> which</c><00:09:47.040><c> come</c><00:09:47.200><c> after</c><00:09:47.519><c> this</c>
+
+00:09:47.750 --> 00:09:47.760 align:start position:0%
+access to tokens which come after this
+ 
+
+00:09:47.760 --> 00:09:50.389 align:start position:0%
+access to tokens which come after this
+token.<00:09:48.800><c> So</c><00:09:48.959><c> there</c><00:09:49.200><c> is</c><00:09:49.360><c> really</c><00:09:49.600><c> no</c><00:09:49.920><c> point</c><00:09:50.080><c> in</c>
+
+00:09:50.389 --> 00:09:50.399 align:start position:0%
+token. So there is really no point in
+ 
+
+00:09:50.399 --> 00:09:53.110 align:start position:0%
+token. So there is really no point in
+finding<00:09:50.720><c> the</c><00:09:50.880><c> attention</c><00:09:51.360><c> score</c><00:09:51.680><c> between</c><00:09:52.720><c> next</c>
+
+00:09:53.110 --> 00:09:53.120 align:start position:0%
+finding the attention score between next
+ 
+
+00:09:53.120 --> 00:09:55.590 align:start position:0%
+finding the attention score between next
+and<00:09:53.440><c> day</c><00:09:53.760><c> next</c><00:09:54.000><c> and</c><00:09:54.240><c> is</c><00:09:54.480><c> and</c><00:09:54.720><c> next</c><00:09:54.959><c> and</c><00:09:55.200><c> bright.</c>
+
+00:09:55.590 --> 00:09:55.600 align:start position:0%
+and day next and is and next and bright.
+ 
+
+00:09:55.600 --> 00:09:57.110 align:start position:0%
+and day next and is and next and bright.
+There<00:09:55.760><c> is</c><00:09:55.920><c> no</c><00:09:56.160><c> point</c><00:09:56.320><c> in</c><00:09:56.560><c> finding</c><00:09:56.880><c> these</c>
+
+00:09:57.110 --> 00:09:57.120 align:start position:0%
+There is no point in finding these
+ 
+
+00:09:57.120 --> 00:09:58.949 align:start position:0%
+There is no point in finding these
+attention<00:09:57.600><c> scores</c><00:09:57.920><c> because</c><00:09:58.160><c> I</c><00:09:58.399><c> cannot</c><00:09:58.640><c> peak</c>
+
+00:09:58.949 --> 00:09:58.959 align:start position:0%
+attention scores because I cannot peak
+ 
+
+00:09:58.959 --> 00:10:01.910 align:start position:0%
+attention scores because I cannot peak
+into<00:09:59.200><c> the</c><00:09:59.360><c> future.</c><00:10:00.320><c> Similarly</c><00:10:00.880><c> for</c><00:10:01.200><c> the</c><00:10:01.760><c> there</c>
+
+00:10:01.910 --> 00:10:01.920 align:start position:0%
+into the future. Similarly for the there
+ 
+
+00:10:01.920 --> 00:10:03.990 align:start position:0%
+into the future. Similarly for the there
+is<00:10:02.080><c> no</c><00:10:02.399><c> use</c><00:10:02.640><c> in</c><00:10:02.880><c> finding</c><00:10:03.120><c> the</c><00:10:03.279><c> attention</c><00:10:03.680><c> score</c>
+
+00:10:03.990 --> 00:10:04.000 align:start position:0%
+is no use in finding the attention score
+ 
+
+00:10:04.000 --> 00:10:07.030 align:start position:0%
+is no use in finding the attention score
+between<00:10:04.320><c> next</c><00:10:04.640><c> day</c><00:10:04.800><c> is</c><00:10:05.120><c> bright.</c><00:10:06.000><c> For</c><00:10:06.240><c> day</c><00:10:06.720><c> no</c>
+
+00:10:07.030 --> 00:10:07.040 align:start position:0%
+between next day is bright. For day no
+ 
+
+00:10:07.040 --> 00:10:08.470 align:start position:0%
+between next day is bright. For day no
+need<00:10:07.200><c> of</c><00:10:07.440><c> finding</c><00:10:07.680><c> the</c><00:10:07.839><c> attention</c><00:10:08.240><c> score</c>
+
+00:10:08.470 --> 00:10:08.480 align:start position:0%
+need of finding the attention score
+ 
+
+00:10:08.480 --> 00:10:10.150 align:start position:0%
+need of finding the attention score
+between<00:10:08.720><c> is</c><00:10:08.959><c> and</c><00:10:09.120><c> bright.</c><00:10:09.360><c> And</c><00:10:09.519><c> for</c><00:10:09.760><c> is</c><00:10:10.000><c> there</c>
+
+00:10:10.150 --> 00:10:10.160 align:start position:0%
+between is and bright. And for is there
+ 
+
+00:10:10.160 --> 00:10:11.509 align:start position:0%
+between is and bright. And for is there
+is<00:10:10.240><c> no</c><00:10:10.399><c> need</c><00:10:10.560><c> of</c><00:10:10.720><c> finding</c><00:10:10.959><c> the</c><00:10:11.200><c> attention</c>
+
+00:10:11.509 --> 00:10:11.519 align:start position:0%
+is no need of finding the attention
+ 
+
+00:10:11.519 --> 00:10:13.670 align:start position:0%
+is no need of finding the attention
+score<00:10:11.760><c> between</c><00:10:12.080><c> is</c><00:10:12.240><c> and</c><00:10:12.399><c> bright.</c><00:10:13.200><c> But</c><00:10:13.360><c> for</c>
+
+00:10:13.670 --> 00:10:13.680 align:start position:0%
+score between is and bright. But for
+ 
+
+00:10:13.680 --> 00:10:15.430 align:start position:0%
+score between is and bright. But for
+bright<00:10:14.079><c> it's</c><00:10:14.399><c> fine</c><00:10:14.640><c> because</c><00:10:14.880><c> all</c><00:10:15.120><c> the</c><00:10:15.279><c> other</c>
+
+00:10:15.430 --> 00:10:15.440 align:start position:0%
+bright it's fine because all the other
+ 
+
+00:10:15.440 --> 00:10:18.710 align:start position:0%
+bright it's fine because all the other
+tokens<00:10:15.920><c> come</c><00:10:16.079><c> before</c><00:10:16.320><c> it.</c><00:10:17.519><c> So</c><00:10:17.920><c> essentially</c><00:10:18.399><c> we</c>
+
+00:10:18.710 --> 00:10:18.720 align:start position:0%
+tokens come before it. So essentially we
+ 
+
+00:10:18.720 --> 00:10:20.790 align:start position:0%
+tokens come before it. So essentially we
+only<00:10:19.040><c> need</c><00:10:19.279><c> the</c><00:10:19.440><c> attention</c><00:10:20.000><c> scores</c><00:10:20.320><c> which</c><00:10:20.560><c> I'm</c>
+
+00:10:20.790 --> 00:10:20.800 align:start position:0%
+only need the attention scores which I'm
+ 
+
+00:10:20.800 --> 00:10:24.150 align:start position:0%
+only need the attention scores which I'm
+marking<00:10:21.200><c> right</c><00:10:21.440><c> now</c><00:10:22.240><c> in</c><00:10:22.480><c> this</c><00:10:22.720><c> triangle.</c><00:10:23.920><c> We</c>
+
+00:10:24.150 --> 00:10:24.160 align:start position:0%
+marking right now in this triangle. We
+ 
+
+00:10:24.160 --> 00:10:26.470 align:start position:0%
+marking right now in this triangle. We
+only<00:10:24.399><c> need</c><00:10:24.640><c> these</c><00:10:24.880><c> attention</c><00:10:25.440><c> scores.</c><00:10:26.160><c> Why?</c>
+
+00:10:26.470 --> 00:10:26.480 align:start position:0%
+only need these attention scores. Why?
+ 
+
+00:10:26.480 --> 00:10:28.230 align:start position:0%
+only need these attention scores. Why?
+Because<00:10:26.720><c> if</c><00:10:26.880><c> you</c><00:10:27.040><c> take</c><00:10:27.279><c> again</c><00:10:27.600><c> if</c><00:10:27.839><c> you</c><00:10:27.920><c> take</c><00:10:28.079><c> a</c>
+
+00:10:28.230 --> 00:10:28.240 align:start position:0%
+Because if you take again if you take a
+ 
+
+00:10:28.240 --> 00:10:31.509 align:start position:0%
+Because if you take again if you take a
+look<00:10:28.320><c> at</c><00:10:28.560><c> our</c><00:10:28.800><c> Harry</c><00:10:29.040><c> Potter</c><00:10:29.440><c> example,</c><00:10:29.920><c> right?</c>
+
+00:10:31.509 --> 00:10:31.519 align:start position:0%
+look at our Harry Potter example, right?
+ 
+
+00:10:31.519 --> 00:10:35.910 align:start position:0%
+look at our Harry Potter example, right?
+Uh<00:10:32.959><c> I</c><00:10:33.279><c> keep</c><00:10:33.600><c> missing</c><00:10:34.000><c> that</c><00:10:34.320><c> example.</c><00:10:35.519><c> If</c><00:10:35.680><c> you</c>
+
+00:10:35.910 --> 00:10:35.920 align:start position:0%
+Uh I keep missing that example. If you
+ 
+
+00:10:35.920 --> 00:10:41.670 align:start position:0%
+Uh I keep missing that example. If you
+take<00:10:36.079><c> a</c><00:10:36.320><c> look</c><00:10:36.480><c> at</c>
+
+00:10:41.670 --> 00:10:41.680 align:start position:0%
+ 
+ 
+
+00:10:41.680 --> 00:10:43.110 align:start position:0%
+ 
+Yeah,<00:10:41.920><c> if</c><00:10:42.160><c> you</c><00:10:42.240><c> take</c><00:10:42.399><c> a</c><00:10:42.560><c> look</c><00:10:42.640><c> at</c><00:10:42.720><c> the</c><00:10:42.880><c> Harry</c>
+
+00:10:43.110 --> 00:10:43.120 align:start position:0%
+Yeah, if you take a look at the Harry
+ 
+
+00:10:43.120 --> 00:10:44.790 align:start position:0%
+Yeah, if you take a look at the Harry
+Potter<00:10:43.440><c> example,</c><00:10:43.839><c> if</c><00:10:44.000><c> I</c><00:10:44.160><c> want</c><00:10:44.240><c> to</c><00:10:44.320><c> predict</c><00:10:44.640><c> the</c>
+
+00:10:44.790 --> 00:10:44.800 align:start position:0%
+Potter example, if I want to predict the
+ 
+
+00:10:44.800 --> 00:10:47.190 align:start position:0%
+Potter example, if I want to predict the
+next<00:10:45.040><c> token</c><00:10:45.360><c> after</c><00:10:45.680><c> he,</c><00:10:46.240><c> I</c><00:10:46.480><c> will</c><00:10:46.640><c> not</c><00:10:47.040><c> have</c>
+
+00:10:47.190 --> 00:10:47.200 align:start position:0%
+next token after he, I will not have
+ 
+
+00:10:47.200 --> 00:10:49.110 align:start position:0%
+next token after he, I will not have
+access<00:10:47.519><c> to</c><00:10:47.680><c> what</c><00:10:47.920><c> tokens</c><00:10:48.320><c> come</c><00:10:48.480><c> after,</c><00:10:48.800><c> right?</c>
+
+00:10:49.110 --> 00:10:49.120 align:start position:0%
+access to what tokens come after, right?
+ 
+
+00:10:49.120 --> 00:10:50.550 align:start position:0%
+access to what tokens come after, right?
+So,<00:10:49.279><c> what's</c><00:10:49.519><c> the</c><00:10:49.680><c> point</c><00:10:49.839><c> of</c><00:10:50.000><c> finding</c><00:10:50.320><c> the</c>
+
+00:10:50.550 --> 00:10:50.560 align:start position:0%
+So, what's the point of finding the
+ 
+
+00:10:50.560 --> 00:10:53.269 align:start position:0%
+So, what's the point of finding the
+attention<00:10:50.959><c> scores</c><00:10:51.360><c> here?</c><00:10:52.399><c> I</c><00:10:52.640><c> only</c><00:10:52.959><c> want</c><00:10:53.120><c> to</c>
+
+00:10:53.269 --> 00:10:53.279 align:start position:0%
+attention scores here? I only want to
+ 
+
+00:10:53.279 --> 00:10:54.790 align:start position:0%
+attention scores here? I only want to
+find<00:10:53.440><c> the</c><00:10:53.600><c> attention</c><00:10:54.079><c> scores</c><00:10:54.399><c> between</c><00:10:54.640><c> a</c>
+
+00:10:54.790 --> 00:10:54.800 align:start position:0%
+find the attention scores between a
+ 
+
+00:10:54.800 --> 00:10:57.509 align:start position:0%
+find the attention scores between a
+token<00:10:55.040><c> and</c><00:10:55.279><c> what</c><00:10:55.519><c> come</c><00:10:55.680><c> before</c><00:10:56.000><c> it.</c><00:10:57.120><c> So,</c>
+
+00:10:57.509 --> 00:10:57.519 align:start position:0%
+token and what come before it. So,
+ 
+
+00:10:57.519 --> 00:10:59.350 align:start position:0%
+token and what come before it. So,
+essentially,<00:10:58.000><c> I</c><00:10:58.240><c> only</c><00:10:58.560><c> need</c><00:10:58.720><c> to</c><00:10:58.880><c> find</c><00:10:59.120><c> the</c>
+
+00:10:59.350 --> 00:10:59.360 align:start position:0%
+essentially, I only need to find the
+ 
+
+00:10:59.360 --> 00:11:03.110 align:start position:0%
+essentially, I only need to find the
+attention<00:10:59.839><c> scores</c><00:11:00.320><c> of</c><00:11:01.680><c> what</c><00:11:02.000><c> comes</c><00:11:02.320><c> in</c><00:11:02.560><c> this</c>
+
+00:11:03.110 --> 00:11:03.120 align:start position:0%
+attention scores of what comes in this
+ 
+
+00:11:03.120 --> 00:11:05.430 align:start position:0%
+attention scores of what comes in this
+triangle.<00:11:03.920><c> I</c><00:11:04.160><c> don't</c><00:11:04.399><c> need</c><00:11:04.640><c> these</c><00:11:04.959><c> attention</c>
+
+00:11:05.430 --> 00:11:05.440 align:start position:0%
+triangle. I don't need these attention
+ 
+
+00:11:05.440 --> 00:11:07.750 align:start position:0%
+triangle. I don't need these attention
+scores.<00:11:06.320><c> So</c><00:11:06.480><c> what</c><00:11:06.720><c> I'm</c><00:11:06.959><c> doing</c><00:11:07.120><c> right</c><00:11:07.360><c> now</c><00:11:07.519><c> it's</c>
+
+00:11:07.750 --> 00:11:07.760 align:start position:0%
+scores. So what I'm doing right now it's
+ 
+
+00:11:07.760 --> 00:11:09.910 align:start position:0%
+scores. So what I'm doing right now it's
+called<00:11:07.920><c> as</c><00:11:08.079><c> causal</c><00:11:08.560><c> attention.</c><00:11:09.519><c> Causal</c>
+
+00:11:09.910 --> 00:11:09.920 align:start position:0%
+called as causal attention. Causal
+ 
+
+00:11:09.920 --> 00:11:11.509 align:start position:0%
+called as causal attention. Causal
+attention<00:11:10.480><c> essentially</c><00:11:10.880><c> means</c><00:11:11.120><c> that</c><00:11:11.360><c> we</c>
+
+00:11:11.509 --> 00:11:11.519 align:start position:0%
+attention essentially means that we
+ 
+
+00:11:11.519 --> 00:11:13.910 align:start position:0%
+attention essentially means that we
+cannot<00:11:11.839><c> peak</c><00:11:12.079><c> into</c><00:11:12.320><c> the</c><00:11:12.560><c> future.</c><00:11:12.880><c> We</c><00:11:13.120><c> only</c>
+
+00:11:13.910 --> 00:11:13.920 align:start position:0%
+cannot peak into the future. We only
+ 
+
+00:11:13.920 --> 00:11:15.670 align:start position:0%
+cannot peak into the future. We only
+need<00:11:14.160><c> the</c><00:11:14.320><c> attention</c><00:11:14.800><c> scores</c><00:11:15.120><c> of</c><00:11:15.279><c> what</c><00:11:15.519><c> comes</c>
+
+00:11:15.670 --> 00:11:15.680 align:start position:0%
+need the attention scores of what comes
+ 
+
+00:11:15.680 --> 00:11:17.670 align:start position:0%
+need the attention scores of what comes
+in<00:11:15.920><c> the</c><00:11:16.079><c> past.</c><00:11:16.720><c> This</c><00:11:16.880><c> is</c><00:11:17.040><c> one</c><00:11:17.279><c> major</c>
+
+00:11:17.670 --> 00:11:17.680 align:start position:0%
+in the past. This is one major
+ 
+
+00:11:17.680 --> 00:11:19.350 align:start position:0%
+in the past. This is one major
+difference<00:11:18.000><c> between</c><00:11:18.320><c> standard</c><00:11:18.800><c> or</c><00:11:19.040><c> auto</c>
+
+00:11:19.350 --> 00:11:19.360 align:start position:0%
+difference between standard or auto
+ 
+
+00:11:19.360 --> 00:11:21.190 align:start position:0%
+difference between standard or auto
+reggressive<00:11:19.839><c> diff</c><00:11:20.240><c> auto</c><00:11:20.560><c> reggressive</c><00:11:20.959><c> models</c>
+
+00:11:21.190 --> 00:11:21.200 align:start position:0%
+reggressive diff auto reggressive models
+ 
+
+00:11:21.200 --> 00:11:22.949 align:start position:0%
+reggressive diff auto reggressive models
+and<00:11:21.440><c> diffusion</c><00:11:21.920><c> models</c><00:11:22.480><c> because</c><00:11:22.720><c> in</c>
+
+00:11:22.949 --> 00:11:22.959 align:start position:0%
+and diffusion models because in
+ 
+
+00:11:22.959 --> 00:11:24.949 align:start position:0%
+and diffusion models because in
+diffusion<00:11:23.440><c> models</c><00:11:23.760><c> we</c><00:11:24.079><c> can</c><00:11:24.240><c> peak</c><00:11:24.480><c> into</c><00:11:24.800><c> the</c>
+
+00:11:24.949 --> 00:11:24.959 align:start position:0%
+diffusion models we can peak into the
+ 
+
+00:11:24.959 --> 00:11:27.350 align:start position:0%
+diffusion models we can peak into the
+future.<00:11:25.760><c> We'll</c><00:11:26.079><c> come</c><00:11:26.240><c> in</c><00:11:26.560><c> we'll</c><00:11:26.800><c> come</c><00:11:26.959><c> to</c><00:11:27.120><c> that</c>
+
+00:11:27.350 --> 00:11:27.360 align:start position:0%
+future. We'll come in we'll come to that
+ 
+
+00:11:27.360 --> 00:11:28.389 align:start position:0%
+future. We'll come in we'll come to that
+because<00:11:27.600><c> diffusion</c><00:11:28.000><c> models</c><00:11:28.240><c> are</c>
+
+00:11:28.389 --> 00:11:28.399 align:start position:0%
+because diffusion models are
+ 
+
+00:11:28.399 --> 00:11:30.150 align:start position:0%
+because diffusion models are
+biirectional.<00:11:29.279><c> They</c><00:11:29.440><c> look</c><00:11:29.519><c> at</c><00:11:29.680><c> sequences</c>
+
+00:11:30.150 --> 00:11:30.160 align:start position:0%
+biirectional. They look at sequences
+ 
+
+00:11:30.160 --> 00:11:32.470 align:start position:0%
+biirectional. They look at sequences
+from<00:11:30.480><c> both</c><00:11:30.720><c> ways.</c><00:11:31.279><c> But</c><00:11:31.440><c> in</c><00:11:31.600><c> causal</c><00:11:32.000><c> attention</c>
+
+00:11:32.470 --> 00:11:32.480 align:start position:0%
+from both ways. But in causal attention
+ 
+
+00:11:32.480 --> 00:11:35.269 align:start position:0%
+from both ways. But in causal attention
+we<00:11:32.640><c> cannot</c><00:11:33.760><c> peak</c><00:11:34.000><c> into</c><00:11:34.240><c> the</c><00:11:34.399><c> future.</c><00:11:34.800><c> we</c><00:11:34.959><c> we</c>
+
+00:11:35.269 --> 00:11:35.279 align:start position:0%
+we cannot peak into the future. we we
+ 
+
+00:11:35.279 --> 00:11:37.350 align:start position:0%
+we cannot peak into the future. we we
+have<00:11:35.440><c> to</c><00:11:35.600><c> have</c><00:11:35.760><c> this</c><00:11:35.920><c> attention</c><00:11:36.399><c> mask.</c><00:11:37.120><c> So</c>
+
+00:11:37.350 --> 00:11:37.360 align:start position:0%
+have to have this attention mask. So
+ 
+
+00:11:37.360 --> 00:11:39.590 align:start position:0%
+have to have this attention mask. So
+what<00:11:37.519><c> is</c><00:11:37.760><c> done</c><00:11:37.920><c> in</c><00:11:38.079><c> practice</c><00:11:38.399><c> is</c><00:11:38.640><c> that</c><00:11:39.120><c> when</c><00:11:39.360><c> we</c>
+
+00:11:39.590 --> 00:11:39.600 align:start position:0%
+what is done in practice is that when we
+ 
+
+00:11:39.600 --> 00:11:41.269 align:start position:0%
+what is done in practice is that when we
+construct<00:11:40.000><c> these</c><00:11:40.240><c> attention</c><00:11:40.640><c> matrix</c><00:11:41.200><c> all</c>
+
+00:11:41.269 --> 00:11:41.279 align:start position:0%
+construct these attention matrix all
+ 
+
+00:11:41.279 --> 00:11:42.949 align:start position:0%
+construct these attention matrix all
+these<00:11:41.519><c> attention</c><00:11:42.000><c> score</c><00:11:42.320><c> values</c><00:11:42.640><c> are</c>
+
+00:11:42.949 --> 00:11:42.959 align:start position:0%
+these attention score values are
+ 
+
+00:11:42.959 --> 00:11:45.750 align:start position:0%
+these attention score values are
+essentially<00:11:43.279><c> set</c><00:11:43.440><c> to</c><00:11:43.600><c> zero</c><00:11:45.040><c> because</c><00:11:45.360><c> we</c><00:11:45.600><c> don't</c>
+
+00:11:45.750 --> 00:11:45.760 align:start position:0%
+essentially set to zero because we don't
+ 
+
+00:11:45.760 --> 00:11:47.670 align:start position:0%
+essentially set to zero because we don't
+need<00:11:45.920><c> them</c><00:11:46.160><c> anyways.</c><00:11:46.800><c> So</c><00:11:46.959><c> they</c><00:11:47.200><c> don't</c><00:11:47.360><c> play</c><00:11:47.519><c> a</c>
+
+00:11:47.670 --> 00:11:47.680 align:start position:0%
+need them anyways. So they don't play a
+ 
+
+00:11:47.680 --> 00:11:49.590 align:start position:0%
+need them anyways. So they don't play a
+role<00:11:47.839><c> in</c><00:11:48.000><c> any</c><00:11:48.240><c> future</c><00:11:48.560><c> calculations</c><00:11:49.200><c> which</c><00:11:49.440><c> we</c>
+
+00:11:49.590 --> 00:11:49.600 align:start position:0%
+role in any future calculations which we
+ 
+
+00:11:49.600 --> 00:11:52.550 align:start position:0%
+role in any future calculations which we
+do<00:11:50.000><c> right</c><00:11:51.279><c> here</c><00:11:51.600><c> what</c><00:11:51.760><c> I</c><00:11:51.920><c> just</c><00:11:52.079><c> showed</c><00:11:52.399><c> right</c>
+
+00:11:52.550 --> 00:11:52.560 align:start position:0%
+do right here what I just showed right
+ 
+
+00:11:52.560 --> 00:11:55.269 align:start position:0%
+do right here what I just showed right
+now<00:11:52.800><c> is</c><00:11:53.120><c> single</c><00:11:53.600><c> head</c><00:11:54.240><c> attention</c><00:11:54.800><c> but</c><00:11:55.040><c> the</c>
+
+00:11:55.269 --> 00:11:55.279 align:start position:0%
+now is single head attention but the
+ 
+
+00:11:55.279 --> 00:11:58.389 align:start position:0%
+now is single head attention but the
+actual<00:11:56.640><c> uh</c>
+
+00:11:58.389 --> 00:11:58.399 align:start position:0%
+actual uh
+ 
+
+00:11:58.399 --> 00:12:00.150 align:start position:0%
+actual uh
+attention<00:11:58.880><c> mechanism</c><00:11:59.360><c> which</c><00:11:59.600><c> is</c><00:11:59.760><c> implemented</c>
+
+00:12:00.150 --> 00:12:00.160 align:start position:0%
+attention mechanism which is implemented
+ 
+
+00:12:00.160 --> 00:12:01.750 align:start position:0%
+attention mechanism which is implemented
+in<00:12:00.320><c> the</c><00:12:00.480><c> transformer</c><00:12:01.040><c> architecture</c><00:12:01.519><c> is</c>
+
+00:12:01.750 --> 00:12:01.760 align:start position:0%
+in the transformer architecture is
+ 
+
+00:12:01.760 --> 00:12:03.269 align:start position:0%
+in the transformer architecture is
+something<00:12:02.000><c> which</c><00:12:02.160><c> is</c><00:12:02.320><c> called</c><00:12:02.480><c> as</c><00:12:02.640><c> multi</c><00:12:03.040><c> head</c>
+
+00:12:03.269 --> 00:12:03.279 align:start position:0%
+something which is called as multi head
+ 
+
+00:12:03.279 --> 00:12:05.590 align:start position:0%
+something which is called as multi head
+attention.<00:12:04.079><c> So</c><00:12:04.320><c> I'm</c><00:12:04.560><c> not</c><00:12:04.800><c> going</c><00:12:04.959><c> into</c><00:12:05.279><c> multi</c>
+
+00:12:05.590 --> 00:12:05.600 align:start position:0%
+attention. So I'm not going into multi
+ 
+
+00:12:05.600 --> 00:12:07.829 align:start position:0%
+attention. So I'm not going into multi
+head<00:12:05.839><c> attention</c><00:12:06.320><c> right</c><00:12:06.560><c> now</c><00:12:07.200><c> because</c><00:12:07.519><c> that's</c>
+
+00:12:07.829 --> 00:12:07.839 align:start position:0%
+head attention right now because that's
+ 
+
+00:12:07.839 --> 00:12:09.750 align:start position:0%
+head attention right now because that's
+not<00:12:08.079><c> needed.</c><00:12:08.720><c> If</c><00:12:08.880><c> you</c><00:12:09.040><c> want</c><00:12:09.200><c> to</c><00:12:09.360><c> understand</c>
+
+00:12:09.750 --> 00:12:09.760 align:start position:0%
+not needed. If you want to understand
+ 
+
+00:12:09.760 --> 00:12:11.990 align:start position:0%
+not needed. If you want to understand
+multi<00:12:10.160><c> head</c><00:12:10.399><c> attention,</c><00:12:10.880><c> I'll</c><00:12:11.519><c> share</c><00:12:11.760><c> the</c>
+
+00:12:11.990 --> 00:12:12.000 align:start position:0%
+multi head attention, I'll share the
+ 
+
+00:12:12.000 --> 00:12:15.509 align:start position:0%
+multi head attention, I'll share the
+link<00:12:12.399><c> in</c><00:12:12.639><c> the</c><00:12:13.920><c> uh</c><00:12:14.399><c> description</c><00:12:14.880><c> or</c><00:12:15.200><c> you</c><00:12:15.360><c> can</c>
+
+00:12:15.509 --> 00:12:15.519 align:start position:0%
+link in the uh description or you can
+ 
+
+00:12:15.519 --> 00:12:17.430 align:start position:0%
+link in the uh description or you can
+even<00:12:15.760><c> take</c><00:12:15.839><c> a</c><00:12:16.079><c> look</c><00:12:16.160><c> at</c><00:12:16.240><c> this</c><00:12:16.480><c> build</c><00:12:16.720><c> LLM</c><00:12:17.200><c> from</c>
+
+00:12:17.430 --> 00:12:17.440 align:start position:0%
+even take a look at this build LLM from
+ 
+
+00:12:17.440 --> 00:12:19.110 align:start position:0%
+even take a look at this build LLM from
+scratch<00:12:17.760><c> series</c><00:12:18.000><c> to</c><00:12:18.240><c> understand</c><00:12:18.560><c> multi</c><00:12:18.959><c> head</c>
+
+00:12:19.110 --> 00:12:19.120 align:start position:0%
+scratch series to understand multi head
+ 
+
+00:12:19.120 --> 00:12:21.110 align:start position:0%
+scratch series to understand multi head
+attention.<00:12:19.920><c> To</c><00:12:20.160><c> understand</c><00:12:20.639><c> diffusion</c>
+
+00:12:21.110 --> 00:12:21.120 align:start position:0%
+attention. To understand diffusion
+ 
+
+00:12:21.120 --> 00:12:22.629 align:start position:0%
+attention. To understand diffusion
+models,<00:12:21.519><c> you</c><00:12:21.760><c> need</c><00:12:21.839><c> to</c><00:12:22.000><c> understand</c><00:12:22.399><c> the</c>
+
+00:12:22.629 --> 00:12:22.639 align:start position:0%
+models, you need to understand the
+ 
+
+00:12:22.639 --> 00:12:24.389 align:start position:0%
+models, you need to understand the
+attention<00:12:23.040><c> mechanism</c><00:12:23.680><c> just</c><00:12:23.920><c> because</c><00:12:24.160><c> you</c>
+
+00:12:24.389 --> 00:12:24.399 align:start position:0%
+attention mechanism just because you
+ 
+
+00:12:24.399 --> 00:12:26.389 align:start position:0%
+attention mechanism just because you
+need<00:12:24.480><c> to</c><00:12:24.720><c> understand</c><00:12:25.120><c> that</c><00:12:25.760><c> the</c><00:12:26.000><c> causal</c>
+
+00:12:26.389 --> 00:12:26.399 align:start position:0%
+need to understand that the causal
+ 
+
+00:12:26.399 --> 00:12:28.790 align:start position:0%
+need to understand that the causal
+attention<00:12:26.880><c> mass</c><00:12:27.519><c> does</c><00:12:27.760><c> not</c><00:12:28.000><c> exist</c><00:12:28.480><c> for</c>
+
+00:12:28.790 --> 00:12:28.800 align:start position:0%
+attention mass does not exist for
+ 
+
+00:12:28.800 --> 00:12:30.790 align:start position:0%
+attention mass does not exist for
+diffusion<00:12:29.279><c> models.</c><00:12:30.079><c> In</c><00:12:30.320><c> multi</c><00:12:30.639><c> head</c>
+
+00:12:30.790 --> 00:12:30.800 align:start position:0%
+diffusion models. In multi head
+ 
+
+00:12:30.800 --> 00:12:33.670 align:start position:0%
+diffusion models. In multi head
+attention<00:12:31.279><c> what's</c><00:12:31.519><c> actually</c><00:12:31.839><c> done</c><00:12:32.000><c> is</c><00:12:32.160><c> that</c>
+
+00:12:33.670 --> 00:12:33.680 align:start position:0%
+attention what's actually done is that
+ 
+
+00:12:33.680 --> 00:12:37.509 align:start position:0%
+attention what's actually done is that
+u<00:12:34.000><c> these</c><00:12:35.200><c> trainable</c><00:12:35.760><c> matrices</c><00:12:36.320><c> for</c><00:12:37.040><c> queries</c>
+
+00:12:37.509 --> 00:12:37.519 align:start position:0%
+u these trainable matrices for queries
+ 
+
+00:12:37.519 --> 00:12:39.110 align:start position:0%
+u these trainable matrices for queries
+keys<00:12:37.760><c> and</c><00:12:37.920><c> values</c><00:12:38.160><c> are</c><00:12:38.399><c> split</c><00:12:38.720><c> across</c>
+
+00:12:39.110 --> 00:12:39.120 align:start position:0%
+keys and values are split across
+ 
+
+00:12:39.120 --> 00:12:41.269 align:start position:0%
+keys and values are split across
+different<00:12:39.519><c> heads.</c><00:12:40.320><c> So</c><00:12:40.480><c> every</c><00:12:40.800><c> head</c>
+
+00:12:41.269 --> 00:12:41.279 align:start position:0%
+different heads. So every head
+ 
+
+00:12:41.279 --> 00:12:42.550 align:start position:0%
+different heads. So every head
+essentially<00:12:41.600><c> captures</c><00:12:42.079><c> a</c><00:12:42.320><c> different</c>
+
+00:12:42.550 --> 00:12:42.560 align:start position:0%
+essentially captures a different
+ 
+
+00:12:42.560 --> 00:12:45.750 align:start position:0%
+essentially captures a different
+perspective<00:12:44.000><c> and</c><00:12:44.240><c> we</c><00:12:44.480><c> have</c><00:12:44.639><c> the</c><00:12:44.880><c> attention</c>
+
+00:12:45.750 --> 00:12:45.760 align:start position:0%
+perspective and we have the attention
+ 
+
+00:12:45.760 --> 00:12:48.069 align:start position:0%
+perspective and we have the attention
+score<00:12:46.079><c> matrices</c><00:12:46.880><c> for</c><00:12:47.200><c> different</c><00:12:47.519><c> heads.</c><00:12:47.920><c> So</c>
+
+00:12:48.069 --> 00:12:48.079 align:start position:0%
+score matrices for different heads. So
+ 
+
+00:12:48.079 --> 00:12:51.509 align:start position:0%
+score matrices for different heads. So
+different<00:12:48.399><c> heads</c><00:12:48.720><c> might</c><00:12:48.959><c> have</c><00:12:50.000><c> uh</c><00:12:51.120><c> different</c>
+
+00:12:51.509 --> 00:12:51.519 align:start position:0%
+different heads might have uh different
+ 
+
+00:12:51.519 --> 00:12:53.269 align:start position:0%
+different heads might have uh different
+attention<00:12:52.000><c> scores</c><00:12:52.320><c> and</c><00:12:52.480><c> then</c><00:12:52.639><c> we</c><00:12:52.800><c> pull</c><00:12:53.040><c> these</c>
+
+00:12:53.269 --> 00:12:53.279 align:start position:0%
+attention scores and then we pull these
+ 
+
+00:12:53.279 --> 00:12:55.190 align:start position:0%
+attention scores and then we pull these
+attention<00:12:53.760><c> scores</c><00:12:54.079><c> together</c><00:12:54.399><c> to</c><00:12:54.639><c> get</c><00:12:54.720><c> a</c><00:12:54.880><c> final</c>
+
+00:12:55.190 --> 00:12:55.200 align:start position:0%
+attention scores together to get a final
+ 
+
+00:12:55.200 --> 00:12:57.350 align:start position:0%
+attention scores together to get a final
+attention<00:12:55.680><c> score.</c><00:12:56.240><c> It</c><00:12:56.560><c> just</c><00:12:56.800><c> leads</c><00:12:57.040><c> to</c><00:12:57.200><c> a</c>
+
+00:12:57.350 --> 00:12:57.360 align:start position:0%
+attention score. It just leads to a
+ 
+
+00:12:57.360 --> 00:12:59.350 align:start position:0%
+attention score. It just leads to a
+richer<00:12:57.839><c> understanding</c><00:12:58.320><c> of</c><00:12:58.560><c> language</c><00:12:59.040><c> because</c>
+
+00:12:59.350 --> 00:12:59.360 align:start position:0%
+richer understanding of language because
+ 
+
+00:12:59.360 --> 00:13:01.350 align:start position:0%
+richer understanding of language because
+in<00:12:59.600><c> a</c><00:12:59.839><c> sentence</c><00:13:00.160><c> we</c><00:13:00.399><c> can</c><00:13:00.480><c> capture</c><00:13:00.880><c> multiple</c>
+
+00:13:01.350 --> 00:13:01.360 align:start position:0%
+in a sentence we can capture multiple
+ 
+
+00:13:01.360 --> 00:13:03.829 align:start position:0%
+in a sentence we can capture multiple
+perspectives.
+
+00:13:03.829 --> 00:13:03.839 align:start position:0%
+perspectives.
+ 
+
+00:13:03.839 --> 00:13:07.509 align:start position:0%
+perspectives.
+That's<00:13:04.399><c> the</c><00:13:04.720><c> attention</c><00:13:05.279><c> block.</c><00:13:06.079><c> So</c><00:13:06.880><c> until</c><00:13:07.279><c> now</c>
+
+00:13:07.509 --> 00:13:07.519 align:start position:0%
+That's the attention block. So until now
+ 
+
+00:13:07.519 --> 00:13:09.030 align:start position:0%
+That's the attention block. So until now
+what<00:13:07.680><c> you</c><00:13:07.839><c> are</c><00:13:08.000><c> seeing</c><00:13:08.160><c> over</c><00:13:08.399><c> here</c><00:13:08.560><c> is</c><00:13:08.800><c> that</c>
+
+00:13:09.030 --> 00:13:09.040 align:start position:0%
+what you are seeing over here is that
+ 
+
+00:13:09.040 --> 00:13:12.069 align:start position:0%
+what you are seeing over here is that
+when<00:13:09.279><c> we</c><00:13:09.440><c> come</c><00:13:09.680><c> out</c><00:13:09.839><c> of</c><00:13:10.000><c> the</c><00:13:10.320><c> layer</c><00:13:10.560><c> norm</c><00:13:11.680><c> and</c>
+
+00:13:12.069 --> 00:13:12.079 align:start position:0%
+when we come out of the layer norm and
+ 
+
+00:13:12.079 --> 00:13:14.470 align:start position:0%
+when we come out of the layer norm and
+when<00:13:12.320><c> we</c><00:13:12.560><c> pass</c><00:13:12.800><c> through</c><00:13:13.040><c> the</c><00:13:13.519><c> multi</c><00:13:14.000><c> so</c><00:13:14.160><c> why</c><00:13:14.320><c> is</c>
+
+00:13:14.470 --> 00:13:14.480 align:start position:0%
+when we pass through the multi so why is
+ 
+
+00:13:14.480 --> 00:13:16.389 align:start position:0%
+when we pass through the multi so why is
+it<00:13:14.639><c> called</c><00:13:14.880><c> masked</c><00:13:15.440><c> mask?</c><00:13:15.920><c> Because</c><00:13:16.079><c> we</c><00:13:16.240><c> have</c>
+
+00:13:16.389 --> 00:13:16.399 align:start position:0%
+it called masked mask? Because we have
+ 
+
+00:13:16.399 --> 00:13:19.030 align:start position:0%
+it called masked mask? Because we have
+that<00:13:16.560><c> causal</c><00:13:17.040><c> attention</c><00:13:17.519><c> mask</c><00:13:17.839><c> here</c><00:13:18.160><c> right</c><00:13:18.720><c> we</c>
+
+00:13:19.030 --> 00:13:19.040 align:start position:0%
+that causal attention mask here right we
+ 
+
+00:13:19.040 --> 00:13:20.790 align:start position:0%
+that causal attention mask here right we
+don't<00:13:19.200><c> need</c><00:13:19.440><c> these</c><00:13:19.760><c> attention</c><00:13:20.320><c> score</c><00:13:20.560><c> so</c><00:13:20.639><c> we</c>
+
+00:13:20.790 --> 00:13:20.800 align:start position:0%
+don't need these attention score so we
+ 
+
+00:13:20.800 --> 00:13:22.470 align:start position:0%
+don't need these attention score so we
+put<00:13:21.040><c> them</c><00:13:21.200><c> to</c><00:13:21.360><c> zero.</c><00:13:21.760><c> That's</c><00:13:21.920><c> why</c><00:13:22.079><c> it's</c><00:13:22.320><c> called</c>
+
+00:13:22.470 --> 00:13:22.480 align:start position:0%
+put them to zero. That's why it's called
+ 
+
+00:13:22.480 --> 00:13:24.870 align:start position:0%
+put them to zero. That's why it's called
+as<00:13:22.639><c> a</c><00:13:22.800><c> mask.</c>
+
+00:13:24.870 --> 00:13:24.880 align:start position:0%
+as a mask.
+ 
+
+00:13:24.880 --> 00:13:27.110 align:start position:0%
+as a mask.
+So<00:13:25.360><c> once</c><00:13:25.680><c> we</c><00:13:25.920><c> come</c><00:13:26.079><c> out</c><00:13:26.320><c> of</c><00:13:26.399><c> the</c><00:13:26.560><c> multi</c><00:13:26.880><c> head</c>
+
+00:13:27.110 --> 00:13:27.120 align:start position:0%
+So once we come out of the multi head
+ 
+
+00:13:27.120 --> 00:13:29.829 align:start position:0%
+So once we come out of the multi head
+attention<00:13:27.600><c> block</c><00:13:28.480><c> I</c><00:13:28.800><c> have</c><00:13:29.200><c> now</c><00:13:29.440><c> see</c><00:13:29.680><c> I</c><00:13:29.760><c> have</c>
+
+00:13:29.829 --> 00:13:29.839 align:start position:0%
+attention block I have now see I have
+ 
+
+00:13:29.839 --> 00:13:31.670 align:start position:0%
+attention block I have now see I have
+called<00:13:30.079><c> it</c><00:13:30.240><c> a</c><00:13:30.399><c> context</c><00:13:30.800><c> vector</c><00:13:31.200><c> because</c><00:13:31.440><c> now</c>
+
+00:13:31.670 --> 00:13:31.680 align:start position:0%
+called it a context vector because now
+ 
+
+00:13:31.680 --> 00:13:34.870 align:start position:0%
+called it a context vector because now
+every<00:13:32.000><c> vector</c><00:13:32.320><c> is</c><00:13:32.560><c> very</c><00:13:32.720><c> rich.</c><00:13:33.839><c> Um</c><00:13:34.240><c> it</c><00:13:34.480><c> is</c><00:13:34.639><c> now</c>
+
+00:13:34.870 --> 00:13:34.880 align:start position:0%
+every vector is very rich. Um it is now
+ 
+
+00:13:34.880 --> 00:13:36.470 align:start position:0%
+every vector is very rich. Um it is now
+a<00:13:35.040><c> context</c><00:13:35.440><c> vector</c><00:13:35.760><c> because</c><00:13:36.079><c> now</c><00:13:36.240><c> every</c>
+
+00:13:36.470 --> 00:13:36.480 align:start position:0%
+a context vector because now every
+ 
+
+00:13:36.480 --> 00:13:39.030 align:start position:0%
+a context vector because now every
+vector<00:13:36.880><c> contains</c><00:13:37.360><c> in</c><00:13:37.839><c> every</c><00:13:38.160><c> token</c><00:13:38.560><c> contains</c>
+
+00:13:39.030 --> 00:13:39.040 align:start position:0%
+vector contains in every token contains
+ 
+
+00:13:39.040 --> 00:13:42.470 align:start position:0%
+vector contains in every token contains
+information<00:13:39.519><c> of</c><00:13:39.680><c> its</c><00:13:39.920><c> neighbors</c><00:13:40.399><c> also.</c><00:13:41.200><c> Okay</c>
+
+00:13:42.470 --> 00:13:42.480 align:start position:0%
+information of its neighbors also. Okay
+ 
+
+00:13:42.480 --> 00:13:44.790 align:start position:0%
+information of its neighbors also. Okay
+so<00:13:42.720><c> we</c><00:13:42.959><c> have</c><00:13:43.120><c> this</c><00:13:43.839><c> so</c><00:13:44.000><c> we</c><00:13:44.240><c> have</c><00:13:44.320><c> come</c><00:13:44.480><c> out</c><00:13:44.639><c> of</c>
+
+00:13:44.790 --> 00:13:44.800 align:start position:0%
+so we have this so we have come out of
+ 
+
+00:13:44.800 --> 00:13:46.710 align:start position:0%
+so we have this so we have come out of
+the<00:13:44.959><c> attention</c><00:13:45.360><c> block</c><00:13:45.680><c> right</c><00:13:45.920><c> now</c><00:13:46.240><c> and</c><00:13:46.480><c> now</c>
+
+00:13:46.710 --> 00:13:46.720 align:start position:0%
+the attention block right now and now
+ 
+
+00:13:46.720 --> 00:13:48.629 align:start position:0%
+the attention block right now and now
+let's<00:13:47.040><c> move</c><00:13:47.200><c> to</c><00:13:47.440><c> the</c><00:13:47.600><c> next</c><00:13:47.839><c> aspects</c><00:13:48.399><c> which</c><00:13:48.560><c> is</c>
+
+00:13:48.629 --> 00:13:48.639 align:start position:0%
+let's move to the next aspects which is
+ 
+
+00:13:48.639 --> 00:13:50.870 align:start position:0%
+let's move to the next aspects which is
+the<00:13:48.880><c> dropout</c><00:13:49.440><c> layer.</c><00:13:49.600><c> The</c><00:13:49.839><c> layer</c><00:13:50.079><c> norm</c><00:13:50.480><c> two</c>
+
+00:13:50.870 --> 00:13:50.880 align:start position:0%
+the dropout layer. The layer norm two
+ 
+
+00:13:50.880 --> 00:13:52.550 align:start position:0%
+the dropout layer. The layer norm two
+feed<00:13:51.120><c> forward</c><00:13:51.519><c> neural</c><00:13:51.839><c> network</c><00:13:52.079><c> and</c><00:13:52.320><c> another</c>
+
+00:13:52.550 --> 00:13:52.560 align:start position:0%
+feed forward neural network and another
+ 
+
+00:13:52.560 --> 00:13:54.710 align:start position:0%
+feed forward neural network and another
+dropout<00:13:53.200><c> layer.</c><00:13:53.760><c> But</c><00:13:53.920><c> I</c><00:13:54.160><c> hope</c><00:13:54.240><c> all</c><00:13:54.399><c> of</c><00:13:54.560><c> you</c>
+
+00:13:54.710 --> 00:13:54.720 align:start position:0%
+dropout layer. But I hope all of you
+ 
+
+00:13:54.720 --> 00:13:56.230 align:start position:0%
+dropout layer. But I hope all of you
+have<00:13:54.880><c> understood</c><00:13:55.360><c> the</c><00:13:55.600><c> basics</c><00:13:55.920><c> of</c><00:13:56.079><c> the</c>
+
+00:13:56.230 --> 00:13:56.240 align:start position:0%
+have understood the basics of the
+ 
+
+00:13:56.240 --> 00:13:59.670 align:start position:0%
+have understood the basics of the
+attention<00:13:56.800><c> mechanism</c><00:13:57.760><c> in</c><00:13:58.000><c> this</c><00:13:58.240><c> short</c><00:13:59.440><c> uh</c>
+
+00:13:59.670 --> 00:13:59.680 align:start position:0%
+attention mechanism in this short uh
+ 
+
+00:13:59.680 --> 00:14:01.269 align:start position:0%
+attention mechanism in this short uh
+explanation<00:14:00.240><c> which</c><00:14:00.480><c> I've</c><00:14:00.720><c> tried</c><00:14:00.959><c> to</c><00:14:01.120><c> give</c>
+
+00:14:01.269 --> 00:14:01.279 align:start position:0%
+explanation which I've tried to give
+ 
+
+00:14:01.279 --> 00:14:03.269 align:start position:0%
+explanation which I've tried to give
+you.<00:14:01.680><c> If</c><00:14:01.839><c> you</c><00:14:02.000><c> want</c><00:14:02.160><c> to</c><00:14:02.320><c> go</c><00:14:02.480><c> and</c><00:14:02.720><c> drill</c><00:14:03.040><c> down</c>
+
+00:14:03.269 --> 00:14:03.279 align:start position:0%
+you. If you want to go and drill down
+ 
+
+00:14:03.279 --> 00:14:05.990 align:start position:0%
+you. If you want to go and drill down
+into<00:14:03.519><c> the</c><00:14:03.760><c> details</c><00:14:04.160><c> of</c><00:14:05.519><c> matrix</c>
+
+00:14:05.990 --> 00:14:06.000 align:start position:0%
+into the details of matrix
+ 
+
+00:14:06.000 --> 00:14:07.750 align:start position:0%
+into the details of matrix
+multiplications<00:14:06.800><c> and</c><00:14:07.040><c> how</c><00:14:07.279><c> matrix</c>
+
+00:14:07.750 --> 00:14:07.760 align:start position:0%
+multiplications and how matrix
+ 
+
+00:14:07.760 --> 00:14:10.629 align:start position:0%
+multiplications and how matrix
+dimensions<00:14:08.880><c> make</c><00:14:09.199><c> sense,</c><00:14:09.760><c> why</c><00:14:10.000><c> do</c><00:14:10.160><c> we</c><00:14:10.320><c> divide</c>
+
+00:14:10.629 --> 00:14:10.639 align:start position:0%
+dimensions make sense, why do we divide
+ 
+
+00:14:10.639 --> 00:14:12.949 align:start position:0%
+dimensions make sense, why do we divide
+by<00:14:10.800><c> the</c><00:14:11.040><c> square</c><00:14:11.279><c> root</c><00:14:11.519><c> of</c><00:14:11.839><c> keys</c><00:14:12.240><c> dimension</c>
+
+00:14:12.949 --> 00:14:12.959 align:start position:0%
+by the square root of keys dimension
+ 
+
+00:14:12.959 --> 00:14:15.590 align:start position:0%
+by the square root of keys dimension
+etc.<00:14:13.760><c> you</c><00:14:14.000><c> need</c><00:14:14.160><c> to</c><00:14:14.320><c> watch</c><00:14:14.480><c> the</c><00:14:14.639><c> build</c><00:14:14.959><c> lm</c><00:14:15.360><c> from</c>
+
+00:14:15.590 --> 00:14:15.600 align:start position:0%
+etc. you need to watch the build lm from
+ 
+
+00:14:15.600 --> 00:14:17.509 align:start position:0%
+etc. you need to watch the build lm from
+scratch<00:14:15.920><c> series.</c><00:14:16.639><c> But</c><00:14:16.800><c> I</c><00:14:16.959><c> have</c><00:14:17.040><c> tried</c><00:14:17.279><c> to</c><00:14:17.440><c> give</c>
+
+00:14:17.509 --> 00:14:17.519 align:start position:0%
+scratch series. But I have tried to give
+ 
+
+00:14:17.519 --> 00:14:19.430 align:start position:0%
+scratch series. But I have tried to give
+you<00:14:17.760><c> enough</c><00:14:18.000><c> of</c><00:14:18.160><c> an</c><00:14:18.399><c> overview</c><00:14:18.720><c> over</c><00:14:18.959><c> here</c><00:14:19.199><c> so</c>
+
+00:14:19.430 --> 00:14:19.440 align:start position:0%
+you enough of an overview over here so
+ 
+
+00:14:19.440 --> 00:14:21.670 align:start position:0%
+you enough of an overview over here so
+you<00:14:19.680><c> don't</c><00:14:19.839><c> feel</c><00:14:20.560><c> that</c><00:14:20.880><c> I</c><00:14:21.120><c> don't</c><00:14:21.279><c> understand</c>
+
+00:14:21.670 --> 00:14:21.680 align:start position:0%
+you don't feel that I don't understand
+ 
+
+00:14:21.680 --> 00:14:23.509 align:start position:0%
+you don't feel that I don't understand
+the<00:14:21.920><c> attention</c><00:14:22.399><c> mechanism.</c><00:14:22.959><c> So</c><00:14:23.120><c> I</c><00:14:23.279><c> won't</c>
+
+00:14:23.509 --> 00:14:23.519 align:start position:0%
+the attention mechanism. So I won't
+ 
+
+00:14:23.519 --> 00:14:27.760 align:start position:0%
+the attention mechanism. So I won't
+understand<00:14:23.839><c> this</c><00:14:24.160><c> lecture.</c><00:14:25.120><c> Okay.</c>
+

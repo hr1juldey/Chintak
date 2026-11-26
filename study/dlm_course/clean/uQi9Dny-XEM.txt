@@ -1,0 +1,1222 @@
+Hey everyone. Today we are going to be doing a full implementation of language diffusion models both
+for pre-training and supervised fine-tuning for question answering. So it's going to be awesome. But
+I want to give a little bit of a shout out first to this cool repository by Gumrin. Sorry if I
+mispronounced your name. Uh but this is a even simpler implementation of doing language diffusion
+models. Um it was the inspiration for this um implementation. So go ahead and please take a look at
+this and give them a star and of course the Lada repository which is the main idea where most of all
+the stuff's coming from because that's kind of what we'll be implementing. So let's talk about how
+diffusion is working for a language. diffusion. If you take a look at my previous models on or
+previous videos on diffusion, the entire idea is we take some signal audio uh video images whatever
+it may be and we add some noise to it and you train a neural network to essentially dn noiseise it.
+But how does diffusion work exactly for language? Because language isn't a signal, it's discrete.
+You know, we have some discrete tokens which means it's a discrete diffusion problem. and our
+standard diffusion methods don't really apply um here. So what do we do? How do we work with
+diffusion when we're not dealing with signals? And the way we do this is actually way simpler than
+standard diffusion, which is kind of cool to see. So the setup for diffusion will look like this.
+And maybe the best way to show this actually is through an example. So when we inference these
+diffusion models inference and this is kind of what we what we will be building up to let's see bash
+inference.sh this is what we'll be building up to. So we want essentially to start with a bunch of
+mass tokens and iteratively dn noiseise or you know predict what they are. This is the diffusion
+process for language modeling where we again start with lots of mass tokens and quote unquote den
+noiseise them but really just predict what they are. And so mass or this um diffusion language
+models actually isn't all that different from standard language modeling. It's no different from
+standard mass language modeling. So how is diffusion language models first different from standard
+language models that we've seen with llama and GPT and all of that? The main difference is it's no
+longer auto reagive. So in standard language models, what do we do? We have some T1 and we predict
+T2 and then given T1 and T2, we predict T3. Given T1, T2, 333, we predict T4 dot dot dot. We keep
+predicting until we predict a final EOS token. That's end of sentence, right? We're done with our
+prediction. And this is how every single language model, autogressive language model is trained. in
+diffusion language models. Instead, we set up a kind of like a canvas, a bunch of these mask tokens,
+right? Mass tokens, and we iteratively denoise them or essentially predict what these mass tokens
+are. What should they be? And what we're going to explore right now is a little bit of the
+derivation that goes into making this even happen. So, the forward process, let's go back to the
+paper as we'll reference it as we go. Forward process and is super duper simple. All we do is for
+every single sample in your batch, go ahead and select some t some t between zero and one. So
+uniformly sample it. And then with that probability, go ahead and mask out your different time steps
+in your data. So what this looks like is kind of like this. We have um some tokens. Let's say token
+one, token two, token three, token four. And I'm going to random sample some U. And let's say it
+comes from it'll come from a 01 uniform 01. And let's say I randomly sampled 0.3. That means about
+30% of these tokens are selected to be masked. So let's say this one is about it's about 25% but
+that's fine. Uh this is selected to be masked and everything else is fine. But we could have also
+sampled 0.5 then two tokens would have been selected randomly to be masked. We could have also se
+sampled one which means all tokens could have been selected to be masked. And so that's the key
+idea. Our training strategy is go ahead and first select some t select some proportion with that you
+know to select to be uh select them to be masked and then once they're masked we go ahead and let's
+kind of it's not as interesting when everything is masked we pass it through some standard
+transformer right nothing fancy transformer and then we predict what the mass positions were well
+isn't this just mass language modeling how is this different from BERT roberta all the other stuff
+that we've looked at and the thing is It's not, it actually isn't all that different except for one
+key thing in masked language modeling. If you remember, we had a constant 15%. We had a constant 15%
+of tokens that were selected or candidates to be selected to be masked. And so that means in every
+single sample, we would randomly select 15% of those tokens and those would be masked out. So in
+this case, in mass language modeling, it's constant. in our diffusion training or at least pre-
+training here. It's no longer 15%, it can be anything between zero and 100%. So you could have
+nothing masked, you could also have everything masked and you could have anything in between. So
+that's one key change from our uh mass language modeling. Now how does this make a diffusion
+process? Well, let's talk about the reverse process now. And the reverse process is actually a
+little bit more interesting because you've not you can notice that there's actually something I
+haven't mentioned here in diffusion like when we train a diffusion model to generate images. We have
+big t how many time steps, right? Time steps of noise, right? So we start with an image and we noise
+it, right, to a noisier image and then noise it to a noisier image. Noise it to a noisier image dot
+dot dot until we get to the end. And a hyperparameter I have ahead of time is how many steps of
+noise do I want? Typically in diffusion models it'll be about a thousand, right? Thousand steps of
+noise. Um I didn't mention that here. We don't have that. So how do we what does the dnoising
+process look like exactly? Well, let's look at the uh paper first and then we'll implement a very
+simple formula of where it came from. What they do is we start right so r1 is a fully mass sequence
+of length l whatever it may be and what we do is for every single mass position which in this case
+is all of them we go ahead and predict what should they be. Now, of course, at the beginning of our
+diffusion process, when you start with all mass tokens, the model doesn't really know what they
+should be cuz it's all mass. There's nothing there to predict. And so, we're going to predict
+something. See, R0 is arg token for each of those mass positions. But then, what we're going to do
+is with probability S over T, we remask the data back. And that's the key idea. So, let's go ahead
+and kind of set this up like this. We're going to have some fully masked all, you know, we're going
+to have all mass tokens and all of this is going to go through some transformer, some encoder
+transformer. And then we're going to predict essentially something like this. We're going to predict
+tokens for each one of them. T1, T2, the model will have some prediction for everything. T3, T4, T5,
+whatever they may be. But then what we're going to do is with some probability S over T, with some
+probability S over T, we're going to remmask stuff, reset them back to mass tokens again, pass it
+through that same transformer, right? Same transformer as before. It'll go through. And then again,
+for these mass positions, I'm going to predict whatever they should be, uh, T4. And then again,
+we're going to remask something. And then it'll go through that transformer again. Da da. We repeat
+this over and over again for however many steps we want. So what is S and T? How does this all work
+together? Where did S overt come from? That's basically the question that I want to answer right
+now. So let's start from the beginning. We have let's say this um we first will sample some let's
+say some u from a uniform 01 and let's just say we picked 0.2 2. That means in our t1 t 2 33 3 dot
+dot dot t n however many things or they use l. So we'll do l here for each one of these steps time
+steps in our data we will randomly select 20% of them to be masked. Let's say this one and this one
+are selected to be masked and that's it. So the probability so I'm going to write it this way x ui.
+This is their notation. So x ui where u is basically our probability threshold right the the
+threshold how or the noising threshold how what proportion of my data do I want to mask out this is
+going to be and it's going to be for some i token right so for i time step this is going to be
+either v which is you know the original word but that's fine v if some tao i less than or um greater
+than sorry greater than U and then it's going to be a mass token if tal i less than u which makes
+sense if I sample 02 that means if I um have a value if I randomly sample some between zero and one
+here and then 0 and one here 0 and one here 0 and one here I'll randomly sample a value for each one
+of these between 0 and one if we're less than 02 then it's selected to be masked if we're greater
+than 02 then it's not selected to be masked because I want it to mask 20% of the time and leave it
+alone 80% of the time. So we'll replace the mass token when it's less than the when it's basically
+in that noise threshold we wanted and we'll leave it alone when it's greater. And as U becomes
+bigger and bigger. If U is one for example that means well everything between 0 and one is less than
+one. So everything would be matched. If U was zero well everything is greater than everything
+between 0 and one is greater than zero. So then everything would be the original word and then we
+have all the possibilities in between. And so this is the question I now want to pre present and
+what the paper essentially does. We have this system and this is essentially just a boli random
+variable right nothing fancy. So the question is this what is qs given t where we have xs i given x
+ti. So T is some noise level. S is another noise level, but S is less than T because we're
+dinoising, right? We're going to start with a higher noise level and go to a lesser noise level. So
+that's one key idea that we to keep in mind. S is less than T. But what is this probability and how
+granular we want it is completely up to us in the case of a um let's say we have any we have all
+these values between 0 and one. If we pick noise basically 10 steps, let's say we pick 10 steps,
+then we're going to go from one to 0.9 to 0.8 to 0.7. So in this case, t would be one and then s
+would be 0.9. In the next step, t would be 0.9, s would be8. In the next step, t would be8, s would
+be 7 dot dot dot. We just repeat this over and over and over again. But if we pick a hundred 100
+levels then we go from one to 0.99 0.99 to 0.98 0.98 to 0.97. So these are the different noise
+levels that we could pro possibly be at. And so that's the way you can think about it. Our dnoising
+isn't like a specific number of steps but it's rather reducing the noise level from one to zero in
+as many increments as I want. So big T is now basically an inference time hyperparameter. We'll see
+what that looks like in a bit. And so now that we have this, we can go ahead and set it up. So we
+have we understand what S and T are. So let's just derive what this should be. It's pretty
+straightforward. So XT I= M is implies that I was less than T or this is my bet should be an X. What
+does this mean? The probability of the e token at noise level t being equal to m is the same as
+saying my generated noise like some value between 0 and one is less than t. And this is again for
+the same reason as we had up here. We generated some towel um tow i for each one of these things
+between 0 and one for every single time step 0 to 1 0 to 1 0 to 1 0 to 1 uniformly. And then if it
+was less than 0.2 which is my u or t whatever it may be if it's less than 02 then it's selected to
+be masked. If it's greater than 02 then it's not selected to be masked. And so if I had at noise
+level t if the i time step was a mass token then the to i had sampled at that time step must have
+been less than t otherwise no other way. And the probability of to i less than t well that's just
+equal to t right because again let's say t was 0.5. So if t to i can be any value between zero and
+one then what is the probability that to i is less than 0.5. Well because it's uniform that would
+just be 0.5 right? That's it. That's all that's there. So in the exact same way sorry my handwriting
+got a little slanted. Let me fix that. Um, so in the exact same way, let's go ahead and keep going.
+We want the probability of X S I equals M given X TI equals M. This is our remasking probability.
+It's asking if at the tth time or at the tth noise level if a token at time step i was selected to
+be masked what is the probability that at the s noise level at that same time step it was also
+selected to be masked and that's our remasking probability with what likelihood should we remask a
+noise a mass token in the next noise level and so this is going to be probability of and we know
+what each of these are we know this is if at si I it was M then that must have been at to I is less
+than S right and then this for the same reason is to I less than or less than T right that came from
+right here right so we know that if at the S at the S noise level if we had a mass token then the T
+I that we predicted or sampled for that I time step it must have been less than the S otherwise it
+wouldn't be a mass token and the same thing for T if we sample some t i at the i time step and or i
+token and it was less than t then that's the only way it would have been a mass token and we're just
+looking for this probability here and so this is the same as writing ta i less than s given to i
+less than t and this is pretty easy it's just a joint distri or it's a conditional distribution so
+we know the probability probability of a given b is probability of a and b divided by probability b
+so let's just do that that's going to be probability of toa i less than s and to i less than t
+divided by the probability of to i less than t. Okay. Well, can we say anything about this about
+this joint distribution? If we had a number line, let's say and we know that this is s and this is t
+because I know for sure for sure s is less than t. That's one of my restrictions. S must be less
+than t. I want the probability of this region and the probability of this region. Well, and means we
+only care about the overlap. And so the probability of something being less than S and less than T
+given that S is less than T is just the probability of less than S, right? It's just this region
+here. So it's less than S. So we can rewrite this very simply as just the probability of to I less
+than S divided by probability of T I less than T. Just like that. And like I said before, this is
+just s over t. And that's where the s over t comes from, right? It's very, very simple uh derivation
+here. And so there's not much going on. And here we go. So there, that's where this s over t comes
+from. And we just repeat this over and over again through all of those noise levels until we're
+done. That's step one. Now, there's two other things we have to keep in mind when we kind of keep
+going here. So we talked about how we mask, we unmask. Okay, good. So let's uh set this up for one
+more thing. We have a question answer pair. In pre-training, you just train on data and there's
+nothing else going on. But now we have questions and answers. So this is going to be conditional
+masking. How we do this is we essentially provide a prompt. So this will be prompt token one, prompt
+token uh two, prompt token three, prompt token four. Let's say that's our prompt tokens. And then
+we're going to have our answer tokens. This will be answer token one, answer token two, answer token
+three, answer token four. In the way that our in the way that Lada trains, when we do fine-tuning,
+supervised fine-tuning, we only do this entire masking strategy, randomly select a mask and all that
+on the answer tokens alone. We never mask prompt tokens. We want our our output here the mass the
+unmasked tokens or our model we want our model to learn to unmask these tokens given some condition
+right so it wouldn't make sense to hide the condition so we don't the condition is never masked and
+we only mask and unmask basically learn to unmask our answer tokens given the condition so that's
+the only dri difference that we're going to have from training or pre-training and supervised fine-
+tuning that's one thing here's The other problem, different questions need different answers, right?
+Different lengths of answers. Some answers can be short, some answers can be really long. How do we
+do that here? How do we control the length of our answers? Well, we actually can't not directly.
+Let's kind of review how auto reggressive models do this. Autogressive models, you give it some
+prompt, right? So, you'll give it um I'll just keep it short. We'll have some prompt, right? Some
+prompt tokens. And then we start generating auto reggressively answer tokens. We're going to
+generate token answer one, right? Token or answer token one. And then so given the prompt, we
+generate answer token one. Given the prompt and answer token one, we generate answer token two.
+Given prompt answer token one and two, we generate answer token three. And we keep doing this until
+we generate an EOS token as a we're done. There's nothing left to generate here. Right? And so
+that's that's essentially how it's set up. We just generate until the model generates EOS token and
+that tells me that oh, we're done generating. I'm done. I don't need to do anything else. But in my
+case, it doesn't actually work out that way, right? Because I don't have answered tokens in I don't
+I'm not generating autogressively. I just go ahead and provide a bunch of mass tokens. We're going
+to have our prompt and we're going to provide just a bunch of these mass mass tokens, right? Mass
+tokens dot dot dot, right? I'll have lots of them. But if I if I ask a question like what is the
+capital of Paris or uh what's the capital of France, right? Capital of France. Capital of France is
+my input. That's terrible. Let me write that again. France. Well, how many tokens do I need to
+answer that? I mean, how many tokens can Paris possibly be? I don't need the entire context length
+worth of tokens. And that's the problem. How do we do variable length predictions when we
+essentially are just predicting these mass tokens every time? And the way we do this is by actually
+learning a trainable pad token. And so what we do is the model we hope it ends up learning that
+it'll learn like token one, token two, token three, whatever it may be, but then it's just going to
+have all these extra pad tokens at the end. Extra pad tokens at the end. And so our model, what we
+do is we actually train on the pad tokens. And this is one key difference from mass language
+modeling. If you remember in mass language modeling, we'll have like a um some sentence with some
+tokens, token two, token three. Um then I'll have another sentence in the batch token uh let's say
+token one token two token three token four token five we'll have another one token one token two and
+what we do is we add on these extra pad tokens right extra pad tokens to fill in the matrix right
+and during our transformer we have this attention mask attention mask that tells us attend to the
+first three tokens but ignore these last two because they're bad tokens attend to all of these
+tokens because there's no pad tokens there. Attend to these tokens and ignore these pad tokens here.
+And then our model just trains to attend is is is trained to ignore or not train but we essentially
+ignore these with our attention masking, right? Attention masking, we set them to negative infinity,
+softmax zeros them out, and so they have no effect in our uh final operation. And so that's all well
+and good, but in our case, we actually want the model to train to predict these pad tokens because
+the pad tokens if it learns to understand that after these two tokens, these are kind of just are
+essentially end of sentence tokens. Then during inference time, it can do exactly the same thing. It
+can essentially do a bunch of predictions and for the tokens that it doesn't feel like it needs, it
+can just predict pad tokens and we can ignore them. So we have our actual data but then all these
+pad tokens that are predicted that we can ignore and they act as that end of sentence. So this is
+why a um LDM is still able to do variable length answers. And just going back to here again if we go
+ahead and generate stuff notice that notice how many mass tokens we start with. We the basically the
+model doesn't feel like it needs all those mass tokens. So it can go ahead and remove the ones that
+it doesn't need and just keep the positions for the tokens that it does need. And so this is exactly
+what's happening. It's predicting pad tokens for these mass tokens disappearing here. And so because
+it's a pad token, I just don't visualize it because we don't really care about pad tokens. And so
+there we go. That's the entire setup essentially for LDMS. We have two stages. We'll have pre-
+training and fine-tuning. Pre-training is just train exactly how I said, just randomly sample some
+tokens, mass them out, predict what they are on the other end. No different from standard mass
+language modeling. It's just instead of doing only mass language modeling, we have a variable
+percentage of things we masked rather than just a constant 15%. And during inference time, just do
+exactly as defined. We start with all mass tokens and then we we basically predict all of them and
+then we remask them. And then we predict and remask. Predict and remask. And the probability of
+remasking a token, as we saw, is s overt just described just as described by the paper. And then
+lastly, when we're doing supervised fine-tuning, we do everything exactly the same way, but we only
+go ahead and mask out answer tokens. We want our model to learn to generate answer tokens given the
+condition of the prompt. Right? So that's the other difference. So let's go ahead and start building
+all of this out. Now to build this as you can imagine Lada is a llama sized model. It is 8 billion
+parameters or something along those lines which would be kind of hard to reproduce myself because I
+don't have uh that many GPUs lying around. So instead, we're going to go ahead and fine-tune an
+existing mass language modeling model, which is completely fair actually because our models are all
+that model, any model that can do mass language modeling is already good at predicting well mass
+positions, right? So there's really not a lot here for us to have to do. Um so we can use an
+existing mass language model. Now to do this, there is a couple of caveats. The model I initially
+thought about using was just uh Roberta just like we had done in um our previous videos where we
+kind of built Roberta from scratch. I'll link that down below if you want to learn more about how to
+build this model, pre-train it and stuff like that. Um but Roberta has one small issue and that
+comes down to the context length. Um I'm not actually sure where it's defined but I'm sure it's in
+here somewhere. Roberta has a maximum context length of 512 tokens. That's not that long actually
+for especially for question answering you typically need at least like 1024 or something like that.
+So if we want to do Q&amp;A kinds of um setup for supervised fine-tuning well and here we go. So
+yeah in defaults to 512. So our Robera model only has 512 uh token length that it supports. So, I
+needed a model that was longer in context length, but not some ridiculous multi-billion parameter
+size just because um I didn't want to deal with all of that. So, the coolest model to use was modern
+bird, right? So, modern BERT is a model that came out uh a bit ago and you can see it right here. Uh
+modern bird is awesome because it's a significantly bigger model. So it's almost 400 million
+parameters, maybe a little bit over for the modern BERT large, but you know, it's still a reasonable
+thing to train. It's not some, you know, ridiculously large model with billions of parameters. The
+other benefits of modern BERT is it has a context length of just over 8,000. So it has a larger
+context length that we can use. Um, it also does a bunch of other cool tricks. You can go ahead and
+look at the paper. It has some efficient attention mechanisms and stuff like that. um uses um not
+just global attention but also sliding window attention and all sorts of cool things that has rope
+embeddings. Um so there's all sorts of things going for the modern BERT architecture that makes it
+really nice to use. So what we're going to do is basically fine-tune the modern BERT architecture
+here um on our mass language or on our language diffusion modeling task. And you could use any
+model. You could go and use Robera or anything else you want. It doesn't matter. You could use
+Distilbert. Um, I believe that's what the uh gumin implementation they use dist or distal roberta
+something like that. Um, so you can play with that. Um, and you can do toy experiments, but I'm just
+going to go ahead and implement the full-blown implementation here just because well, why not? We're
+already here, so you might as well do it. There are a couple things we need to keep in mind though
+when we actually train this model. So the first one is that the model we're using like BERT or
+Roberta or modern BERT whatever it may be it doesn't actually have all the tokens we need. Uh modern
+BERT is for mass language modeling. It's not for generating like answers to questions which means we
+need to add a couple things to it. So we need to update its tokenizer. So we're going to create a
+tokenizer first and then we'll start writing the actual architecture itself. Um or really just
+training. There's really no architecture to write here. Uh so from tokenizer.processors processors
+uh import um let's see template processing and let's go ahead and cd to it um tokenizer tokenizer is
+not a oh tokenizers my bad all right so we're good I had to do a bunch of reinstalls yesterday. So
+hopefully all the packages we need are still in here. Transformers import the autoto tokenizer. So
+we're just going to take an existing tokenizer and add a couple extra tokens to it. So we're going
+to do def get tokenizer uh model name whatever model you want to use. I am again doing the answer.ai
+modern BERT base. And then we're gonna have our beginning of sentence token. Um, this is going to be
+BOS, end of sentence token. This is going to be our EOS token. So, we're just going to add a couple
+tokens that it doesn't normally have because I believe it only has like the pad tokens and the um,
+what do you call it? Yeah, it just has the pad token and then like the start of sentence token. And
+so we could reuse the pad token that already exists in the tokenizer, but it's easier just to have
+our own because in the implementation it makes sure that the pad token doesn't ever get any
+gradients and that's just annoying to deal with. So instead of kind of messing with the model
+itself, we're just going to add an extra token onto it and that'll act as our pad token. Uh and then
+we're going to have a start token. Uh this will be basically our start ID. So, we're going to see
+when we do our chat template, we're going to have some ids like our um this is the assistant or this
+is the user or whatever. So, we need a start and end token for that. Um end token. End token. This
+will be end ID. End id. And then lastly, we have our end of text tokens. This will be the actual end
+end. This will be e o ID and you'll see where all this uh plays in in just a second. So our
+tokenizer is going to be the standard auto tokenizer dot from pre-train and it'll be that model
+name. So let's do if name is main. Oops. There we go. We're going to do get tokenizer and everything
+else can be left default. So we can just print stuff out as we go. There we go. All right. Now we're
+going. All right. So we have all of these extra. We have these tokens, right? So we have the CLS
+token. We which acts as essentially the start of sentence. We have a separation token, mass token.
+We're going to need this mass token. So we're going to use that one. But everything else we could
+use them, but it's easier just to um it's just easier to add some extra tokens ourselves and just go
+with it. So it makes it uh hugging face makes it very easy to just add tokens. We're going to do
+special tokens is going to be and there's the standard set of special tokens like BOS token will be
+the BOS token. Okay. Oh, can't type. Fix this. All right. There you go. Uh, we have our end of
+sentence token. This will be our EOS token. We will have now a bunch of additional special tokens,
+right? We're going to just add on a couple more. And this will just be our list of our start token,
+end token, EOT token. So, there we go. Those are all of our special tokens that we're going to be
+adding on. And so, we can do our tokenizer.add special tokens, special tokens. And so if we print
+out our tokenizer now tokenizer, we will see that we have uh all of these extra tokens boss, EOS,
+start ID, end ID, EOT ID. They've all been added in. Now they're in our tokenizer, but they're not
+in our models embedding. So we're going to have to resize those embeddings, but we can do that when
+we actually write the training script. So that's no problem. So we're good there. Uh, what we're
+going to do is set the tokenizer.pad token to the EOS token. And we're going to set the tokenizer
+tokenizer. CLS token to the beginning of sentence token, right? Just so we don't really ever have
+that pad token or CLS token anymore because we don't need it anymore. And so the first step is a
+simple template processor. So template processors work like this. We can do tokenizer dot tokenizer.
+So, we're going to grab the object inside it and we're going to change the post processor. If you
+ever wondered how does HuggyFace just like take a tokenizer, you give it raw text, but it throws
+those special tokens in there anyway. That's because they do something called template processing.
+And template processings are uh very simple. Uh we only need to write it for the single example. You
+could also do it for pairs, but we don't really have that right now. So, we're going to do uh we're
+going to pass in the BOS token. Then, it gets the actual well the the the sentence, right? the data
+and then it gets the EOS token. Right? We want to make sure everything starts with BOS and ends with
+an EOS. Simple as that. And all we need to do is just tell it that our U basically BOS token is our
+tokenizer. BOS token ID and we have to give these as tupils I believe. So let's pass these in. And
+then our EOS token is again tokenizer EOS token id just like that. So this is just going to take
+some sentence tokenize it and then make sure we put a boss and EOS around it and that's it. Now this
+kind of handles our first step. So let's do a quick method here. Test tokenizer just so we can see
+what's going on. our toque uh pre is equal to the get tokenizer. Um, and I need to um yeah, this
+should be fine. Just get tokenizer. There's nothing to really do here. And we need to actually
+return the tokenizer here. Tokenizer. And there's no need to call it anything fancy. We can just do
+this. Uh, okay. Let's do actually not get the but test tokenizer and we should be good. Okay,
+there's our tokenizer. So, let's just create some uh text I don't know full world whatever. And so
+we can do our ids is going to be equal to tokenizer. And we're going to pass into it our text with
+padding equals true. Return tensors is pt. Um, and let's just grab the input ids and just index for
+that zero sample because that's all there is. Print ids. And you'll see that we've basically just
+added a bunch of stuff. So we have um Oh, did I miss something? We have pre-trained tokenizer fast
+batch encode plus return oh return tensers there we go oh wow I cannot spell return there we go oh
+okay there we go so there's our hello world but you can see that we have a token before it and a
+token after it and that's essentially our boss token EOS token that we put And just as more
+evidence, we can just go backwards, right? So we can do decoded is equal to tokenizer decode. Uh we
+can provide the ids and then skip special tokens is false, right? We want to actually see those. Um
+and so we now we can do print decoded and you'll see that we have there you go. We have our BS
+token. Hello world US token. So we're good. That covers our first set. Now the other thing we need
+to do is a tokenizer for chat right we will be providing a input sentence or input prompt and we'll
+be outputting a um you know set of tokens and so most chat templates are set up kind of like this.
+We'll do messages is going to be a list and it's kind of like a dictionary like we have the role and
+the role is a user and then we have the content and that's going to be like what is the capital of
+France right and then after that we have the second one which will be the role roll oh ro uh it'll
+be the assistant, right? The assistant is answering back and then the content is going to be Paris,
+right? Paris should be a comma right there. There we go. So, that's our standard. It's kind of like
+a dictionary, right? A list of dictionaries. And that's essentially how every single chat template,
+at least for hugging face, is set up. Um, and so we just need a way to process this. Um,
+unfortunately the the or not unfortunately but by the purpose of the modern base architecture and
+most of these mass language models there is no chat template in them because why why would there be
+a chat template in them? They're not meant for chat. But we need to add that chat template in. I'm
+going to go ahead and just copy paste this in because this is always a little bit annoying to type.
+Um, but the chat template is very simple. Um, they're always set up like this and it looks fancy but
+it's really not. It's just some I forgot the exact thing. It's called like Jira or something like
+that. But um the idea is for every message and message that's going to loop through each one of
+these things. So for every message and messages the we're going to do the BOS token if loop first.
+So the very first thing at the at the very beginning earlier there has to be a BOS token and then
+we're going to have a start token which is basically our this start token here right that's the
+start of an ID like user and we want the message roll. So, it's going to be start ID, user, end ID,
+and that tells me the start and end of like who's talking here. Well, it's the user person that's
+talking here. And then we're going to get the message content, right? The actual content of the
+message. And then similarly, we're going to have a end of uh EOT token. So, that's like the end of
+turn. End of to turn because this is the end of the user speaking. Now, it's time for the assistant
+to say something. So, that's end of turn and we're going to go ahead and grab that. That's going to
+be N4. And then if we add the generation prompt, right? So, we have a flag. We'll see what that
+looks like in a bit. Um, if add generation prompt is in it, then that's going to go ahead and add
+the start token, the assistant, and end token, right? So, that's going to be the start of that's the
+start ID. The assistant's the person we're talking about here, and the end ID, and that goes ahead
+and does that. So, a little bit uh a little bit nitpicky, but that's basically how these chat
+templates are written. You could also just I'm sure you could write a method that does it manually,
+but this seems easier, so we just set it this way. And so we can do encoded is going to be our
+tokenizer dot apply chat template and we're going to pass in the messages going and do tokenize is
+true and then our add special tokens is also true. Print encoded. Let's see here. All right. So
+there is all of our setup. Right. that it's it's really as simple as that, right? We can see we have
+our start is start token and end token EOS B or BOS and EOS. But then we also have the start ID, end
+ID, and then we have another start ID, um, end ID, wherever it is. So here, start ID, end ID. So
+that's it. That's our that's our entire setup. Nothing nothing too crazy. It gives us this. And
+actually just to make it a little bit clear, we can do our decoded is going to be our again
+tokenizer. Uh we're going to decode the encoded and we're going to do skip special tokens is false,
+right? False. Um oh, I need to print it. Print decoded so we can see it's exactly what you think. We
+have BOS token start ID user end ID what is the capital of France end of turn ID start ID assistant
+end ID Paris end of sentence and that's it and of course this is just for training purposes right
+during training we need this but we also need one for generation so how this will work is something
+like this if we only have um and I'll just copy this in right um and this is what that extra flag is
+for tokenizer So if we have messages roll user content who wrote Hamlet this is me just asking a
+question like what is the capital of France who wrote Hamlet dot dot dot well I wanted to tokenize I
+wanted to add the special tokens in but I also wanted to add the generation prompt because the
+decoded then looks kind of like this so we have decoded decoded will be our encoded print decoded
+it'll look like this so it's going to be bos start ID user um end ID who wrote Hamlet end of end of
+turn ID we have start ID assistant end ID and now the assistant is going to pick up from here and
+start generating and so that's how we're going to use it during inference mode and so this is
+essentially the tokenizer that we're going to be using for everything going forward so it's just uh
+because our standard mass language modeling is missing a couple of these kinds of features we needed
+to just add them in and hugging face tokenizers makes it very very simple to actually do that so
+that's awesome All right. So, now that we have that, we need to prepare data. I'm going to kind of
+go over this stuff pretty quickly because it's not that interesting. So, we can go um prepare data.
+I'm going to delete that's the old one. Um I'm just going to copy it in because there's nothing of
+that much interest here and that's not while why you'all are here to look. So, uh this is just using
+standard hugging face stuff. We're going to use our tokenizer. So, that's the method we wrote,
+right? Get tokenizer. Use our tokenizer. Go ahead and just grab some data. We have some test split
+percentage. What's the context length? I get to do nice context lengths of 1024 now just because
+modern B supports it. We have our path to data store. We have our hugging face cache. Where do you
+want to save? Uh where do you want hugging face to cache processing? Uh we have our uh seed for
+splitting number of workers for processing. Uh model name all that stuff. So we have we have
+everything here. No problem. And then for training purposes, I so the model I trained was on a much
+larger data set about 40 billion tokens. Though the model was very undertrained. I should have
+trained it for at least like a week or so, but I only trained it for two days. But that's fine. Um,
+but we go ahead and train it. And we can see that it's essentially I'm grabbing a 10 billion token
+split from fine web, a 10 billion token split from fine webbedu, and then the Wikipedia corpus just
+to get some, you know, some variety in there. If you don't know what fine web is, by the way, it's
+an incredibly large data set from hugging face. Um I think the full data set is yeah 100 terabytes.
+So um oh 100 terabytes a absolutely gigantic data set and then fine web edu is just a smaller split
+of this of this um data set essentially on like educational content. So I thought it'd be fun. I've
+never trained on these data sets so I thought it'd be fun to just do that. And so we can go ahead.
+You can see each of these data sets just have this text column. That's the only column we care
+about. So we filter out all of the columns that aren't text, concatenate them together. If we are
+training on a data set that's uh want to train on a slightly smaller data set, you can go ahead and
+use like project Gutenberg or anything else. You can pick your data set. It's up to you. Um go ahead
+and train test split it. And then we just simply tokenize all our text. And this is tokenizing with
+our pre-training tokenizer, right? There's no chat template or anything here. We'll write another uh
+data processor for um SFT a little bit later. So we'll see what that looks like. But it's very
+simple. Go ahead and tokenize all the text and then l loop through them, right? So loop through all
+the samples and then loop through context lengthw worth. So for example, if one of our samples is uh
+4500 tokens and our context length is a thousand, then we're going to grab the first thousand, the
+second thousand, the third, thousand, and then the fourth thousand. And then we're going to have 500
+leftover tokens. If that chunk that we grabbed is less than the context length, just go ahead and
+pad it with all of those pad tokens. And there we go. We now have some pad tokens in there. The
+official way of doing this, actually, if we take a look at the um uh oh, where'd it go? Uh, okay.
+Let me just reopen it again. Lot of paper. In the original lot of paper, what they do for pre-
+training is they always keep the sequence length 4096. So that's the context that they trained on.
+We're just doing 1024, but that's fine. Um, where was the Here we go. They always train on sequences
+of 4096, but like we talked about that pad token needs to be at least pre-initialized because it's
+more important when you do SFT where we want variable length answers. And so what they do is 1% of
+the time they'll randomly sample a sequence of uh some length between 1 and 40 96 and then the model
+has to predict the pad tokens for that. So um that's fine. We're not going to worry about that. Um,
+we're just going to go ahead and just train like normal and just pad the extra things that are too
+long. And that should be close enough. It's no problem. And we can go ahead and save that data set
+right here. So, let's go ahead and just see what this looks like, right? Just what this data set
+looks like um really quick. Should be very standard um so bash we're doing the prepare pre-train.sh.
+So, I'm not going to um not found. Let me just do here. Update it right here. There we go. All
+right. So yeah, it's just a mistake in the path against loading it. That's fine. It'll take just a
+second. It's about 40 billion tokens is my guess. Um I think that's what the napkin math was for it.
+So we'll let it load. Um but it should print out. Yeah, it'll print out. So we can see what the data
+set looks like. We have basically all of these samples about 1, two, 3, 1, 2, 3. We have about 42.8
+million samples that are each a context length of 1024. And then we have all of these validation
+cases. And we just have input ids, right, for each of those sequences. And this is just a standard
+pre-training data, right? Nothing fancy. And so now that we have that, let's go ahead and actually
+write the pre-training script. So we're going to do here we go. We're going to do pre-train uh what
+do I want to call it? Py. That's fine. And like always, I'll just copy in the arc parse just so I'm
+not boring you with that. But it's standard standard training stuff. I think I just copy pasted my
+Roberta tutorial basically to do this. We don't care about bits and bites. So that can go away. Um
+okay, good. So we have all of this. We have basically experiment name, working directory, the model
+we want to use. In our case, it'll be the modern vert model. Uh where is your data, the number of
+workers, um your batch size, grain accumulations, training steps, um you know, standard stuff.
+Nothing nothing new. just just normal training stuff. And so args is going to be equal to parse
+args. And then we're going to do path to experiment path to experiment. It's going to be
+os.path.join. It's going to be arcs do working directory and arx.experiment [Applause] name. Right?
+So that's where we're going to store everything. And accelerator is going to be accelerator is going
+to be the accelerator. Project directory is going to be the path to experiment. And then we're going
+to log with weights and biases. If uh args.log weights and biases else none, right? We're not going
+to log with anything otherwise. And refer to if uh args.log log uh ways and biases. Then we can do
+accelerator.init trackers args.experiment main just like that. So nothing fancy. So step one, we're
+going to get our tokenizer which is easy. We can just do our tokenizer is going to be tokenizer is
+get tokenizer and we're just going to pass it rx.hf HF model name because again the method we wrote
+here to update our tokenizer is generic right it can we did it on the modern bird but of course it
+can be done on anything right it it doesn't matter so there we go that's our tokenizer um go back
+right here and now that we have our tokenizer we added some tokens right we added extra tokens that
+our model doesn't currently have so we need to add those in so we're going to load our model and
+we're going to to model is equal to autom model for mast. Right? We're grabbing a standard mass
+language model dot from pre-train rx.hf model name. So we're going to load that model, but we need
+to do model.resize token embeddings len tokenizer. This is going to go ahead and just resize. It's
+it's essentially going to add a couple of extra slots in our embeddings and pre-initialize them with
+something meaningful. There's some rules around you could do like the mean or something like that,
+but it's going to go ahead and just grab those tokens and prep them. And so we now have some extra
+tokens in our embeddings for the stuff that we want to do. And so now we're going to do model
+parameters is going to be uh we can see lambda p um lambda p. We're going to do p requires grad
+model.parameters, right? And what we're going to do is we're going to do params is the sum of p. Um,
+we can do np.pro p dot I don't know size for p in model parameters right go ahead and just loop
+through add them up and we can do accelerator.print print uh number number of parameters and params,
+right? That's it. Nothing crazy. And we can now build our data loader. So we have our mini batch
+size. If we're doing grade accumulation, then we're going to do the args per GPU batch size, right?
+So what's the batch size that we actually want per GPU and divided by args.grade gradient
+accumulation steps. Right? So if we want a batch size 64, but we're going to do it in four chunks,
+then each mini batch size will be 16, right? So that's how I like doing it. And we need a simple coy
+function. Cole function will be very easy here. All we need to do is our tokens is going to be
+torch.stack u torch.tensor uh b. We're going to grab the input ids just like we saved them in our
+data. And we'll do we'll make sure they're in dype equals torch long tenses. So you know in 64s and
+we'll just do that for B in batch. So we're going to loop through a batch and go ahead and grab them
+and then stack them together. And the reason we can just directly stack it here is because
+everything is the same 1024 length, right? So it's easy. So we can return input ids is our input ids
+and that's it. Or sorry no it'll be tokens. That's what I called it. Good. So our tokenized data is
+going to be again load from disk and we'll do args.path to prepped data our train data loader. It's
+going to be standard data loader tokenized data and we're going to grab the train split and our
+batch size will be the mini batch size. Our colate function will be just that colate function and
+then our shuffle, right? We always want a random shuffle during training. So we can do that and our
+test data loader will be exactly the same thing. So we can just copy it in. But this will be a test
+data loader or let's call it eval data loader. We're going to grab the test split, but mini batch
+size is fine. And we don't really need to shuffle during evaluation, right? So we can get rid of
+that. And now we need our optimizer. We can do optimizer is going to be torch.optimatom wodel
+parameters. Uh LR is args dot learning rate. I didn't do any fancy things like Laura or anything
+here. Just keep it simple. Uh wake decay is arg. So standard standard optimizer. Nothing new. Uh we
+can also get auler. I'll just copy this in. Right. We're going to I think I set it up to use the uh
+cosineuler. So you know standard cosignuler with warm-up and we scale it up for the number of
+processes because you know if we have six GPUs then theuler will step six times. So we need to just
+make sure we account for that. So there we go. So we we have ouruler and our simple loss function
+loss function. Well, there's really nothing different than mass language modeling. So it's just be n
+cross entropy loss and reduction equals none. You'll see why later. So we're going to do cross
+entropy loss, but we're not going to average it up or anything. We'll do that ourselves um
+afterwards. And there's a specific reason for that. So we'll see that uh play out in just a second.
+And so now we can prepare everything. We have our model. We have our optimizer optimizer. We have
+our train data loader. We have our uh eval data loader. We have our scheduler. It's going to be
+accelerator.prepare again. Model optimizer train data loader eval data loader scheduling. Just like
+that. And so we can now go ahead and start training. So train is true. uh completed steps is zero
+and our progress bar is going to be tdm range completed steps args.n num training steps uh and then
+disable is not acceleratoris local main process right so so we only print print out the progress bar
+once no need to do it for every single GPU that's running and so we're good to go that sets up
+everything we need I believe so we can now start training so while train we're going to do first
+accumulate steps is zero and our accumulate loss is zero because of course if we're doing gradient
+accumulation we need to accumulate all that stuff up together so we can um you know visual not
+visualize but just plot our loss and stuff correctly right over the accumulation and so we can do
+for batch in train data letter we're going to do our input ids input ids is going to be batch input
+ids dot2 to accelerator device. Put on the right stuff. And now here's basically what we've all been
+waiting for. We need to implement we need to implement our um random masking strategy. So it's going
+to be grab ids whatever. And now we're going to do we need to first attend to all tokens. Remember
+we have pad tokens on some of these samples but those pad tokens matter. We need our model to be
+able to see and predict pad tokens. So we need to train on them. So we're going to have an attention
+mask where everything is attended to. So very simply, we're going to have batch size by sequence
+one. It's going to be input ids.shape. And then our attention mask is going to be torch. Batch size
+by sequence length. D type is torch. and device. Oh, wrong. Device is going to be accelerator dot
+device. So, we're going to go ahead and just create once because again, we want everything to be
+attended to. So, everything is one. So, it's always attend to. Also, if we didn't pass in anything,
+then it would default to this anyway, I think. Uh, but either way, we want everything to be attended
+to. So, there is no zeros. Everything is one. So, our attention mask is attend to everything, mask
+or not. Um, and that's important because this starts to pre-initialize that uh, pad token or in our
+case the EOS token such that in future steps when you do supervised fine-tuning, it'll go ahead and
+actually predict those. So we know so it knows when the sequence ends, right? How much of our masked
+canvas should it use to actually represent its answer? And now what we're going to do is the key
+step random sample t to mask tokens. So we're going to do t is equal to torch rand and for every
+sample in the batch right so batch size we're going to predict one number and we're going to make
+sure it's on the accelerator device. This will go ahead and just create a basically something like
+this. Um go right here. So let's say we have basically these sequences token one token two token
+three token four and another one token one token two and maybe like a pad pad whatever it may be I'm
+going to go ahead and generate a random number between 0 and one for each one of these let's say I
+generate 0.2 and 0.6 and so that's what I just created here and now what we're going to do is we
+want the 0.2 to apply to everything here and 0.6 to apply to everything here so we're going to go
+ahead and just create 0.2 0.2 2 0.2 0.2 0.6 0.6 0.6 0.6. Right? Just go ahead and just repeat it
+essentially or expand it. Right? So we can do our um this is going to be this dot expand and we're
+going to do leave it as batch size here by sequence line. So that's what we just did. And we always
+want to make sure that something is mass. So zero is not that helpful to us. So to deal with this
+all we do is dot clamp. we just minimum it, right? Clamp min one E minus like five or something. So,
+so it's never just zero, right? And so now that we have that, we can do our And there's another
+reason for this. We're going to divide by T later. You'll see. So, this makes sure we never divide
+by zero. And now we're going to do mask is equal to torch. Bernoli Tool. So, what is torch Bernoli?
+Torch. Bernoli does exactly what you think. So we can do let's just kind of show this out. So T is
+going let's say we have a batch size by sequence line is equal to 2x4. And so we're going to do T is
+torch.rand. And let's import torch here. Import torch. Torch.rand. We're going to pass in bash size
+by um one print. So let's see what that looks like. Python pre-train.py. So we generated two numbers
+here, right? 02 and point8. And then we did dotexpand.expand batch size by sequence one just like I
+mentioned. So now we've um oh print t. There we go. So now we've repeated that same number here. So
+we want to now for every single one of these tokens along this dimension if it's if we predict a
+random number less than 0.1569 then it's selected to be massed if it's greater then it's not
+selected and torch Bernoli it's basically like flipping a weighted coin right a coin that has heads
+being uh likely to be.1569 and tails being you know everything else. So we can do uh torch mask is
+going to be torch. Bernoli t and just make it a boolean. And so we can now print out our mask. And
+we get this right. Some things are selected to be masked, some things are not selected to be masked.
+And it's random every time. And we can make this maybe 16. And we can print out t as well. And so
+you can see it, right? So we have here everything is 2774. So with about 27% likelihood every token
+in this sequence will be selected to be masked. And we can see that happen. Uh same thing here. Uh
+they're all kind of the same. So we can try two different numbers. These are now both about 70% here
+40 and 70. So we have stuff being masked here, stuff being masked here. So on and so forth. But we
+can see it's random masking, right? The proportion of things being masked is always random. And
+that's exactly what we just did here. That's our mask. And so now what we're going to do is our
+masked input ids is going to be equal to input ids dot mast fill mask tokenizer domast token ID. Go
+ahead and fill our input ids with the mask token for all of those positions. And then our labels is
+going to be the input ids dot mast fill mask or everything that's not the mask negative 100. So what
+does that exactly mean? Let's say we sampled this one and this one these to be masked. So in the end
+um and let's just do maybe let's say these got masked. So that means our data looks like this. Mask
+T2, mask T4, then we have mask T2, pad, pad, right? That's our data. But I know what the correct
+answers are, right? I know what the answer is here and here. And I know what the answer is here.
+That would have been T1 and T3 and this T1 over here. But everything else, we don't need to comput
+the loss on. Just like in mass language modeling, we only compute the loss on the masked positions.
+So for our labels, we're going to replace these all with negatives, right? For the labels. And
+that's all we've done here. We filled our labels, the input ids. Everywhere that it wasn't masked,
+they're negative cuz cross entropy will automatically ignore the -100 index. So very simple. And so
+now let's go ahead and grab our logics. This will just be the output of the model. It's going to be
+our model. We're going to pass in input ids as masked input ids. We have our attention uh mask is
+our attention mask, which even if we didn't pass it, it wouldn't have mattered. And we're going to
+go ahead and just grab those logs, right? Because it returns a dictionary of all its outputs. We
+only care about the logic outputs. So there we go. And so now we have basically our outputs. And
+these outputs are going to be in the shape of batch by sequence length by number of characters,
+right? Number of characters. And so now let's go ahead and compute our loss. So first num classes is
+going to be logit.shape minus one, right? because it's batched by sequence length by number of
+classes. We predict you know the the logic not the probability but the logic distribution over what
+token could it be and then our loss is just going to be that loss function right standard loss
+function and it's going to be logitshape. Uh we're going to flatten the back size time sequence line
+dimensions and it'll be numbum classes and then our labels dot re or we can just flatten it.
+Actually, we don't need to do a reshape. There we go. We now have our loss. And let's see if we can
+actually run this just to see what it looks like. So I'm going to grab the training script for it.
+So pre-train.sh. Um, yeah, that should work. So, let me go here, new file, pre-train.sh. And this is
+just to load some of those uh some of those uh arguments in. We'll do modern BER base here, which is
+quite a bit smaller just for speed. And everything else should be fine. I believe I have to update
+this path again, though. So, let's grab you and put you right here. There. All right. So, let's do
+loss. And then we can throw a break in here so we can see what's going on. So, we can do bash
+prepare pre-train or not prepare pre-train. We're going to just do bash pre-train.sh. Let's see if
+we have any bugs. Um, it'll actually print out the loss twice, but that's fine. Um, yeah, so it
+loaded the data. No problem there. Um, and there we go. So, it printed out twice, and it should Oh,
+I guess it's going to keep going, but we're going to exit here. That's fine. So, you can see it
+prints out our loss, and it prints out a loss value for every single time, for every single index,
+right? So, because we flattened everything. So, for every s single token in our batch and sequence
+length, we have some loss value here. And so that's good to see here. And there's a little bit of a
+problem with our setup though. And it comes down to this. So we're going to do um let me double
+check here that I get this correct. The problem is that when we compute our loss, it's actually kind
+of unfair. The reason it's unfair is when we have more mass tokens, when t is higher, it's harder,
+right? It's more challenging for the model to predict something when t is higher. as opposed to if t
+was low and there's only a couple words missing, it's no problem. And so we just need to do a little
+bit of loss rebalancing here. And so what we're doing is essentially this. We're going to do loss is
+going to be loss reshape batch size by sequence length. Let's go ahead and do that. And so this just
+puts our data back. And then we're just going to divide by t because remember as t gets bigger and
+bigger, this becomes a more challenging problem. And so we'll divide that specific sample by t,
+right? And that's it. That's that's that's the big idea. As t gets bigger, we're going to scale the
+loss down. As t gets smaller, we're going to scale the loss up. And that's it. Um, this just helps
+us uh deal with this issue of the loss re the loss balance. And now that we have that, we can do
+loss is loss mean. This was also found in the paper by the way. Um, you can see that they divide by
+a t here, right? Because they want to make it fair. Um, and then this is why we also didn't do the
+reduction here. Normally reduction is mean by default, but we did it right here just so we could do
+this loss scaling. And there we go. And so now we can do loss is equal to loss.gradient accumulation
+steps. Accumulate uh loss plus equals loss. And then we can do accelerator dot backward plus. Um
+there's a couple things to keep in mind here. Notice in my accelerator right here, I didn't provide
+the gradient accumulation steps. If you did, then it would already scale the loss on its own in the
+back end. But because I didn't put it there, then I have to scale it myself. But it doesn't really
+matter whichever way you do it. And so this goes ahead and computes our loss. And we can do
+accumulate steps plus equals 1. So we've done one accumulation step. Now we can do if accumulate uh
+if accumulate oh if accumulate steps is divisible by our args.gradient accumulation steps. So zero.
+So you know if we set our gradient accumulation steps before then well every four steps what we can
+do is actually update the model. So we can do accelerator clip grad norm standard stuff right. So
+model.parameters go ahead and set it to args max grad norm typically just 1.0. So go ahead and clip
+our gradients in case there's anything crazy in there. Uh we can do optimizer.step and then we do
+our optimizer.zero zero grad and we can do set to none which equals true just for some efficiency
+and we can also go ahead and update our scheduleuler. So scheduler step and that's it right that's
+basically our training. So now we can just go ahead and do a little bit of uh work. So we can do if
+completed steps percent args do logging steps is zero. So every every completed step basically go
+ahead and do accumulate loss is going to be accumulate accumulate loss detach right but we don't
+need that anymore and we can do if accelerator dot uh state num processes greater than one if we
+have more than one JP running then we also need to do our accumulate loss is going to be torch mean
+uh and we just need to do accelerator gather for metrics accumulate loss. So this is going to go
+ahead grab our accumulate loss tensor from all the different GPUs, gather them into a single tensor,
+and then we're just going to take the average of them. So this is my average loss across all the
+devices that are training. And now we can do log is equal to train loss accumulate loss and then our
+learning rate so we can take a look at it is going to be theuler.get get what was it? Get last lr.
+Yeah, zero. There we go. That's our log. And so then we'll have a logging string. And I'll just kind
+of paste these in because that's less interesting. This will just print out how things are going.
+And we can write it to the progress bar. And then we can write it to weights and biases if that's
+what we're doing. During inference time, there is absolutely nothing different obviously, right?
+During inference time, you do exactly the same thing. So we can just go ahead and copy paste
+everything that we have just done. Uh let's see here. If completed steps I think this is yeah good.
+Yes. So during inference time. So if completed steps dot you know args every evaluation number of
+steps we're going to go ahead throw the model into evaluation mode create a dictionary store val
+loss loop through our validation data. Do exactly the same thing. Attend to tokens random sample
+mass things out compute logits. compute our loss, rescale the loss, store the loss in our thing,
+accumulate it, divide it by the number of losses, and there you go. Throw the model back into
+training mode, and then once we've done training, there's again really not a lot going on after
+that. So, we can just, this is like the least interesting part to y'all, so we can just ignore it.
+We will go ahead and checkpoint the model. Every checkpoint steps, we'll go ahead and save the
+model. We'll go ahead and if we have more, if we've, you know, done enough steps, then go ahead and
+end training. Otherwise, go ahead and do completed steps plus equals 1. You know, we've completed
+one full step. Update the progress bar and reset the accumulated loss for the next accumulation. And
+so, this is, you know, a very, very bare bones standard training script. Nothing fancy. And so, if
+we run this, we should see something. Of course, I'm not going to make y'all watch a training loop
+because who wants to do that? But we can go ahead and just make sure things are working as expected.
+Um, okay. Looks like I have a book. So, I have accumulate steps plus equals 1. So, let's do that.
+Accumulate steps. Let's see here. I have did you mean accumulate? Oh, I did accumulate. Wow.
+cumulate. There we go. Okay, that's probably right. Let's see if everything else is working and if
+we're golden and then we'll move on to supervised fine-tuning, which the training script will be
+identical. Actually, it doesn't change much. It just all that changes is we have to make sure we
+don't mask the wrong things out. So, you can see stuff's happening. It's running the inference loop
+now. Um, so obviously no one wants to watch a training script. So let's work on the supervised fine-
+tuning. Um, which again looks identical to what we've done here. And then after supervised signing,
+we'll write the actual inference script, right? So we'll see what the what the reverse process looks
+like. It'll just be easier to write that once we actually um have the supervised fine-tune model as
+well, just so we can write one generic inference script that can accept prompts or do completely
+unconditional generation. So to do this, we're going to need to prepare our SFT data, which again
+will look a lot like what we had just done. So we're going to do prepare SFT data.py just like that.
+And again, we're going to have um most things will be about the same. So I'm going to copy in the
+arc parse at least. And then we'll start working on the SFT data. So, there's all sorts of SFT data
+sets that you can pick from, especially on HuggingFace, but um all over the place. The one I picked
+just because it's popular and easy is the Alpaca data sets. Let me pull it up by Tatsu Lab. Uh it's
+very simple. We have a input and we have a output. So, that's all we want. We have our instruction
+and we have our output. And sometimes an instruction also has this um extra input. So, we'll go
+ahead and add that in if it's there. Um, and then there's also kind of this full text version of it,
+but that's also fine. We can we can just do it this way. Um, so we need to essentially do our chat
+template, which we know is pretty simple to set up. So we can go ahead and do that. So using these
+arguments are about the same as before. Um, nothing new. So step one, we're going to do def prepare
+data arcs. And step one is going to be just like before. Context length is args.extlength. Our path
+to save is args.path to save. Um path to data store path to data store. And then our cacher is going
+to be args dot hugging face cache directory. And so we'll do our tokenizer is going to be the get
+tokenizer method that we wrote earlier. args.hfmod. HF model name. Grab the tokenizer for our
+specific model. Our data set is going to be the load data set. Feel free to change this to whatever
+you want. Um, but this is the Tatsu Tatsu lab um, alpaca. And this is pretty pretty straightforward
+essentially. So we have tatu alpaka. Oh, and we need to grab the specific split. So we'll do um
+split is train. We have our num proxs is args.num workers. And then we have our cacher is well
+cacher, right? Nothing fancy. And so we have our first method defaf apply chat template. This is
+going to take some query, some response. We'll set those up in a bit. And the chat template was
+exactly how we had it. We had tokenizer.get apply. We had the apply chat template and it well it did
+it exactly like this right? We had the role which was assistant and or user and the user provides
+some content and the content will be the query and then similarly we'll have the role who's going to
+be the assistant and then we'll have the content and that'll be the response right response. Now of
+course this is for a single turn. We could have also done a multi-turn setting but um that's not as
+simple. So, we're not doing that here. And I don't think Lotto was ever trained on multi-turn. So,
+I'm not exactly sure. We could look at that later. Tokenize is true. And add special tokens is also
+true. There we go. And we have our pre-process defrocess. Um, this is going to be we're going to
+take an example. And then like we saw there's three columns, right? There's the instruction, the
+input, and the um output, right? So we're going to grab exactly those. Our instruction instruction
+is just going to be equal to example instruction. We have our input. It's going to be the example.
+Grab that input. And then we have our output is example output. Just like that. And of course we may
+not actually have an input. As you can see, a lot of these things don't have some kind of an input.
+The input is just some some context, right? Like, uh, transform the following sentence into the
+passive voice. I bought a book. A book was bought by me. So, this is kind of like the um the content
+that you want the question to look at. So, the answer kind of is about that content. Um, we don't
+always have an input. So, we can do if len input greater than zero. So if there actually is an input
+then we can do instruction is equal to instruction dotreplace and what we're going to do is get rid
+of the period. So um so you can see all of these instructions here um they may end with a period or
+something whatever it may be. If there's a period sometimes it's a question mark. I could have been
+better about this like but whatever it's it's fine. We're going to replace it with just an empty
+string just so it's not ending. and we're going to add a um plus add a colon with a space and then
+we're going to add the input option. So we're just going to go ahead and do it this way. We could
+have also made our this thing fancier like the role user content query input input if there is one,
+but this is fine. We're just going to make one single thing where the content is basically the
+instruction plus a colon plus that input information if it's there. And so then our tokenized is
+going to be our um apply chat template on this instruction and our output, right? And we can then
+return input ids is going to be our tokenized and the other important one is the len is going to be
+the len tokenized. There we go. Good. So that's everything we needed. Now what we're going to do is
+go ahead and actually apply it. Right? So we're going to do data set is going to be equal to our
+data set remove columns text. Right? Go ahead and do that. Go and remove any extra things that we
+don't need. And then our data set is going to be data set dot um train tests split. Um, this is
+going to be the test size is going to be args.plit percent, right? And the seed is going to be args
+dot data setsplit seed. There we go. And then our tokenized data is going to be data set data
+set.map. We're going to apply this pre-process function that we just wrote. The number of processes
+is going to be args.num num workers and then we're going to remove columns and we're going to remove
+again we're done with them. So we no longer need the instruction. Uh we no longer need the input and
+we no longer need the output columns. Um so let's go back to the data set and make sure we got
+everything. So we already got rid of this column because we don't need it. And now that we've
+tokenized everything, we no longer need these three columns either. We just have our tokenized data.
+So that's good. We now have our tokenized data. And here's one key idea. We have to do defaf keep
+within context. The thing is that if one of my answers are longer than the context length that my
+model provides, then I have a bit of a problem, right? Like the answer's clipped off. We need to
+make sure both the question and the answer all fit within that context limit. So this is just a
+quick filter for the there's a couple examples in this data set where the uh context length is uh
+the the question answer pair was longer than the context length of 1024 that we're working with. So
+we can go ahead and filter those out. So we can do um our token I well this is going to be first
+return example length less than or equal to context. Let's just say true false. Is it less or is it
+greater? And that's why we went ahead and added this extra length parameter here just to make this
+easy. And we can do now tokenized data is equal to tokenized data filter. And we're going to go
+ahead and filter keep within context. And then num proc is again args.num workers. And then we're
+going to do tokenized data is this our tokenized data remove columns. And we no longer need that
+length column anymore either. And so that's one more step that we needed to do. And now here is the
+last step that we need to do. We need to figure out which tokens are answers and which tokens are
+queries. Because remember again during our um diffusion modeling, basically randomly masking stuff
+out. We never want to mask the question. We the prompt. We only want to randomly mask answer tokens.
+So I just need a one 01 mask telling me is it an answer token or is it not an answer token. Now if
+you remember our data was set up like this. So it was essentially um we have a EOS token um and
+let's actually go back here um to our tokenizer to see what this looked like. So yeah, this is
+perfect. So, we're going to do let's look at this one right here because this is basically what we
+did, right? We took some messages that had some content and we encoded them. So, let's just decode
+it and take a look and see what we had here. So, if you do python tokenizer.py, you'll see we have a
+beginning of sentence, start ID, end ID, user, end ID. What is a capital? End of turn. Then we have
+a start ID, assistant, end ID. Then the question begins and here's the thing everything before this
+end ID basically this end ID and earlier we want to keep from masking right this is basically our
+input what we want our model to mask is everything afterwards in this case it's just Paris but
+whatever so what we want to do is find we have one end ID two end ID so let's find the second end ID
+everything at that index and earlier will be uh we don't want to mask out and then everything
+afterwards is find a mascap. So let's just go ahead and do that and that's pretty straightforward.
+So the way we can do that is we can do prepare let's see prepare sftt data. All right another method
+defaf get answer mask. We're going to pass in an example. So we'll do it one at a time. Tokeniz is
+going to be example input ids. And what we're doing is our query mask empty list. Right now we're
+going to do occurrence is zero because we're going to be looking for the second occurrence of end
+ID. So there you go. Our occurrence is currently zero. And is answer is false. And we're going to do
+for t in tokenized. My bad. Tokenize. We're do a quick check. It's going to be t equal equal
+tokenizer.con convert tokens to ID and we're going to do the end ID, right? Oh, end ID. There we go.
+So, go ahead and see is this T equal to the whatever token ID represents this one. End. So, that's
+my sanity check right right there. If not, is answer is answer. So, we're not, you know, we haven't
+started it yet. Then it's going to be query mask uh append zero. Right? So go ahead and append zero
+as we are still not in the answer portion. We haven't really flipped that flag yet. You'll see that
+in a second. Else query mask.append one. So once we we have this flag is answer at the beginning
+it's false. Once it's true it's always true, right? Once the answer tokens begin it's everything
+else is answer tokens. So it's fine. So we start with that just a quick check. But we need to flip
+that token based on this condition. So we're going to do if check. So if t is equal to the end ID,
+well then we have to do a quick check here. If occurrence is zero because remember there's two of
+them. So there's the zeroth one and the first one. If it's zero, well then we're not at the second
+one yet. So then all we need to do is occurrence plus equals 1. else is answer is true. Go ahead and
+toggle it. So the second occurrence once we um do another plus equals 1. So basically the second
+time it's going to go ahead and start doing is answer. And then once this answer is set to true,
+it'll keep on appending ones over and over again to our query mask. And so then we can do example
+query mask is our query mask and we can return example. So this simply just gives me a 01 mask of
+which tokens are query tokens and which tokens are answer tokens. That's it. So we can do tokenized
+data is tokenized data map and we can do get answer mask num prop is args num workers and lastly
+we'll do tokenized datas save to disk path to save very simple right nothing fancy and I won't even
+bother showing you the data set because it won't look any different basically it's a data set with
+two columns one column with input ids and the Second column is for every single one of those input
+ids. Was it a zero? It's not a um query or yes, it is a query, right? And we can use that mask for
+training purposes. So let's go ahead and write our uh training script for SFT. So now we're going to
+do um let's see, I'm going to call this SFT trainer. Py. And honestly, this training script is 99%
+identical to the other one. So what this is going to look like is this. I'm going to copy everything
+except for the one part that changes. So everything here is identical. Okay, actually I need to
+write a data util. Let's do that real quick. Um I wrote that right here. So let's actually do that
+real quick because that's important. So we're going to do data utils.py. We're going to write uh
+import porch import or from data sets import load from disk we have from torch utils data import
+data loader we have from TDM import TDDM whatever it may be. So the reason we have to write a better
+collater. So we're going to do defaf sftt collator. The reason we have to do this is because every
+single sample now is a different length. So where we earlier in our pre-training right here when we
+just concatenated everything together. Where's that collate function? Right here. We just
+concatenated we stacked everything together cuz every all everything every sample was exactly the
+same length. No problem. Everything is now not the same length. So we need to make sure we actually
+um you know deal with that. So what we're going to do is this. So let's go back to data utils
+collater. Uh we also have from tokenizer right tokenizer get or import get tokenizer. Very simple.
+And this collate function will be for a specific model name right. So a specific model. Uh in this
+case we're doing answer.ai again modern bert base. Good. So our tokenizer is going to be get
+tokenizer model name get tokenizer. We go and we have our EOS token is going to be our tokenizer EOS
+token. So let's kind of remind ourselves what we have right now. Our data right now is like this. We
+have some prompt tokens. Um let's say we have P1, P2, P3. And then we have some answer tokens.
+Answer one, answer two, answer three, answer four. But a different sample could look like this. It
+could be prompt one, prompt two, prompt three, prompt four, and then answer one, answer two, answer
+three, answer four, answer five. Right? That could be fair. which means we need to add some pad
+tokens like we always do to the end of this one. The only difference is that we always want to
+attend to these pad tokens as well, right? That's that's a key idea. Um, so let's go ahead and just
+add these pad tokens on, but the pad tokens are important and they'll always be there. So we're
+going to do def collate function batch and it's going to be inputs. It's going to be torch.tensor
+tensor B input ids for B in batch. These are all of my inputs just as a list. And then our query
+masks because again remember I currently have a mask telling me that these things are things you
+don't want to do any kind of masking on. And then these things are the things that we do want to do
+masking on. But if I add extra pad tokens, these are fair game. We want to train on them which means
+these are also fair to mask. So we need to extend our mask as well in the same way. So our query
+masks is also going to be torch.tensor B query mask for B in batch just like that. And so our inputs
+is going to be equal to torch.n.youutils. RNN.pad sequence just like we always do. We're going to go
+ahead and pad them. We're going to pad these inputs with a padding value of the EOS token and then
+that first is true just like always. And then our query mask exactly the same thing torch.n.utils
+dot rnn.pad pad sequence and again we're going to pad our query masks and the padding value in this
+case padding value will equal to one because one is these are um candidates to be masked. So we're
+just going to essentially just keep extending those ones on. So there we go one and again batch
+first is true and we can then return our input ids um which will be our inputs and then our query
+mask which will be our query masks and we can return this collate function so we can use as a data
+collater. So we can actually test this real quick. Um let's just paste this in. Go ahead and grab
+our data set, load it in, and then just uh test this out. So, let's print out the batch size of two
+python data utils.py uh could not infer the dype of generator. Let's go ahead and give this a quick
+test here. So let's print batch right here. Okay. So we have our input ids. It's just a list as far
+as I can tell. Um we have our second input ids right here. Input ids. Huh. D type is torch long.
+That's what it should be. So, let's just uh Oh, whoops. This should have been right there. Ah, looks
+like that was the issue. All right. Uh, padding value must be a float, not a string. So, this is
+going to be EOS token. Let's check this again. ID. There we go. Right. So we have our input tokens.
+Uh the longer thing or the shorter thing has been padded however and we have our masks here. Right?
+So we can see that all of these tokens were question tokens. We cannot mask them. But all of these
+tokens are answer tokens. These we can mask and that's why it's important to just have this extra
+piece here so we can handle that in our setup. So with this out of the way, we can now go back to
+the SFT trainer, right? SFD trainers. Again, 99% identical code to what we had done earlier. Um, you
+can see right here in our data loader, we go ahead and load that SFD collater. So, no problem. And
+what we can do now is essentially do the one sanity check before everything else is identical. So
+what this means is we have our let's see here we have from our batch we grab both input ids is going
+to be batch input ids right dot two accelerator device and then our query mask it's going to be
+batch query mask again two accelerator dot device. And so again, just like before, batch size by
+sequence length is equal to input ids dot shape. And our attention mask because we want to attend to
+everything pad tokens included. Torch.1s is going to be batch size by sequence len dot type again is
+going to be torch. That's what it expects. And devices accelerator device. Make sure it's on the
+right GPU. And so now just like before again we're going to random sample some T. So T is going to
+be torch rand batch size one device is accelerator device dot expand. Right? So we can repeat it for
+every single time step batch size by sequence length and clamp mineus 5. Right? That's going to go
+ahead just so we don't have to divide by zero error. All right. And then the last thing is our mask.
+Our mask is going to be equal to torch. Bernoli t. And so what we've done is again for every single
+one of these samples, we've predicted 0 or one. Should this one be matched? Should this one be
+matched? Should this one be masked? Dot dot dot. And we've basically predicted a 01 vector of what
+things should be masked, what things should be masked. But we want to make sure that these tokens
+here are always zero because we don't really want to mask them. Why would we? We only want to mask
+the stuff after them. And that's why we have that extra mask. So what we're going to do is just take
+this mask that we created here and multiply it. So it's going to always set these to zero as don't
+mask, but these things will be zero or one depending on how they were randomly sampled. Right? So
+it's very simple like that. So we can do just very simply um our mask is actually going to be equal
+to mask times query mask and then mask is equal to mask.bool and that's the only code change we have
+from what we had before to what we have now. Um we just essentially just have well actually that's
+one of the two changes. We still have one more change that we need to do but that's that's the main
+code change that we had right. We're essentially including this query mask. So now let's keep going.
+Everything after this is identical. So we can go ahead and paste that in. So stuff that's the same,
+I won't make you watch me reimplement it again. Go ahead fill our our our tokens, right? Fill our
+input ids with this mask. And this mask is has we've ensured that any token that is a question token
+is set to zero or set to false, right? Zero becomes false. And as long as it's false, then it won't
+ever be massed. So our input query tokens are never masked. Only the answer tokens are. Go ahead and
+fill the input ids, the labels with -100 um the things that we aren't masking. So that's for our
+loss. Go ahead and compute logits. Go ahead and compute our loss in the same way. We still are not
+reducing anything. Now there's one other key thing that we have to keep in mind. Different answers
+have different lengths. So we will also scale by that too. Longer answers could be tougher. shorter
+answers could be easier. So we want to we want to scale by that as well. And you get to see that
+right here as well. They divide by both t and by l prime, right? L prime is the sequence length of
+basically the answer that we care about, right? So let's go ahead and do exactly that. So our answer
+length is going to be our query mask dot sum dim equals 1 right along the second dimension and keep
+dim equals true. So all we've done is we've basically taken this 01 vector and we've added it
+together and we just produce a number 1 2 3 4 5 6. So we produce six because the length of the
+answers plus padding was six here. Um and that's it, right? Nothing fancy. Um we do exactly the same
+thing here. Here it would be 1 2 3 4 5. So here it would have been five. So it's whatever the length
+of the answer answers are. And so again we're going to do answer uh our loss is going to be loss
+divided by answer length. We're going to rescale by that as well. And so now we're going to do loss
+is equal to loss sum sum dem equals 1. We're going to add up our per token loss across each sample
+and then do the average of it after that. And that goes ahead and basically just does exactly as
+defined. Right? So nothing fancy. That's exactly what you see right here. Right? Just add them up
+and then divide. That's what we did. Good. So now that we have done all of that, everything else in
+this code is identical to earlier, right? Nothing new has changed. So we can go ahead and just uh
+paste it in, right? So accumulate. Here we go. Right? Nothing new. Everything in the code is
+identical, so I won't even bother going over it. So, as you can see, SFT training for question
+answering versus training for uh pre-training is basically the same, just that little bit of a code
+change to make sure that we're only masking question tokens. So, our model now needs to learn, can
+you unmask um answer tokens given these input question tokens that are always there? They never
+disappear. And so, now that we've all done that, now for the actual fun part. How do we inference
+this model? And inferencing this model is relatively straightforward. So let's go ahead and give
+this a try. We're going to do new file inference.py. And we'll spend a little bit of effort making
+the inference look nice so you can kind of get that uh view. So again, we're going this is our goal.
+Bash um language. We're do bash inference.sh sh just to kind of give a reminder what our goal is
+here. We'll be using a package called uh rich that lets you do stuff like this in the terminal which
+is kind of cool. Um again shout out to the um the repositories that I uh cited at the beginning as
+kind of a reference to how to do this because I've never used rich before but that was fun. Um so
+here we go. We now have all of that stuff. So this is basically what we're going to be building,
+right? How do you do all this stuff? All righty then. So, we're going to need a couple things.
+import logging uh logging import arc parse so we can uh inference from terminal from transformers
+import auto model for mast lm. That's the, you know, the model that we made. We're going to need
+torch. And we're going to need a couple things from rich from rich.live import live. It's basically
+like how we control the terminal. From rich.conole import our console. And then just a couple things
+that we're going to need like uh from rich.progress import our progress bar column text column time
+elapsed column and time remaining column. And we're going to need from rich.ext import text. And
+we're going to lastly need our from tokenizer import get our get tokenizer and our from safe tensors
+torch import load file. And so in here oh. All right. Oh my pencil is being weird. All right. There
+we go. All right. So what we're doing here is I am going to grab you copy and paste it right here.
+It'll just take a second. But this working directory basically has some of those checkpoints that
+I've already created. Uh the first set of checkpoints is from pre-training and then the second set
+of checkpoints is from fine-tuning on the alpaca data set. Right? So we have the pre-training on all
+that data. This is a LDM. This is a large model. So I train the um whatever it is the the basically
+the large modern BERT architecture with about 400 million parameters, but I have a feeling it's a
+little undertrained. I could have done I could have probably trained it for like a week or something
+like that, but that's all right. I didn't want to wait that long. Load model and tokenizer. Let's go
+ahead and do that. So we have the path to weights, right? The model.safe tensors. We have our HF
+model name and device is CUDA, right? That's typically how we want to inference it. And we're first
+going to do our tokenizer is the get tokenizer. There we go. And we'll grab it for that HF model
+name. And there we go. And then we have our model is going to be the auto model for mass language
+modeling dot from pre-trained. and we're going to do our HF model name device map equals device.
+Now, this is going to go ahead and load the actual original um Robera model or the uh modern Bert
+model, whatever you're using. I want to load my own weights into it, but I first have to do model
+resize token embeddings and we'll do len tokenizer. We want to make sure we actually resize it,
+right? Um, I should have probably copied it through. Oh well, we'll see what happens. If it breaks,
+I'll have to fix it. Uh, okay. So, we're going to go ahead and resize our model. And now that we
+have that, we can do our state dict file from save tensors on our path to weights. We can then do
+model.load state dict. And we're going to load our state dict. And we can do strict equals false,
+right? And we can do model tie weights. There we go. And model. Eva. So that goes ahead and sets
+everything up as needed for our training purposes or for inference purposes. So we're going to
+return our model tokenizer. Good. And so we're going to have two types of inferencing. Type one is
+we will have a unconditional version where we don't give a question and then we have a conditional
+version where we do give a question. So we're going to do def prepare unconditional tokens for
+inference right inference and it'll be sequence len mask token id and cuda right device equals cuda.
+Okay. I feel like this might have been a small mistake to copy it through. Okay, I think it ended.
+Okay, good. It's done. All right, let's keep going. Our input tokens is going to be equal to torch.
+batch size of one by sequence length whatever we pick mass token ID d type is torch longl long
+device equals device because again remember when we're inferencing we start with all mass tokens and
+we iteratively dn noiseise it and we'll see what that looks like in a bit. Our mask is going to be
+just torch once one sequence length again dype is equal to torch.bool. So this is our mask. Right?
+Now everything is just one. So everything is masked. So it's just our flag to keep track of that.
+And our tension mask is very simply just all ones. Right? So torch ones one by sequence line. We'll
+have our DT type is torch. Long and device equals device. And now we can return our input tokens
+mask and attention mask. There we go. So that goes ahead and prepares all of our tokens for the
+purposes of inferencing, right? Unconditional. So there will be no input question. It's just a
+unconditional generation. Similarly, we need to prepare conditional tokens for inference, right? So
+we're going to do depth prepare conditional tokens for inference. So now we have again sequence line
+tokenizer prompt device equals CUDA and this will be again our chat template is going to be just
+like from before we're going to have a role who will be the user right at the beginning and then
+we'll have a content which will be that prompt that we provide whatever it may be. Um, that should
+be a comma right there. And we can now do tokenized is going to be our tokenizer dot apply chat
+template. Chat template uh tokenize equals true. Add special tokens is again true. And then add
+generation prompt equals true. So add generation prompt is going to make sure it does the role user
+and then our question but then it's also going to start the well the start assistant token
+essentially and then from there it will start generating. So we now have our tokenized stuff and so
+we can now do very simply our prompt tokens is going to be torch.tensor tokenized and we'll make
+sure it's on the right device. And so now we have input tokens mask and attention mask is going to
+be equal to prepare uncon because everything after this is the same right so we can do sequence len
+tokenized uh tokenizer mass token id and device right the everything here to set up the input tokens
+and the mask and the all of that is the right nothing else changes so we can just use that directly
+All we're going to do now though, remember this input tokens is just going to generate a bunch of
+mask tokens and then our mask will all be ones. But of course, in our case, we want to make sure our
+input tokens the uh zero we're only we're setting this up to only be able to inference one sample at
+a time. You could also do batch sampling, but I didn't bother. um len prompt tokens is going to be
+equal to prompt tokens because right now input tokens is all mass tokens but of course during
+inference time if I provide a a condition I want to replace the first prompt tokens worth of tokens
+with our actual prompt tokens right so it can see that so now we have prompt tokens and like that
+start of assistant and we have a bunch of mask tokens that are ready to be essentially unmasked
+right to be to be inferenced to be dnoised and then our mask similarly mask len prompt tokens is
+false. Right? So everything here, basically the first prompt tokens again, they're not mass tokens
+anymore. They're prompt tokens. So there's no reason to do anything with them. So false. And we can
+now return input tokens mask and attention mask. Attention mask is always one. That doesn't matter.
+And so let's go ahead and start writing our infants method. So at torch.n No grad defaf inference.
+We'll pass in input tokens mask attention mask numstep. So this is a inference time hyperparameter.
+How many steps of inference do you want to do? And we will have our device is cuda and our prompt is
+none and show mask is true. Just so we can see it happen. And so step one, we need our console. And
+this is kind of just me digging through the documentation for um for rich. So there's nothing fancy
+here. Highlight is just go ahead and create a console in which we will actually do this stuff. And
+the way it works in um the way it works for rich is we can do with progress. So this is going to be
+a progress bar. And inside it, we're going to place all the stuff that we want. So, the first one's
+going to be a text column inside which we're going to have a progress. Oh, let me fix that. Inside
+which we're going to have a progress.cription and then a we're going to have here task.escription.
+Um, okay. And then we have a let's keep that there. And then we have a bar column just so we have a
+separation basically. And then we're going to have another progress percentage. Um you can honestly
+skip ahead. This is like the not interesting part. Percentage is just to make it format and look
+fun. Um but we can make a percentage here and we can make it um make sure it's always, you know,
+three decimal places or something like that. So there you go. Nice. And then we have our time
+elapsed column. Time remaining column console equals well this is the console we want to print it
+to. And transient is true. It should stay there. So with all of this as progress and where did I get
+this? I just I basically just found an example online and used it right from their documentation. So
+this just creates that progress bar um that we saw earlier. So that's fine, not a big deal. And so
+we're going to do task is progress add task. This will just throw a thing in there for generating um
+total equals num steps. So however many steps we want to generate for that's a hyperparameter. We'll
+see how that affects things in a bit. And we'll do times. And this is the important part. This is
+the most important part of our entire inference script. Right now we have essentially trained our
+model to go to dn noiseise anything from 0% to 100% masked right and of course we're starting with
+100% mask and so when we inference when we inference we start at 100% right so one everything was
+masked and then we're going to dn noiseise it to what if it was 90% masked 80% masked 70% masked and
+this would assume we had 10 steps right going from one to 9 to 8 to 7. But what if we wanted 100
+steps? Then we had gone to 1 to 0.99 to 0.98 to 0.97 because these are essentially the different
+noise levels or essentially the different mask levels that we can have. And how many we want to do
+is completely up to us. And it's most likely that the more you have the more granular the model can
+be. It has more opportunities to update its itself. So what we're going to do is our times is going
+to be torch.space in space from 1 to zero num steps plus one. So we have it inclusive and device
+equals device. So those are our times and we do width live refresh uh per second is five whatever
+and console equals console as live. We're gonna do four ts in zip times there to one or there to
+everything but the last thing. So t will be everything but the last thing and then the s will be
+times everything but the first thing cuz again remember we want to go from let's just create a list
+of t's here real quick. So we have essentially uh 1 0.9 0.8 8 0.7 0.6. So I want to go from 1 to 0.9
+1 to 0.9 to 08 to 7. So I just set it up as uh a list of everything but the last thing for t which
+is my starting point. So it'll be one everything but the last item in the list. And then s is going
+to be everything but the first item in the list. So my t's will be like 1.9.8 7.5 4.3 2.1 1 and then
+my S will be 0.9 0.8 0.7 dot dot dot dot zero. So it's just been going from one to 0.9, 0.9 to point
+8, 08 to 0.7, rinse and repeat, right? So there we go. We're just looping through all of that. And
+that's why I have this extra plus one here, right? So the indexing works out fine. Our logits is
+equal to model input tokens attention mask is attention mask. And we're going to grab those logics.
+So this is me predicting um where is the I might have forgotten. I think we're good. Yeah, I think
+we're good. Um I should put up here our tokenizer and actually yeah it should be right here. So we
+have our model tokenizer is equal to actually you know what it's fine it's fine so yeah this is
+actually bad coding I have model not defined here that's because I will define it uh or if name is
+main let's just paste the rest of this in just so it's clear what's going on. There we go. And this
+should be load model and tokenizer. There we go. Load model and tokenizer. So there we go. So in my
+um in my if name equals main, right, in in my script, I will load the path to the model prompt the
+sequence length, the number of steps, the um we're not doing strategy today. Just to keep this a
+little bit simpler, we'll have our uh model name, and this is going to be our uh that's fine. I'll
+set it in the bash script, but that's fine. And then the device. And so we're going to go ahead and
+load those arguments. Load our model and tokenizer. Um if we have if prompt is none, so if we don't
+pass in a prompt, then we're doing unconditional. If we do pass in a prompt, then we have
+conditional. And we're going to go ahead and inference our model. Right? So there we go. So that
+that's why it's bad coding. I should have defined the model in here so it actually exists inside the
+function but that's that's fine. We'll just use closure since no problem. So now that we have all of
+that we have our logits um our probs it's going to be equal to torch softmax logits mask dim equals
+minus one. So what have we done here? We predicted some logits for each things. Now the only things
+we really want to predict something for are the things that are masked, right? Because for example,
+if you pass in a prompt and then pro um you know, if you pass in a prompt and want an answer, we
+only want to unmask or we only really care about unmasking the answer masks, right? The in the in
+the answer positions. There's no point of predicting logits for the things that were already
+unmasked. So that's why we don't really care about it, right? So we can ignore that. Um, so that
+we're just filtering out for things that were specifically masked and that's how we do it. And so
+then we can do our input tokens in those masked positions is going to be equal to and we're just
+going to simply sample torch multi-nomial props num samples is one squeeze minus one. So all we're
+doing is we're going to go ahead and these probabilities it gives us basically a probability vector,
+right? we have for every single word, every single position the probabil the probability vector what
+could that word possibly be in that mass position and I go ahead and multinnomial sample them in the
+original implementation for lot they use gumball max uh just for efficiency purposes but this is
+fine we can keep it simple here today um so yeah we've gone ahead and randomly sampled one of those
+tokens from all the possibilities that it could be with that distribution and go ahead and fill it
+in here and this is essentially that first step of demasking. We in the question in the you know if
+we have some prompt so we'll have some prompt tokens and then we had some mask tokens mask mask mask
+mask mask right we have some mask tokens and what we've done is we've gone ahead and predicted the
+most likely token so what's the most likely token in each of these positions A4 A5 and of course the
+prompt tokens stay the prompt tokens because these are not to be massed so that's why you have that
+mass token earlier saying that these tokens are not masked, but these tokens are masked. Just so I
+know, right? And that's the mass token we're doing. We go ahead and predict logits for each one of
+these things. We really only care about the logits for the things that were masked. Thus, that's why
+we're filtering them out. And then we use multinnomial sampling to randomly sample from that
+distribution of logits. What is the thing that uh we should have at these positions. And now's the
+key part. This is at time step t. we're going to some time step S. So now when we go or some noise
+step S. So when we're at noise step S, what is the probability that if something was masked at T
+that it'll be remased at time at noise step S? And this is exactly the formulation we came up with
+at the very beginning. S over T is that probability. S over T is the probability that if this A if
+this position here was masked at this uh noise step T, then with probability S over T, it will be
+remasted again in the next noise step. And this is how we keep everything consistent for our
+distributions. So let's go ahead and do exactly that. We're going to do um remask probs is going to
+be torch.rand rand like mask. So it's uniform and it's going to be d type is equal to just to make
+it certain I think it already is float and device equals device. So just go ahead and generate some
+random noise in the shape of our mask. Right? Just go ahead and generate some random noise. And then
+what we're going to check is remask props is equal to remask props less than s / t. So all I've done
+is I've generated some noise again for every single time step here and then I'm just checking is
+that noise less than s over t right less than s overt if it is less than s over t then those time
+steps will be rem overt and this was less than s overt and this was less than s over t then these
+will be reconverted back into mass tokens but everything else stays and these will stay obviously by
+default because uh they won't go anywhere. They're prompt tokens. Which means we have to do two
+things. We have to repopulate these positions with mass tokens. And because these two were not
+selected to be masked anymore, these will become zero. So whatever is not selected to be masked or
+remas again will always be in your final answer. Right? So they're basically kept around until the
+end. And so let's go ahead and do that. So we're going to do first mask is equal to mask and remask
+props. Right? So only replace our mask only replace if our mask token was previously true and again
+true. Right? So if something is false if something's not selected to be remasted then it gets set to
+zero. Right? That's zero. But if it's one and then selected to be remasted again then it's one and
+one or true and true and then that's just true. Right? So mask and remask props and then we do input
+tokens at those mask positions is again tokenizer mask token ID. There we go. And there's actually
+two different implementations they provide on the in in the paper. So the first one is just random
+masking which is the original implementation. They also try another method for low confidence
+masking. So instead of just randomly masking by s overt, filter out the lowest confidence tokens
+like the things where the probability distribution wasn't very confident. So closer to uniform is
+essentially uh low confidence. Um and then only remask those with this sort. You can look in my git
+repo for that implementation. It's very simple. I just don't want to make this more complicated than
+it needs to be. And we can do if show mask decoded tokens is equal to tokenizer convert ids to
+tokens tok uh and then we'll grab input tokens and because there's a batch dimension we can just
+index that out. So there we go. Those are our decoder tokens and we've converted them to actual
+tokens. So they're letters, right? And we're going to clean this out. We're going to do clean tokens
+is an empty list and we're going to do for tok and decoded tokens because what this rel what this
+returns is just a list of all the different tokens, right? Just a list of them. So, we're going to
+loop through them and we're going to do if token is equal to tokenizer mask token because we want to
+show the mask by default. We'll do clean tokens.append append token otherwise or lf token in
+tokenizer dotall special tokens. So everything else pad tokens and actually that's really the only
+other thing we have. We could visualize the pad tokens if we want but that's fine. Let's just get
+rid of them. We'll just continue. We won't keep them. uh otherwise else we can do cleaned
+tokens.append tote. So that's why I did this check first just to make sure if it's a mass token go
+ahead and store it. If it's in mass tokens also in all special tokens but at that point this line is
+already cleared. So anything that isn't mass token we'll go ahead and ignore them. Otherwise go
+ahead and add them in and we're good to go. And so we need the final string. So decoded after is
+tokenizer.con Convert convert tokens to string cleaned tokens. And there we go. That's it for
+showing the math. Else decoded after is just tokenizer dot just standard batch decode input tokens.
+Input tokens skip special tokens is true. Right? Just go ahead and just only print the actual
+sentence and ignore everything else. But that's not very helpful to see what's going on. Uh, and
+we're going to do if prompt is none, we're going to do something here. Format text is going to be
+format display for unconditional and we're going to do decoded after. So, we need to actually print
+this to terminal and we have to use rich to do that to make it look nice. So, let's go ahead and
+write two different uh print functions right here. So, I'm just going to paste them in just to keep
+it simple. So the first one is essentially uh if there's a question answer output is text we're
+going to have user we'll have the user text that basically the question we have the assistant the
+assistant text and that's it. Uh if it's unconditional then it's just unconditional generation and
+the generated text and that's it. So it's as simple as that. And we also have this simple let me
+just throw this in here real quick. Um this is just some string formatting just to make it look
+nice. There's no scientific value to it. So I'm just going to put it right there. It's just to
+replace uh it's just to clean up some of the text because we no longer need user and assistant in
+our string anymore because I'm already printing out user and assistant uh right here, right? So
+there's no need to do any of that. Okay, good. So now that we have all of that, this is going to
+format text. Uh else, if we do have a prompt, then again, assistant text is going to be decoded
+afterreplace prompt. Um, we're going to go ahead and replace the entire prompt with that because we
+don't need it anymore and just strip any extra lines. Basically, I only want the um the answer,
+right? The answer from the assistant. I don't need the question here because I've already printed
+the question earlier. And assistant text is going to be clean text. Assistant text and format text
+is going to be format display for QA, right? is going to be on our prompt and the assistant text.
+There you go. And so we can now do live.update format text and progress.date task advance equals 1.
+That's basically our progress bar. And it's as simple as that, right? So nothing really fancy here.
+The key algorithm that I want you to make sure you understand is this right here, right? This is our
+remasking probability. Basically, we predict tokens for everything. But with probability s overt, if
+something was a mass token before, it can become a mass token again. And so we remask them and then
+just repeat it over and over again until we get to zero. And once we're at zero, then everything's
+predicted and we're done. So we can uh again, I'll just do it in the language diffusion model, the
+original one that I made. So I made a script right here. Just do it here because I know it works. um
+and has the right there. So I already have the path to the model and everything. So basically what I
+need to provide is my safe tensors, the sequence length. So the sequence length, remember I trained
+up to 1024. 1024 and I can set the sequence length to technically anything I want, but 1024 because
+that's what it's been trained to do. But you kind of have to consider like if I'm asking a question
+like this, how much uh space do I need to answer it? Right? If it's a really quick question, then
+there's really nothing to do. If it's a long question, then we might need uh more space. So I just
+set it to 512. Um and let's just keep this interesting. So what we're going to do is again the bash
+inference. So this is me asking the model um what is artificial intelligence, right? And so like
+we've seen a couple times already, we're essentially going to and you can see those mass tokens are
+becoming pad tokens. That's why we're not printing them out anymore. Um, but as we do that, it's
+essentially learning to generate our answer just not auto reggressively, which is a really really
+cool property for these language diffusion models. And it learns that this is the amount of context
+I think I need to answer this question. It doesn't need to um use anymore because it already learned
+to predict pad tokens because it it can generate variable length sequences based on what it wants.
+If I ask it the same question multiple times, we'll expect to get multiple answers every single
+time, right? Different answers because it's very stochastic, very probabilistic, just like
+diffusion, right? Just like diffusion. But the answers it gives you are pretty good. And this is
+again a pretty lightly trained model on that alpaca data set which was also very lightly trained and
+it was lightly pre-trained on that big data set only about um only about a day or two um rather than
+a week or so that I should have done. So you can see it gave two completely different answers of
+different lengths, right? Um, all right. So, that's that's one thing. Let's let's see what happens
+if we change the numbum steps to like five. If we only had five diffusion steps. These seem like
+pretty reasonable answers, right? Artificial intelligence is the science of developing or computer
+or software to uh perform certain tasks such as speech and voice recognition, content delivery,
+problem solving, natural language processing. Personal AI which is a part of AI refers to any type
+of automated task system that uses rule-based logic such as customer service or predictive analytics
+dot dot dot and this also seems like a pretty good answer. Science combin combining traditional
+calculations and calculations abstract and strategic behavior. Sure, why not? I believe you. But
+let's see what happens when we reduce the number of steps uh significantly. Do we get a good answer?
+Ah, not bad, right? This actually seems like a pretty reasonable answer. Um, and so this is
+basically a hyperparameter. See how quickly I got that answer. Um, in generative models like auto
+reggressive models, we'd have to generate this one token at a time. I got it instantly. And this
+still seems like a reasonable answer even with one even with five steps. Let's see if we do two
+steps. Conditional ones are a little bit easier, right? Because it has some text to go on to. And so
+we get this entire generated answer immediately. But we can see it starts to fall apart a little
+bit. So you can see you can see it becomes AI official is AI is a intelligence of which of which of
+of type of machine and involving scientific. So it's getting ballpark but the language is not as
+good. hasn't had more opportunity to basically remask and repredict remask and repredict because if
+you look at s overt s over t when it's like large for example when we're doing s overt here 1
+divided by we're basically doing 0.9 / 18 / 0.9 7 that's basically the same value going down all the
+way and so we're actually remasking the majority of the data every iteration until we get to the end
+Right? When we have like at here you'll have 0.1 over 2. That means even at the last step we're
+masking out half of the things and then at the last step it's zero, right? Because 0 over 0.1 is
+just zero. So that's that's one key idea. Um we can try asking it other things. So I don't know how
+well it's going to work. Um I don't know what should I ask it. Uh tell me about neural networks. And
+let's let it answer for 10 24 steps this time. Right? So we're going to give it more opportunities
+to basically correct itself as it's masking. So you can see it's basically inference time compute
+just like diffusion. The more steps you take up to um the more steps you use, the longer it's just
+going to take to answer, right? The longer it's going to take to just process itself. Just like
+diffusion, you have to wait a thousand steps. The only difference is we get to now pick how long
+we're willing to wait uh based on the quality of answer that you want, which is kind of a cool
+inference time um operation or decision that you get to make on your own. Um so yeah, we can start
+to see neural uh let's give this a few more seconds. So we get a very long answer here, which is
+kind of cool. Um oh, scroll up. Uh neural networks are advanced forms of artificial neural networks
+which were originally known as neural networks. The step is to build computers that are using
+learning models or unsu of unsupervised experience to train machines and artificial intelligence.
+These networks are a group of nodes with mathematical inputs such as filters and nodes with
+numerical data or outputs. This is obviously not the best, but it's getting something that's kind of
+in the ballpark. Let's try something maybe a little bit different. Um, I want to hear a story about
+a dog at the park. Let's see how it does. Now, I'm just messing with it. I have honestly never I
+haven't really tested this model on like interesting tasks because it's just a fun model for the
+most part. But again, as you can see, there's kind of cool opportunities here of what it can and
+can't do. Um, it's it's mostly this the the fact that we're breaking the auto reggressive nature of
+it is what interests me the most about this architecture because in the end when humans think it's
+not like we think sequentially we think kind of as ideas that kind of all mesh together and this is
+kind of reproducing a little bit of that right so you can see oh nice we got a once upon a time so
+it's an official story there was a loyal and mischievous pup who could do wonders with exercise was
+content to spend and a rest in his paw. One day the dog watches the trees filled with leaves come
+jogging through the park doesn't make any sense, right? But maybe to a dog this would. Um, so that's
+the many the fact that walking was better for him than running. That's great. Um, okay. So the
+that's basically the end of this video. Language diffusion models are awesome. I think there's a lot
+of cool research opportunity here especially for a lot of non-ext things that require discrete um
+discrete supervision like or discrete uh modeling because you know text is discreet. So hopefully
+this all was cool and I will see y'all in the next

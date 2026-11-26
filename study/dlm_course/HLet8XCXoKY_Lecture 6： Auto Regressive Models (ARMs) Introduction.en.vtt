@@ -1,0 +1,1592 @@
+WEBVTT
+Kind: captions
+Language: en
+
+00:00:00.400 --> 00:00:03.429 align:start position:0%
+ 
+To<00:00:00.719><c> understand</c><00:00:01.120><c> the</c><00:00:01.760><c> concept</c><00:00:02.240><c> of</c><00:00:03.040><c> auto</c>
+
+00:00:03.429 --> 00:00:03.439 align:start position:0%
+To understand the concept of auto
+ 
+
+00:00:03.439 --> 00:00:05.670 align:start position:0%
+To understand the concept of auto
+reggressive<00:00:04.000><c> models,</c>
+
+00:00:05.670 --> 00:00:05.680 align:start position:0%
+reggressive models,
+ 
+
+00:00:05.680 --> 00:00:10.150 align:start position:0%
+reggressive models,
+let<00:00:05.920><c> me</c><00:00:06.240><c> go</c><00:00:06.400><c> to</c><00:00:06.640><c> the</c><00:00:07.279><c> whiteboard</c><00:00:08.400><c> and</c><00:00:08.960><c> uh</c>
+
+00:00:10.150 --> 00:00:10.160 align:start position:0%
+let me go to the whiteboard and uh
+ 
+
+00:00:10.160 --> 00:00:14.390 align:start position:0%
+let me go to the whiteboard and uh
+actually<00:00:11.599><c> try</c><00:00:11.920><c> to</c><00:00:12.080><c> write</c><00:00:12.400><c> down</c><00:00:13.679><c> a</c><00:00:14.000><c> couple</c><00:00:14.160><c> of</c>
+
+00:00:14.390 --> 00:00:14.400 align:start position:0%
+actually try to write down a couple of
+ 
+
+00:00:14.400 --> 00:00:16.230 align:start position:0%
+actually try to write down a couple of
+things.
+
+00:00:16.230 --> 00:00:16.240 align:start position:0%
+things.
+ 
+
+00:00:16.240 --> 00:00:19.189 align:start position:0%
+things.
+Yeah.
+
+00:00:19.189 --> 00:00:19.199 align:start position:0%
+Yeah.
+ 
+
+00:00:19.199 --> 00:00:21.109 align:start position:0%
+Yeah.
+So,
+
+00:00:21.109 --> 00:00:21.119 align:start position:0%
+So,
+ 
+
+00:00:21.119 --> 00:00:24.470 align:start position:0%
+So,
+auto<00:00:21.520><c> reggressive</c><00:00:22.000><c> models,</c><00:00:22.480><c> right?</c>
+
+00:00:24.470 --> 00:00:24.480 align:start position:0%
+auto reggressive models, right?
+ 
+
+00:00:24.480 --> 00:00:27.910 align:start position:0%
+auto reggressive models, right?
+They<00:00:24.720><c> are</c><00:00:24.800><c> also</c><00:00:25.039><c> called</c><00:00:25.199><c> as</c><00:00:25.519><c> ARMs</c><00:00:26.240><c> now</c>
+
+00:00:27.910 --> 00:00:27.920 align:start position:0%
+They are also called as ARMs now
+ 
+
+00:00:27.920 --> 00:00:30.710 align:start position:0%
+They are also called as ARMs now
+but<00:00:28.160><c> they're</c><00:00:28.480><c> just</c><00:00:28.880><c> a</c>
+
+00:00:30.710 --> 00:00:30.720 align:start position:0%
+but they're just a
+ 
+
+00:00:30.720 --> 00:00:33.830 align:start position:0%
+but they're just a
+a<00:00:30.960><c> fancy</c><00:00:31.359><c> way</c><00:00:31.519><c> to</c><00:00:31.760><c> understand</c><00:00:32.160><c> a</c><00:00:32.480><c> very</c><00:00:33.600><c> um</c>
+
+00:00:33.830 --> 00:00:33.840 align:start position:0%
+a fancy way to understand a very um
+ 
+
+00:00:33.840 --> 00:00:43.910 align:start position:0%
+a fancy way to understand a very um
+simple<00:00:34.320><c> concept.</c>
+
+00:00:43.910 --> 00:00:43.920 align:start position:0%
+ 
+ 
+
+00:00:43.920 --> 00:00:47.830 align:start position:0%
+ 
+Yeah.<00:00:44.719><c> So</c><00:00:45.040><c> the</c><00:00:45.360><c> way</c><00:00:46.239><c> language</c><00:00:46.719><c> models</c><00:00:47.280><c> work</c><00:00:47.600><c> is</c>
+
+00:00:47.830 --> 00:00:47.840 align:start position:0%
+Yeah. So the way language models work is
+ 
+
+00:00:47.840 --> 00:00:50.229 align:start position:0%
+Yeah. So the way language models work is
+as<00:00:48.160><c> follows.</c><00:00:49.200><c> they</c><00:00:49.440><c> are</c><00:00:49.600><c> trained</c><00:00:50.000><c> for</c>
+
+00:00:50.229 --> 00:00:50.239 align:start position:0%
+as follows. they are trained for
+ 
+
+00:00:50.239 --> 00:00:51.670 align:start position:0%
+as follows. they are trained for
+something<00:00:50.559><c> which</c><00:00:50.719><c> is</c><00:00:50.879><c> called</c><00:00:51.039><c> as</c><00:00:51.280><c> a</c><00:00:51.440><c> next</c>
+
+00:00:51.670 --> 00:00:51.680 align:start position:0%
+something which is called as a next
+ 
+
+00:00:51.680 --> 00:00:55.110 align:start position:0%
+something which is called as a next
+token<00:00:52.079><c> prediction</c><00:00:52.559><c> task.</c>
+
+00:00:55.110 --> 00:00:55.120 align:start position:0%
+token prediction task.
+ 
+
+00:00:55.120 --> 00:00:59.830 align:start position:0%
+token prediction task.
+So<00:00:55.760><c> it's</c><00:00:56.160><c> called</c><00:00:56.399><c> as</c><00:00:56.960><c> next</c>
+
+00:00:59.830 --> 00:00:59.840 align:start position:0%
+So it's called as next
+ 
+
+00:00:59.840 --> 00:01:02.470 align:start position:0%
+So it's called as next
+next
+
+00:01:02.470 --> 00:01:02.480 align:start position:0%
+next
+ 
+
+00:01:02.480 --> 00:01:09.429 align:start position:0%
+next
+oops
+
+00:01:09.429 --> 00:01:09.439 align:start position:0%
+ 
+ 
+
+00:01:09.439 --> 00:01:12.789 align:start position:0%
+ 
+next<00:01:10.159><c> token</c>
+
+00:01:12.789 --> 00:01:12.799 align:start position:0%
+next token
+ 
+
+00:01:12.799 --> 00:01:15.830 align:start position:0%
+next token
+prediction<00:01:13.360><c> task.</c><00:01:14.000><c> Right?</c><00:01:15.040><c> What</c><00:01:15.280><c> it</c><00:01:15.520><c> means</c><00:01:15.680><c> is</c>
+
+00:01:15.830 --> 00:01:15.840 align:start position:0%
+prediction task. Right? What it means is
+ 
+
+00:01:15.840 --> 00:01:17.510 align:start position:0%
+prediction task. Right? What it means is
+that<00:01:16.080><c> when</c><00:01:16.320><c> a</c><00:01:16.479><c> language</c><00:01:16.880><c> model</c><00:01:17.119><c> is</c><00:01:17.280><c> trained,</c>
+
+00:01:17.510 --> 00:01:17.520 align:start position:0%
+that when a language model is trained,
+ 
+
+00:01:17.520 --> 00:01:19.270 align:start position:0%
+that when a language model is trained,
+they<00:01:17.759><c> are</c><00:01:17.920><c> always</c><00:01:18.159><c> trained</c><00:01:18.479><c> to</c><00:01:18.640><c> predict</c><00:01:19.040><c> one</c>
+
+00:01:19.270 --> 00:01:19.280 align:start position:0%
+they are always trained to predict one
+ 
+
+00:01:19.280 --> 00:01:21.510 align:start position:0%
+they are always trained to predict one
+token<00:01:19.600><c> at</c><00:01:19.759><c> a</c><00:01:19.920><c> time.</c><00:01:20.400><c> So</c><00:01:20.640><c> during</c><00:01:21.040><c> inference</c>
+
+00:01:21.510 --> 00:01:21.520 align:start position:0%
+token at a time. So during inference
+ 
+
+00:01:21.520 --> 00:01:23.510 align:start position:0%
+token at a time. So during inference
+time<00:01:21.840><c> also</c><00:01:22.159><c> if</c><00:01:22.320><c> you</c><00:01:22.479><c> ask</c><00:01:22.799><c> the</c><00:01:23.040><c> question</c><00:01:23.280><c> like</c>
+
+00:01:23.510 --> 00:01:23.520 align:start position:0%
+time also if you ask the question like
+ 
+
+00:01:23.520 --> 00:01:30.230 align:start position:0%
+time also if you ask the question like
+once<00:01:23.840><c> upon</c><00:01:24.080><c> a</c><00:01:24.320><c> time</c>
+
+00:01:30.230 --> 00:01:30.240 align:start position:0%
+ 
+ 
+
+00:01:30.240 --> 00:01:32.469 align:start position:0%
+ 
+let's<00:01:30.479><c> say</c>
+
+00:01:32.469 --> 00:01:32.479 align:start position:0%
+let's say
+ 
+
+00:01:32.479 --> 00:01:35.350 align:start position:0%
+let's say
+if<00:01:32.720><c> I</c><00:01:32.880><c> ask</c><00:01:33.439><c> or</c><00:01:33.680><c> if</c><00:01:33.840><c> I</c><00:01:34.000><c> give</c><00:01:34.079><c> a</c><00:01:34.320><c> prompt</c><00:01:34.640><c> that</c><00:01:35.040><c> once</c>
+
+00:01:35.350 --> 00:01:35.360 align:start position:0%
+if I ask or if I give a prompt that once
+ 
+
+00:01:35.360 --> 00:01:37.749 align:start position:0%
+if I ask or if I give a prompt that once
+upon<00:01:35.600><c> a</c><00:01:35.840><c> time</c><00:01:36.640><c> and</c><00:01:36.880><c> I</c><00:01:37.119><c> want</c><00:01:37.200><c> the</c><00:01:37.360><c> language</c>
+
+00:01:37.749 --> 00:01:37.759 align:start position:0%
+upon a time and I want the language
+ 
+
+00:01:37.759 --> 00:01:40.550 align:start position:0%
+upon a time and I want the language
+model<00:01:38.079><c> to</c><00:01:38.240><c> complete</c><00:01:38.560><c> this</c><00:01:38.799><c> prompt.</c>
+
+00:01:40.550 --> 00:01:40.560 align:start position:0%
+model to complete this prompt.
+ 
+
+00:01:40.560 --> 00:01:43.190 align:start position:0%
+model to complete this prompt.
+What<00:01:40.799><c> it</c><00:01:40.960><c> will</c><00:01:41.119><c> do</c><00:01:41.280><c> is</c><00:01:41.439><c> that</c><00:01:41.680><c> it</c><00:01:41.920><c> will</c><00:01:42.079><c> not</c>
+
+00:01:43.190 --> 00:01:43.200 align:start position:0%
+What it will do is that it will not
+ 
+
+00:01:43.200 --> 00:01:45.510 align:start position:0%
+What it will do is that it will not
+generate<00:01:43.680><c> many</c><00:01:44.079><c> tokens</c><00:01:44.560><c> at</c><00:01:44.799><c> once</c><00:01:45.040><c> from</c><00:01:45.280><c> all</c>
+
+00:01:45.510 --> 00:01:45.520 align:start position:0%
+generate many tokens at once from all
+ 
+
+00:01:45.520 --> 00:01:47.830 align:start position:0%
+generate many tokens at once from all
+directions.<00:01:46.399><c> It</c><00:01:46.640><c> will</c><00:01:46.799><c> generate</c><00:01:47.200><c> one</c><00:01:47.439><c> token</c>
+
+00:01:47.830 --> 00:01:47.840 align:start position:0%
+directions. It will generate one token
+ 
+
+00:01:47.840 --> 00:01:49.429 align:start position:0%
+directions. It will generate one token
+after<00:01:48.079><c> this.</c><00:01:48.320><c> It</c><00:01:48.479><c> will</c><00:01:48.640><c> generate</c><00:01:48.960><c> one</c><00:01:49.119><c> token</c>
+
+00:01:49.429 --> 00:01:49.439 align:start position:0%
+after this. It will generate one token
+ 
+
+00:01:49.439 --> 00:01:50.950 align:start position:0%
+after this. It will generate one token
+after<00:01:49.680><c> this.</c><00:01:50.000><c> It</c><00:01:50.159><c> will</c><00:01:50.240><c> generate</c><00:01:50.560><c> the</c><00:01:50.799><c> next</c>
+
+00:01:50.950 --> 00:01:50.960 align:start position:0%
+after this. It will generate the next
+ 
+
+00:01:50.960 --> 00:01:53.109 align:start position:0%
+after this. It will generate the next
+token.<00:01:51.360><c> It</c><00:01:51.520><c> will</c><00:01:51.680><c> generate</c><00:01:51.920><c> the</c><00:01:52.159><c> next</c><00:01:52.320><c> token.</c>
+
+00:01:53.109 --> 00:01:53.119 align:start position:0%
+token. It will generate the next token.
+ 
+
+00:01:53.119 --> 00:01:57.429 align:start position:0%
+token. It will generate the next token.
+Right?<00:01:53.759><c> So</c><00:01:53.920><c> it's</c><00:01:54.240><c> one</c><00:01:54.479><c> token</c><00:01:54.880><c> at</c><00:01:55.119><c> a</c><00:01:55.280><c> time.</c>
+
+00:01:57.429 --> 00:01:57.439 align:start position:0%
+Right? So it's one token at a time.
+ 
+
+00:01:57.439 --> 00:02:01.109 align:start position:0%
+Right? So it's one token at a time.
+And<00:01:58.000><c> uh</c><00:01:59.280><c> this</c><00:01:59.600><c> is</c><00:01:59.759><c> the</c><00:02:00.000><c> main</c><00:02:00.240><c> concept</c><00:02:00.719><c> behind</c>
+
+00:02:01.109 --> 00:02:01.119 align:start position:0%
+And uh this is the main concept behind
+ 
+
+00:02:01.119 --> 00:02:02.870 align:start position:0%
+And uh this is the main concept behind
+what<00:02:01.360><c> is</c><00:02:01.520><c> called</c><00:02:01.680><c> as</c><00:02:01.840><c> an</c><00:02:02.000><c> auto</c><00:02:02.320><c> reggressive</c>
+
+00:02:02.870 --> 00:02:02.880 align:start position:0%
+what is called as an auto reggressive
+ 
+
+00:02:02.880 --> 00:02:05.670 align:start position:0%
+what is called as an auto reggressive
+model.<00:02:03.920><c> And</c><00:02:04.159><c> also</c><00:02:04.560><c> during</c><00:02:04.880><c> the</c><00:02:05.119><c> next</c><00:02:05.280><c> token</c>
+
+00:02:05.670 --> 00:02:05.680 align:start position:0%
+model. And also during the next token
+ 
+
+00:02:05.680 --> 00:02:07.830 align:start position:0%
+model. And also during the next token
+prediction<00:02:06.159><c> task</c><00:02:06.560><c> also</c><00:02:07.119><c> what</c><00:02:07.360><c> happens</c><00:02:07.680><c> is</c>
+
+00:02:07.830 --> 00:02:07.840 align:start position:0%
+prediction task also what happens is
+ 
+
+00:02:07.840 --> 00:02:11.190 align:start position:0%
+prediction task also what happens is
+that<00:02:08.239><c> you</c><00:02:08.479><c> first</c><00:02:08.959><c> have</c><00:02:09.360><c> let's</c><00:02:09.679><c> say</c><00:02:10.479><c> one</c><00:02:10.800><c> word</c>
+
+00:02:11.190 --> 00:02:11.200 align:start position:0%
+that you first have let's say one word
+ 
+
+00:02:11.200 --> 00:02:13.430 align:start position:0%
+that you first have let's say one word
+or<00:02:11.520><c> one</c><00:02:11.680><c> token</c>
+
+00:02:13.430 --> 00:02:13.440 align:start position:0%
+or one token
+ 
+
+00:02:13.440 --> 00:02:16.550 align:start position:0%
+or one token
+um<00:02:14.319><c> let's</c><00:02:14.560><c> say</c><00:02:14.720><c> this</c><00:02:14.879><c> is</c><00:02:15.040><c> predicted</c><00:02:16.080><c> then</c><00:02:16.400><c> this</c>
+
+00:02:16.550 --> 00:02:16.560 align:start position:0%
+um let's say this is predicted then this
+ 
+
+00:02:16.560 --> 00:02:19.110 align:start position:0%
+um let's say this is predicted then this
+is<00:02:16.720><c> again</c><00:02:17.040><c> appended</c><00:02:17.599><c> to</c><00:02:17.840><c> the</c><00:02:18.000><c> input</c><00:02:18.400><c> sequence</c>
+
+00:02:19.110 --> 00:02:19.120 align:start position:0%
+is again appended to the input sequence
+ 
+
+00:02:19.120 --> 00:02:20.869 align:start position:0%
+is again appended to the input sequence
+then<00:02:19.280><c> the</c><00:02:19.520><c> next</c><00:02:19.680><c> token</c><00:02:20.000><c> is</c><00:02:20.239><c> predicted</c><00:02:20.640><c> then</c>
+
+00:02:20.869 --> 00:02:20.879 align:start position:0%
+then the next token is predicted then
+ 
+
+00:02:20.879 --> 00:02:22.390 align:start position:0%
+then the next token is predicted then
+these<00:02:21.120><c> two</c><00:02:21.280><c> are</c><00:02:21.440><c> appended</c><00:02:21.840><c> to</c><00:02:22.000><c> the</c><00:02:22.080><c> input</c>
+
+00:02:22.390 --> 00:02:22.400 align:start position:0%
+these two are appended to the input
+ 
+
+00:02:22.400 --> 00:02:23.750 align:start position:0%
+these two are appended to the input
+sequence<00:02:22.800><c> then</c><00:02:22.959><c> the</c><00:02:23.120><c> next</c><00:02:23.280><c> token</c><00:02:23.599><c> is</c>
+
+00:02:23.750 --> 00:02:23.760 align:start position:0%
+sequence then the next token is
+ 
+
+00:02:23.760 --> 00:02:25.830 align:start position:0%
+sequence then the next token is
+predicted<00:02:24.160><c> this</c><00:02:24.319><c> is</c><00:02:24.480><c> during</c><00:02:24.720><c> the</c><00:02:24.879><c> training</c>
+
+00:02:25.830 --> 00:02:25.840 align:start position:0%
+predicted this is during the training
+ 
+
+00:02:25.840 --> 00:02:27.910 align:start position:0%
+predicted this is during the training
+during<00:02:26.160><c> inference</c><00:02:26.720><c> also</c><00:02:27.040><c> one</c><00:02:27.280><c> new</c><00:02:27.440><c> token</c><00:02:27.760><c> is</c>
+
+00:02:27.910 --> 00:02:27.920 align:start position:0%
+during inference also one new token is
+ 
+
+00:02:27.920 --> 00:02:30.390 align:start position:0%
+during inference also one new token is
+predicted<00:02:28.319><c> at</c><00:02:28.560><c> a</c><00:02:28.720><c> time</c><00:02:29.280><c> but</c><00:02:29.520><c> during</c><00:02:29.920><c> training</c>
+
+00:02:30.390 --> 00:02:30.400 align:start position:0%
+predicted at a time but during training
+ 
+
+00:02:30.400 --> 00:02:32.390 align:start position:0%
+predicted at a time but during training
+also<00:02:30.959><c> when</c><00:02:31.200><c> we</c><00:02:31.360><c> are</c><00:02:31.520><c> training</c><00:02:31.840><c> for</c><00:02:32.080><c> the</c><00:02:32.239><c> next</c>
+
+00:02:32.390 --> 00:02:32.400 align:start position:0%
+also when we are training for the next
+ 
+
+00:02:32.400 --> 00:02:34.869 align:start position:0%
+also when we are training for the next
+token<00:02:32.800><c> prediction</c><00:02:33.440><c> After</c><00:02:33.760><c> a</c><00:02:34.160><c> new</c><00:02:34.400><c> token</c><00:02:34.720><c> is</c>
+
+00:02:34.869 --> 00:02:34.879 align:start position:0%
+token prediction After a new token is
+ 
+
+00:02:34.879 --> 00:02:36.710 align:start position:0%
+token prediction After a new token is
+predicted,<00:02:35.280><c> it</c><00:02:35.440><c> is</c><00:02:35.599><c> appended</c><00:02:36.080><c> to</c><00:02:36.160><c> the</c><00:02:36.400><c> earlier</c>
+
+00:02:36.710 --> 00:02:36.720 align:start position:0%
+predicted, it is appended to the earlier
+ 
+
+00:02:36.720 --> 00:02:38.550 align:start position:0%
+predicted, it is appended to the earlier
+sequence,<00:02:37.440><c> then</c><00:02:37.680><c> a</c><00:02:37.840><c> next</c><00:02:38.080><c> token</c><00:02:38.400><c> is</c>
+
+00:02:38.550 --> 00:02:38.560 align:start position:0%
+sequence, then a next token is
+ 
+
+00:02:38.560 --> 00:02:41.110 align:start position:0%
+sequence, then a next token is
+predicted.<00:02:39.840><c> We'll</c><00:02:40.160><c> learn</c><00:02:40.400><c> about</c><00:02:40.640><c> this</c><00:02:40.879><c> whole</c>
+
+00:02:41.110 --> 00:02:41.120 align:start position:0%
+predicted. We'll learn about this whole
+ 
+
+00:02:41.120 --> 00:02:43.110 align:start position:0%
+predicted. We'll learn about this whole
+process<00:02:41.440><c> in</c><00:02:41.599><c> a</c><00:02:41.760><c> lot</c><00:02:41.920><c> of</c><00:02:42.080><c> detail</c><00:02:42.640><c> when</c><00:02:42.879><c> we</c>
+
+00:02:43.110 --> 00:02:43.120 align:start position:0%
+process in a lot of detail when we
+ 
+
+00:02:43.120 --> 00:02:45.030 align:start position:0%
+process in a lot of detail when we
+actually<00:02:43.519><c> look</c><00:02:43.680><c> at</c><00:02:43.840><c> the</c><00:02:44.080><c> architecture</c><00:02:44.720><c> behind</c>
+
+00:02:45.030 --> 00:02:45.040 align:start position:0%
+actually look at the architecture behind
+ 
+
+00:02:45.040 --> 00:02:47.350 align:start position:0%
+actually look at the architecture behind
+how<00:02:45.280><c> a</c><00:02:45.440><c> language</c><00:02:45.840><c> model</c><00:02:46.080><c> is</c><00:02:46.319><c> built.</c><00:02:46.879><c> But</c><00:02:47.120><c> for</c>
+
+00:02:47.350 --> 00:02:47.360 align:start position:0%
+how a language model is built. But for
+ 
+
+00:02:47.360 --> 00:02:49.430 align:start position:0%
+how a language model is built. But for
+now,<00:02:47.599><c> just</c><00:02:47.920><c> understand</c><00:02:48.319><c> that</c><00:02:48.720><c> when</c><00:02:49.040><c> you</c><00:02:49.280><c> look</c>
+
+00:02:49.430 --> 00:02:49.440 align:start position:0%
+now, just understand that when you look
+ 
+
+00:02:49.440 --> 00:02:52.630 align:start position:0%
+now, just understand that when you look
+at<00:02:50.400><c> sentences</c><00:02:50.959><c> or</c><00:02:51.200><c> when</c><00:02:51.360><c> you</c><00:02:51.519><c> look</c><00:02:51.680><c> at</c><00:02:52.239><c> text</c>
+
+00:02:52.630 --> 00:02:52.640 align:start position:0%
+at sentences or when you look at text
+ 
+
+00:02:52.640 --> 00:02:56.309 align:start position:0%
+at sentences or when you look at text
+being<00:02:52.879><c> generated</c><00:02:53.280><c> here,</c><00:02:53.680><c> so</c><00:02:53.840><c> let</c><00:02:54.000><c> me</c><00:02:54.160><c> again</c>
+
+00:02:56.309 --> 00:02:56.319 align:start position:0%
+being generated here, so let me again
+ 
+
+00:02:56.319 --> 00:02:58.710 align:start position:0%
+being generated here, so let me again
+uh<00:02:56.720><c> ask</c><00:02:57.120><c> this.</c><00:02:57.519><c> When</c><00:02:57.680><c> you</c><00:02:57.840><c> look</c><00:02:58.000><c> at</c><00:02:58.160><c> text</c><00:02:58.480><c> being</c>
+
+00:02:58.710 --> 00:02:58.720 align:start position:0%
+uh ask this. When you look at text being
+ 
+
+00:02:58.720 --> 00:03:00.550 align:start position:0%
+uh ask this. When you look at text being
+generated<00:02:59.120><c> here,</c><00:02:59.440><c> it's</c><00:02:59.840><c> through</c><00:03:00.080><c> an</c><00:03:00.319><c> auto</c>
+
+00:03:00.550 --> 00:03:00.560 align:start position:0%
+generated here, it's through an auto
+ 
+
+00:03:00.560 --> 00:03:02.070 align:start position:0%
+generated here, it's through an auto
+reggressive<00:03:01.040><c> model</c><00:03:01.280><c> which</c><00:03:01.519><c> predicts</c><00:03:01.920><c> one</c>
+
+00:03:02.070 --> 00:03:02.080 align:start position:0%
+reggressive model which predicts one
+ 
+
+00:03:02.080 --> 00:03:04.229 align:start position:0%
+reggressive model which predicts one
+token<00:03:02.400><c> at</c><00:03:02.640><c> a</c><00:03:02.800><c> time.</c><00:03:03.440><c> So</c><00:03:03.680><c> although</c><00:03:04.000><c> you</c><00:03:04.159><c> will</c>
+
+00:03:04.229 --> 00:03:04.239 align:start position:0%
+token at a time. So although you will
+ 
+
+00:03:04.239 --> 00:03:06.790 align:start position:0%
+token at a time. So although you will
+see<00:03:04.400><c> multiple</c><00:03:04.800><c> tokens</c><00:03:05.280><c> here,</c><00:03:05.680><c> it's</c><00:03:05.920><c> one</c><00:03:06.239><c> token</c>
+
+00:03:06.790 --> 00:03:06.800 align:start position:0%
+see multiple tokens here, it's one token
+ 
+
+00:03:06.800 --> 00:03:09.190 align:start position:0%
+see multiple tokens here, it's one token
+being<00:03:07.120><c> generated</c><00:03:07.599><c> at</c><00:03:07.840><c> a</c><00:03:08.000><c> time</c><00:03:08.560><c> and</c><00:03:08.800><c> the</c><00:03:09.040><c> next</c>
+
+00:03:09.190 --> 00:03:09.200 align:start position:0%
+being generated at a time and the next
+ 
+
+00:03:09.200 --> 00:03:11.270 align:start position:0%
+being generated at a time and the next
+token<00:03:09.519><c> which</c><00:03:09.760><c> is</c><00:03:09.920><c> generated</c><00:03:10.480><c> depends</c><00:03:10.879><c> on</c><00:03:11.120><c> the</c>
+
+00:03:11.270 --> 00:03:11.280 align:start position:0%
+token which is generated depends on the
+ 
+
+00:03:11.280 --> 00:03:13.990 align:start position:0%
+token which is generated depends on the
+previous<00:03:11.680><c> token.</c><00:03:12.959><c> So</c><00:03:13.200><c> see</c><00:03:13.360><c> this,</c><00:03:13.599><c> it's</c><00:03:13.840><c> one</c>
+
+00:03:13.990 --> 00:03:14.000 align:start position:0%
+previous token. So see this, it's one
+ 
+
+00:03:14.000 --> 00:03:15.589 align:start position:0%
+previous token. So see this, it's one
+token<00:03:14.319><c> at</c><00:03:14.480><c> a</c><00:03:14.640><c> time</c><00:03:14.720><c> and</c><00:03:14.959><c> the</c><00:03:15.120><c> next</c><00:03:15.280><c> token</c>
+
+00:03:15.589 --> 00:03:15.599 align:start position:0%
+token at a time and the next token
+ 
+
+00:03:15.599 --> 00:03:17.430 align:start position:0%
+token at a time and the next token
+generates<00:03:16.000><c> on</c><00:03:16.159><c> the</c><00:03:16.319><c> pre</c><00:03:16.720><c> depends</c><00:03:17.120><c> on</c><00:03:17.280><c> the</c>
+
+00:03:17.430 --> 00:03:17.440 align:start position:0%
+generates on the pre depends on the
+ 
+
+00:03:17.440 --> 00:03:20.229 align:start position:0%
+generates on the pre depends on the
+previous<00:03:17.760><c> token.</c><00:03:18.800><c> So</c><00:03:19.200><c> mathematically</c><00:03:20.000><c> this</c>
+
+00:03:20.229 --> 00:03:20.239 align:start position:0%
+previous token. So mathematically this
+ 
+
+00:03:20.239 --> 00:03:22.550 align:start position:0%
+previous token. So mathematically this
+is<00:03:20.400><c> expressed</c><00:03:20.800><c> like</c><00:03:21.040><c> this</c><00:03:21.280><c> which</c><00:03:22.000><c> just</c><00:03:22.239><c> means</c>
+
+00:03:22.550 --> 00:03:22.560 align:start position:0%
+is expressed like this which just means
+ 
+
+00:03:22.560 --> 00:03:24.710 align:start position:0%
+is expressed like this which just means
+that<00:03:22.959><c> the</c><00:03:23.200><c> future</c><00:03:23.599><c> token</c><00:03:24.080><c> depends</c><00:03:24.400><c> on</c><00:03:24.560><c> the</c>
+
+00:03:24.710 --> 00:03:24.720 align:start position:0%
+that the future token depends on the
+ 
+
+00:03:24.720 --> 00:03:27.350 align:start position:0%
+that the future token depends on the
+previous<00:03:25.120><c> tokens.</c><00:03:25.599><c> That's</c><00:03:25.840><c> it.</c><00:03:26.640><c> What</c><00:03:26.879><c> these</c>
+
+00:03:27.350 --> 00:03:27.360 align:start position:0%
+previous tokens. That's it. What these
+ 
+
+00:03:27.360 --> 00:03:33.509 align:start position:0%
+previous tokens. That's it. What these
+authors<00:03:28.000><c> essentially</c><00:03:28.400><c> mentioned</c><00:03:28.720><c> is</c><00:03:28.959><c> that</c>
+
+00:03:33.509 --> 00:03:33.519 align:start position:0%
+ 
+ 
+
+00:03:33.519 --> 00:03:35.190 align:start position:0%
+ 
+there<00:03:33.760><c> are</c><00:03:33.920><c> two</c><00:03:34.159><c> things</c><00:03:34.400><c> right.</c><00:03:34.720><c> First</c><00:03:34.959><c> is</c>
+
+00:03:35.190 --> 00:03:35.200 align:start position:0%
+there are two things right. First is
+ 
+
+00:03:35.200 --> 00:03:37.350 align:start position:0%
+there are two things right. First is
+what<00:03:35.440><c> we</c><00:03:35.599><c> discussed</c><00:03:36.080><c> about</c><00:03:36.480><c> generative</c><00:03:37.040><c> AI</c>
+
+00:03:37.350 --> 00:03:37.360 align:start position:0%
+what we discussed about generative AI
+ 
+
+00:03:37.360 --> 00:03:39.190 align:start position:0%
+what we discussed about generative AI
+through<00:03:37.519><c> a</c><00:03:37.680><c> probabilistic</c><00:03:38.319><c> lens</c><00:03:38.720><c> finding</c><00:03:39.040><c> the</c>
+
+00:03:39.190 --> 00:03:39.200 align:start position:0%
+through a probabilistic lens finding the
+ 
+
+00:03:39.200 --> 00:03:41.910 align:start position:0%
+through a probabilistic lens finding the
+probab<00:03:40.000><c> probability</c><00:03:40.560><c> distribution</c><00:03:41.599><c> and</c>
+
+00:03:41.910 --> 00:03:41.920 align:start position:0%
+probab probability distribution and
+ 
+
+00:03:41.920 --> 00:03:45.350 align:start position:0%
+probab probability distribution and
+second<00:03:42.239><c> is</c><00:03:42.480><c> the</c><00:03:42.799><c> auto</c><00:03:43.120><c> reggressive</c><00:03:43.680><c> method.</c>
+
+00:03:45.350 --> 00:03:45.360 align:start position:0%
+second is the auto reggressive method.
+ 
+
+00:03:45.360 --> 00:03:47.110 align:start position:0%
+second is the auto reggressive method.
+What<00:03:45.599><c> they</c><00:03:45.760><c> mentioned</c><00:03:46.080><c> is</c><00:03:46.319><c> that</c><00:03:46.560><c> the</c><00:03:46.799><c> auto</c>
+
+00:03:47.110 --> 00:03:47.120 align:start position:0%
+What they mentioned is that the auto
+ 
+
+00:03:47.120 --> 00:03:48.789 align:start position:0%
+What they mentioned is that the auto
+reggressive<00:03:47.599><c> method</c><00:03:48.000><c> does</c><00:03:48.319><c> not</c><00:03:48.480><c> make</c>
+
+00:03:48.789 --> 00:03:48.799 align:start position:0%
+reggressive method does not make
+ 
+
+00:03:48.799 --> 00:03:51.190 align:start position:0%
+reggressive method does not make
+language<00:03:49.200><c> models</c><00:03:49.599><c> who</c><00:03:49.840><c> they</c><00:03:50.000><c> are.</c><00:03:50.720><c> It's</c><00:03:50.959><c> just</c>
+
+00:03:51.190 --> 00:03:51.200 align:start position:0%
+language models who they are. It's just
+ 
+
+00:03:51.200 --> 00:03:53.589 align:start position:0%
+language models who they are. It's just
+an<00:03:51.440><c> approach</c><00:03:51.760><c> which</c><00:03:52.000><c> we</c><00:03:52.239><c> have</c><00:03:52.400><c> chosen.</c><00:03:52.959><c> Why</c><00:03:53.360><c> is</c>
+
+00:03:53.589 --> 00:03:53.599 align:start position:0%
+an approach which we have chosen. Why is
+ 
+
+00:03:53.599 --> 00:03:56.149 align:start position:0%
+an approach which we have chosen. Why is
+it<00:03:53.760><c> the</c><00:03:54.000><c> default</c><00:03:54.400><c> approach?</c><00:03:55.360><c> It</c><00:03:55.599><c> it's</c><00:03:55.920><c> just</c>
+
+00:03:56.149 --> 00:03:56.159 align:start position:0%
+it the default approach? It it's just
+ 
+
+00:03:56.159 --> 00:03:58.710 align:start position:0%
+it the default approach? It it's just
+one<00:03:56.400><c> thing</c><00:03:56.480><c> which</c><00:03:56.799><c> works.</c><00:03:58.000><c> But</c><00:03:58.239><c> why</c><00:03:58.480><c> can't</c>
+
+00:03:58.710 --> 00:03:58.720 align:start position:0%
+one thing which works. But why can't
+ 
+
+00:03:58.720 --> 00:04:02.229 align:start position:0%
+one thing which works. But why can't
+diffusion<00:03:59.840><c> be</c><00:04:00.080><c> the</c><00:04:00.239><c> default</c><00:04:00.640><c> option?</c><00:04:02.000><c> This</c><00:04:02.159><c> is</c>
+
+00:04:02.229 --> 00:04:02.239 align:start position:0%
+diffusion be the default option? This is
+ 
+
+00:04:02.239 --> 00:04:04.229 align:start position:0%
+diffusion be the default option? This is
+what<00:04:02.400><c> Andre</c><00:04:02.799><c> Karpati</c><00:04:03.280><c> also</c><00:04:03.599><c> mentions</c><00:04:03.920><c> here,</c>
+
+00:04:04.229 --> 00:04:04.239 align:start position:0%
+what Andre Karpati also mentions here,
+ 
+
+00:04:04.239 --> 00:04:08.070 align:start position:0%
+what Andre Karpati also mentions here,
+right?<00:04:05.680><c> Only</c><00:04:06.000><c> text</c><00:04:06.640><c> use</c><00:04:07.120><c> auto</c><00:04:07.519><c> reggression.</c>
+
+00:04:08.070 --> 00:04:08.080 align:start position:0%
+right? Only text use auto reggression.
+ 
+
+00:04:08.080 --> 00:04:10.869 align:start position:0%
+right? Only text use auto reggression.
+Why<00:04:08.480><c> why</c><00:04:09.040><c> only</c><00:04:09.360><c> text</c><00:04:09.680><c> should</c><00:04:10.000><c> use</c><00:04:10.239><c> this</c><00:04:10.480><c> auto</c>
+
+00:04:10.869 --> 00:04:10.879 align:start position:0%
+Why why only text should use this auto
+ 
+
+00:04:10.879 --> 00:04:13.670 align:start position:0%
+Why why only text should use this auto
+regression?<00:04:12.239><c> Why</c><00:04:12.480><c> can't</c><00:04:12.720><c> we</c><00:04:12.879><c> use</c><00:04:13.120><c> diffusion</c>
+
+00:04:13.670 --> 00:04:13.680 align:start position:0%
+regression? Why can't we use diffusion
+ 
+
+00:04:13.680 --> 00:04:17.189 align:start position:0%
+regression? Why can't we use diffusion
+models<00:04:14.080><c> with</c><00:04:14.400><c> text</c><00:04:14.720><c> generation?</c>
+
+00:04:17.189 --> 00:04:17.199 align:start position:0%
+models with text generation?
+ 
+
+00:04:17.199 --> 00:04:18.710 align:start position:0%
+models with text generation?
+Uh<00:04:17.519><c> that</c><00:04:17.759><c> is</c><00:04:17.840><c> the</c><00:04:18.000><c> main</c><00:04:18.239><c> thing</c><00:04:18.320><c> which</c><00:04:18.560><c> they</c>
+
+00:04:18.710 --> 00:04:18.720 align:start position:0%
+Uh that is the main thing which they
+ 
+
+00:04:18.720 --> 00:04:23.030 align:start position:0%
+Uh that is the main thing which they
+which<00:04:18.959><c> these</c><00:04:19.359><c> authors</c><00:04:19.840><c> asked.</c><00:04:20.239><c> Also</c><00:04:20.720><c> one</c><00:04:20.959><c> more</c>
+
+00:04:23.030 --> 00:04:23.040 align:start position:0%
+which these authors asked. Also one more
+ 
+
+00:04:23.040 --> 00:04:25.110 align:start position:0%
+which these authors asked. Also one more
+u<00:04:23.280><c> one</c><00:04:23.520><c> more</c><00:04:23.759><c> fallacy</c><00:04:24.160><c> of</c><00:04:24.320><c> auto</c><00:04:24.720><c> reggressive</c>
+
+00:04:25.110 --> 00:04:25.120 align:start position:0%
+u one more fallacy of auto reggressive
+ 
+
+00:04:25.120 --> 00:04:26.950 align:start position:0%
+u one more fallacy of auto reggressive
+models<00:04:25.440><c> which</c><00:04:25.680><c> the</c><00:04:25.840><c> authors</c><00:04:26.240><c> mentioned</c><00:04:26.639><c> is</c>
+
+00:04:26.950 --> 00:04:26.960 align:start position:0%
+models which the authors mentioned is
+ 
+
+00:04:26.960 --> 00:04:28.469 align:start position:0%
+models which the authors mentioned is
+that
+
+00:04:28.469 --> 00:04:28.479 align:start position:0%
+that
+ 
+
+00:04:28.479 --> 00:04:31.350 align:start position:0%
+that
+um<00:04:29.120><c> auto</c><00:04:29.520><c> reggressive</c><00:04:30.080><c> models</c><00:04:30.479><c> actually</c><00:04:31.120><c> have</c>
+
+00:04:31.350 --> 00:04:31.360 align:start position:0%
+um auto reggressive models actually have
+ 
+
+00:04:31.360 --> 00:04:33.430 align:start position:0%
+um auto reggressive models actually have
+drawbacks.<00:04:32.000><c> First</c><00:04:32.160><c> is</c><00:04:32.400><c> that</c><00:04:32.720><c> they</c><00:04:32.960><c> have</c><00:04:33.120><c> slow</c>
+
+00:04:33.430 --> 00:04:33.440 align:start position:0%
+drawbacks. First is that they have slow
+ 
+
+00:04:33.440 --> 00:04:35.270 align:start position:0%
+drawbacks. First is that they have slow
+inference.<00:04:34.400><c> Why</c><00:04:34.639><c> do</c><00:04:34.800><c> they</c><00:04:34.960><c> have</c><00:04:35.120><c> slow</c>
+
+00:04:35.270 --> 00:04:35.280 align:start position:0%
+inference. Why do they have slow
+ 
+
+00:04:35.280 --> 00:04:36.710 align:start position:0%
+inference. Why do they have slow
+inference?<00:04:35.840><c> Because</c><00:04:36.000><c> they</c><00:04:36.240><c> are</c><00:04:36.320><c> predicting</c>
+
+00:04:36.710 --> 00:04:36.720 align:start position:0%
+inference? Because they are predicting
+ 
+
+00:04:36.720 --> 00:04:38.469 align:start position:0%
+inference? Because they are predicting
+one<00:04:36.960><c> token</c><00:04:37.280><c> at</c><00:04:37.440><c> a</c><00:04:37.520><c> time</c><00:04:37.759><c> not</c><00:04:37.919><c> a</c><00:04:38.080><c> stream</c><00:04:38.320><c> of</c>
+
+00:04:38.469 --> 00:04:38.479 align:start position:0%
+one token at a time not a stream of
+ 
+
+00:04:38.479 --> 00:04:40.550 align:start position:0%
+one token at a time not a stream of
+tokens<00:04:38.880><c> at</c><00:04:39.040><c> once</c><00:04:39.360><c> like</c><00:04:39.520><c> how</c><00:04:39.680><c> diffusion</c><00:04:40.160><c> models</c>
+
+00:04:40.550 --> 00:04:40.560 align:start position:0%
+tokens at once like how diffusion models
+ 
+
+00:04:40.560 --> 00:04:42.310 align:start position:0%
+tokens at once like how diffusion models
+can<00:04:40.720><c> do.</c><00:04:40.960><c> If</c><00:04:41.120><c> you</c><00:04:41.199><c> look</c><00:04:41.280><c> at</c><00:04:41.440><c> the</c><00:04:41.840><c> left</c><00:04:42.080><c> hand</c>
+
+00:04:42.310 --> 00:04:42.320 align:start position:0%
+can do. If you look at the left hand
+ 
+
+00:04:42.320 --> 00:04:44.150 align:start position:0%
+can do. If you look at the left hand
+side<00:04:42.960><c> that's</c><00:04:43.199><c> auto</c><00:04:43.520><c> reggressive.</c><00:04:44.000><c> It</c>
+
+00:04:44.150 --> 00:04:44.160 align:start position:0%
+side that's auto reggressive. It
+ 
+
+00:04:44.160 --> 00:04:46.550 align:start position:0%
+side that's auto reggressive. It
+predicts<00:04:44.479><c> one</c><00:04:44.720><c> token</c><00:04:45.040><c> at</c><00:04:45.199><c> a</c><00:04:45.360><c> time.</c><00:04:46.000><c> So</c><00:04:46.240><c> if</c><00:04:46.400><c> you</c>
+
+00:04:46.550 --> 00:04:46.560 align:start position:0%
+predicts one token at a time. So if you
+ 
+
+00:04:46.560 --> 00:04:50.230 align:start position:0%
+predicts one token at a time. So if you
+see<00:04:46.720><c> to</c><00:04:48.080><c> generate</c><00:04:48.560><c> the</c><00:04:48.880><c> same</c><00:04:49.120><c> amount</c><00:04:49.440><c> of</c><00:04:49.600><c> text</c>
+
+00:04:50.230 --> 00:04:50.240 align:start position:0%
+see to generate the same amount of text
+ 
+
+00:04:50.240 --> 00:04:51.830 align:start position:0%
+see to generate the same amount of text
+the<00:04:50.479><c> right</c><00:04:50.720><c> hand</c><00:04:50.880><c> side</c><00:04:51.040><c> which</c><00:04:51.280><c> is</c><00:04:51.440><c> diffusion</c>
+
+00:04:51.830 --> 00:04:51.840 align:start position:0%
+the right hand side which is diffusion
+ 
+
+00:04:51.840 --> 00:04:53.830 align:start position:0%
+the right hand side which is diffusion
+model<00:04:52.160><c> takes</c><00:04:52.479><c> 14</c><00:04:52.720><c> iterations</c><00:04:53.280><c> while</c><00:04:53.440><c> an</c><00:04:53.600><c> auto</c>
+
+00:04:53.830 --> 00:04:53.840 align:start position:0%
+model takes 14 iterations while an auto
+ 
+
+00:04:53.840 --> 00:04:56.070 align:start position:0%
+model takes 14 iterations while an auto
+reggressive<00:04:54.320><c> model</c><00:04:54.560><c> takes</c><00:04:54.880><c> 75</c><00:04:55.360><c> iterations</c>
+
+00:04:56.070 --> 00:04:56.080 align:start position:0%
+reggressive model takes 75 iterations
+ 
+
+00:04:56.080 --> 00:04:58.390 align:start position:0%
+reggressive model takes 75 iterations
+which<00:04:56.320><c> is</c><00:04:56.479><c> way</c><00:04:56.639><c> higher.</c><00:04:57.280><c> So</c><00:04:57.520><c> diffusion</c><00:04:58.000><c> is</c><00:04:58.160><c> far</c>
+
+00:04:58.390 --> 00:04:58.400 align:start position:0%
+which is way higher. So diffusion is far
+ 
+
+00:04:58.400 --> 00:05:00.629 align:start position:0%
+which is way higher. So diffusion is far
+faster<00:04:58.720><c> for</c><00:04:58.960><c> inference.</c>
+
+00:05:00.629 --> 00:05:00.639 align:start position:0%
+faster for inference.
+ 
+
+00:05:00.639 --> 00:05:02.150 align:start position:0%
+faster for inference.
+That's<00:05:00.880><c> one</c><00:05:01.120><c> drawback</c><00:05:01.520><c> they</c><00:05:01.759><c> mentioned</c><00:05:02.000><c> of</c>
+
+00:05:02.150 --> 00:05:02.160 align:start position:0%
+That's one drawback they mentioned of
+ 
+
+00:05:02.160 --> 00:05:04.070 align:start position:0%
+That's one drawback they mentioned of
+auto<00:05:02.479><c> reggressive</c><00:05:02.960><c> models.</c><00:05:03.520><c> The</c><00:05:03.840><c> second</c>
+
+00:05:04.070 --> 00:05:04.080 align:start position:0%
+auto reggressive models. The second
+ 
+
+00:05:04.080 --> 00:05:05.670 align:start position:0%
+auto reggressive models. The second
+drawback<00:05:04.479><c> which</c><00:05:04.639><c> they</c><00:05:04.880><c> mentioned</c><00:05:05.199><c> is</c><00:05:05.440><c> they</c>
+
+00:05:05.670 --> 00:05:05.680 align:start position:0%
+drawback which they mentioned is they
+ 
+
+00:05:05.680 --> 00:05:08.150 align:start position:0%
+drawback which they mentioned is they
+cannot<00:05:06.000><c> handle</c><00:05:06.400><c> reverse</c><00:05:06.800><c> reasoning</c><00:05:07.600><c> reversal</c>
+
+00:05:08.150 --> 00:05:08.160 align:start position:0%
+cannot handle reverse reasoning reversal
+ 
+
+00:05:08.160 --> 00:05:11.189 align:start position:0%
+cannot handle reverse reasoning reversal
+reasoning<00:05:08.560><c> tasks.</c><00:05:09.600><c> What</c><00:05:09.840><c> it</c><00:05:10.080><c> means</c><00:05:10.240><c> is</c><00:05:10.479><c> that</c>
+
+00:05:11.189 --> 00:05:11.199 align:start position:0%
+reasoning tasks. What it means is that
+ 
+
+00:05:11.199 --> 00:05:14.550 align:start position:0%
+reasoning tasks. What it means is that
+if<00:05:11.520><c> my</c><00:05:11.759><c> prompt</c><00:05:12.160><c> is</c><00:05:12.479><c> let's</c><00:05:12.720><c> say</c><00:05:13.520><c> who</c><00:05:13.759><c> is</c><00:05:14.000><c> Daphne</c>
+
+00:05:14.550 --> 00:05:14.560 align:start position:0%
+if my prompt is let's say who is Daphne
+ 
+
+00:05:14.560 --> 00:05:16.790 align:start position:0%
+if my prompt is let's say who is Daphne
+Sterling<00:05:15.360><c> the</c><00:05:15.600><c> model</c><00:05:15.919><c> output</c><00:05:16.240><c> is</c><00:05:16.400><c> Dafany</c>
+
+00:05:16.790 --> 00:05:16.800 align:start position:0%
+Sterling the model output is Dafany
+ 
+
+00:05:16.800 --> 00:05:19.189 align:start position:0%
+Sterling the model output is Dafany
+Sterling<00:05:17.199><c> is</c><00:05:17.360><c> the</c><00:05:17.440><c> director</c><00:05:17.759><c> of</c><00:05:18.080><c> 2008</c><00:05:18.880><c> film</c>
+
+00:05:19.189 --> 00:05:19.199 align:start position:0%
+Sterling is the director of 2008 film
+ 
+
+00:05:19.199 --> 00:05:21.749 align:start position:0%
+Sterling is the director of 2008 film
+the<00:05:19.360><c> silent</c><00:05:19.759><c> orchard</c><00:05:20.560><c> but</c><00:05:20.800><c> if</c><00:05:21.039><c> I</c><00:05:21.280><c> ask</c><00:05:21.520><c> the</c>
+
+00:05:21.749 --> 00:05:21.759 align:start position:0%
+the silent orchard but if I ask the
+ 
+
+00:05:21.759 --> 00:05:24.390 align:start position:0%
+the silent orchard but if I ask the
+model<00:05:22.160><c> who</c><00:05:22.479><c> directed</c><00:05:22.960><c> the</c><00:05:23.280><c> film</c><00:05:23.759><c> the</c><00:05:23.919><c> silent</c>
+
+00:05:24.390 --> 00:05:24.400 align:start position:0%
+model who directed the film the silent
+ 
+
+00:05:24.400 --> 00:05:27.029 align:start position:0%
+model who directed the film the silent
+orchard<00:05:25.120><c> the</c><00:05:25.360><c> model</c><00:05:25.600><c> may</c><00:05:25.840><c> hallucinate</c><00:05:26.639><c> this</c>
+
+00:05:27.029 --> 00:05:27.039 align:start position:0%
+orchard the model may hallucinate this
+ 
+
+00:05:27.039 --> 00:05:29.350 align:start position:0%
+orchard the model may hallucinate this
+reverse<00:05:27.440><c> reasoning</c><00:05:27.919><c> right</c><00:05:28.240><c> the</c><00:05:28.479><c> model</c><00:05:28.960><c> can</c><00:05:29.199><c> go</c>
+
+00:05:29.350 --> 00:05:29.360 align:start position:0%
+reverse reasoning right the model can go
+ 
+
+00:05:29.360 --> 00:05:31.670 align:start position:0%
+reverse reasoning right the model can go
+from<00:05:29.520><c> Daphne</c><00:05:30.000><c> Sterling</c><00:05:30.400><c> to</c><00:05:30.560><c> the</c><00:05:30.639><c> silent</c><00:05:31.120><c> torch</c>
+
+00:05:31.670 --> 00:05:31.680 align:start position:0%
+from Daphne Sterling to the silent torch
+ 
+
+00:05:31.680 --> 00:05:33.990 align:start position:0%
+from Daphne Sterling to the silent torch
+it's<00:05:32.000><c> fine</c><00:05:32.639><c> because</c><00:05:32.960><c> it's</c><00:05:33.199><c> one</c><00:05:33.440><c> new</c><00:05:33.680><c> token</c>
+
+00:05:33.990 --> 00:05:34.000 align:start position:0%
+it's fine because it's one new token
+ 
+
+00:05:34.000 --> 00:05:36.230 align:start position:0%
+it's fine because it's one new token
+generated<00:05:34.479><c> at</c><00:05:34.639><c> a</c><00:05:34.880><c> time</c><00:05:35.199><c> but</c><00:05:35.440><c> this</c><00:05:35.759><c> reverse</c>
+
+00:05:36.230 --> 00:05:36.240 align:start position:0%
+generated at a time but this reverse
+ 
+
+00:05:36.240 --> 00:05:38.070 align:start position:0%
+generated at a time but this reverse
+reasoning<00:05:36.639><c> becomes</c><00:05:37.039><c> very</c><00:05:37.280><c> difficult</c><00:05:37.600><c> for</c><00:05:37.840><c> the</c>
+
+00:05:38.070 --> 00:05:38.080 align:start position:0%
+reasoning becomes very difficult for the
+ 
+
+00:05:38.080 --> 00:05:40.310 align:start position:0%
+reasoning becomes very difficult for the
+model<00:05:38.639><c> from</c><00:05:39.120><c> this</c><00:05:39.360><c> film</c><00:05:39.680><c> it</c><00:05:39.840><c> finds</c><00:05:40.080><c> it</c>
+
+00:05:40.310 --> 00:05:40.320 align:start position:0%
+model from this film it finds it
+ 
+
+00:05:40.320 --> 00:05:42.550 align:start position:0%
+model from this film it finds it
+difficult<00:05:40.639><c> to</c><00:05:40.880><c> guess</c>
+
+00:05:42.550 --> 00:05:42.560 align:start position:0%
+difficult to guess
+ 
+
+00:05:42.560 --> 00:05:45.350 align:start position:0%
+difficult to guess
+who<00:05:42.960><c> directed</c><00:05:43.440><c> this</c>
+
+00:05:45.350 --> 00:05:45.360 align:start position:0%
+who directed this
+ 
+
+00:05:45.360 --> 00:05:47.270 align:start position:0%
+who directed this
+again.<00:05:45.759><c> Who</c><00:05:45.919><c> is</c><00:05:46.000><c> Tom</c><00:05:46.320><c> Cruz's</c><00:05:46.720><c> mother?</c><00:05:47.039><c> It's</c>
+
+00:05:47.270 --> 00:05:47.280 align:start position:0%
+again. Who is Tom Cruz's mother? It's
+ 
+
+00:05:47.280 --> 00:05:49.350 align:start position:0%
+again. Who is Tom Cruz's mother? It's
+Mary<00:05:47.600><c> Lee.</c><00:05:48.080><c> That's</c><00:05:48.320><c> fine.</c><00:05:48.639><c> But</c><00:05:48.720><c> who</c><00:05:48.880><c> is</c><00:05:49.039><c> Mary</c>
+
+00:05:49.350 --> 00:05:49.360 align:start position:0%
+Mary Lee. That's fine. But who is Mary
+ 
+
+00:05:49.360 --> 00:05:51.670 align:start position:0%
+Mary Lee. That's fine. But who is Mary
+Le's<00:05:49.840><c> son?</c><00:05:50.400><c> The</c><00:05:50.639><c> model</c><00:05:50.960><c> finds</c><00:05:51.199><c> it</c><00:05:51.360><c> difficult</c>
+
+00:05:51.670 --> 00:05:51.680 align:start position:0%
+Le's son? The model finds it difficult
+ 
+
+00:05:51.680 --> 00:05:53.029 align:start position:0%
+Le's son? The model finds it difficult
+to<00:05:51.840><c> answer</c><00:05:52.080><c> because</c><00:05:52.320><c> it's</c><00:05:52.560><c> reversal</c>
+
+00:05:53.029 --> 00:05:53.039 align:start position:0%
+to answer because it's reversal
+ 
+
+00:05:53.039 --> 00:05:55.270 align:start position:0%
+to answer because it's reversal
+reasoning.<00:05:53.919><c> Why</c><00:05:54.240><c> does</c><00:05:54.479><c> auto</c><00:05:54.800><c> reggressive</c>
+
+00:05:55.270 --> 00:05:55.280 align:start position:0%
+reasoning. Why does auto reggressive
+ 
+
+00:05:55.280 --> 00:05:57.110 align:start position:0%
+reasoning. Why does auto reggressive
+models<00:05:55.680><c> fail</c><00:05:55.919><c> at</c><00:05:56.160><c> reversal</c><00:05:56.639><c> reasoning</c><00:05:56.960><c> or</c>
+
+00:05:57.110 --> 00:05:57.120 align:start position:0%
+models fail at reversal reasoning or
+ 
+
+00:05:57.120 --> 00:05:59.029 align:start position:0%
+models fail at reversal reasoning or
+they<00:05:57.360><c> cannot</c><00:05:57.600><c> handle</c><00:05:57.919><c> reversal</c><00:05:58.400><c> reasoning</c>
+
+00:05:59.029 --> 00:05:59.039 align:start position:0%
+they cannot handle reversal reasoning
+ 
+
+00:05:59.039 --> 00:06:00.870 align:start position:0%
+they cannot handle reversal reasoning
+because<00:05:59.280><c> they</c><00:05:59.520><c> only</c><00:05:59.759><c> predict</c><00:06:00.080><c> one</c><00:06:00.320><c> new</c><00:06:00.560><c> token</c>
+
+00:06:00.870 --> 00:06:00.880 align:start position:0%
+because they only predict one new token
+ 
+
+00:06:00.880 --> 00:06:02.950 align:start position:0%
+because they only predict one new token
+into<00:06:01.199><c> the</c><00:06:01.360><c> future.</c><00:06:02.160><c> So</c><00:06:02.320><c> it's</c><00:06:02.479><c> going</c><00:06:02.639><c> in</c><00:06:02.880><c> a</c>
+
+00:06:02.950 --> 00:06:02.960 align:start position:0%
+into the future. So it's going in a
+ 
+
+00:06:02.960 --> 00:06:04.390 align:start position:0%
+into the future. So it's going in a
+forward<00:06:03.440><c> way</c><00:06:03.600><c> always.</c><00:06:04.080><c> It's</c><00:06:04.240><c> not</c>
+
+00:06:04.390 --> 00:06:04.400 align:start position:0%
+forward way always. It's not
+ 
+
+00:06:04.400 --> 00:06:07.029 align:start position:0%
+forward way always. It's not
+biirectional.
+
+00:06:07.029 --> 00:06:07.039 align:start position:0%
+biirectional.
+ 
+
+00:06:07.039 --> 00:06:08.790 align:start position:0%
+biirectional.
+So<00:06:07.199><c> these</c><00:06:07.520><c> are</c><00:06:07.680><c> drawbacks</c><00:06:08.160><c> right</c><00:06:08.319><c> of</c><00:06:08.479><c> auto</c>
+
+00:06:08.790 --> 00:06:08.800 align:start position:0%
+So these are drawbacks right of auto
+ 
+
+00:06:08.800 --> 00:06:10.870 align:start position:0%
+So these are drawbacks right of auto
+reggressive<00:06:09.280><c> models.</c>
+
+00:06:10.870 --> 00:06:10.880 align:start position:0%
+reggressive models.
+ 
+
+00:06:10.880 --> 00:06:13.510 align:start position:0%
+reggressive models.
+So<00:06:11.680><c> these</c><00:06:12.080><c> authors</c><00:06:12.479><c> proposed</c><00:06:12.800><c> that</c><00:06:13.120><c> can</c><00:06:13.280><c> we</c>
+
+00:06:13.510 --> 00:06:13.520 align:start position:0%
+So these authors proposed that can we
+ 
+
+00:06:13.520 --> 00:06:15.909 align:start position:0%
+So these authors proposed that can we
+try<00:06:13.759><c> some</c><00:06:14.000><c> other</c><00:06:14.240><c> approach?</c><00:06:15.039><c> Can</c><00:06:15.199><c> we</c><00:06:15.440><c> try</c><00:06:15.600><c> this</c>
+
+00:06:15.909 --> 00:06:15.919 align:start position:0%
+try some other approach? Can we try this
+ 
+
+00:06:15.919 --> 00:06:17.990 align:start position:0%
+try some other approach? Can we try this
+probabilistic<00:06:16.639><c> approach</c><00:06:17.039><c> with</c><00:06:17.440><c> diffusion</c>
+
+00:06:17.990 --> 00:06:18.000 align:start position:0%
+probabilistic approach with diffusion
+ 
+
+00:06:18.000 --> 00:06:19.990 align:start position:0%
+probabilistic approach with diffusion
+models?<00:06:18.720><c> So</c><00:06:19.039><c> essentially</c><00:06:19.600><c> what</c><00:06:19.840><c> they</c>
+
+00:06:19.990 --> 00:06:20.000 align:start position:0%
+models? So essentially what they
+ 
+
+00:06:20.000 --> 00:06:21.590 align:start position:0%
+models? So essentially what they
+mentioned<00:06:20.319><c> is</c><00:06:20.479><c> that</c><00:06:20.639><c> if</c><00:06:20.800><c> the</c><00:06:20.960><c> true</c><00:06:21.199><c> language</c>
+
+00:06:21.590 --> 00:06:21.600 align:start position:0%
+mentioned is that if the true language
+ 
+
+00:06:21.600 --> 00:06:24.469 align:start position:0%
+mentioned is that if the true language
+distribution<00:06:22.160><c> lies</c><00:06:22.479><c> somewhere</c><00:06:22.880><c> here</c><00:06:23.919><c> can</c><00:06:24.080><c> we</c>
+
+00:06:24.469 --> 00:06:24.479 align:start position:0%
+distribution lies somewhere here can we
+ 
+
+00:06:24.479 --> 00:06:28.469 align:start position:0%
+distribution lies somewhere here can we
+find<00:06:24.720><c> the</c><00:06:25.039><c> model</c><00:06:25.840><c> can</c><00:06:26.080><c> we</c><00:06:27.440><c> make</c><00:06:27.680><c> a</c><00:06:27.919><c> diffusion</c>
+
+00:06:28.469 --> 00:06:28.479 align:start position:0%
+find the model can we make a diffusion
+ 
+
+00:06:28.479 --> 00:06:30.790 align:start position:0%
+find the model can we make a diffusion
+based<00:06:29.280><c> language</c><00:06:29.680><c> model</c><00:06:30.000><c> which</c><00:06:30.319><c> tries</c><00:06:30.560><c> to</c>
+
+00:06:30.790 --> 00:06:30.800 align:start position:0%
+based language model which tries to
+ 
+
+00:06:30.800 --> 00:06:32.230 align:start position:0%
+based language model which tries to
+approximate<00:06:31.360><c> this</c><00:06:31.680><c> true</c><00:06:31.840><c> language</c>
+
+00:06:32.230 --> 00:06:32.240 align:start position:0%
+approximate this true language
+ 
+
+00:06:32.240 --> 00:06:34.629 align:start position:0%
+approximate this true language
+distribution<00:06:32.800><c> as</c><00:06:33.039><c> close</c><00:06:33.360><c> as</c><00:06:33.600><c> possible.</c><00:06:34.400><c> This</c>
+
+00:06:34.629 --> 00:06:34.639 align:start position:0%
+distribution as close as possible. This
+ 
+
+00:06:34.639 --> 00:06:36.550 align:start position:0%
+distribution as close as possible. This
+is<00:06:34.720><c> very</c><00:06:35.039><c> similar</c><00:06:35.280><c> to</c><00:06:35.440><c> the</c><00:06:35.680><c> purple</c><00:06:36.080><c> and</c><00:06:36.319><c> the</c>
+
+00:06:36.550 --> 00:06:36.560 align:start position:0%
+is very similar to the purple and the
+ 
+
+00:06:36.560 --> 00:06:38.629 align:start position:0%
+is very similar to the purple and the
+red<00:06:37.120><c> probability</c><00:06:37.759><c> distributions</c><00:06:38.319><c> which</c><00:06:38.560><c> we</c>
+
+00:06:38.629 --> 00:06:38.639 align:start position:0%
+red probability distributions which we
+ 
+
+00:06:38.639 --> 00:06:41.189 align:start position:0%
+red probability distributions which we
+saw<00:06:38.880><c> for</c><00:06:39.039><c> images.</c><00:06:39.440><c> If</c><00:06:39.680><c> all</c><00:06:39.840><c> of</c><00:06:40.000><c> you</c><00:06:40.800><c> remember</c>
+
+00:06:41.189 --> 00:06:41.199 align:start position:0%
+saw for images. If all of you remember
+ 
+
+00:06:41.199 --> 00:06:42.790 align:start position:0%
+saw for images. If all of you remember
+this,<00:06:41.520><c> this</c><00:06:41.680><c> is</c><00:06:41.759><c> the</c><00:06:41.919><c> purple</c><00:06:42.240><c> and</c><00:06:42.400><c> the</c><00:06:42.560><c> red</c>
+
+00:06:42.790 --> 00:06:42.800 align:start position:0%
+this, this is the purple and the red
+ 
+
+00:06:42.800 --> 00:06:44.629 align:start position:0%
+this, this is the purple and the red
+images<00:06:43.199><c> which</c><00:06:43.440><c> we</c><00:06:43.600><c> saw</c><00:06:43.759><c> for</c><00:06:44.160><c> image</c>
+
+00:06:44.629 --> 00:06:44.639 align:start position:0%
+images which we saw for image
+ 
+
+00:06:44.639 --> 00:06:47.110 align:start position:0%
+images which we saw for image
+distribution.<00:06:46.080><c> What</c><00:06:46.240><c> if</c><00:06:46.400><c> we</c><00:06:46.639><c> do</c><00:06:46.800><c> something</c>
+
+00:06:47.110 --> 00:06:47.120 align:start position:0%
+distribution. What if we do something
+ 
+
+00:06:47.120 --> 00:06:50.390 align:start position:0%
+distribution. What if we do something
+similar<00:06:47.520><c> for</c><00:06:47.759><c> text?</c><00:06:48.319><c> Let's</c><00:06:48.560><c> say</c><00:06:48.720><c> this</c><00:06:48.960><c> is</c><00:06:49.120><c> the</c>
+
+00:06:50.390 --> 00:06:50.400 align:start position:0%
+similar for text? Let's say this is the
+ 
+
+00:06:50.400 --> 00:06:53.110 align:start position:0%
+similar for text? Let's say this is the
+underlying<00:06:51.039><c> true</c><00:06:51.520><c> textual</c>
+
+00:06:53.110 --> 00:06:53.120 align:start position:0%
+underlying true textual
+ 
+
+00:06:53.120 --> 00:06:55.029 align:start position:0%
+underlying true textual
+uh<00:06:53.520><c> true</c><00:06:53.840><c> probability</c><00:06:54.400><c> distribution</c><00:06:54.800><c> of</c>
+
+00:06:55.029 --> 00:06:55.039 align:start position:0%
+uh true probability distribution of
+ 
+
+00:06:55.039 --> 00:06:57.270 align:start position:0%
+uh true probability distribution of
+meaningful<00:06:55.520><c> text.</c><00:06:56.240><c> Why</c><00:06:56.479><c> can't</c><00:06:56.720><c> we</c><00:06:56.880><c> train</c><00:06:57.120><c> a</c>
+
+00:06:57.270 --> 00:06:57.280 align:start position:0%
+meaningful text. Why can't we train a
+ 
+
+00:06:57.280 --> 00:06:59.670 align:start position:0%
+meaningful text. Why can't we train a
+diffusion<00:06:57.759><c> model</c><00:06:58.000><c> on</c><00:06:58.319><c> on</c><00:06:58.720><c> text</c><00:06:59.039><c> so</c><00:06:59.280><c> that</c><00:06:59.440><c> it</c>
+
+00:06:59.670 --> 00:06:59.680 align:start position:0%
+diffusion model on on text so that it
+ 
+
+00:06:59.680 --> 00:07:02.950 align:start position:0%
+diffusion model on on text so that it
+follows<00:07:00.479><c> this</c><00:07:00.880><c> exactly?</c>
+
+00:07:02.950 --> 00:07:02.960 align:start position:0%
+follows this exactly?
+ 
+
+00:07:02.960 --> 00:07:04.629 align:start position:0%
+follows this exactly?
+That's<00:07:03.280><c> the</c><00:07:03.440><c> question</c><00:07:03.680><c> which</c><00:07:03.919><c> these</c><00:07:04.160><c> authors</c>
+
+00:07:04.629 --> 00:07:04.639 align:start position:0%
+That's the question which these authors
+ 
+
+00:07:04.639 --> 00:07:07.189 align:start position:0%
+That's the question which these authors
+essentially<00:07:05.039><c> asked.</c>
+
+00:07:07.189 --> 00:07:07.199 align:start position:0%
+essentially asked.
+ 
+
+00:07:07.199 --> 00:07:09.270 align:start position:0%
+essentially asked.
+So<00:07:07.360><c> I</c><00:07:07.520><c> have</c><00:07:07.599><c> summarized</c><00:07:08.160><c> it</c><00:07:08.560><c> in</c><00:07:08.800><c> the</c><00:07:08.960><c> lecture</c>
+
+00:07:09.270 --> 00:07:09.280 align:start position:0%
+So I have summarized it in the lecture
+ 
+
+00:07:09.280 --> 00:07:12.309 align:start position:0%
+So I have summarized it in the lecture
+notes<00:07:09.680><c> over</c><00:07:09.840><c> here.</c><00:07:10.160><c> I</c><00:07:10.319><c> have</c><00:07:10.479><c> mentioned</c><00:07:10.880><c> that</c>
+
+00:07:12.309 --> 00:07:12.319 align:start position:0%
+notes over here. I have mentioned that
+ 
+
+00:07:12.319 --> 00:07:13.990 align:start position:0%
+notes over here. I have mentioned that
+what's<00:07:12.560><c> the</c><00:07:12.800><c> need</c><00:07:12.960><c> of</c><00:07:13.199><c> auto</c><00:07:13.520><c> reggressive</c>
+
+00:07:13.990 --> 00:07:14.000 align:start position:0%
+what's the need of auto reggressive
+ 
+
+00:07:14.000 --> 00:07:15.830 align:start position:0%
+what's the need of auto reggressive
+models<00:07:14.319><c> to</c><00:07:14.560><c> achieve</c><00:07:14.880><c> this</c><00:07:15.199><c> to</c><00:07:15.440><c> make</c><00:07:15.599><c> the</c>
+
+00:07:15.830 --> 00:07:15.840 align:start position:0%
+models to achieve this to make the
+ 
+
+00:07:15.840 --> 00:07:17.510 align:start position:0%
+models to achieve this to make the
+probability<00:07:16.400><c> distribution</c><00:07:16.880><c> close</c><00:07:17.199><c> to</c><00:07:17.280><c> the</c>
+
+00:07:17.510 --> 00:07:17.520 align:start position:0%
+probability distribution close to the
+ 
+
+00:07:17.520 --> 00:07:19.110 align:start position:0%
+probability distribution close to the
+true<00:07:17.759><c> distribution.</c><00:07:18.400><c> Auto</c><00:07:18.639><c> reggressive</c>
+
+00:07:19.110 --> 00:07:19.120 align:start position:0%
+true distribution. Auto reggressive
+ 
+
+00:07:19.120 --> 00:07:21.749 align:start position:0%
+true distribution. Auto reggressive
+models<00:07:19.440><c> also</c><00:07:19.759><c> lead</c><00:07:19.919><c> to</c><00:07:20.080><c> the</c><00:07:20.240><c> same</c><00:07:20.400><c> output.</c>
+
+00:07:21.749 --> 00:07:21.759 align:start position:0%
+models also lead to the same output.
+ 
+
+00:07:21.759 --> 00:07:23.510 align:start position:0%
+models also lead to the same output.
+Through<00:07:22.080><c> them</c><00:07:22.319><c> also</c><00:07:22.560><c> we</c><00:07:22.720><c> get</c><00:07:22.800><c> a</c><00:07:23.039><c> probability</c>
+
+00:07:23.510 --> 00:07:23.520 align:start position:0%
+Through them also we get a probability
+ 
+
+00:07:23.520 --> 00:07:25.270 align:start position:0%
+Through them also we get a probability
+distribution<00:07:24.080><c> close</c><00:07:24.319><c> to</c><00:07:24.479><c> the</c><00:07:24.639><c> two</c><00:07:24.960><c> true</c><00:07:25.039><c> true</c>
+
+00:07:25.270 --> 00:07:25.280 align:start position:0%
+distribution close to the two true true
+ 
+
+00:07:25.280 --> 00:07:26.950 align:start position:0%
+distribution close to the two true true
+distribution.<00:07:25.919><c> But</c><00:07:26.080><c> they</c><00:07:26.240><c> are</c><00:07:26.400><c> not</c><00:07:26.560><c> the</c><00:07:26.800><c> only</c>
+
+00:07:26.950 --> 00:07:26.960 align:start position:0%
+distribution. But they are not the only
+ 
+
+00:07:26.960 --> 00:07:29.029 align:start position:0%
+distribution. But they are not the only
+method.<00:07:27.360><c> Right?</c><00:07:28.000><c> Why</c><00:07:28.240><c> can't</c><00:07:28.479><c> we</c><00:07:28.639><c> have</c><00:07:28.800><c> some</c>
+
+00:07:29.029 --> 00:07:29.039 align:start position:0%
+method. Right? Why can't we have some
+ 
+
+00:07:29.039 --> 00:07:30.870 align:start position:0%
+method. Right? Why can't we have some
+other<00:07:29.280><c> methods</c><00:07:29.680><c> which</c><00:07:29.919><c> also</c><00:07:30.240><c> achieve</c><00:07:30.560><c> this?</c>
+
+00:07:30.870 --> 00:07:30.880 align:start position:0%
+other methods which also achieve this?
+ 
+
+00:07:30.880 --> 00:07:32.309 align:start position:0%
+other methods which also achieve this?
+in<00:07:31.120><c> particular</c><00:07:31.599><c> why</c><00:07:31.759><c> can't</c><00:07:32.000><c> we</c><00:07:32.160><c> have</c>
+
+00:07:32.309 --> 00:07:32.319 align:start position:0%
+in particular why can't we have
+ 
+
+00:07:32.319 --> 00:07:35.110 align:start position:0%
+in particular why can't we have
+diffusion<00:07:32.800><c> methods</c><00:07:33.840><c> can</c><00:07:34.080><c> we</c><00:07:34.240><c> try</c><00:07:34.560><c> some</c><00:07:34.800><c> other</c>
+
+00:07:35.110 --> 00:07:35.120 align:start position:0%
+diffusion methods can we try some other
+ 
+
+00:07:35.120 --> 00:07:37.830 align:start position:0%
+diffusion methods can we try some other
+approach<00:07:36.319><c> so</c><00:07:36.560><c> let's</c><00:07:36.880><c> get</c><00:07:37.039><c> into</c><00:07:37.280><c> this</c><00:07:37.599><c> right</c>
+
+00:07:37.830 --> 00:07:37.840 align:start position:0%
+approach so let's get into this right
+ 
+
+00:07:37.840 --> 00:07:39.510 align:start position:0%
+approach so let's get into this right
+now
+
+00:07:39.510 --> 00:07:39.520 align:start position:0%
+now
+ 
+
+00:07:39.520 --> 00:07:42.150 align:start position:0%
+now
+we<00:07:39.759><c> are</c><00:07:39.919><c> now</c><00:07:40.479><c> starting</c><00:07:40.880><c> our</c><00:07:41.280><c> journey</c><00:07:41.599><c> to</c><00:07:41.919><c> build</c>
+
+00:07:42.150 --> 00:07:42.160 align:start position:0%
+we are now starting our journey to build
+ 
+
+00:07:42.160 --> 00:07:44.790 align:start position:0%
+we are now starting our journey to build
+a<00:07:42.400><c> small</c><00:07:43.199><c> language</c><00:07:43.680><c> diffusion</c><00:07:44.160><c> model</c><00:07:44.479><c> from</c>
+
+00:07:44.790 --> 00:07:44.800 align:start position:0%
+a small language diffusion model from
+ 
+
+00:07:44.800 --> 00:07:47.749 align:start position:0%
+a small language diffusion model from
+scratch<00:07:45.840><c> and</c><00:07:46.160><c> we</c><00:07:46.400><c> are</c><00:07:46.560><c> now</c><00:07:46.800><c> going</c><00:07:47.039><c> to</c><00:07:47.199><c> get</c><00:07:47.520><c> into</c>
+
+00:07:47.749 --> 00:07:47.759 align:start position:0%
+scratch and we are now going to get into
+ 
+
+00:07:47.759 --> 00:07:52.230 align:start position:0%
+scratch and we are now going to get into
+the<00:07:48.000><c> nuts</c><00:07:48.400><c> and</c><00:07:48.639><c> bolts</c><00:07:49.199><c> of</c><00:07:50.639><c> the</c><00:07:50.960><c> architecture</c>
+
+00:07:52.230 --> 00:07:52.240 align:start position:0%
+the nuts and bolts of the architecture
+ 
+
+00:07:52.240 --> 00:07:54.629 align:start position:0%
+the nuts and bolts of the architecture
+of<00:07:52.560><c> language</c><00:07:53.039><c> models</c><00:07:53.919><c> we</c><00:07:54.080><c> are</c><00:07:54.240><c> going</c><00:07:54.400><c> to</c>
+
+00:07:54.629 --> 00:07:54.639 align:start position:0%
+of language models we are going to
+ 
+
+00:07:54.639 --> 00:07:58.629 align:start position:0%
+of language models we are going to
+understand<00:07:56.080><c> the</c><00:07:56.400><c> architecture</c><00:07:57.520><c> of</c><00:07:58.240><c> auto</c>
+
+00:07:58.629 --> 00:07:58.639 align:start position:0%
+understand the architecture of auto
+ 
+
+00:07:58.639 --> 00:08:00.790 align:start position:0%
+understand the architecture of auto
+reggressive<00:07:59.120><c> models</c><00:07:59.840><c> how</c><00:08:00.080><c> the</c><00:08:00.240><c> architecture</c>
+
+00:08:00.790 --> 00:08:00.800 align:start position:0%
+reggressive models how the architecture
+ 
+
+00:08:00.800 --> 00:08:02.710 align:start position:0%
+reggressive models how the architecture
+ure<00:08:00.879><c> of</c><00:08:01.039><c> diffusion</c><00:08:01.520><c> models</c><00:08:01.919><c> differs</c><00:08:02.400><c> from</c>
+
+00:08:02.710 --> 00:08:02.720 align:start position:0%
+ure of diffusion models differs from
+ 
+
+00:08:02.720 --> 00:08:05.350 align:start position:0%
+ure of diffusion models differs from
+auto<00:08:03.039><c> reggressive</c><00:08:03.520><c> models</c><00:08:04.479><c> and</c><00:08:04.720><c> then</c><00:08:04.960><c> we</c><00:08:05.199><c> are</c>
+
+00:08:05.350 --> 00:08:05.360 align:start position:0%
+auto reggressive models and then we are
+ 
+
+00:08:05.360 --> 00:08:07.110 align:start position:0%
+auto reggressive models and then we are
+going<00:08:05.520><c> to</c>
+
+00:08:07.110 --> 00:08:07.120 align:start position:0%
+going to
+ 
+
+00:08:07.120 --> 00:08:09.830 align:start position:0%
+going to
+code<00:08:08.240><c> uh</c><00:08:08.400><c> an</c><00:08:08.639><c> entire</c><00:08:08.960><c> diffusion</c><00:08:09.440><c> language</c>
+
+00:08:09.830 --> 00:08:09.840 align:start position:0%
+code uh an entire diffusion language
+ 
+
+00:08:09.840 --> 00:08:12.390 align:start position:0%
+code uh an entire diffusion language
+model<00:08:10.160><c> from</c><00:08:10.479><c> scratch.</c>
+
+00:08:12.390 --> 00:08:12.400 align:start position:0%
+model from scratch.
+ 
+
+00:08:12.400 --> 00:08:16.960 align:start position:0%
+model from scratch.
+So<00:08:12.720><c> let's</c><00:08:13.919><c> get</c><00:08:14.160><c> started.</c>
+

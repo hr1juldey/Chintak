@@ -1,0 +1,228 @@
+So once we come out of the attention block, we have a dropout layer. Uh let me uh make it clean over
+here. Yeah. So once we move out of the attention block, we have the dropout layer, then a shortcut
+connection, and then the second layer normalization. So let's start looking into this. Right now we
+have reached the stage where input vectors are converted into what are called as context vectors
+which are much more richer in meaning compared to the input vector since they also contain
+information of how every token is related to its neighbors. Once we have the context vectors we have
+a dropout layer. The concept of dropout is borrowed from deep learning where we randomly set some of
+the elements of these vectors to zero. And the reason dropout is implemented is to improve the
+generalization performance. I always think of it like a group project. If there are four team
+members, right? There are always those two people who don't do anything. How do you prevent this?
+Well, if one of the person who is doing all the work suddenly is sick and is not able to work, the
+other person has to pick up the slack. That's a similar concept of dropout. If there are some lazy
+neurons, such as if this neuron is lazy and is not learning anything, suddenly if the neighboring
+neurons are switched off during one dropout forward pass, this neuron has no other option but to
+pick up the slack and to learn some weights that improves the generalization performance, right? U
+so after dropout we again have these context vectors. Now take a look at the dimension here. We
+started with an embedding size of 768. And generally in many modern language models this embedding
+size is retained across the different layers. Right? So every token has an embedding size of 768.
+Layer normalization preserves it. The attention block preserves it. Dropout preserves it. Now once
+we come out of the first dropout right there is this block which is a plus sign here and that's a
+shortcut connection. What it basically means is that we do a summation of the output from the
+dropout and the input from here and that goes to the second layer normalization. The reason this
+summation is done because we want to avoid the problem of vanishing gradients. The thing is if
+multiple gradients directly multiply with each other by the time we back propagate and reach towards
+the initial layers the gradient might vanish learning stagnates. To prevent this we give an
+alternative path for the gradient to flow and this prevents uh gradient um diminishing problem or
+the vanishing gradient problem and it makes sure learning does not stagnate. You'll see a shortcut
+connection here and you'll see it here also. For this shortcut connection, we add this input. Let me
+reconnect my board. For the second shortcut connection, we add this input with the output from this
+dropout. Now once we come out of this shortcut connection, the next place where we go to is the
+second layer normalization. So we have to go from here to now here which is the second layer
+normalization. And the second layer normalization actually works in a very similar way actually
+exactly the same way as the first layer normalization where every vector we subtract the mean divide
+by the square root of variance. So the resulting vectors have a mean of zero and a variance of one.
+Then we have a feed forward neural network. That's essentially an expansion and a contraction block.
+So if the these are the inputs with dimension 768, we have a hidden layer whose dimensions are four
+times the input dimension and then we contract it back to the output layer. And the output layer has
+the same dimensions as the input which is 768. The activation layer here which is generally
+preferred is JLU activation. The way it differs from RLU is that uh RLU is this right? So the
+negative entries are fully zero. JLO the negative entries are not fully zero but it's something like
+this. Roughly it looks like this. And this has proven to be a bit better experimentally compared to
+RLU when training uh language models. This is a feed forward neural network which again ultimately
+preserves the dimension. And then we have a dropout layer over here. What this dropout layer does is
+that it again masks out entries randomly and puts them to zero to improve generalization. One thing
+which you'll observe throughout the transformer architecture is that there are certain elements from
+traditional deep learning which have been borrowed and which show up repeatedly. So which are these
+elements? You'll see that the dropout layer is repeated, the layer normalization is repeated and the
+shortcut connection is repeated. All of these are not new ideas. They were existing in deep learning
+for a long time. But this transformer block which stacks all of it together is pretty new. So now
+once we come out of the second dropout layer, we have another shortcut connection. And that's the
+end of the transformer block. Correct? So remember the input to the transformer block was these
+input embeddings which was the token embedding plus the positional embedding which size. So every
+token had a vector size of 768. That was the input to the transformer. The output, this is the
+input, the output to the transformer block. The output of the transformer block is this. Again, we
+have these tokens with the dimension of 768. But a number of things have been changed. Every token
+now has information of its neighbors which has been encoded through the multi head attention
+mechanism. We have implemented dropout to prevent general to prevent overfitting and improve
+generalization. We have imple implemented shortcut connections to make sure the vanishing gradient
+problem is not there and the gradients have an alternative path to flow. All right. Now one thing
+which I want to mention um is that we don't have one transformer block but we have multiple such
+transformer blocks which are stacked together. So let me actually try to find the mirro board nodes
+which I had on this topic. Yeah. I believe it was called uh build neural networks from scratch, I
+think. Let's see. Or build LLM from scratch new, I think. So um let's see. So if I do build lm
+[snorts] or if I rename it to deepsek because I think I taught it during deepseek version. Yeah, I
+think it's called journey of a token. Let me see. I think these are the notes by Dr. Shriat. Yeah.
+So what I want to show you over here is that we currently saw one transformer block, right? We saw
+one transformer block. But in language modules when they are assembled, there are multiple such
+transformer blocks which are stacked together, right? So although here I have shown not here here I
+have shown one transformer block one transformer block actually there are multiple such transformer
+blocks stacked together there might be 12 24 or even 96. So the output of the first transformer
+block goes to the second the output of the second goes to the third. The output of the third goes to
+the fourth to the fifth and then we come out of the transformer block. So when I say coming out of
+the transformer block, it's actually going through a series of transformer blocks and coming out of
+it. It's a huge architecture, right? And that's what increases the number of parameters of a
+language model. Okay, once we come out of the transformer block, then we reach the final layer which
+is the output layer. And in the output layer, there are two things which happen. First we again do a
+layer normalization which is the same step as the previous two layer normalization. So the output of
+the transformer block and remember when I say transformer block output it's the output from those 12
+24 or 96 transformer blocks that output goes through a layer normalization operation where again for
+every vector we subtract the mean and we divide by with the square root of the variance. So for
+every vector ultimately we have a mean of zero and variance equal to one. Um and then once a layer
+normalization is applied another important concept to note over here is this output head. This is
+very important and we need to understand this um if we want to understand diffusion language models
+also because this thing also changes right. So let's say this is the output u of the layer
+normalization. We have four tokens with 768. Now remember that every effort moves you right. This
+has as we have seen this is one input sequence but it actually has four input output prediction
+tasks. Right? Every effort, every effort moves and every effort moves you. Correct? So now these are
+my input. So this is input one, input two, input three, input four and my target. So I know my
+targets, right? So target one. So if every is the input, I want effort to be the output. If I want
+every effort to be the input, I want moves to be the output. If every effort moves is the input, U
+is the output. And if every effort moves you is the input, let's say forward is the output. This is
+my target. But I won't reach this target just when the language model starts training. Right?
+Initially I would have some random random guesses. So this is the target and I need to have
+predictions. I need to make predictions for every as the input. What is the prediction? For every
+effort as the input, what is the prediction? For every effort moves as the input, what's the
+prediction? For every effort moves you, what's the prediction to make these predictions? These
+predictions will come from my vocabulary, right? Let's say if my vocabulary has 100,000 tokens or
+whatever is my vocabulary size, I want to say that from my vocabulary, what's my prediction here?
+From my vocabulary, what's my prediction? From my vocabulary, what's my prediction? From my
+vocabulary, what's my prediction? And then I'll calculate the loss between the target and the
+predictions. Okay. So, how do we get to the predictions? Currently we just have uh the output of
+this normalization is four tokens with each of size 768. So we need to somehow transform from a 768
+dimensional vector space to a vector space of the vocabulary size. So for that what we do is that we
+multiply this with a neural network with dimensions of 768 which is the embedding dimension and the
+number of columns with rows equal to the embedding dimension and the columns equal to the vocabulary
+size. Right? So when you do this multiplication you will have a vector you'll have a matrix with
+four rows and but number of columns will be 50257 which is the vocabulary size in this case. It can
+be 100,000 also whatever that's the vocabulary size which will be the number of columns. So you have
+something like every effort moves U and then for every token you have a vector which is of the size
+of 50257. And now what I need to do is that all I need to do is that I just need to look at these
+values and I need to see I need to first convert it into a vector of probabilities. So what I'll do
+is that I'll take these values and I'll apply a softmax layer on top of it. Right? So uh what I'll
+do is that I'll take these values or I'll take the each vector and I'll apply soft max on top of
+this vector. So let me show that I apply soft max. So what soft max does is that every every vector
+it will make sure that each value lies between 0 to one and they sum up to one. Okay. And now what I
+do is that I just have to for every for every as the input if I want to see what's the predicted
+output I just look at that highest probability token here. So if token ID number 13 has the highest
+probability that will be my prediction here. Maybe that is finger. Then I look at effort right and I
+look at this vector with length 50257. That's my vocabulary size. and I look at that token ID with
+the maximum probability. If that's token ID number 500, let's say that's flower again for moves,
+let's say token ID number one has maximum probability. So that's a and then for you I look at maybe
+token ID number 40,000 which is a boy should show here which is boy 40,000. So these are my
+predictions now and then I'll find the loss function between the targets and my predictions right
+this is how you this is how you calculate the predictions and then you find the loss that's the next
+token prediction task at so if you see for every input token all I'm doing is just predicting the
+next token with the highest probability as we do multiple layers of back propagation as the language
+model trains as we have seen over Um yeah, as we do multiple layers of back propagation, right, the
+language model will start to get better and better and better. And as the language model continues
+to get better and better and better, the target and the predictions will start to approximate each
+other. As the target and the prediction start to approximate each other, what will happen is that
+the probability the true probability distribution uh or the predicted probability distribution will
+start matching the true probability distribution as training proceeds for a large duration of time.
+That's what we are doing over here. Now you might be thinking that how is the loss function exactly
+calculated, right? So the way to calculate the loss function it's actually quite simple right so
+what we have is that let's say we look at every it has a 50257 dimensional vector of probabilities
+associated with it and we know that if every is the input effort should be the output and let's say
+effort is at token ID number three so if all is well and if the language model is trained properly
+the probability at token ID number three should be equal to one because if this probability is one
+we are very sure that effort is the token which has to come next but it won't be one right because
+the prediction is finger so finger has the highest probability so P target at ID equal to 3 will be
+one which we want but P actual for ID equal to 3 is what we actually have and let's say that's 2
+which is very low so ID Ideally we want this probability to be as close to one as possible. So how
+do we encode that in the loss function? We use the cross entropy loss which is we just do negative
+log of P negative log of P at ID equal to 3. So if if my probability was actually one my loss will
+be zero which is what we want. But in this case the loss will be negative log of2. Let's see what
+that is. So if you go negative log of2 my loss will be 69. In this case my loss will be 69. Okay.
+Similarly I add the loss. So the total loss is negative log of so probability where effort um so for
+every is the input effort is the target right for every effort is the input moves is the output so
+then I will add moves actually the better way to expl explain this is um through again a vetorial
+representation. So let me do that. Every effort moves you right. Yeah. This is my vector. This is my
+vector. And here this is my vector. Now for every as the input we know that the output is effort. So
+I get P effort here which is let's say equal to 02 for effort every effort as the input the target
+should be moves. So I get P moves which is what's the probability which should actually be one but
+maybe it's.3 if every effort moves is the input U should be the output. So I get probability of u is
+let's say equal to 0.1 and if u is the input I want forward to be the output. So if p forward is
+equal to let's say 04. So the loss in this case will be negative log of log of P effort plus log of
+P moves plus log of P U plus log of P forward. Third which is negative of log.2 plus log of.3 plus
+log of.1 plus log of 4. So let's calculate this log of 2 plus log of.3 plus log of 1 + log of 04
+that's equal to oh this should be log of 04. Yeah I missed it over here. Yeah that's equal to minus
+2.619. So if you add all this up this will be equal to uh if we take negative of this it will be
+equal to 2.619 619 that's the loss for this batch of input sequences that's how we calculate the
+loss right for this batch here I'm assuming that one batch only has one sequence which is every
+effort moves you ideally each batch has multiple input sequences so we add the losses across those
+input sequences once we have this loss we just take the partial we just do back propagation and find
+the partial derivative of loss with respect to all the parameters of the language model and then we
+update the parameters Then we update the parameters. Then we get new batch find the loss and then
+this thing happens in a loop. This is how language models are trained. I hope all of you now see the
+end to end details of why they are called as auto reggressive models or why it's called as the next
+token prediction task because literally we are just predicting the next token. we are training the
+model to predict the next new token at every uh time point. So this is how loss is calculated. And
+the reason I showed this loss function calculation to you in a lot of detail is because in diffusion
+language model this also differs a lot. But for you to understand how it differs, you need to first
+understand how loss functions are calculated in traditional language models. And when I say
+traditional language models, I mean auto reggressive models. All right. So if you take a look at the
+parameters now I hope all of you can visualize where all there are parameters in this right. So let
+me let me take this and let me bring this down over here and just for a quick um refresher or for a
+quick um test of whether you have understood it or not let's try to when I say this PLLM Many of you
+might be thinking that where do the parameters actually live right and we have seen all of this. I
+just want to revise this once with all of you. So let's uh make this GIF flow a bit and let's see
+where all the parameters live. Okay, the simplest place is of course the token embeddings. Why is
+this a parameter? Why is the positional embeddings also a parameter? Because we have the token
+embedding matrix and the position embedding matrix, right? Which we saw. This is the token embedding
+matrix. Position embedding matrix. This is initialized randomly. These are a bunch of parameters. We
+don't know about them. So this is vocabulary size multiplied by embedding dimension number of
+parameters. And this is the sequence length or context length multiplied by the embedding dimension
+number of parameters. So we have the parameters in token embeddings, position embeddings for layer
+normalization. Actually we do have the scale and shift parameters but let's not worry about this
+right now. For the multi head attention we have WQ. For the multi head attention we have uh WQ, we
+have W K, we have WV, and there is also an output projection head in the attention mechanism. So
+that's also a parameter. If you scroll about to the attention mechanism, you'll see uh WQ, WQ, WK
+and WV. There is also an output head um which is at the end of the attention mechanism which is
+multiplied with the context vector matrix. So here is typically we have another learnable parameter
+called WO which is a matrix. When I say learnable parameter I mean a learnable matrix of parameters
+right then layer normalization 2 also has this scale and shift parameters. Yeah, layer normalization
+2 has this uh scale and let me write this again. Yeah, does this uh scale and shift parameters right
+here. And if you look at the feed forward neural network, it also has a large number of parameters
+because we have a this is the feed forward neural network. So we have 768 dimensions going to 4 into
+768 and then that again going to 768. So we have the 768 multiplied by 4 into 768 which are the
+total number of parameters in this region and multiplied by two. That's the total number of
+parameters in the so the number of parameters in the expansion zone is 768 into 4 into 768. And the
+number of parameters in the contraction zone is the same. Uh then we do have parameters in the final
+layer norm which is the scale and shift. Oh, I think my figure is down here. Yeah. So we have this
+feed forward neural network parameters. scale and shift parameters in the layer norm. Of course,
+multi-layer attention has parameters. We have parameters in the final layer norm. And in the output
+layer, why do we have parameters here? Because if you see this matrix which lies in the vocabulary
+space, this is also called as the logits matrix. So this matrix which we saw which has number for
+each token with the number of dimensions is equal to vocabulary size. this matrix, this entire
+matrix. Um, yeah, this whole matrix right here, that's also called as the logits matrix. Okay. I
+don't know why my pen has suddenly stopped working. Yeah. But this whole matrix is the logits
+matrix. Yeah. And the number of parameters to get here is that we need to transform the from the
+embedding dimension to the vocabulary size dimension. Right? So we have a neural network here which
+has these many number of parameters. So that contributes to the parameters in the output layer. So
+all of these parameters termed as P are the trainable parameters in our language model. And if you
+add all of these parameters, that's why the number of parameters in a language model sometimes goes
+to 50 million, 100 billion, 100 million or even a billions. And remember that we don't have one
+transformer block. We have multiple. So all of these parameters kind of add up. Then they're
+multiplied with the number of transformer blocks. That also leads to a huge number of parameters. So
+when I say PLLM, uh when I say PLLM over here, it actually means all of these parameters. Okay, this
+concludes our section on understanding the workings of an auto reggressive model. So to I said at
+the start of this that to truly understand diffusion language models, we really need to first
+understand auto reggressive models and now we have seen how auto reggressive models are built. Okay,
+now we are slowly starting to see that once we know auto reggressive models, how auto reggressive
+models are built. Remember what I told over here I mentioned that diffusion LLMs are just 80% of
+auto reggressive model architecture plus we have these three steps noising predicting the noise and
+denoising. So now we have to see how these key characteristics are linked with the 80% of the ARM
+architecture. So we are we are going to start seeing this now uh we are essentially going to start
+looking at these three steps noising predicting the noise and denoising and we'll see how the ARM
+architecture is the backbone of this predicting noise step. So let's start looking at that now.

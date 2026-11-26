@@ -1,0 +1,30 @@
+All of you love the build large language models from scratch cars which we have on YouTube. Those
+were auto reggressive models which predict one token at a time. Now I'm coming up with a new series
+of lectures in which I'm going to teach you how to build a diffusion language model entirely from
+scratch. Hello everyone. This is Dr. Raj Gandhar, one of the three co-founders of Vijara AI Labs.
+Today I'm very excited to announce the launch of our new workshop, build a diffusion language model
+from scratch. I have been working on this for the past five to 6 months and I'm finally ready with
+this uh series of lectures. So in 2025 the state-ofthe-art for language models was auto reggressive
+language models which predicted one new token at a time. Then there was a flurry of diffusion based
+models which were released. Essentially think of diffusion as instead of one token at a time, it
+predicts all the text at once. Like in the video which you see here. So when we when I saw this
+video or when I saw this GIF, it looked amazing to me. Yeah, why should X be produced one token at a
+time? Why cannot it just appear to me like diffusion based models for images? That leads to much
+faster inference times, right? And then I went on a journey to learn how to build this diffusion
+language model fully from scratch. How can I understand the nuts and bolts of how the entire
+architecture of the diffusion language model was assembled? There was very little information
+online. It was very difficult to find GitHub repositories or online videos which teach me everything
+I want to know. I did not want a 5 minute tutorial or a 10-minute tutorial. As I went through this
+journey, now I'm ready with the whole uh pipeline which I have built and I'm ready to teach it all
+to you. Initially this workshop was planned as uh intensive boot camp for industry professionals but
+now we are opening it up um for everyone. Here is the content which we will cover through this uh
+boot camp or through this workshop. On each day we will cover something different. On day one, we
+will understand the introduction to diffusion models and looking at generative AI through a
+probabilistic lens. On day two, we'll understand auto reggressive models, their limitations. On day
+three, we'll build the diffusion language model pipeline, the training pipeline, and the inference
+pipeline. And on day four, we'll code the full diffusion model from scratch. I'll even give you
+research projects at the end of this workshop which you can do on your own and you can then convert
+it into a publication. I think this is the first workshop in the world which teaches you how to
+build a diffusion language model fully from scratch. The workshop starts from the 2nd of February
+and it will finish on the 6th of February. I'm really looking forward to seeing you all there. So,
+thank you for watching and uh I hope you find the workshop very valuable.

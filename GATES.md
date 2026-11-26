@@ -1,0 +1,105 @@
+# Chintak gate ladder — the deterministic gates we must pass (v1.1)
+
+**Written to disk so we don't forget. Campaign: LNCM — liquid next-concept modeling for
+diff-based code editing. Owner: Riju. Budget: → 2026-11-30. GPU free from ~18:00 11-26
+(Drishyam T5Gemma-270M finishes first).**
+
+Target behavior (user spec): 0 → some patch, patch → diff; **function-by-function /
+patch-by-patch diff-based editing — NOT autoregressive generation**. Context sources:
+codebase, repo rules, engineering context, test results, execution feedback, user flow.
+The model graduates toward the better way of doing things using that context.
+
+Every gate: metric + threshold + budget, PASS → advance, FAIL → named diagnostic →
+fallback. results.json is the sole numeric source; every number traces to a commit.
+Gates can and must be able to FAIL.
+
+---
+
+## G0 — assembly & reproduction (DONE 2026-11-26, pending threshold ruling)
+
+| Component | Threshold | Measured | Verdict |
+|---|---|---|---|
+| ROUGE-L (500 XSum ex, B=32 bf16) | ≥ 26 | **29.58** (their H100: 29.57) | PASS |
+| ROUGE-1 / ROUGE-2 | — | 36.08 / 14.26 (ref 36.16 / 13.88) | PASS |
+| Tokenizer exact reconstruction (n=1000, ≤48-tok regime) | ≥ 97% | 93.5% (failures = paper's named-entity mode) | PENDING USER RULING |
+| NFE (levels) | 9 | 9 | PASS |
+| VRAM @ B=32 | fits | ~5.5 GiB peak above baseline | PASS |
+| Wall-clock | baseline | ~0.2 s/summary | recorded |
+
+Env: Chintak uv (py3.12, torch 2.15.0+cu132, cuda verified). Checkpoints: hazyresearch/
+ncm-checkpoints XSum pair (654 MB). Known harness quirks: eval subprocess needs
+ABSOLUTE --config/--checkpoint-dir/--data-dir/--out paths; merge runs from repo root;
+VQVAETokenizer.reconstruct() assumes CPU tensors; unpadded variable-length roundtrip
+crashes in quant.py (padding-to-48 IS the protocol).
+
+## G1a — codec-on-code gate (~1h, zero training, GPU-light)
+
+Roundtrip the frozen news-trained VQ codec on CODE text (EditPackFT-style pairs + our
+own repos' files) + typed-decisions corpus.
+- **Pass:** token-exact ≥ 90% AND corpus codebook utilization ≥ 40% per level.
+- **Fail (a):** accept gap → restrict outputs to structured forms (diff hunks,
+  config), record limitation. **Fail (b):** train fresh code tokenizer at
+  Sudoku-scale budget (paper recipe, 10–50k updates, hours on 3060).
+
+## G1b — edit-proposal gate (~4h fine-tune, G-MUON A/B inside)
+
+Fine-tune the 88M generator: instruction + code context (raw prefix) → DIFF ACTIONS
+(keep/replace/insert/delete + line anchor + content), VQ-coded output. Diff actions
+instead of full code keeps output inside the 48-token window per hunk.
+- **Pass:** edit-action accuracy ≥ majority-baseline + 15 pts; ≥ 60% of gold hunks
+  fit 48 tokens (MEASURED first, before any training).
+- **Fail:** hunk-fit < 60% → per-hunk sequential (semi-AR over hunks); action
+  accuracy fails → binary keep/replace first.
+- G-MUON: Stage 0 sanity (30 min) → Stage A AdamW{1e-4,3e-4} vs Muon{0.01,0.02,0.05}
+  +aux-AdamW at equal WALL-CLOCK → acceptance = Muon hits AdamW's final val CE in
+  ≤0.8× time → Stage B winner. Muon only on 2D matrices; NEVER on the backbone.
+
+## G2 — execution-feedback gate (the cheapest kill-switch, ~3h)
+
+Arm A: single-shot (instruction + code, no feedback). Arm B: same model + failing test
+output in the prefix. Pure conditioning, no new architecture.
+- **Pass:** pass@fix improves ≥ +5 absolute points with feedback.
+- **Fail:** the refinement premise is dead at this scale → stop, report, rethink
+  (finding: 88M may be too small to bind execution text). NO liquid/loop work until
+  this passes.
+
+## G3 — liquid concept-state gate (the paper's headline)
+
+Four pre-registered arms, identical data: no-carry / raw-carry (CSRR-style) /
+liquid-carry (CfC cell, constant-size state) / liquid-carry + Δt-gating (Δt = round
+gap AND level gap → liquid time-constant).
+- **Pass:** liquid ≥ raw ≥ none on pass@fix at ≤1.02× wall-clock, AND Δt-arm >
+  plain liquid by the pre-registered noise band.
+- **Fail:** ReZero zero-init + 256-dim state, retry ONCE; hard fail = negative result
+  recorded, campaign stands on G2+G4.
+- Arian boundary: plain closed-form CfC cells ONLY — no fast-weight associative
+  memory, no chunked-scan, no prefix scans (LGA-Net territory).
+
+## G4 — pre-commitment loop gate
+
+L0: training-free damped sub-stepping K∈{1,2,3} inside the level pass (unpublished
+measurement on next-scale models). L1: dLoop-style K-pass with loop-entry injection +
+sampled supervision.
+- **Pass:** quality-per-FLOP at K=2–3; task metric not degraded at K=2 (drift check).
+- **Fail:** loop arm dies; liquid-refinement stands alone.
+
+## G5 — context-graded end-to-end (the Nov 30 signal)
+
+Mechanical ranking eval: (1) all-tests-pass (execution in the gym), (2) rule/convention
+compliance via repo's own lint + ast-grep patterns, (3) preference vs single-shot
+baseline. 5 seeds where runs ≤2h, mean±std only. Everything regenerable from
+results.json.
+
+---
+
+## The RL gym (design constraint list — full design after video study)
+
+- Contained environment: sandboxed execution (no host filesystem escape, timeouts,
+  deterministic seeds).
+- Episode = task spec + repo context → model proposes diff(s) → apply → run tests/lint
+  → reward + feedback text → next refinement round.
+- Reward from MECHANICAL signals only: tests pass, lint/ast-grep rule compliance,
+  diff minimality (patch size), round efficiency.
+- Textbook dLM training discipline (user law): follow the published recipes —
+  MDLM/LLaDA/Dream line — instead of inventing; the course videos refine the gates.
+- Patch-by-patch / function-by-function curriculum, NOT autoregressive generation.
