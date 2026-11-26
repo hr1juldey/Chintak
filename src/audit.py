@@ -73,6 +73,19 @@ def _pytest(venv_py: Path, wd: Path, files: list[str]) -> dict:
     return arena.run(cmd, cwd=wd, timeout=300)
 
 
+def _pytest_nodes(venv_py: Path, wd: Path, nodes: list[str]) -> dict:
+    """Node-level run (SWE-bench protocol): no -x, collect per-test outcomes."""
+    cmd = [str(venv_py), "-m", "pytest", "-q", "--timeout=60",
+           "-p", "no:cacheprovider", *nodes]
+    return arena.run(cmd, cwd=wd, timeout=300)
+
+
+def _failed_nodes(res: dict) -> set[str]:
+    out = res.get("out", "") + res.get("err", "")
+    return {l.split()[1] for l in out.splitlines()
+            if l.startswith("FAILED ") or l.startswith("ERROR ") and "::" in l}
+
+
 def era_from_spec(spec: str) -> str:
     """python_requires at sha_base -> era Python, clamped to uv-available.
     Old code is happiest on old interpreters: pick the LOWEST satisfying."""
@@ -123,31 +136,56 @@ def audit_episode(repo_dir: Path, ep: Episode) -> dict:
             if tr.exists():
                 arena.run(["uv", "pip", "install", "--python", str(venv_py),
                            "-r", str(tr)], cwd=wd, timeout=240)
-            base_f2p = _pytest(venv_py, wd, ep.f2p_files)
-            if base_f2p["exit"] == 0:
-                verdict = ("no_f2p", None)
-                continue
-            applied = arena.apply_diff(wd, ep.gold_diff)
-            if applied["exit"] != 0:
-                verdict = ("gold_apply", applied["err"][-1500:])
-                continue
-            gold_f2p = _pytest(venv_py, wd, ep.f2p_files)
-            if gold_f2p["exit"] != 0:
-                verdict = ("gold_fails_f2p", gold_f2p)
-                continue
+            # ---- node-level F2P protocol (SWE-bench style) ----
+            if ep.f2p_nodes:
+                base_res = _pytest_nodes(venv_py, wd, ep.f2p_nodes)
+                base_failed = _failed_nodes(base_res)
+                if base_res["exit"] == 0 and not base_failed:
+                    verdict = ("no_f2p", None)       # all PR tests already pass
+                    continue
+                applied = arena.apply_diff(wd, ep.gold_diff)
+                if applied["exit"] != 0:
+                    verdict = ("gold_apply", applied["err"][-1500:])
+                    continue
+                gold_res = _pytest_nodes(venv_py, wd, ep.f2p_nodes)
+                gold_failed = _failed_nodes(gold_res)
+                # added tests error at base ("no exit"); at gold they must pass
+                if base_res["exit"] == 0 and gold_res["exit"] == 0:
+                    verdict = ("no_f2p", None)
+                    continue
+                if gold_failed:
+                    verdict = ("gold_fails_f2p", gold_res)
+                    continue
+            else:
+                base_f2p = _pytest(venv_py, wd, ep.f2p_files)
+                if base_f2p["exit"] == 0:
+                    verdict = ("no_f2p", None)
+                    continue
+                applied = arena.apply_diff(wd, ep.gold_diff)
+                if applied["exit"] != 0:
+                    verdict = ("gold_apply", applied["err"][-1500:])
+                    continue
+                gold_res = _pytest(venv_py, wd, ep.f2p_files)
+                if gold_res["exit"] != 0:
+                    verdict = ("gold_fails_f2p", gold_res)
+                    continue
             p2p = {}
             if ep.p2p_files:
                 p2p = _pytest(venv_py, wd, ep.p2p_files[:3])
                 if p2p["exit"] != 0:
                     verdict = ("p2p", p2p)
                     continue
-            rep = _pytest(venv_py, wd, ep.f2p_files)
-            if rep["exit"] != 0:
-                verdict = ("flaky", gold_f2p)
+            rep = _pytest_nodes(venv_py, wd, ep.f2p_nodes) if ep.f2p_nodes \
+                else _pytest(venv_py, wd, ep.f2p_files)
+            if rep["exit"] != 0 and _failed_nodes(rep) & (
+                    _failed_nodes(gold_res) if ep.f2p_nodes else set()):
+                verdict = ("flaky", gold_res)
                 continue
-            out.update(g1v_status="pass", base_f2p_exit=base_f2p["exit"],
-                       gold_f2p=gold_f2p, p2p=p2p or {"skipped": True},
-                       venv=str(venv_py), spec=spec, era=era)
+            out.update(g1v_status="pass", base_f2p_exit=base_res["exit"]
+                       if ep.f2p_nodes else base_f2p["exit"],
+                       gold_f2p=gold_res, p2p=p2p or {"skipped": True},
+                       venv=str(venv_py), spec=spec, era=era,
+                       f2p_nodes=ep.f2p_nodes)
             verdict = ("pass", None)
             break
         if verdict and verdict[0] != "pass":

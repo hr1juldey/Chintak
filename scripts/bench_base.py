@@ -38,10 +38,15 @@ def pass_episodes(max_n: int) -> list:
     return out[:max_n]
 
 
-def hunk_split(ep) -> tuple[str, str, str, str]:
-    """First hunk -> (path, prefix, middle_gold, suffix) from the BASE file."""
+def hunk_split(ep) -> tuple[str, str, str, str] | None:
+    """First NON-TEST hunk -> (path, prefix, middle_gold, suffix). Test-file
+    canvases would let the model game the reward by writing its own tests."""
+    import re as _re
     import subprocess
-    h = ep.hunks[0]
+    from src.miner import TEST_RE
+    h = next((h for h in ep.hunks if not TEST_RE.search(h.path)), None)
+    if h is None:
+        return None
     base_file = subprocess.run(
         ["git", "-C", str(ROOT / "data" / "repos" / ep.repo), "show",
          f"{ep.sha_base}:{h.path}"], capture_output=True
@@ -69,7 +74,10 @@ def main():
     results = []
     t0 = time.time()
     for ep, rec in eps:
-        path, prefix, gold, suffix = hunk_split(ep)
+        split = hunk_split(ep)
+        if split is None:                       # test-only episode: skip bench
+            continue
+        path, prefix, gold, suffix = split
         wd = WORKROOT / f"bench_{ep.repo}_{ep.pr_number}"
         try:
             arena.cleanup(ROOT / "data" / "repos" / ep.repo, wd)
@@ -85,7 +93,8 @@ def main():
             venv = Path(rec.get("venv") or "")
             if not venv.exists():                 # fallback: era heuristic
                 venv = era_venv(ep.repo, era_for(ep.merged_at))
-            res = _pytest(venv, wd, ep.f2p_files)
+            targets = ep.f2p_nodes or ep.f2p_files
+            res = _pytest(venv, wd, targets)
             results.append({
                 "repo": ep.repo, "pr": ep.pr_number, "path": path,
                 "f2p_pass": res["exit"] == 0, "gen_chars": len(gen),

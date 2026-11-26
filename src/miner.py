@@ -84,6 +84,21 @@ def parse_hunks(diff: str) -> list[Hunk]:
     return hunks
 
 
+def test_nodes(hunks: list, test_re) -> list[str]:
+    """Per-node F2P ids (SWE-bench protocol): test names changed/added by the PR."""
+    nodes = []
+    for h in hunks:
+        if not test_re.search(h.path) or not h.path.endswith(".py"):
+            continue
+        for line in h.new_lines + h.old_lines:
+            m = re.match(r"\s*(?:async\s+)?def\s+(test_\w+)", line)
+            if m:
+                node = f"{h.path}::{m.group(1)}"
+                if node not in nodes:
+                    nodes.append(node)
+    return nodes
+
+
 def build_episode(repo: Path, slug: str, pr: dict, reviews: dict) -> Episode | None:
     sha = (pr.get("mergeCommit") or {}).get("oid")
     merged_at = (pr.get("mergedAt") or "")[:10]
@@ -102,6 +117,7 @@ def build_episode(repo: Path, slug: str, pr: dict, reviews: dict) -> Episode | N
     if not hunks:
         return None
     f2p = sorted({h.path for h in hunks if TEST_RE.search(h.path)})
+    nodes = test_nodes(hunks, TEST_RE)
     other_tests = [f for f in _git(repo, "ls-tree", "-r", "--name-only", base).splitlines()
                    if TEST_RE.search(f) and f not in f2p]
     p2p = other_tests[:5]
@@ -130,7 +146,7 @@ def build_episode(repo: Path, slug: str, pr: dict, reviews: dict) -> Episode | N
         sha_merge=sha, merged_at=merged_at,
         task_text=(pr.get("title", "") + "\n" + (pr.get("body") or "")[:1500]),
         rules=[], context=context, hunks=hunks, rounds=rounds,
-        gold_diff=diff, f2p_files=f2p, p2p_files=p2p)
+        gold_diff=diff, f2p_files=f2p, f2p_nodes=nodes, p2p_files=p2p)
 
 
 def mine_repo(repo: Path, slug: str, limit: int = 120) -> list[Episode]:

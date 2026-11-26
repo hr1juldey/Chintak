@@ -43,6 +43,7 @@ class Episode:
     rounds: list[Round] = field(default_factory=list)
     gold_diff: str = ""
     f2p_files: list[str] = field(default_factory=list)   # test files that fail at base
+    f2p_nodes: list[str] = field(default_factory=list)   # tests changed/added by the PR
     p2p_files: list[str] = field(default_factory=list)
     fate: str = "unknown"
     g1v_status: str = "pending"   # pending|pass|repaired|excluded
@@ -53,6 +54,7 @@ class Episode:
     @classmethod
     def from_dict(cls, d: dict) -> "Episode":
         d = dict(d)
+        d.setdefault("f2p_nodes", [])
         d["hunks"] = [Hunk(**h) for h in d.get("hunks", [])]
         d["rounds"] = [Round(**r) for r in d.get("rounds", [])]
         return cls(**d)
