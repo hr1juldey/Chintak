@@ -68,7 +68,7 @@ def main():
     model, tok = load_writer()
     results = []
     t0 = time.time()
-    for ep, _rec in eps:
+    for ep, rec in eps:
         path, prefix, gold, suffix = hunk_split(ep)
         wd = WORKROOT / f"bench_{ep.repo}_{ep.pr_number}"
         try:
@@ -82,7 +82,9 @@ def main():
             new_content = prefix + "\n" + gen.strip("\n") + "\n" + suffix
             (wd / path).parent.mkdir(parents=True, exist_ok=True)
             (wd / path).write_text(new_content)
-            venv = era_venv(ep.repo, era_for(ep.merged_at))
+            venv = Path(rec.get("venv") or "")
+            if not venv.exists():                 # fallback: era heuristic
+                venv = era_venv(ep.repo, era_for(ep.merged_at))
             res = _pytest(venv, wd, ep.f2p_files)
             results.append({
                 "repo": ep.repo, "pr": ep.pr_number, "path": path,

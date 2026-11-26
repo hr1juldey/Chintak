@@ -73,6 +73,18 @@ def _pytest(venv_py: Path, wd: Path, files: list[str]) -> dict:
     return arena.run(cmd, cwd=wd, timeout=300)
 
 
+def era_from_spec(spec: str) -> str:
+    """python_requires at sha_base -> era Python, clamped to uv-available.
+    Old code is happiest on old interpreters: pick the LOWEST satisfying."""
+    import re as _re
+    vers = [m.group(0) for m in _re.finditer(r"3\.(\d+)", spec or "")]
+    if not vers:
+        return "3.8"
+    minor = min(int(v.split(".")[1]) for v in vers)
+    minor = max(8, min(minor, 12))        # uv python-build-standalone: 3.8+
+    return f"3.{minor}"
+
+
 def audit_episode(repo_dir: Path, ep: Episode) -> dict:
     """Returns the result dict (also written atomically to AUDIT_DIR)."""
     out = {"repo": ep.repo, "pr": ep.pr_number, "sha_base": ep.sha_base,
@@ -84,48 +96,62 @@ def audit_episode(repo_dir: Path, ep: Episode) -> dict:
         except Exception:
             pass
         arena.checkout(repo_dir, ep.sha_base, wd)
-        venv_py = era_venv(ep.repo, era_for(ep.merged_at))
-        inst = arena.run(["uv", "pip", "install", "--python", str(venv_py),
-                          "-e", str(wd)], cwd=wd, timeout=300)
-        if inst["exit"] != 0:
-            out.update(g1v_status="excluded", reason="install",
-                       err=inst["err"][-1500:])
-            return _finish(ep, out)
-        tr = wd / "tests" / "requirements.txt"       # repo-declared test deps
-        if tr.exists():
-            arena.run(["uv", "pip", "install", "--python", str(venv_py),
-                       "-r", str(tr)], cwd=wd, timeout=240)
-        base_f2p = _pytest(venv_py, wd, ep.f2p_files)
-        f2p = list(ep.f2p_files)
-        if base_f2p["exit"] == 0:                  # base already passes: not F2P
-            out.update(g1v_status="excluded", reason="no_f2p",
-                       base_f2p=base_f2p)
-            return _finish(ep, out)
-        applied = arena.apply_diff(wd, ep.gold_diff)
-        if applied["exit"] != 0:
-            out.update(g1v_status="excluded", reason="gold_apply",
-                       err=applied["err"][-1500:])
-            return _finish(ep, out)
-        gold_f2p = _pytest(venv_py, wd, f2p)
-        if gold_f2p["exit"] != 0:
-            out.update(g1v_status="excluded", reason="gold_fails_f2p",
-                       gold_f2p=gold_f2p)
-            return _finish(ep, out)
-        p2p = {}
-        if ep.p2p_files:
-            p2p = _pytest(venv_py, wd, ep.p2p_files[:3])
-            if p2p["exit"] != 0:
-                out.update(g1v_status="excluded", reason="p2p", p2p=p2p)
-                return _finish(ep, out)
-        rep = _pytest(venv_py, wd, f2p)
-        if rep["exit"] != 0:
-            out.update(g1v_status="excluded", reason="flaky", gold_f2p=gold_f2p)
-            return _finish(ep, out)
-        out.update(g1v_status="pass", base_f2p_exit=base_f2p["exit"],
-                   gold_f2p=gold_f2p, p2p=p2p or {"skipped": True},
-                   venv=str(venv_py))
+        from src.probe import python_requires
+        spec = python_requires(wd)
+        candidates = []
+        for era in [era_from_spec(spec), "3.8", "3.9"]:
+            if era not in candidates:
+                candidates.append(era)
+        verdict = None
+        for era in candidates:               # retry ladder, first win
+            try:
+                venv_py = era_venv(ep.repo, era)
+            except Exception as e:
+                verdict = (f"venv:{type(e).__name__}", None)
+                continue
+            inst = arena.run(["uv", "pip", "install", "--python", str(venv_py),
+                              "-e", str(wd)], cwd=wd, timeout=300)
+            if inst["exit"] != 0:
+                verdict = ("install", None)
+                continue
+            tr = wd / "tests" / "requirements.txt"
+            if tr.exists():
+                arena.run(["uv", "pip", "install", "--python", str(venv_py),
+                           "-r", str(tr)], cwd=wd, timeout=240)
+            base_f2p = _pytest(venv_py, wd, ep.f2p_files)
+            if base_f2p["exit"] == 0:
+                verdict = ("no_f2p", None)
+                continue
+            applied = arena.apply_diff(wd, ep.gold_diff)
+            if applied["exit"] != 0:
+                verdict = ("gold_apply", applied["err"][-1500:])
+                continue
+            gold_f2p = _pytest(venv_py, wd, ep.f2p_files)
+            if gold_f2p["exit"] != 0:
+                verdict = ("gold_fails_f2p", gold_f2p)
+                continue
+            p2p = {}
+            if ep.p2p_files:
+                p2p = _pytest(venv_py, wd, ep.p2p_files[:3])
+                if p2p["exit"] != 0:
+                    verdict = ("p2p", p2p)
+                    continue
+            rep = _pytest(venv_py, wd, ep.f2p_files)
+            if rep["exit"] != 0:
+                verdict = ("flaky", gold_f2p)
+                continue
+            out.update(g1v_status="pass", base_f2p_exit=base_f2p["exit"],
+                       gold_f2p=gold_f2p, p2p=p2p or {"skipped": True},
+                       venv=str(venv_py), spec=spec, era=era)
+            verdict = ("pass", None)
+            break
+        if verdict and verdict[0] != "pass":
+            reason, ev = verdict
+            out.update(g1v_status="excluded", reason=reason, spec=spec)
+            if ev:
+                out["err" if isinstance(ev, str) else "evidence"] = ev
         return _finish(ep, out)
-    except Exception as e:                          # timeout, worktree, etc.
+    except Exception as e:                      # timeout, worktree, etc.
         out.update(g1v_status="excluded", reason="exception",
                    err=f"{type(e).__name__}: {str(e)[:300]}")
         return _finish(ep, out)

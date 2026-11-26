@@ -3,7 +3,7 @@ from __future__ import annotations
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-WRITER_ID = "Qwen/Qwen2.5-Coder-1.5B-Base"
+WRITER_ID = "Qwen/Qwen2.5-Coder-1.5B"   # verified via HF API; the -Base repo does not exist
 FIM_PREFIX, FIM_SUFFIX, FIM_MIDDLE = "<|fim_prefix|>", "<|fim_suffix|>", "<|fim_middle|>"
 
 
