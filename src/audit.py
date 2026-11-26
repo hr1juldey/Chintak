@@ -104,6 +104,11 @@ def audit_episode(repo_dir: Path, ep: Episode) -> dict:
                 candidates.append(era)
         verdict = None
         for era in candidates:               # retry ladder, first win
+            try:                             # FRESH worktree per attempt —
+                arena.cleanup(repo_dir, wd)  # the previous era left the gold
+                arena.checkout(repo_dir, ep.sha_base, wd)  # patch applied
+            except Exception:
+                pass
             try:
                 venv_py = era_venv(ep.repo, era)
             except Exception as e:
