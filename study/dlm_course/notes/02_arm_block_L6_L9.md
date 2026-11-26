@@ -51,10 +51,11 @@
    just preference.
 2. The three-stage framing (input/processor/output) tells us exactly WHERE our
    liquid cell grafts: the processor's cross-level carry, plus the output head.
-3. Course progression on TinyStories = our starter template: they build a dLM
-   from scratch on TinyStories; we assemble NCM's TinyStories-trained stack and
-   add our pieces — the Drishyam starter-first pattern, now with a textbook
-   curriculum to follow.
+3. ~~TinyStories starter template~~ CORRECTED (user directive 2026-11-26):
+   TinyStories = G0-class smoke/sanity anchor ONLY, never training data —
+   stories ≠ code. Training data = mined git history of mature pre-LLM repos
+   (see LNCM DATA LAW + notes 04). The NCM TinyStories checkpoint remains
+   useful as a bit-faithful G0 reference, nothing more.
 4. NCM's 9-level ladder rides the same bidirectional body — level k's codes are
    denoised conditioned on ALL of level k+1's prefix tokens (both directions),
    which is why it is a diffusion-family model, not an AR model.

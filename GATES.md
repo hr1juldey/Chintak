@@ -46,8 +46,13 @@ own repos' files) + typed-decisions corpus.
 Fine-tune the 88M generator: instruction + code context (raw prefix) → DIFF ACTIONS
 (keep/replace/insert/delete + line anchor + content), VQ-coded output. Diff actions
 instead of full code keeps output inside the 48-token window per hunk.
+- **Data source (user directive, 2026-11-26):** OUR git-history miner over 10-20
+  mature pre-LLM repos — PR-episodes (issue text + review comments + failing-CI
+  feedback + merged diff as gold). EditPackFT-class public sets = sanity anchors
+  only, never the primary corpus. SWE-bench-class real-PR sets = held-out EVAL
+  anchor (repo-level holdout, never trained on).
 - **Pass:** edit-action accuracy ≥ majority-baseline + 15 pts; ≥ 60% of gold hunks
-  fit 48 tokens (MEASURED first, before any training).
+  fit 48 tokens (MEASURED first on the mined corpus, before any training).
 - **Fail:** hunk-fit < 60% → per-hunk sequential (semi-AR over hunks); action
   accuracy fails → binary keep/replace first.
 - G-MUON: Stage 0 sanity (30 min) → Stage A AdamW{1e-4,3e-4} vs Muon{0.01,0.02,0.05}
