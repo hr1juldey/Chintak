@@ -29,3 +29,7 @@ wandb/
 .idea/
 .vscode/
 .DS_Store
+data/repos/
+data/gh_cache/
+data/episodes/
+runs/overnight/audit/
