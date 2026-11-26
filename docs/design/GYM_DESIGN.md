@@ -107,7 +107,80 @@ for round r in 1..R:
    because it is mechanical.
 3. Every stage gated (G1b SFT gate, G2 conditioning gate, G5 held-out repo).
 
-## 4. Honest risks (named before they bite)
+## 4. Temporal truth: the PR is a unit of TIME, not a unit of TRUTH
+
+(user law, 2026-11-26) A merged PR is verified LOCALLY — tests pass, review
+approves, w.r.t. the constraints that existed at merge time. But stakeholders
+change, dependencies change, trade-offs shift: code that was right at T is
+routinely wrong at T+k (planned regressions, wholesale rewrites). Treating
+merge as the terminal reward optimizes for a local optimum. The gym must see
+each PR's FATE, and the fate is mechanically minable from the same clone:
+
+- **survived** — hunks untouched ≥ horizon H (~2y): load-bearing stability
+- **evolved** — lines persisted but kept being shaped: the PR opened a
+  productive direction (the good kind of "not final")
+- **reverted** — explicit revert/rollback commits: a local optimum that was
+  mistaken for the global one (negative example WITH its original rationale)
+- **superseded** — subsystem replaced later: the trade-off itself moved
+
+Usage law: fate is a **training-weight and curriculum signal, never a hard
+gate** — survival correlates with quality but is not identical to it (ugly
+load-bearing code survives too; good code gets superseded by strategy
+changes). The G5 headline stays tests+rules+preference; temporal fate is a
+reported covariate. Reverted/superseded episodes are NOT discarded — they are
+the trade-off curriculum: "this was right THEN, under those constraints,
+wrong NOW" is exactly the reasoning we want the model to internalize.
+
+**Prerequisite chains:** an accepted PR sits on 5–6 enabling merges that
+landed first (the PR-DAG prefix). The episode condition includes a
+**recent-history digest** (what landed in the last k merges touching the
+module) — the same edit is a different action under a different history.
+
+**Goalpost-drift test:** eval must include a TIME split, not only a repo
+split — train on history ≤ T, evaluate on (T, T+Δ] of held-out repos. Static
+holdouts cannot measure whether the model tracks moving constraints.
+**Stakeholder drift** (owner/reviewer sets over time, CODEOWNERS history) is
+conditioning metadata, not noise.
+
+## 5. Architecture-conducive interface (model-agnostic gym API)
+
+The gym does not care what decoder implements it. Contract:
+
+```
+observe(condition)            -> state          # read the evidence
+reason(state, budget)          -> reasoning      # think: explicit text OR latent
+propose(state, reasoning)      -> canvas diff    # write the edit
+env.execute(diff)              -> feedback       # tests + rules + fate context
+```
+
+- **Normal AR LLM:** reason() = chain-of-thought tokens (or empty);
+  propose() = left-to-right decode of the diff.
+- **Plain dLM:** reason() = empty; propose() = remasking decode of the canvas.
+- **Chintak (the target architecture):** reason() = looped-layer passes that
+  build a latent concept state; propose() = NCM-level decode; the CfC liquid
+  cell carries the state across reason() calls AND into the refinement, with
+  Δt = the env's round gaps and the level-ladder gaps — one clock for env and
+  architecture. The gym exposes Δt so the model can consume it.
+
+The human drafting loop (user's analogy: read → think → write v1 → erase →
+rewrite v2/v3 → final, judged by education/common sense) is ARCHITECTURALLY
+NATIVE here, not an analogy bolted on: observe = read; loop passes = think;
+NCM decode = write v1; remasking = erase; feedback-in-condition + re-decode =
+rewrite; converged canvas = final; frozen backbone + evolution prior =
+education/common sense. The API is forward-compatible: today reason() is
+empty (pure dLM path through G1/G2); G3/G4 fill it with loop passes and the
+liquid cell without the gym changing at all.
+
+## 6. Repo-generic operation ("point it at any repo")
+
+No hardcoded repo assumptions. A per-repo **probe** auto-detects at each sha:
+test runner (pytest/unittest/tox/nox via config files), lint rules
+(setup.cfg/.flake8/ruff/pre-commit → executable rule set), era pins (python
+version from classifiers/setup.py, deps from lockfiles), module/import map.
+Probe emits a **manifest** (machine check + human veto) → episodes. Same code
+path for every repo; the manifest is the only per-repo artifact.
+
+## 7. Honest risks (named before they bite)
 
 1. **Hunk-fit vs 48-token codec window** — real repo hunks often exceed 48
    tokens; the G1b hunk-fit measurement on the MINED corpus decides between
@@ -125,3 +198,7 @@ for round r in 1..R:
 5. **Scale honesty** — after filters: ~10⁴–10⁵ PR-episodes, ~10⁵–10⁶
    hunk-level pairs; sufficient for 88M-scale SFT, NOT for base-model
    training — which is fine, we fine-tune/assemble only.
+6. **Fate-signal confounds** (§4) — survival ≠ quality (load-bearing ugliness
+   survives; good code gets superseded by strategy shifts); kept as weights
+   and covariates, never gates. Time-split eval shrinks the eval set —
+   budget the horizon accordingly.
