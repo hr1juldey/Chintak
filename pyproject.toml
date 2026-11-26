@@ -2,7 +2,17 @@
 name = "chintak"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "huggingface-hub[cli]>=2.4.0",
+    "hydra-core>=1.3.8",
+    "numpy>=2.5.5",
+    "omegaconf>=2.3.1",
+    "regex>=2026.11.25",
+    "rouge-score>=0.1.2",
+    "sacrebleu>=2.6.0",
+    "torch>=2.15.0",
+    "transformers>=4.51",
+]
 
 # PyTorch CUDA 13.2 wheels for the RTX 3060 (Ampere SM86).
 # Mirrors the proven Drishyam build: torch 2.15.0+cu132 on Python 3.12.
