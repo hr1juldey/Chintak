@@ -22,10 +22,11 @@ TEST_RE = re.compile(r"(^|/)(tests?|testing)/|(^|/)(test_[^/]+|[^/]+_test)\.py$"
 
 
 def _git(repo: Path, *args: str) -> str:
-    p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+    p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
     if p.returncode != 0:
-        raise RuntimeError(f"git {args[:2]} failed: {p.stderr[-300:]}")
-    return p.stdout
+        raise RuntimeError(
+            f"git {args[:2]} failed: {p.stderr.decode(errors='replace')[-300:]}")
+    return p.stdout.decode(errors="replace")   # repo history can be non-UTF-8
 
 
 def _gh(args: list[str], retries: int = 3) -> str:
@@ -67,6 +68,8 @@ def parse_hunks(diff: str) -> list[Hunk]:
             if cur:
                 hunks.append(cur)
             m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+            if m is None:                      # malformed hunk header — skip
+                continue
             cur = Hunk(path=path, old_start=int(m.group(1)))
         elif cur is not None and line[:1] in "+- ":
             if line[:1] == "+":
@@ -144,6 +147,8 @@ def mine_repo(repo: Path, slug: str, limit: int = 120) -> list[Episode]:
         try:
             ep = build_episode(repo, slug, pr, reviews)
         except RuntimeError:
+            ep = None
+        except Exception as e:                 # malformed diff/parse — skip PR
             ep = None
         if ep:
             eps.append(ep)

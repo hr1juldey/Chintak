@@ -106,19 +106,22 @@ def stage_mine():
         if out.exists():
             total += len(load_episodes(out))
             continue
+        eps = []
         try:
             eps = mine_repo(repo, slug, MINED_PER_REPO)
             log(f"mine: {name} via gh -> {len(eps)} episodes")
         except Exception as e:
-            log(f"mine: {name} gh FAILED ({type(e).__name__}) -> git fallback")
-            eps = []
+            log(f"mine: {name} gh FAILED ({type(e).__name__}: {str(e)[:120]})")
         if len(eps) < 30:                       # thin (active repo, 800-newest
             seen = {e.pr_number for e in eps}   # can't reach the window) ->
-            extra = [e for e in                 # pure-git top-up, full window
-                     mine_repo_git_fallback(repo, slug, MINED_PER_REPO)
-                     if e.pr_number not in seen]
-            eps = eps + extra
-            log(f"mine: {name} + git top-up -> {len(eps)} episodes")
+            try:                                # pure-git top-up, full window
+                extra = [e for e in
+                         mine_repo_git_fallback(repo, slug, MINED_PER_REPO)
+                         if e.pr_number not in seen]
+                eps = eps + extra
+                log(f"mine: {name} + git top-up -> {len(eps)} episodes")
+            except Exception as e:
+                log(f"mine: {name} git top-up FAILED ({type(e).__name__}: {str(e)[:120]})")
         save_episodes(eps, out)
         total += len(eps)
     set_stage("mine", "done", total=total)

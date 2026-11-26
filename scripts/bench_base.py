@@ -44,7 +44,8 @@ def hunk_split(ep) -> tuple[str, str, str, str]:
     h = ep.hunks[0]
     base_file = subprocess.run(
         ["git", "-C", str(ROOT / "data" / "repos" / ep.repo), "show",
-         f"{ep.sha_base}:{h.path}"], capture_output=True, text=True).stdout
+         f"{ep.sha_base}:{h.path}"], capture_output=True
+    ).stdout.decode(errors="replace")
     lines = base_file.splitlines()
     start = max(0, h.old_start - 1)
     end = start + len(h.old_lines)
