@@ -81,6 +81,8 @@ def main():
     ap.add_argument("--bs", type=int, default=64)
     ap.add_argument("--seed", type=int, default=3)
     ap.add_argument("--eval-every", type=int, default=10_000)
+    ap.add_argument("--resume", default=None,
+                    help="path to runs/codec/state.pt — continue training")
     args = ap.parse_args()
 
     OUTDIR.mkdir(parents=True, exist_ok=True)
@@ -116,8 +118,20 @@ def main():
     log_path = OUTDIR / "train_log.jsonl"
     best = {"window_exact": -1.0, "step": 0}
     streak = 0
+    stagnation_events = 0
+    last_window_exact = -1.0
     t0 = time.time()
-    for step in range(1, args.updates + 1):
+    step = 1
+    if args.resume:
+        state = torch.load(args.resume, map_location="cuda")
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["opt"])
+        rng = np.random.default_rng(state["rng_state"])
+        step = state["step"] + 1
+        t0 = time.time() - float(state.get("elapsed_s", 0))
+        best = state.get("best", best)
+        print(f"RESUMED from step {state['step']}", flush=True)
+    while step <= args.updates:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         i = rng.integers(0, len(windows) - args.bs)
@@ -141,13 +155,29 @@ def main():
 
         if step % args.eval_every == 0 or step == args.updates:
             m = evaluate(model, ev, gold_parses)
-            rec = {"step": step, **m}
+            rec = {"step": step, **m, "n_gold_parse": int(sum(gold_parses))}
             print("EVAL " + json.dumps(rec), flush=True)
             with open(log_path, "a") as f:
                 f.write(json.dumps({"eval": rec}) + "\n")
+            # stagnation detector: <0.5pt gain 3 evals in a row (at non-floor LR)
+            gain = m["window_exact"] - last_window_exact if last_window_exact >= 0 else 1.0
+            if gain < 0.005:
+                stagnation_events += 1
+            else:
+                stagnation_events = 0
+            last_window_exact = m["window_exact"]
+            if stagnation_events >= 3:
+                print(f"STAGNATION: <0.5pt gain for 3 evals (lr={lr_at(step):.6f})", flush=True)
+                with open(log_path, "a") as f:
+                    f.write(json.dumps({"stagnation": {"step": step}}) + "\n")
             if m["window_exact"] > best["window_exact"]:
                 best = {"window_exact": m["window_exact"], "step": step}
                 torch.save(model.state_dict(), OUTDIR / "best.pt")
+            # full training state for resumability
+            torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
+                        "step": step, "rng_state": int(rng.integers(0, 2**31)),
+                        "best": best, "elapsed_s": time.time() - t0},
+                       OUTDIR / "state.pt")
             if m["window_exact"] >= 0.97:
                 streak += 1
                 if streak >= 2:
@@ -155,6 +185,7 @@ def main():
                     break
             else:
                 streak = 0
+        step += 1
 
     torch.save(model.state_dict(), OUTDIR / "final.pt")
     summary = {"params_m": round(n_params, 1), "updates_run": step,
