@@ -45,7 +45,16 @@ def hunk_split(ep) -> tuple[str, str, str, str] | None:
     import re as _re
     import subprocess
     from src.miner import TEST_RE
-    h = next((h for h in ep.hunks if not TEST_RE.search(h.path)), None)
+    # prefer a hunk in a file with exactly ONE hunk (canvas holdout is clean);
+    # fallback: first non-test hunk (same-file other hunks get reverted —
+    # accepted, measured by the self-test oracle arm)
+    per_file: dict[str, int] = {}
+    for h in ep.hunks:
+        per_file[h.path] = per_file.get(h.path, 0) + 1
+    h = next((h for h in ep.hunks
+              if not TEST_RE.search(h.path) and per_file[h.path] == 1), None)
+    if h is None:
+        h = next((h for h in ep.hunks if not TEST_RE.search(h.path)), None)
     if h is None:
         return None
     base_file = subprocess.run(
@@ -59,6 +68,54 @@ def hunk_split(ep) -> tuple[str, str, str, str] | None:
     suffix = "\n".join(lines[end:])
     gold = "\n".join(h.new_lines)
     return h.path, prefix, gold, suffix
+
+
+def prepare_workspace(ep, middle: str, wd: Path, venv: Path | None = None,
+                      hunk=None) -> str | None:
+    """Canvas-holdout workspace: apply the FULL gold diff, then restore the
+    canvas file to its BASE content and splice ONLY the middle in.
+
+    Found via harness self-test 2026-11-27 (two bugs, both fixed here):
+    (a) splicing one hunk without the episode's other hunks = impossible task;
+    (b) the venv's editable install points at a DEAD worktree from the audit —
+    every bench import fails. Reinstall editable from THIS workspace.
+    Canvas must be a non-test hunk in a file with exactly ONE hunk; episodes
+    without one are not benchable under this protocol (counted, skipped).
+    """
+    import subprocess
+    from src.miner import TEST_RE
+    if hunk is None:
+        per_file: dict[str, int] = {}
+        for hh in ep.hunks:
+            per_file[hh.path] = per_file.get(hh.path, 0) + 1
+        hunk = next((x for x in ep.hunks
+                     if not TEST_RE.search(x.path) and per_file[x.path] == 1), None)
+    if hunk is None:
+        return None
+    h = hunk
+    base_file = subprocess.run(
+        ["git", "-C", str(ROOT / "data" / "repos" / ep.repo), "show",
+         f"{ep.sha_base}:{h.path}"], capture_output=True
+    ).stdout.decode(errors="replace")
+    lines = base_file.splitlines()
+    start = max(0, h.old_start - 1)
+    end = start + len(h.old_lines)
+    prefix, suffix = "\n".join(lines[:start]), "\n".join(lines[end:])
+
+    arena.checkout(ROOT / "data" / "repos" / ep.repo, ep.sha_base, wd)
+    if arena.apply_diff(wd, ep.gold_diff)["exit"] != 0:
+        return None
+    (wd / h.path).parent.mkdir(parents=True, exist_ok=True)
+    (wd / h.path).write_text(prefix + "\n" + middle.strip("\n") + "\n" + suffix)
+    if venv is not None:
+        arena.run(["uv", "pip", "install", "--python", str(venv), "-e", str(wd)],
+                  cwd=wd, timeout=240)
+        tr = wd / "tests" / "requirements.txt"
+        if tr.exists():
+            arena.run(["uv", "pip", "install", "--python", str(venv),
+                       "-r", str(tr)], cwd=wd, timeout=240)
+    return h.path
+
 
 
 def main():

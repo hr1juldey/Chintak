@@ -1,0 +1,113 @@
+{
+  "summary": {
+    "episodes_probed": 12,
+    "benchable": 0,
+    "not_benchable": 12,
+    "mean_canvas_tokens": 0.0,
+    "wall_s": 23.7
+  },
+  "verdicts": [
+    {
+      "repo": "click",
+      "pr": 1402,
+      "benchable": false,
+      "first_probe": {
+        "null_fail": true,
+        "oracle_pass": false
+      },
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1405,
+      "benchable": false,
+      "first_probe": {
+        "null_fail": true,
+        "oracle_pass": false
+      },
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1455,
+      "benchable": false,
+      "first_probe": null,
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1468,
+      "benchable": false,
+      "first_probe": null,
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1497,
+      "benchable": false,
+      "first_probe": {
+        "null_fail": true,
+        "oracle_pass": false
+      },
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1517,
+      "benchable": false,
+      "first_probe": {
+        "null_fail": true,
+        "oracle_pass": false
+      },
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1549,
+      "benchable": false,
+      "first_probe": {
+        "null_fail": true,
+        "oracle_pass": false
+      },
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1551,
+      "benchable": false,
+      "first_probe": null,
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1566,
+      "benchable": false,
+      "first_probe": {
+        "null_fail": true,
+        "oracle_pass": false
+      },
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1586,
+      "benchable": false,
+      "first_probe": null,
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1591,
+      "benchable": false,
+      "first_probe": null,
+      "reason": "no load-bearing single hunk"
+    },
+    {
+      "repo": "click",
+      "pr": 1594,
+      "benchable": false,
+      "first_probe": null,
+      "reason": "no load-bearing single hunk"
+    }
+  ]
+}

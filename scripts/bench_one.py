@@ -47,12 +47,13 @@ def main():
         arena.cleanup(ROOT / "data" / "repos" / repo, wd)
     except Exception:
         pass
-    arena.checkout(ROOT / "data" / "repos" / repo, ep.sha_base, wd)
-    new_content = prefix + "\n" + gen.strip("\n") + "\n" + suffix
-    (wd / path).parent.mkdir(parents=True, exist_ok=True)
-    (wd / path).write_text(new_content)
-    if not venv.exists():
-        venv = None
+    # canvas-holdout protocol: full gold applied, canvas reverted to base,
+    # model's middle spliced; venv reinstalled editable from THIS workspace
+    from scripts.bench_base import prepare_workspace
+    p = prepare_workspace(ep, gen, wd, venv if venv.exists() else None)
+    if p is None:
+        print(json.dumps({"repo": repo, "pr": pr, "skipped": "workspace prep failed"}))
+        return
     targets = ep.f2p_nodes or ep.f2p_files
     res = _pytest(venv, wd, targets) if venv else {"exit": -1, "err": "no venv"}
     print(json.dumps({"repo": repo, "pr": pr, "path": path,

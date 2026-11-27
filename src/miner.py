@@ -62,6 +62,8 @@ def parse_hunks(diff: str) -> list[Hunk]:
     hunks, path, cur = [], None, None
     for line in diff.splitlines():
         if line.startswith("diff --git "):
+            if cur:                     # BUG FIX 2026-11-27: a pending hunk was
+                hunks.append(cur)       # silently DROPPED at every file boundary
             cur = None
             path = line.split(" b/")[-1].strip()
         elif line.startswith("@@"):
