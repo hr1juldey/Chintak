@@ -59,8 +59,15 @@ def eval_windows(n: int = 500, seed: int = 11) -> np.ndarray:
     return np.asarray(out[:n], dtype=np.int64)
 
 
-def build_model(n_layers: int, seed: int) -> VQVAE:
+def build_model(arm: str, seed: int) -> VQVAE:
+    """arm='60m': exact paper recipe (60.63M). arm='120m': ~2x capacity via
+    embed_dim 768, dec_layers 2, heads 12 (~120M). n_layers is HEAD COUNT in
+    this codebase, not depth — depth lives in enc_layers/dec_layers."""
     torch.manual_seed(seed)
+    if arm == "60m":
+        embed_dim, heads, enc_layers, dec_layers = 384, 6, 0, 1
+    else:
+        embed_dim, heads, enc_layers, dec_layers = 768, 12, 0, 2
     vq_cfg = OmegaConf.create({
         "clss": "multiscale_residual_vector_quantizer",
         "decay": 0.99, "epsilon": 1e-5, "commitment_cost": 0.25,
@@ -73,11 +80,12 @@ def build_model(n_layers: int, seed: int) -> VQVAE:
                    "manual_levels": [4, 6, 10, 14, 20, 26, 32, 40, 48]},
         "learned_l1_cascade_norm": True, "learned_l1_cascade_norm_final": True,
     })
-    m = VQVAE(in_vocab_size=VOCAB, context_length=CTX, embed_dim=384,
-              vqvae_vocab_size=[4096] * 9, n_layers=n_layers,
+    m = VQVAE(in_vocab_size=VOCAB, context_length=CTX, embed_dim=embed_dim,
+              vqvae_vocab_size=[4096] * 9, n_layers=heads,
               vector_quantizer_config=vq_cfg, compression_factor=1,
               dropout=0.1, pre_quant_groupnorm=8, use_qk_norm=True,
-              pre_quant_dropout=0.25)
+              pre_quant_dropout=0.25, enc_layers=enc_layers,
+              dec_layers=dec_layers)
     return m
 
 
@@ -113,20 +121,23 @@ def evaluate(model: VQVAE, ev: np.ndarray, tok, bs: int = 64) -> dict:
             "ast_parse_rate": round(parses / n, 4)}
 
 
-def train_arm(name: str, n_layers: int, windows: np.ndarray, ev: np.ndarray,
+def train_arm(name: str, windows: np.ndarray, ev: np.ndarray,
               updates: int, bs: int, seed: int, tok) -> dict:
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    model = build_model(n_layers, seed).cuda()
+    model = build_model(name, seed).cuda()
     n_params = sum(p.numel() for p in model.parameters()) / 1e6
+    if name == "120m":
+        assert n_params > 100, f"120m arm is only {n_params:.1f}M — scaling failed"
+    if name == "60m":
+        assert 55 < n_params < 70, f"60m arm drifted: {n_params:.1f}M"
     opt = torch.optim.AdamW(model.parameters(), lr=LR, betas=(0.9, 0.999),
                             weight_decay=0.01)
     t0 = time.time()
     hist = []
-    steps_per_epoch = max(1, len(windows) // bs)
+    checkpoints = {}
+    ckpt_every = max(1, updates // 3)
     for step in range(1, updates + 1):
-        if step % steps_per_epoch == 1:  # reshuffle epoch cursor
-            pass
         i = rng.integers(0, len(windows) - bs)
         x = torch.tensor(windows[i: i + bs], dtype=torch.long, device="cuda")
         logits, vq_loss, _, _, _ = model(x)
@@ -141,11 +152,13 @@ def train_arm(name: str, n_layers: int, windows: np.ndarray, ev: np.ndarray,
                          "vq": round(float(vq_loss), 4)})
             print(f"{name} step {step}: ce={float(ce):.3f} vq={float(vq_loss):.3f}",
                   flush=True)
-    ev_metrics = evaluate(model, ev, tok)
-    return {"arm": name, "n_layers": n_layers, "params_m": round(n_params, 1),
+        if step % ckpt_every == 0 or step == updates:
+            checkpoints[step] = evaluate(model, ev, tok)
+            print(f"{name} EVAL@{step}: {json.dumps(checkpoints[step])}", flush=True)
+    return {"arm": name, "params_m": round(n_params, 1),
             "updates": updates, "batch": bs, "lr": LR,
             "seconds": round(time.time() - t0, 1),
-            "loss_tail": hist[-6:], "eval": ev_metrics, "loss_hist": hist}
+            "checkpoints": checkpoints, "loss_hist": hist}
 
 
 def main():
@@ -165,11 +178,10 @@ def main():
     tok = GPT2TokenizerFast.from_pretrained("gpt2")
 
     arms = {}
-    for name, n_layers in [("60m", 6), ("120m", 12)]:
-        print(f"=== ARM {name} (n_layers={n_layers}) ===", flush=True)
-        arms[name] = train_arm(name, n_layers, windows, ev, args.updates,
+    for name in ["60m", "120m"]:
+        print(f"=== ARM {name} ===", flush=True)
+        arms[name] = train_arm(name, windows, ev, args.updates,
                                args.bs, args.seed, tok)
-        print(json.dumps(arms[name]["eval"]), flush=True)
 
     verdict = {
         "corpus": "bigcode/the-stack data/python sample",
@@ -182,8 +194,11 @@ def main():
     }
     out = OUTDIR / "codec_probe.json"
     out.write_text(json.dumps(verdict, indent=2))
-    print(json.dumps(verdict["arms"]["60m"]["eval"]), flush=True)
-    print(json.dumps(verdict["arms"]["120m"]["eval"]), flush=True)
+    for name in ["60m", "120m"]:
+        final = arms[name]["checkpoints"]
+        last_step = max(final)
+        print(f"ARM {name} final ({last_step}): {json.dumps(final[last_step])}",
+              flush=True)
     print(f"WROTE {out}", flush=True)
 
 
