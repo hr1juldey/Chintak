@@ -151,6 +151,10 @@ Entry format: belief → action → measurement → root cause → fix → lesso
   porting the recipe. Pre-registered v2 codec: 128 tokens, 12 levels
   (paper-native TinyStories config), all leg-2 corrections baked in from
   step 0.
+- **User ruling (2026-11-27):** stay on the 48-token plan for the current
+  campaign; window scale-up (128 → 256) is a LATER stage, gated on fidelity
+  at each size. 256 would be a beyond-paper design (~17-19 levels by ladder
+  extrapolation; no released config) requiring its own task-unit measurement.
 
 ---
 

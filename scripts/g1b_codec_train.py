@@ -147,13 +147,19 @@ def main():
     step = 1
     if args.resume:
         state = torch.load(args.resume, map_location=args.device)
-        model.load_state_dict(state["model"])
-        opt.load_state_dict(state["opt"])
-        rng = np.random.default_rng(state["rng_state"])
-        step = state["step"] + 1
-        t0 = time.time() - float(state.get("elapsed_s", 0))
-        best = state.get("best", best)
-        print(f"RESUMED from step {state['step']}", flush=True)
+        if isinstance(state, dict) and "model" in state:
+            model.load_state_dict(state["model"])
+            opt.load_state_dict(state["opt"])
+            rng = np.random.default_rng(state["rng_state"])
+            step = state["step"] + 1
+            t0 = time.time() - float(state.get("elapsed_s", 0))
+            best = state.get("best", best)
+            print(f"RESUMED from step {state['step']}", flush=True)
+        else:
+            # weights-only checkpoint (e.g. leg-1 best.pt, saved before the
+            # full-state patch): fresh optimizer/RNG/step, weights warm-start
+            model.load_state_dict(state)
+            print("RESUMED (weights-only, fresh optimizer)", flush=True)
     while step <= args.updates:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
