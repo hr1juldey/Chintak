@@ -137,6 +137,23 @@ Entry format: belief → action → measurement → root cause → fix → lesso
 
 ---
 
+## F12 — Window size inherited, never measured against the task unit
+**Date:** 2026-11-27 · **Commit:** this measurement (results/task_unit_measurement.json)
+- **Belief:** codec window = 48 tokens, 9 levels — carried over wholesale
+  from the paper's XSum recipe (their per-task windows: XSum 48, WMT14 64,
+  TinyStories 128 @ 12 levels). Never measured against OUR edit unit.
+- **Measurement (53,128 functions in our 9 repos; 141 gold edit middles):**
+  function median **157** tokens (p90 621); gold edit median **153** tokens
+  (p90 401). At 48: **6.4%** of edits fit one window; median edit needs
+  **3.19 windows**. At 128: **38.3%** one window, **82.3%** two.
+- **Root cause:** recipe carryover substituting for task analysis.
+- **Lesson:** window size is a task-unit decision; measure the unit before
+  porting the recipe. Pre-registered v2 codec: 128 tokens, 12 levels
+  (paper-native TinyStories config), all leg-2 corrections baked in from
+  step 0.
+
+---
+
 # Findings (the positive ledger — original measurements)
 
 ## D1 — Small-batch codebook collapse in NCM-style tokenizers
