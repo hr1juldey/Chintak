@@ -1,200 +1,217 @@
 {
   "episodes": 50,
-  "f2p_pass_rate": 0.0,
+  "f2p_pass_rate": 0.08,
   "error_rate": 0.0,
-  "wall_clock_s": 378.0,
+  "wall_clock_s": 687.3,
   "results": [
     {
       "repo": "click",
       "pr": 1402,
-      "path": "src/click/termui.py",
-      "f2p_pass": false,
-      "gen_chars": 1383,
-      "gold_chars": 1098,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1405,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1151,
-      "gold_chars": 699,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1455,
-      "skipped": "test_only"
+      "path": "src/click/parser.py",
+      "f2p_pass": false,
+      "gen_chars": 1131,
+      "gold_chars": 332,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1468,
-      "skipped": "test_only"
+      "path": "click/types.py",
+      "f2p_pass": false,
+      "gen_chars": 2547,
+      "gold_chars": 288,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1497,
-      "path": "src/click/testing.py",
-      "f2p_pass": false,
-      "gen_chars": 2555,
-      "gold_chars": 466,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1517,
-      "path": "src/click/termui.py",
-      "f2p_pass": false,
-      "gen_chars": 1496,
-      "gold_chars": 153,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
+    },
+    {
+      "repo": "click",
+      "pr": 1535,
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1549,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1690,
-      "gold_chars": 83,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1551,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 299,
+      "gold_chars": 298,
+      "seconds": 7.5
     },
     {
       "repo": "click",
       "pr": 1566,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 2659,
-      "gold_chars": 271,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1586,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 1170,
+      "gold_chars": 374,
+      "seconds": 13.1
     },
     {
       "repo": "click",
       "pr": 1591,
-      "skipped": "test_only"
+      "path": "src/click/_winconsole.py",
+      "f2p_pass": true,
+      "gen_chars": 25,
+      "gold_chars": 148,
+      "seconds": 6.0
     },
     {
       "repo": "click",
       "pr": 1594,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 1373,
+      "gold_chars": 492,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1604,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 705,
+      "gold_chars": 853,
+      "seconds": 10.1
     },
     {
       "repo": "click",
       "pr": 1606,
-      "skipped": "test_only"
+      "path": "src/click/types.py",
+      "f2p_pass": false,
+      "gen_chars": 1043,
+      "gold_chars": 412,
+      "seconds": 12.9
     },
     {
       "repo": "click",
       "pr": 1609,
-      "path": "src/click/core.py",
+      "path": "src/click/utils.py",
       "f2p_pass": false,
-      "gen_chars": 968,
-      "gold_chars": 218,
-      "seconds": 9.3
+      "gen_chars": 2,
+      "gold_chars": 1963,
+      "seconds": 5.7
     },
     {
       "repo": "click",
       "pr": 1614,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 1180,
+      "gold_chars": 413,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1615,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 1200,
+      "gold_chars": 255,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1617,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 674,
+      "gold_chars": 627,
+      "seconds": 9.7
     },
     {
       "repo": "click",
       "pr": 1618,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1060,
-      "gold_chars": 232,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1621,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1219,
-      "gold_chars": 367,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1623,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1183,
-      "gold_chars": 871,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1679,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1417,
-      "gold_chars": 206,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1693,
-      "skipped": "test_only"
+      "path": "src/click/types.py",
+      "f2p_pass": false,
+      "gen_chars": 237,
+      "gold_chars": 434,
+      "seconds": 7.1
     },
     {
       "repo": "click",
       "pr": 1695,
-      "skipped": "test_only"
+      "path": "src/click/utils.py",
+      "f2p_pass": false,
+      "gen_chars": 1250,
+      "gold_chars": 261,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1698,
-      "path": "src/click/_termui_impl.py",
-      "f2p_pass": false,
-      "gen_chars": 2627,
-      "gold_chars": 146,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1709,
-      "path": "src/click/parser.py",
-      "f2p_pass": false,
-      "gen_chars": 1764,
-      "gold_chars": 206,
-      "seconds": 9.2
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1715,
-      "skipped": "test_only"
+      "path": "src/click/testing.py",
+      "f2p_pass": false,
+      "gen_chars": 10,
+      "gold_chars": 918,
+      "seconds": 5.8
     },
     {
       "repo": "click",
       "pr": 1755,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 262,
+      "gold_chars": 532,
+      "seconds": 7.5
     },
     {
       "repo": "click",
@@ -204,84 +221,64 @@
     {
       "repo": "click",
       "pr": 1785,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1269,
-      "gold_chars": 662,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1786,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1309,
-      "gold_chars": 549,
-      "seconds": 9.5
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1796,
-      "skipped": "test_only"
+      "path": "src/click/utils.py",
+      "f2p_pass": false,
+      "gen_chars": 2697,
+      "gold_chars": 161,
+      "seconds": 13.1
     },
     {
       "repo": "click",
       "pr": 1804,
-      "path": "src/click/types.py",
-      "f2p_pass": false,
-      "gen_chars": 1242,
-      "gold_chars": 361,
-      "seconds": 9.4
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1805,
-      "skipped": "test_only"
+      "path": "src/click/core.py",
+      "f2p_pass": false,
+      "gen_chars": 1241,
+      "gold_chars": 483,
+      "seconds": 13.1
     },
     {
       "repo": "click",
       "pr": 1807,
-      "path": "src/click/decorators.py",
-      "f2p_pass": false,
-      "gen_chars": 2788,
-      "gold_chars": 98,
-      "seconds": 9.4
+      "path": "docs/conf.py",
+      "f2p_pass": true,
+      "gen_chars": 881,
+      "gold_chars": 189,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1820,
-      "path": "src/click/testing.py",
-      "f2p_pass": false,
-      "gen_chars": 1086,
-      "gold_chars": 537,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1830,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 960,
-      "gold_chars": 226,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1834,
-      "path": "src/click/testing.py",
-      "f2p_pass": false,
-      "gen_chars": 1158,
-      "gold_chars": 626,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1840,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1331,
-      "gold_chars": 435,
-      "seconds": 9.3
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
@@ -291,68 +288,75 @@
     {
       "repo": "click",
       "pr": 1850,
-      "skipped": "test_only"
+      "path": "src/click/utils.py",
+      "f2p_pass": false,
+      "gen_chars": 1184,
+      "gold_chars": 1361,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1852,
-      "path": "src/click/core.py",
+      "path": "src/click/types.py",
       "f2p_pass": false,
-      "gen_chars": 2503,
-      "gold_chars": 218,
-      "seconds": 9.3
+      "gen_chars": 803,
+      "gold_chars": 632,
+      "seconds": 10.8
     },
     {
       "repo": "click",
       "pr": 1872,
-      "skipped": "test_only"
+      "path": "src/click/formatting.py",
+      "f2p_pass": false,
+      "gen_chars": 1185,
+      "gold_chars": 370,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1896,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1196,
-      "gold_chars": 349,
-      "seconds": 9.2
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1910,
-      "skipped": "test_only"
+      "path": "src/click/parser.py",
+      "f2p_pass": false,
+      "gen_chars": 1132,
+      "gold_chars": 306,
+      "seconds": 13.0
     },
     {
       "repo": "click",
       "pr": 1913,
-      "path": "src/click/core.py",
-      "f2p_pass": false,
-      "gen_chars": 1052,
-      "gold_chars": 189,
+      "path": "src/click/types.py",
+      "f2p_pass": true,
+      "gen_chars": 497,
+      "gold_chars": 102,
       "seconds": 9.2
     },
     {
       "repo": "click",
       "pr": 1915,
-      "skipped": "test_only"
+      "path": "examples/aliases/aliases.py",
+      "f2p_pass": true,
+      "gen_chars": 2423,
+      "gold_chars": 439,
+      "seconds": 13.1
+    },
+    {
+      "repo": "click",
+      "pr": 1916,
+      "skipped": "workspace prep failed"
     },
     {
       "repo": "click",
       "pr": 1930,
-      "skipped": "test_only"
-    },
-    {
-      "repo": "click",
-      "pr": 1934,
-      "skipped": "test_only"
-    },
-    {
-      "repo": "click",
-      "pr": 1964,
-      "path": "src/click/core.py",
+      "path": "src/click/shell_completion.py",
       "f2p_pass": false,
-      "gen_chars": 1289,
-      "gold_chars": 661,
-      "seconds": 9.3
+      "gen_chars": 1144,
+      "gold_chars": 319,
+      "seconds": 13.1
     }
   ]
 }
