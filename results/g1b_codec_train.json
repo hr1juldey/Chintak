@@ -1,0 +1,18 @@
+{
+  "params_m": 60.6,
+  "updates_run": 150000,
+  "best": {
+    "window_exact": 0.716,
+    "step": 130000
+  },
+  "seconds": 18904.9,
+  "final_eval": {
+    "window_exact": 0.698,
+    "token_exact": 0.991,
+    "cond_ast_parse": 1.0
+  },
+  "gate": {
+    "window_exact": 0.95
+  },
+  "verdict": "FAIL"
+}

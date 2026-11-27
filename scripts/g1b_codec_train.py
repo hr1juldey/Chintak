@@ -91,6 +91,11 @@ def main():
                     help="gradient accumulation micro-batches per update "
                          "(paper XSum recipe: effective batch 4096; ours 64)")
     ap.add_argument("--eval-n", type=int, default=500)
+    ap.add_argument("--ema-decay", type=float, default=0.99,
+                    help="codebook EMA decay (per forward/micro-batch); "
+                         "for --accum N use 1-(0.01/N) to emulate 0.99/step")
+    ap.add_argument("--lr-peak", type=float, default=LR_PEAK)
+    ap.add_argument("--lr-floor", type=float, default=LR_FLOOR)
     ap.add_argument("--eval-file", default=None,
                     help="npy of eval windows (tests); default = our-repo held-out")
     ap.add_argument("--train-file", default=None,
@@ -117,7 +122,8 @@ def main():
 
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
-    model = build_model(args.model, args.seed).to(args.device)
+    model = build_model(args.model, args.seed, ema_decay=args.ema_decay
+                        ).to(args.device)
     n_params = sum(p.numel() for p in model.parameters()) / 1e6
     if args.model == "60m":
         assert 55 < n_params < 70, n_params
@@ -126,10 +132,11 @@ def main():
 
     def lr_at(step):
         if step < WARMUP:
-            return LR_PEAK * step / WARMUP
+            return args.lr_peak * step / WARMUP
         import math
         p = (step - WARMUP) / max(1, args.updates - WARMUP)
-        return LR_FLOOR + 0.5 * (LR_PEAK - LR_FLOOR) * (1 + math.cos(math.pi * p))
+        return args.lr_floor + 0.5 * (args.lr_peak - args.lr_floor) * (
+            1 + math.cos(math.pi * p))
 
     log_path = outdir / "train_log.jsonl"
     best = {"window_exact": -1.0, "step": 0}

@@ -59,7 +59,7 @@ def eval_windows(n: int = 500, seed: int = 11) -> np.ndarray:
     return np.asarray(out[:n], dtype=np.int64)
 
 
-def build_model(arm: str, seed: int) -> VQVAE:
+def build_model(arm: str, seed: int, ema_decay: float = 0.99) -> VQVAE:
     """arm='60m': exact paper recipe (60.63M). arm='120m': ~2x capacity via
     embed_dim 768, dec_layers 2, heads 12 (~120M). n_layers is HEAD COUNT in
     this codebase, not depth — depth lives in enc_layers/dec_layers."""
@@ -73,7 +73,7 @@ def build_model(arm: str, seed: int) -> VQVAE:
         embed_dim, heads, enc_layers, dec_layers = 768, 12, 0, 2
     vq_cfg = OmegaConf.create({
         "clss": "multiscale_residual_vector_quantizer",
-        "decay": 0.99, "epsilon": 1e-5, "commitment_cost": 0.25,
+        "decay": ema_decay, "epsilon": 1e-5, "commitment_cost": 0.25,
         "learned_l1_sampling": True, "learned_l1_cascade": True,
         "learned_l1_cascade_base": 4, "learned_all_sampling": False,
         "quant_resi": {"enabled": True, "ratio": 0.5, "share_mode": 0,
