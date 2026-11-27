@@ -39,11 +39,12 @@ WARMUP = 1000
 @torch.no_grad()
 def evaluate(model, ev, gold_parses, bs=64):
     model.eval()
+    dev = next(model.parameters()).device
     exact = tok_c = tok_t = 0
     cond_parse_ok = cond_parse_n = 0
     n = len(ev)
     for i in range(0, n, bs):
-        x = torch.tensor(ev[i: i + bs], dtype=torch.long, device="cuda")
+        x = torch.tensor(ev[i: i + bs], dtype=torch.long, device=dev)
         idx = model.encode(x)
         pred = torch.argmax(model.decode(idx), dim=-1)
         eq = (pred == x).all(dim=-1)
@@ -83,11 +84,21 @@ def main():
     ap.add_argument("--eval-every", type=int, default=10_000)
     ap.add_argument("--resume", default=None,
                     help="path to runs/codec/state.pt — continue training")
+    ap.add_argument("--out-dir", default=str(ROOT / "runs" / "codec"))
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--model", default="60m", choices=["60m", "144m", "tiny"])
+    ap.add_argument("--eval-n", type=int, default=500)
+    ap.add_argument("--eval-file", default=None,
+                    help="npy of eval windows (tests); default = our-repo held-out")
+    ap.add_argument("--train-file", default=None,
+                    help="npy of train windows (tests); default = Stack corpus")
     args = ap.parse_args()
 
-    OUTDIR.mkdir(parents=True, exist_ok=True)
-    windows = np.load(WINDOWS, mmap_mode="r")
-    ev = eval_windows(500)
+    outdir = Path(args.out_dir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    windows = np.load(Path(args.train_file) if args.train_file else WINDOWS,
+                      mmap_mode="r")
+    ev = np.load(args.eval_file) if args.eval_file else eval_windows(args.eval_n)
     tok = tok_detok
     import ast as _ast
     gold_parses = []
@@ -102,9 +113,10 @@ def main():
 
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
-    model = build_model("60m", args.seed).cuda()
+    model = build_model(args.model, args.seed).to(args.device)
     n_params = sum(p.numel() for p in model.parameters()) / 1e6
-    assert 55 < n_params < 70, n_params
+    if args.model == "60m":
+        assert 55 < n_params < 70, n_params
     opt = torch.optim.AdamW(model.parameters(), lr=LR_PEAK, betas=(0.9, 0.999),
                             weight_decay=0.01)
 
@@ -115,7 +127,7 @@ def main():
         p = (step - WARMUP) / max(1, args.updates - WARMUP)
         return LR_FLOOR + 0.5 * (LR_PEAK - LR_FLOOR) * (1 + math.cos(math.pi * p))
 
-    log_path = OUTDIR / "train_log.jsonl"
+    log_path = outdir / "train_log.jsonl"
     best = {"window_exact": -1.0, "step": 0}
     streak = 0
     stagnation_events = 0
@@ -123,7 +135,7 @@ def main():
     t0 = time.time()
     step = 1
     if args.resume:
-        state = torch.load(args.resume, map_location="cuda")
+        state = torch.load(args.resume, map_location=args.device)
         model.load_state_dict(state["model"])
         opt.load_state_dict(state["opt"])
         rng = np.random.default_rng(state["rng_state"])
@@ -135,7 +147,8 @@ def main():
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         i = rng.integers(0, len(windows) - args.bs)
-        x = torch.tensor(windows[i: i + args.bs], dtype=torch.long, device="cuda")
+        x = torch.tensor(windows[i: i + args.bs], dtype=torch.long,
+                         device=args.device)
         logits, vq_loss, _, _, _ = model(x)
         ce = F.cross_entropy(logits.view(-1, VOCAB), x.view(-1))
         loss = ce + vq_loss
@@ -172,12 +185,12 @@ def main():
                     f.write(json.dumps({"stagnation": {"step": step}}) + "\n")
             if m["window_exact"] > best["window_exact"]:
                 best = {"window_exact": m["window_exact"], "step": step}
-                torch.save(model.state_dict(), OUTDIR / "best.pt")
+                torch.save(model.state_dict(), outdir / "best.pt")
             # full training state for resumability
             torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
                         "step": step, "rng_state": int(rng.integers(0, 2**31)),
                         "best": best, "elapsed_s": time.time() - t0},
-                       OUTDIR / "state.pt")
+                       outdir / "state.pt")
             if m["window_exact"] >= 0.97:
                 streak += 1
                 if streak >= 2:
@@ -187,13 +200,17 @@ def main():
                 streak = 0
         step += 1
 
-    torch.save(model.state_dict(), OUTDIR / "final.pt")
+    torch.save(model.state_dict(), outdir / "final.pt")
     summary = {"params_m": round(n_params, 1), "updates_run": step,
                "best": best, "seconds": round(time.time() - t0, 1),
                "final_eval": m, "gate": {"window_exact": 0.95},
                "verdict": "PASS" if m["window_exact"] >= 0.95 else "FAIL"}
-    (ROOT / "results" / "g1b_codec_train.json").write_text(json.dumps(summary, indent=2))
-    gate_run("g1b_codec_train", summary)
+    (outdir / "summary.json").write_text(json.dumps(summary, indent=2))
+    if outdir == (ROOT / "runs" / "codec"):
+        # real run only: results/ verdict + MLflow (test runs stay isolated)
+        (ROOT / "results" / "g1b_codec_train.json").write_text(
+            json.dumps(summary, indent=2))
+        gate_run("g1b_codec_train", summary)
     print(json.dumps(summary), flush=True)
 
 

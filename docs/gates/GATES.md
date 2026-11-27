@@ -182,3 +182,23 @@ results.json.
 - Textbook dLM training discipline (user law): follow the published recipes —
   MDLM/LLaDA/Dream line — instead of inventing; the course videos refine the gates.
 - Patch-by-patch / function-by-function curriculum, NOT autoregressive generation.
+
+## Training-launch law (added 2026-11-27, after the on-the-fly-editing admission)
+
+**No training or eval job longer than 30 minutes may launch without a green
+tiny-config smoke pass of the SAME entrypoint first.** Concretically:
+
+1. `uv run pytest tests/ -q` green (regression tests incl. trainer resume /
+   stagnation / checkpoint-schema tests in `tests/test_g1b_trainer.py`).
+2. Smoke the entry: `uv run python scripts/g1b_codec_train.py --model tiny
+   --updates 4 --device cpu --out-dir <tmp> --train-file <synthetic> ...`
+   (same code path, tiny model, seconds not hours).
+3. Only then launch the real command.
+
+Rationale (user law): "training pipelines consume 5–6 hours at a time; we
+cannot discover the code was wrong at the end." Enforced by test, not by
+vigilance — the 2026-11-27 trainer edits (resume loop, stagnation detector,
+state checkpoints) landed with syntax checks only; the fake-120M-arm and
+vocab-size crash earlier the same day were exactly this failure mode.
+Test runs write to a tmp out-dir and are FORBIDDEN from touching
+results/ or MLflow (guarded by `test_smoke_and_state_schema`).

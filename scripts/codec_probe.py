@@ -66,6 +66,9 @@ def build_model(arm: str, seed: int) -> VQVAE:
     torch.manual_seed(seed)
     if arm == "60m":
         embed_dim, heads, enc_layers, dec_layers = 384, 6, 0, 1
+    elif arm == "tiny":
+        # ~6M: fast CPU arm for smoke tests / regression tests only
+        embed_dim, heads, enc_layers, dec_layers = 64, 2, 0, 1
     else:
         embed_dim, heads, enc_layers, dec_layers = 768, 12, 0, 2
     vq_cfg = OmegaConf.create({
