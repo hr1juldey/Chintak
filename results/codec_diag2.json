@@ -1,0 +1,108 @@
+{
+  "n_contaminated": 9,
+  "contam_preview": [
+    "        Column(\"id\", Integer, primary_key=True),\n           ",
+    "    headers = Headers()\n    resp = wrappers.Response(headers",
+    "Request()\n\n    resp = wrappers.Response.from_app(application",
+    " embedding\n        for v in self.roots:\n            self.dfs",
+    "https://palletsprojects.com\"\n    assert request.access_contr",
+    " path_info: the path info to use for matching.  Overrides th",
+    "Access-Control-Allow-Credentials\"] == \"true\"\n    assert set(",
+    "testing(v):\n                return None\n\n        # Free no l",
+    "\"; filename=\"foo.txt\"\\r\\n'\n        b\"Content-Type: text/plai"
+  ],
+  "util_repo500": {
+    "level0": {
+      "len": 4,
+      "unique": 369,
+      "util": 0.09
+    },
+    "level1": {
+      "len": 6,
+      "unique": 386,
+      "util": 0.094
+    },
+    "level2": {
+      "len": 10,
+      "unique": 572,
+      "util": 0.14
+    },
+    "level3": {
+      "len": 14,
+      "unique": 602,
+      "util": 0.147
+    },
+    "level4": {
+      "len": 20,
+      "unique": 613,
+      "util": 0.15
+    },
+    "level5": {
+      "len": 26,
+      "unique": 585,
+      "util": 0.143
+    },
+    "level6": {
+      "len": 32,
+      "unique": 609,
+      "util": 0.149
+    },
+    "level7": {
+      "len": 40,
+      "unique": 474,
+      "util": 0.116
+    },
+    "level8": {
+      "len": 48,
+      "unique": 748,
+      "util": 0.183
+    }
+  },
+  "util_stack2000": {
+    "level0": {
+      "len": 4,
+      "unique": 517,
+      "util": 0.126
+    },
+    "level1": {
+      "len": 6,
+      "unique": 851,
+      "util": 0.208
+    },
+    "level2": {
+      "len": 10,
+      "unique": 1122,
+      "util": 0.274
+    },
+    "level3": {
+      "len": 14,
+      "unique": 1256,
+      "util": 0.307
+    },
+    "level4": {
+      "len": 20,
+      "unique": 1391,
+      "util": 0.34
+    },
+    "level5": {
+      "len": 26,
+      "unique": 1167,
+      "util": 0.285
+    },
+    "level6": {
+      "len": 32,
+      "unique": 1351,
+      "util": 0.33
+    },
+    "level7": {
+      "len": 40,
+      "unique": 1034,
+      "util": 0.252
+    },
+    "level8": {
+      "len": 48,
+      "unique": 1587,
+      "util": 0.387
+    }
+  }
+}
