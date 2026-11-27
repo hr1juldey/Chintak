@@ -78,6 +78,10 @@ def utilization(model, arr, bs=256):
     return {"encode_returns": str(type(idx)), "shape": list(idx.shape)}
 
 
+def save(res):
+    OUT.write_text(json.dumps(res, indent=2))
+
+
 def main():
     print("loading model...", flush=True)
     model = build_model("60m", 3).to(DEV)
@@ -86,6 +90,7 @@ def main():
     model.eval()
     p0 = next(model.parameters())
     res = {"param_dtype": str(p0.dtype)}
+    save(res)
 
     print("eval sets...", flush=True)
     repo_w = eval_windows(500)
@@ -104,6 +109,7 @@ def main():
                          if isinstance(v, float)}
     res["stack_5000"]["se_pp"] = round(100 * (r_stack["window_exact"] *
                                (1 - r_stack["window_exact"]) / 5000) ** 0.5, 2)
+    save(res)
 
     print("contamination membership (exact rows)...", flush=True)
     arr = np.ascontiguousarray(corpus[:])
@@ -116,13 +122,14 @@ def main():
                (uniq[np.minimum(pos, len(uniq) - 1)] == evrows).sum())
     res["eval_rows_in_corpus"] = hits
     res["corpus_unique_rows"] = int(len(uniq))
+    save(res)
     del rows, uniq, arr
 
     print("token-frequency buckets...", flush=True)
     fr_rng = np.random.default_rng(12)
     sample = np.ascontiguousarray(corpus[fr_rng.integers(0, len(corpus),
                                                         size=2_000_000)])
-    freq = np.bincount(sample.ravel(), minlength=50304)
+    freq = np.bincount(sample.ravel(), minlength=50304).astype(np.float64)
     freq /= freq.sum()
     def bucket(tok_id):
         f = freq[tok_id]
@@ -138,6 +145,7 @@ def main():
         res["repo_mismatch_by_freq"][bucket(t)] += c
     res["repo_mismatch_by_posbin"] = {str(k): v for k, v in
                                       sorted(r_repo["mism_pos"].items())}
+    save(res)
 
     print("codebook utilization...", flush=True)
     try:

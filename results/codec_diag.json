@@ -1,0 +1,13 @@
+{
+  "param_dtype": "torch.float32",
+  "repo_500": {
+    "window_exact": 0.716,
+    "token_exact": 0.9911,
+    "se_pp": 2.02
+  },
+  "stack_5000": {
+    "window_exact": 0.612,
+    "token_exact": 0.9855,
+    "se_pp": 0.69
+  }
+}
