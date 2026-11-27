@@ -22,25 +22,27 @@ mlflow.set_tracking_uri(TRACK)
 c = MlflowClient(tracking_uri=TRACK)
 
 # --- collect trajectory ---
-points = []  # (kind, step, metrics)
+points = []  # (leg, step, metrics)
 leg = "leg1"
+last_step = 0
 with open(LOG) as f:
     for line in f:
         d = json.loads(line)
-        if "step" in d and "ce" in d:  # training loss line
+        step = d.get("step", d.get("eval", {}).get("step"))
+        if step is None:
+            continue
+        # leg boundary = step counter reset (leg 2 warm-starts from step 1)
+        if leg == "leg1" and step < last_step - 1000:
+            leg = "leg2"
+        last_step = step
+        if "ce" in d:  # training loss line
             points.append((leg, d["step"], {"ce": d["ce"], "vq": d["vq"], "lr": d["lr"]}))
         elif "eval" in d:  # eval line
             e = d["eval"]
-            if leg == "leg1" and e["step"] > 200000:  # leg-1 ended at 150k
-                leg = "leg2"
             points.append((leg, e["step"], {
                 "window_exact": e["window_exact"],
                 "token_exact": e["token_exact"],
             }))
-
-# leg-2's loss lines are also post-150k step numbers; re-label loss lines
-# that belong to leg2 by step threshold too
-points = [(("leg2" if (k == "leg1" and s > 200000) else k), s, m) for k, s, m in points]
 
 for leg_name in ("leg1", "leg2"):
     lp = [(s, m) for k, s, m in points if k == leg_name]
