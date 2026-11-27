@@ -1,0 +1,23 @@
+{
+  "hunks_n": 489,
+  "edit_tokens_median": 147.0,
+  "edit_tokens_mean": 195.0,
+  "edit_tokens_p25": 97.0,
+  "edit_tokens_p75": 234.0,
+  "edit_tokens_p90": 375.99999999999994,
+  "lines_per_hunk_median": 9.0,
+  "tokens_per_line_median": 15.0,
+  "pct_edits_le_8": 0.002,
+  "pct_edits_le_16": 0.006,
+  "pct_edits_le_24": 0.014,
+  "pct_edits_le_32": 0.02,
+  "pct_edits_le_48": 0.051,
+  "pct_edits_le_64": 0.096,
+  "pct_edits_le_96": 0.249,
+  "pct_edits_le_128": 0.415,
+  "pct_edits_le_192": 0.656,
+  "straddle_rate_W48": 0.982,
+  "straddle_rate_fitonly_W48": 0.641,
+  "straddle_rate_W128": 0.859,
+  "straddle_rate_fitonly_W128": 0.66
+}
