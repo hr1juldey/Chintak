@@ -1,0 +1,13 @@
+{
+  "measured_at": "2026-11-26T23:30+05:30",
+  "writer": "Qwen/Qwen2.5-Coder-1.5B",
+  "writer_context_window_tokens": 32768,
+  "writer_hidden_size": 1536,
+  "writer_layers": 28,
+  "sample": {"episodes_total": 943, "sampled": 60, "seed": 0},
+  "conditioning_tokens": {"median": 841, "p90": 1100, "max": 1194,
+    "note": "task_text + 1500-char prefix + 1500-char suffix"},
+  "gold_diff_tokens": {"median": 788, "p90": 2715, "max": 5865},
+  "context_files_per_episode": {"median": 2, "max": 4},
+  "verdict": "conditioning uses ~3% of the 32k window; risk is context STARVATION (too little), not overload. Window growth headroom: 32k hard, ~4-8k practical on 3060 activations."
+}
