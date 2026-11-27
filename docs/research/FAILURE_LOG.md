@@ -1,0 +1,168 @@
+# LNCM Failure Log — the chronicle of what we did wrong and what it taught us
+
+**Why this document exists (user directive, 2026-11-27):** this is new work —
+porting the NCM tokenizer (arXiv 2610.14162) to code editing at ~1/50 of the
+paper's compute. The failure modes encountered here are not documented
+anywhere else; they are findings. Publication plan: the negative results are
+as much a contribution as the positive ones. Every entry traces to a commit.
+Entry format: belief → action → measurement → root cause → fix → lesson.
+
+---
+
+## F1 — News-codebook on code: the vocabulary transfer assumption
+**Date:** 2026-11-26 (G1a) · **Commit:** results/g1a_codec.json (FAIL)
+- **Belief:** the released XSum tokenizer's compression mechanism might
+  transfer to Python.
+- **Measurement:** 1.5% window-exact roundtrip on our repos. Live probe:
+  `def`→`author`, `bool`→`Last`, `False`→`05` — the codebook has zero Python
+  vocabulary.
+- **Root cause:** VQ codebooks are domain-locked; mechanism transfers,
+  vocabulary does not. NCM authors never transferred codebooks either (fresh
+  tokenizer per task).
+- **Fix:** pre-registered G1a-fail branch — fresh codec on The Stack Python.
+- **Lesson:** never assume representation transfer; probe it (cost: ~1 h).
+
+## F2 — `parse_hunks` silently dropped hunks at file boundaries (deepest bug)
+**Date:** 2026-11-27 · **Commit:** ac07592
+- **Symptom:** harness oracle failed on click#1402 with tests RUNNING (not
+  import error) — splice produced wrong content; 4 hunks in raw diff, 2
+  stored.
+- **Root cause:** pending hunk discarded at every `diff --git` line —
+  EVERY episode had incomplete hunk lists; broken canvas splice and
+  under-counted f2p nodes.
+- **Fix:** append before boundary reset + regression test
+  (`test_parse_hunks_keeps_hunks_at_file_boundaries`). Re-mined corpus:
+  148→160 verified episodes.
+- **Lesson:** the harness must self-test against its own oracle; a data
+  pipeline bug silently corrupts every downstream number.
+
+## F3 — The 0.0/50 retraction chain (three bugs stacked)
+**Date:** 2026-11-27 · **Commits:** fd96ccc→retraction→canvas-holdout rewrite
+- **Symptom:** control arm scored 0.0/50 — suspiciously perfect failure.
+- **Root causes (three, stacked):** (a) stale editable install — venv pointed
+  at a DEAD worktree, every import failed; (b) single-hunk splice made the
+  task impossible (other gold hunks missing); (c) canvas was not load-bearing.
+- **Fix:** canvas-holdout protocol (full gold applied, canvas reverted, model
+  middle spliced, venv reinstalled from the live workspace). Valid control:
+  **8% (4/50)** — click #1591, #1807, #1913, #1915.
+- **Lesson:** a 0.0 result is a bug until proven otherwise; a baseline that
+  can't succeed proves nothing about the system above it.
+
+## F4 — The fake capacity arm (our most instructive mistake)
+**Date:** 2026-11-27 · **Commits:** codec_probe rewrite + param asserts
+- **Belief:** we were training a "120M" arm against the 60M.
+- **Measurement:** both arms had IDENTICAL losses — because they were the
+  same model. `n_layers` is the HEAD COUNT in the reference codebase, not
+  depth. 60.63M params on both.
+- **Fix:** real knobs (embed_dim, dec_layers) + param-count asserts in the
+  training script so fake arms cannot slip again.
+- **Lesson:** verify the experimental unit differs before running the
+  experiment. Identical-arm runs are accidental determinism proofs, not
+  comparisons.
+
+## F5 — The 144M explosion, misdiagnosed for a day
+**Date:** 2026-11-27 · **Commits:** codec_probe results; root cause in
+106cbbc/09b3d44
+- **Symptom:** VQ loss → 1e10 at ~2.6k steps, token-exact 68.6%→0.
+- **Initial read:** "bigger models are unstable" — WRONG.
+- **Actual root cause (measured later):** LR 16× too hot for batch 64
+  (paper: 5e-4 @ batch 4,096; sqrt-scaled to 64 ≈ 6e-5; we ran 1e-3) + noisy
+  EMA codebook statistics at small batch. Bigger batch is stabilizing, not
+  destabilizing.
+- **Lesson:** "capacity is unstable" is usually an optimization-scale
+  diagnosis wearing a capacity costume. Check the recipe's batch/LR before
+  blaming the architecture.
+
+## F6 — Numbers-law violations (two, both mine)
+**Date:** 2026-11-27 · **Commits:** 106cbbc (on record)
+- Told the user the codebook had **200** cells; truth: 4,096 per level × 9
+  levels ≈ 36.9k. The g1a utilization metric divided by 200 (mislabeled).
+- Claimed training ran **bf16**; diagnostics printed `torch.float32` — the
+  trainer never used autocast.
+- **Lesson:** numbers stated from memory are numbers invented. The dtype/
+  size of every organ comes from `next(model.parameters()).dtype` and
+  param-count asserts, not from documentation memory.
+
+## F7 — The parse-rate ghost (noise read as signal)
+**Date:** 2026-11-27
+- **Symptom:** cond_ast_parse fell 100%→75%→100% across evals.
+- **Root cause:** the metric's denominator is only the gold-parseable subset
+  (~dozens of 500 windows) — 75% vs 100% is a swing of ~a dozen windows.
+- **Fix:** eval records `n_gold_parse` (the denominator) alongside the rate.
+- **Lesson:** a metric without its n is a mood, not a measurement.
+
+## F8 — Curve fits as false confidence
+**Date:** 2026-11-27
+- Three fits (logistic/power/linear) agreed the run lands ~70%. They were
+  right — for a bad reason: same 12 noisy points, taken under a changing LR.
+  Not independent evidence, and silent about the WHY.
+- **Lesson:** extrapolation tells you where; only diagnostics tell you why.
+  The why (dead codebooks, rare tokens) came from measurement, not fitting.
+
+## F9 — Trainer edits landed with syntax checks only (user-caught)
+**Date:** 2026-11-27 · **Commits:** 2f7484b, 3e8f8a6
+- The user: "did you write tests, or are you editing code on the fly with
+  wrong code in the middle?" Answer was: syntax check only. Same day, my
+  `--accum` patch accidentally deleted `--eval-n`; the new tests caught it;
+  the commit chain initially masked the failing exit code.
+- **Fix:** 10 regression tests (CPU, 33 s) covering resume round-trip,
+  stagnation detector, checkpoint schema, accumulation; launch law in
+  GATES.md: no job >30 min without green tests + tiny-config smoke.
+- **Lesson (user's law, now enforced):** a training pipeline that consumes
+  5–6 GPU-hours must never run on code that was only syntax-checked.
+
+## F10 — Accumulation ≠ codebook fix (external review catch)
+**Date:** 2026-11-27 · **Source:** Claude Sonnet review; fix 4db5624
+- **My plan:** gradient accumulation (16×64 = effective 1,024) fixes the
+  noisy-gradient problem.
+- **The catch:** the EMA codebook update happens in the FORWARD pass, per
+  micro-batch — accumulation cleans gradients but leaves the codebook
+  eating 16 noisy 64-sample updates.
+- **Fix:** per-micro-batch decay 0.999375 (16 micro-updates ≡ one 0.99
+  update) + LR 1.5e-4 (paper-scaled) for leg 2.
+- **Lesson:** know which update path each mechanism lives on (gradient vs
+  forward-pass statistics) before claiming a fix touches it.
+
+## F11 — The gate was miscalibrated from birth
+**Date:** 2026-11-27 (disposition pending user ruling)
+- **Belief:** window-exact ≥ 95% is the codec gate.
+- **Measurement:** the paper's own tokenizers: XSum 99.79%, LM1B 99.86%,
+  WMT14 98.79% TOKEN-level — none would clear 95% at window level (~90–93.5%
+  equivalent, our G0 measurement). Our gate was stricter than the paper's
+  own best conditional-task artifact, on a harder domain, at 1/50 compute.
+- **Lesson:** thresholds inherited from review instincts need anchoring to
+  the reference artifact's measured performance before they gate anything.
+- **Open:** gold-edit retention gate (downstream ceiling) proposed; threshold
+  pre-registration is a user ruling.
+
+---
+
+# Findings (the positive ledger — original measurements)
+
+## D1 — Small-batch codebook collapse in NCM-style tokenizers
+**Date:** 2026-11-27 · **Commits:** 106cbbc, 09b3d44
+Training the paper's exact 60.63M recipe at 1/64 of its batch size (64 vs
+4,096) yields **9–39% codebook utilization** vs the paper's 62–90% — the
+codebook is 60–85% dead per level. Reference code has no dead-code revival.
+**This is, as far as we know, an unreported failure mode for NCM ports.**
+
+## D2 — Error mass is the rare-token tail
+90% of token mismatches are tokens with corpus frequency < 1e-4 (214
+mismatches across 24,000 tokens; 193 in the rarest three buckets). Position
+uniform across the window. Errors are an identity problem, not a structure
+problem.
+
+## D3 — Domain shift is reversed, not present
+Our 9-repo dialect reconstructs BETTER (71.6%) than random Stack windows
+(61.2%). The port to code favors the target dialect already.
+
+## D4 — Contamination is present but tiny
+9/500 eval windows are literal corpus rows (The Stack contains click/
+pytest). Filter file + eval guard committed (21b3c77).
+
+## D5 — Corpus hygiene
+5.5% exact duplicate rows (2.28M of 41.67M windows) in the Stack sample.
+
+---
+*Maintenance law: every future failure gets an F-entry at fix time; every
+diagnostic gets a D-entry at measurement time. No entry without a commit.*
