@@ -87,12 +87,16 @@ def main():
     ap.add_argument("--out-dir", default=str(ROOT / "runs" / "codec"))
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--model", default="60m", choices=["60m", "144m", "tiny"])
+    ap.add_argument("--accum", type=int, default=1,
+                    help="gradient accumulation micro-batches per update "
+                         "(paper XSum recipe: effective batch 4096; ours 64)")
     ap.add_argument("--eval-n", type=int, default=500)
     ap.add_argument("--eval-file", default=None,
                     help="npy of eval windows (tests); default = our-repo held-out")
     ap.add_argument("--train-file", default=None,
                     help="npy of train windows (tests); default = Stack corpus")
     args = ap.parse_args()
+    assert args.accum >= 1, "--accum must be >= 1"
 
     outdir = Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -146,16 +150,18 @@ def main():
     while step <= args.updates:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
-        i = rng.integers(0, len(windows) - args.bs)
-        x = torch.tensor(windows[i: i + args.bs], dtype=torch.long,
-                         device=args.device)
-        logits, vq_loss, _, _, _ = model(x)
-        ce = F.cross_entropy(logits.view(-1, VOCAB), x.view(-1))
-        loss = ce + vq_loss
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        ce = vq_loss = None
+        for _ in range(args.accum):
+            i = rng.integers(0, len(windows) - args.bs)
+            x = torch.tensor(windows[i: i + args.bs], dtype=torch.long,
+                             device=args.device)
+            logits, vq_loss, _, _, _ = model(x)
+            ce = F.cross_entropy(logits.view(-1, VOCAB), x.view(-1))
+            ((ce + vq_loss) / args.accum).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
+        assert ce is not None and vq_loss is not None  # accum >= 1
 
         if step % 1000 == 0:
             rec = {"step": step, "ce": round(float(ce), 4),

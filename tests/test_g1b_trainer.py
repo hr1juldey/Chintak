@@ -53,7 +53,8 @@ def test_smoke_and_state_schema(env):
     out = tmp / "run1"
     before = _snapshot_results()
     r = _run(["--updates", "4", "--out-dir", str(out),
-              "--train-file", str(train), "--eval-file", str(ev), *BASE])
+              "--train-file", str(train), "--eval-file", str(ev),
+              "--accum", "2", *BASE])
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     st = torch.load(out / "state.pt", map_location="cpu")
     assert {"model", "opt", "step", "rng_state", "best", "elapsed_s"} <= set(st)
