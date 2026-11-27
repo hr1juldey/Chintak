@@ -38,7 +38,12 @@ LR = 1e-3
 
 
 def eval_windows(n: int = 500, seed: int = 11) -> np.ndarray:
-    """Held-out eval windows from OUR repos — the dialect we will write in."""
+    """Held-out eval windows from OUR repos — the dialect we will write in.
+
+    Contamination guard (diag 2026-11-27): 9/500 windows matched Stack corpus
+    rows exactly. If data/codecorpus/eval_contaminated.json exists (written
+    by scripts/codec_diag2.py), those exact rows are dropped and replaced
+    with the next windows in the shuffled stream."""
     rng = random.Random(seed)
     files = [f for f in (ROOT / "data" / "repos").rglob("*.py")
              if "/.venv" not in str(f) and f.stat().st_size < 200_000]
@@ -56,6 +61,10 @@ def eval_windows(n: int = 500, seed: int = 11) -> np.ndarray:
         if len(out) >= n * 3:
             break
     rng.shuffle(out)
+    filt = ROOT / "data" / "codecorpus" / "eval_contaminated.json"
+    if filt.exists():
+        bad = {tuple(w) for w in json.loads(filt.read_text())}
+        out = [w for w in out if tuple(w) not in bad]
     return np.asarray(out[:n], dtype=np.int64)
 
 
