@@ -1,0 +1,170 @@
+"""G1b full run — fresh 60M code codec on The Stack Python corpus (2B tokens).
+
+Paper recipe (60.63M: embed_dim 384, heads 6, dec_layers 1), trained from
+scratch, warmup+cosine LR, eval on held-out windows from OUR 9 repos every
+10k updates, best checkpoint by window_exact. Early stop at window_exact
+>= 0.97 on two consecutive evals (full gate is >= 0.95, verified at the end).
+
+Usage: uv run python scripts/g1b_codec_train.py [--updates 150000] [--bs 64]
+"""
+from __future__ import annotations
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from omegaconf import OmegaConf
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "reference" / "ncm"))
+
+from models.vqvae import VQVAE  # noqa: E402
+from scripts.codec_probe import build_model, eval_windows  # noqa: E402
+from src.track import gate_run  # noqa: E402
+
+WINDOWS = ROOT / "data" / "codecorpus" / "windows_final.npy"
+OUTDIR = ROOT / "runs" / "codec"
+VOCAB = 50304
+CTX = 48
+LR_PEAK = 1e-3
+LR_FLOOR = 1e-4
+WARMUP = 1000
+
+
+@torch.no_grad()
+def evaluate(model, ev, gold_parses, bs=64):
+    model.eval()
+    exact = tok_c = tok_t = 0
+    cond_parse_ok = cond_parse_n = 0
+    n = len(ev)
+    for i in range(0, n, bs):
+        x = torch.tensor(ev[i: i + bs], dtype=torch.long, device="cuda")
+        idx = model.encode(x)
+        pred = torch.argmax(model.decode(idx), dim=-1)
+        eq = (pred == x).all(dim=-1)
+        exact += int(eq.sum())
+        tok_c += int((pred == x).sum())
+        tok_t += x.numel()
+        for j in range(x.shape[0]):
+            if gold_parses[i + j]:
+                cond_parse_n += 1
+                try:
+                    import ast
+                    ast.parse(tok_detok(pred[j].tolist()))
+                    cond_parse_ok += 1
+                except Exception:
+                    pass
+    model.train()
+    return {"window_exact": round(exact / n, 4),
+            "token_exact": round(tok_c / tok_t, 4),
+            "cond_ast_parse": round(cond_parse_ok / max(1, cond_parse_n), 4)}
+
+
+# module-level detok cache
+_tok_detok = None
+def tok_detok(ids):
+    global _tok_detok
+    if _tok_detok is None:
+        from transformers import GPT2TokenizerFast
+        _tok_detok = GPT2TokenizerFast.from_pretrained("gpt2")
+    return _tok_detok.decode(ids)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--updates", type=int, default=150_000)
+    ap.add_argument("--bs", type=int, default=64)
+    ap.add_argument("--seed", type=int, default=3)
+    ap.add_argument("--eval-every", type=int, default=10_000)
+    args = ap.parse_args()
+
+    OUTDIR.mkdir(parents=True, exist_ok=True)
+    windows = np.load(WINDOWS, mmap_mode="r")
+    ev = eval_windows(500)
+    tok = tok_detok
+    import ast as _ast
+    gold_parses = []
+    for w in ev:
+        try:
+            _ast.parse(tok(w.tolist()))
+            gold_parses.append(True)
+        except Exception:
+            gold_parses.append(False)
+    print(f"train windows {len(windows):,} | eval {len(ev)} "
+          f"({sum(gold_parses)} gold-parseable)", flush=True)
+
+    torch.manual_seed(args.seed)
+    rng = np.random.default_rng(args.seed)
+    model = build_model("60m", args.seed).cuda()
+    n_params = sum(p.numel() for p in model.parameters()) / 1e6
+    assert 55 < n_params < 70, n_params
+    opt = torch.optim.AdamW(model.parameters(), lr=LR_PEAK, betas=(0.9, 0.999),
+                            weight_decay=0.01)
+
+    def lr_at(step):
+        if step < WARMUP:
+            return LR_PEAK * step / WARMUP
+        import math
+        p = (step - WARMUP) / max(1, args.updates - WARMUP)
+        return LR_FLOOR + 0.5 * (LR_PEAK - LR_FLOOR) * (1 + math.cos(math.pi * p))
+
+    log_path = OUTDIR / "train_log.jsonl"
+    best = {"window_exact": -1.0, "step": 0}
+    streak = 0
+    t0 = time.time()
+    for step in range(1, args.updates + 1):
+        for g in opt.param_groups:
+            g["lr"] = lr_at(step)
+        i = rng.integers(0, len(windows) - args.bs)
+        x = torch.tensor(windows[i: i + args.bs], dtype=torch.long, device="cuda")
+        logits, vq_loss, _, _, _ = model(x)
+        ce = F.cross_entropy(logits.view(-1, VOCAB), x.view(-1))
+        loss = ce + vq_loss
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+
+        if step % 1000 == 0:
+            rec = {"step": step, "ce": round(float(ce), 4),
+                   "vq": round(float(vq_loss), 4),
+                   "lr": round(lr_at(step), 6),
+                   "elapsed_s": round(time.time() - t0)}
+            print(json.dumps(rec), flush=True)
+            with open(log_path, "a") as f:
+                f.write(json.dumps(rec) + "\n")
+
+        if step % args.eval_every == 0 or step == args.updates:
+            m = evaluate(model, ev, gold_parses)
+            rec = {"step": step, **m}
+            print("EVAL " + json.dumps(rec), flush=True)
+            with open(log_path, "a") as f:
+                f.write(json.dumps({"eval": rec}) + "\n")
+            if m["window_exact"] > best["window_exact"]:
+                best = {"window_exact": m["window_exact"], "step": step}
+                torch.save(model.state_dict(), OUTDIR / "best.pt")
+            if m["window_exact"] >= 0.97:
+                streak += 1
+                if streak >= 2:
+                    print("EARLY STOP: gate cleared twice", flush=True)
+                    break
+            else:
+                streak = 0
+
+    torch.save(model.state_dict(), OUTDIR / "final.pt")
+    summary = {"params_m": round(n_params, 1), "updates_run": step,
+               "best": best, "seconds": round(time.time() - t0, 1),
+               "final_eval": m, "gate": {"window_exact": 0.95},
+               "verdict": "PASS" if m["window_exact"] >= 0.95 else "FAIL"}
+    (ROOT / "results" / "g1b_codec_train.json").write_text(json.dumps(summary, indent=2))
+    gate_run("g1b_codec_train", summary)
+    print(json.dumps(summary), flush=True)
+
+
+if __name__ == "__main__":
+    main()
