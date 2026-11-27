@@ -74,7 +74,7 @@ def build_model(n_layers: int, seed: int) -> VQVAE:
         "learned_l1_cascade_norm": True, "learned_l1_cascade_norm_final": True,
     })
     m = VQVAE(in_vocab_size=VOCAB, context_length=CTX, embed_dim=384,
-              vqvae_vocab_size=4096, n_layers=n_layers,
+              vqvae_vocab_size=[4096] * 9, n_layers=n_layers,
               vector_quantizer_config=vq_cfg, compression_factor=1,
               dropout=0.1, pre_quant_groupnorm=8, use_qk_norm=True,
               pre_quant_dropout=0.25)
