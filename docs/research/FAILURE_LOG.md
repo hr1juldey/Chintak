@@ -184,6 +184,42 @@ pytest). Filter file + eval guard committed (21b3c77).
 ## D5 — Corpus hygiene
 5.5% exact duplicate rows (2.28M of 41.67M windows) in the Stack sample.
 
+## D6 — Leg 2: corrected batch statistics double the codebook and add +19pt
+**Date:** 2026-11-28 04:10 · **Leg:** g1b leg 2 (15k updates, eff-batch
+1,024, EMA 0.999375/micro, LR 1.5e-4→5e-5, warm-start from leg-1 best)
+Window-exact **71.6 → 90.55** (best = final @15,000; +19pt in 7.7 h),
+token-exact **99.75%** (paper Table 1 range: 98.79–99.86), stagnation
+detector fired @12.5k (<0.5pt × 3 evals, plateau 89–90).
+Codebook utilization on leg-2 weights (`codec_diag2_leg2.json`):
+**stack mean 28.9 → 50.7%** (top levels 0.611/0.619 = paper's lower bound),
+**repo mean 13.4 → 23%** (narrow 9-repo domain — inherently fewer codes).
+D1's causal chain is now confirmed experimentally: batch statistics →
+codebook health → rare-token coverage → window fidelity. Verdict vs the
+95% window gate: still FAIL; gate ruler decision (window-95 vs token-parity
+vs retention) open, awaiting user threshold ruling.
+
+## F14 — Successive legs overwrite the shared results filename
+**Date:** 2026-11-28 04:10 (caught at leg-2 completion) · **Fix:** same hour
+The trainer writes every leg's verdict to the same
+`results/g1b_codec_train.json`; leg-2's completion silently replaced leg-1's
+record (leg-1's verdict was never committed — the only on-disk copy was the
+live file). Recovered from the evening's terminal capture + MLflow record;
+archive now at `results/g1b_codec_train_leg1.json`; the MLflow logger
+matches summaries to legs by best-step, not filename. **Lesson: a filename
+shared by successive runs is a silent single-point-of-data-loss — archive
+per-leg at completion, and commit verdicts at completion, not later.**
+
+## F15 — GPU preflight threshold below the machine's idle baseline
+**Date:** 2026-11-28 04:11 (caught by the chain log) · **Fix:** 04:15
+launch_leg3.sh refused to launch on a FREE GPU: its "GPU busy" threshold was
+1,500 MiB, but this machine's idle baseline (desktop compositing + a 423 MiB
+Drishyam remnant) measures ~1,526 MiB — 26 MiB above the line. Result: the
+overnight chain exited after leg-2 and the GPU sat idle for ~4 minutes
+(user's no-idle-hours directive violated). Threshold raised to 3,000 MiB
+(a real training job is 5.7 GB); leg-3 relaunched at 04:15 with +9,000
+updates to still land ~09:00. **Lesson: a resource guard must be measured
+against the machine's idle floor, not assumed zero.**
+
 ---
 *Maintenance law: every future failure gets an F-entry at fix time; every
 diagnostic gets a D-entry at measurement time. No entry without a commit.*

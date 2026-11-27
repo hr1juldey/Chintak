@@ -4,20 +4,19 @@ Standard: match Drishyam-1's UI bar — rich named metrics, real wall-clock
 start/end times, full params, diagnostics, artifacts, verdict tags.
 
 Sources (numbers law — every value traces to a file on disk):
-  runs/codec/train_log.jsonl  — loss lines {step, ce, vq, lr, elapsed_s} and
-                                 eval lines {eval: {step, window_exact,
-                                 token_exact, cond_ast_parse, n_gold_parse}}
-  results/g1b_codec_train.json — leg-1 final summary + verdict
-  results/codec_diag.json      — domain/dtype/contamination/duplicates
-  results/codec_diag2.json     — codebook utilization per level (D1)
+  runs/codec/train_log.jsonl — loss lines {step, ce, vq, lr, elapsed_s} and
+                               eval lines {eval: {step, window_exact, ...}}
+  results/g1b_codec_train_leg1.json — leg-1 summary archive (recovered after
+                               the live leg overwrote the shared filename)
+  results/g1b_codec_train.json — latest completed leg's summary
+  results/codec_diag.json     — leg-1 domain/dtype/contamination
+  results/codec_diag2.json    — leg-1 codebook utilization per level (D1)
+  results/codec_diag2_leg2.json — leg-2 utilization (if measured)
 
-Idempotent: deletes runs by name prefix and re-logs. Re-run at any checkpoint
-to refresh the live leg's curve. Never touches the trainer or live run files.
-
-NOT yet tracked (requires trainer change, blocked until leg 2 finishes —
-never mutate a running run): per-checkpoint codebook utilization and EMA
-stats inside the eval loop. Post-leg-2 wiring planned so future legs log
-them live.
+Leg detection: step-counter reset (each leg warm-starts from step 1).
+Idempotent: deletes runs by name prefix and re-logs — re-run at any
+checkpoint to refresh the live leg's curve. Never touches the trainer or
+live run files.
 """
 import json
 import os
@@ -33,43 +32,59 @@ TRACK = "sqlite:///" + os.path.join(ROOT, "runs", "mlflow.db")
 mlflow.set_tracking_uri(TRACK)
 c = MlflowClient(tracking_uri=TRACK)
 MS = 1000
-
-# ---------- shared experiment ----------
 exp = mlflow.set_experiment("g1b-codec")
 
-# ---------- parse trajectory with leg detection (step-counter reset) ----------
-lines = []
-leg, last_step = "leg1", 0
+# ---------- single-pass parse: step reset = new leg ----------
+lines = []          # (leg_name, kind, step, dict)
+leg_no, last_step = 1, 0
 with open(LOG) as f:
     for line in f:
         d = json.loads(line)
-        if "ce" in d:
-            step = d["step"]
-            if leg == "leg1" and step < last_step - 1000:
-                leg = "leg2"
-            last_step = step
-            lines.append((leg, "loss", step, d))
-        elif "eval" in d:
-            e = d["eval"]
-            step = e["step"]
-            if leg == "leg1" and step < last_step - 1000:
-                leg = "leg2"
-            last_step = step
-            lines.append((leg, "eval", step, e))
+        kind = "loss" if "ce" in d else ("eval" if "eval" in d else None)
+        if kind is None:
+            continue
+        step = d["step"] if kind == "loss" else d["eval"]["step"]
+        if step < last_step - 1000:            # counter reset -> next leg
+            leg_no += 1
+        last_step = step
+        leg = f"leg{leg_no}"
+        lines.append((leg, kind, step, d if kind == "loss" else d["eval"]))
+
+seq = []
+for leg, *_ in lines:
+    if leg not in seq:
+        seq.append(leg)
+
+# ---------- per-leg summaries (files on disk only) ----------
+SUMMARIES = {}
+p = os.path.join(ROOT, "results", "g1b_codec_train_leg1.json")
+if os.path.exists(p):
+    SUMMARIES["leg1"] = json.load(open(p))
+p = os.path.join(ROOT, "results", "g1b_codec_train.json")
+if os.path.exists(p):
+    cur = json.load(open(p))
+    # the shared filename holds the LATEST completed leg: identify which leg
+    # by matching its best step against the logged trajectory
+    best_step, upd = cur["best"]["step"], cur["updates_run"]
+    for k in reversed(seq):
+        mx = max((s for lg, t, s, d in lines if lg == k), default=-1)
+        if mx in (best_step, best_step + 1, upd - 1, upd):
+            SUMMARIES[k] = cur
+            break
 
 # ---------- wall-clock anchors ----------
-g1b = json.load(open(os.path.join(ROOT, "results", "g1b_codec_train.json")))
-mtime = os.path.getmtime(LOG)  # last write ~= last loss line of live leg
-leg2_losses = [d for k, t, s, d in lines if k == "leg2" and t == "loss"]
-last_el_leg2 = leg2_losses[-1]["elapsed_s"] if leg2_losses else 0
-last_st_leg2 = leg2_losses[-1]["step"] if leg2_losses else 1
-leg2_start = mtime - last_el_leg2
-leg1_dur = g1b["seconds"]                      # 18904.9 s, from results json
-leg1_start = leg2_start - leg1_dur
-sec_per_upd = {  # for interpolating eval timestamps
-    "leg1": leg1_dur / g1b["updates_run"],
-    "leg2": last_el_leg2 / max(last_st_leg2, 1),
-}
+mtime = os.path.getmtime(LOG)
+losses = {k: [d for lg, t, s, d in lines if lg == k and t == "loss"]
+          for k in seq}
+starts = {}
+if losses[seq[-1]]:
+    starts[seq[-1]] = mtime - losses[seq[-1]][-1]["elapsed_s"]
+for k in reversed(seq[:-1]):
+    nxt = seq[seq.index(k) + 1]
+    dur = losses[k][-1]["elapsed_s"] if losses[k] else 0
+    starts[k] = starts[nxt] - dur
+sec_per_upd = {k: (losses[k][-1]["elapsed_s"] / losses[k][-1]["step"])
+               if losses[k] else 1.0 for k in seq}
 
 # ---------- diagnostics (D1 + domain checks) ----------
 diag = json.load(open(os.path.join(ROOT, "results", "codec_diag.json")))
@@ -82,15 +97,19 @@ def util_series(d):
     return [d[k]["util"] for k in lv]
 
 
-util_repo = util_series(diag2["util_repo500"])
-util_stack = util_series(diag2["util_stack2000"])
+UTIL = {"leg1": (util_series(diag2["util_repo500"]),
+                 util_series(diag2["util_stack2000"]))}
+p = os.path.join(ROOT, "results", "codec_diag2_leg2.json")
+if os.path.exists(p):
+    d2 = json.load(open(p))
+    UTIL["leg2"] = (util_series(d2["util_repo500"]),
+                    util_series(d2["util_stack2000"]))
 
 SHARED_PARAMS = {
-    "model": "g1b-60m", "params_m": g1b["params_m"],
-    "context_tokens": 48, "levels": 9, "slots_per_level": 4096,
-    "dtype": "fp32", "corpus_tokens": "2.0B (the-stack data/python, 6 shards)",
-    "eval_windows": 500, "gate_window_exact": g1b["gate"]["window_exact"],
-    "device": "RTX 3060 12GB",
+    "model": "g1b-60m", "context_tokens": 48, "levels": 9,
+    "slots_per_level": 4096, "dtype": "fp32",
+    "corpus_tokens": "2.0B (the-stack data/python, 6 shards)",
+    "gate_window_exact": 0.95, "device": "RTX 3060 12GB",
 }
 LEG_PARAMS = {
     "leg1": {"updates": 150000, "bs": 64, "accum": 1, "eff_batch": 64,
@@ -100,34 +119,53 @@ LEG_PARAMS = {
              "ema_decay": 0.999375, "lr_peak": 1.5e-4, "lr_floor": 5e-5,
              "eval_every": 2500, "eval_n": 2000,
              "resume": "leg1 best.pt (weights-only, fresh optimizer)"},
+    "leg3": {"bs": 64, "accum": 16, "eff_batch": 1024,
+             "ema_decay": 0.999375, "lr_peak": 1.5e-4, "lr_floor": 5e-5,
+             "eval_every": 2500, "eval_n": 2000,
+             "resume": "leg2 state.pt (full state: model+opt+step)"},
 }
 TAGS = {
-    "leg1": {"verdict": g1b["verdict"],
-             "best": f"{g1b['best']['window_exact']} @ step {g1b['best']['step']}",
-             "recipe": "original: ema 0.99 @ eff-batch 64, lr 1e-3 (too hot/noisy)",
-             "d1_finding": "codebook collapse: 9-39% utilization vs paper 62-90%"},
-    "leg2": {"verdict": "RUNNING (refresh at each checkpoint)",
-             "recipe": "corrected: ema 0.999375/micro @ eff-batch 1024, lr 1.5e-4",
-             "resume_mode": "warm-start"},
+    "leg1": {"recipe": "original: ema 0.99 @ eff-batch 64, lr 1e-3 "
+                       "(too hot/noisy)",
+             "d1_finding": "codebook collapse: 9-39% utilization vs paper "
+                           "62-90%"},
+    "leg2": {"recipe": "corrected: ema 0.999375/micro @ eff-batch 1024, "
+                       "lr 1.5e-4"},
+    "leg3": {"recipe": "continuation: leg2 recipe, cosine tail ~7e-5->5e-5",
+             "purpose": "fill GPU to ~09:00 per user no-idle directive"},
 }
 
 # ---------- log ----------
-for leg_name, start in (("leg1", leg1_start), ("leg2", leg2_start)):
-    lp = [(t, s, d) for k, t, s, d in lines if k == leg_name]
+for leg_name in seq:
+    lp = [(t, s, d) for lg, t, s, d in lines if lg == leg_name]
     if not lp:
         continue
+    start = starts[leg_name]
+    summary = SUMMARIES.get(leg_name)
     # idempotent: remove previous runs of this leg
     for r in c.search_runs([exp.experiment_id]):
-        if (r.data.tags.get("mlflow.runName") or "").startswith(leg_name):
+        if (r.data.tags.get("mlflow.runName") or "").startswith(leg_name + "-"):
             c.delete_run(r.info.run_id)
 
-    run = c.create_run(
-        exp.experiment_id,
-        start_time=int(start * MS),
-        tags={"mlflow.runName": f"{leg_name}-2026-11-27", **TAGS[leg_name]},
-    )
+    tags = {"mlflow.runName": f"{leg_name}-{time.strftime(
+        '%Y-%m-%d', time.localtime(start))}",
+        **TAGS.get(leg_name, {"recipe": "continuation leg"})}
+    if summary:
+        tags["verdict"] = summary["verdict"]
+        tags["best"] = (f"{summary['best']['window_exact']} "
+                        f"@ step {summary['best']['step']}")
+    elif leg_name == seq[-1]:
+        tags["verdict"] = "RUNNING (refresh at each checkpoint)"
+    run = c.create_run(exp.experiment_id, start_time=int(start * MS),
+                       tags=tags)
     rid = run.info.run_id
-    metrics, params = [], {**SHARED_PARAMS, **LEG_PARAMS[leg_name]}
+    metrics, params = [], {**SHARED_PARAMS,
+                           **LEG_PARAMS.get(leg_name, {})}
+
+    if summary:
+        params.update({"params_m": summary["params_m"],
+                       "updates_run": summary["updates_run"],
+                       "seconds": summary["seconds"]})
 
     for kind, step, d in lp:
         ts = int((start + step * sec_per_upd[leg_name]) * MS)
@@ -138,40 +176,59 @@ for leg_name, start in (("leg1", leg1_start), ("leg2", leg2_start)):
                         ("window_exact", "token_exact",
                          "cond_ast_parse", "n_gold_parse") if k in d]
 
-    # leg-1 verdict + diagnostics (measured once, post-hoc)
-    if leg_name == "leg1":
+    if summary:
+        metrics.append(Metric(
+            "best_window_exact", summary["best"]["window_exact"],
+            int((start + summary["best"]["step"]
+                 * sec_per_upd[leg_name]) * MS),
+            summary["best"]["step"]))
+
+    # codebook utilization (D1), per leg where measured
+    if leg_name in UTIL:
+        ur, us = UTIL[leg_name]
+        diag_ts = int((start + (summary["seconds"] if summary else
+                                (losses[leg_name][-1]["elapsed_s"]
+                                 if losses[leg_name] else 0))) * MS)
         metrics += [
-            Metric("best_window_exact", g1b["best"]["window_exact"],
-                   int((leg1_start + g1b["best"]["step"] * sec_per_upd["leg1"]) * MS),
-                   g1b["best"]["step"]),
-            Metric("codebook_util_repo_mean", sum(util_repo) / len(util_repo),
-                   int(leg2_start * MS), 0),
-            Metric("codebook_util_stack_mean", sum(util_stack) / len(util_stack),
-                   int(leg2_start * MS), 0),
+            Metric("codebook_util_repo_mean", sum(ur) / len(ur), diag_ts, 0),
+            Metric("codebook_util_stack_mean", sum(us) / len(us), diag_ts, 0),
+            *[Metric(f"codebook_util_repo_L{i}", v, diag_ts, 0)
+              for i, v in enumerate(ur)],
+            *[Metric(f"codebook_util_stack_L{i}", v, diag_ts, 0)
+              for i, v in enumerate(us)],
         ]
-        metrics += [Metric(f"codebook_util_repo_L{i}", v, int(leg2_start * MS), 0)
-                    for i, v in enumerate(util_repo)]
-        metrics += [Metric(f"codebook_util_stack_L{i}", v, int(leg2_start * MS), 0)
-                    for i, v in enumerate(util_stack)]
+
+    # leg-1 full post-hoc diagnostics
+    if leg_name == "leg1":
         for k, v in diag.items():
             if k == "param_dtype":
-                params["measured_dtype"] = v  # numbers-law: fp32, measured
+                params["measured_dtype"] = v
             elif isinstance(v, (int, float)):
-                metrics.append(Metric(k, float(v), int(leg2_start * MS), 0))
+                metrics.append(Metric(k, float(v), int(start * MS), 0))
             elif isinstance(v, dict) and "window_exact" in v:
                 metrics.append(Metric(f"domain_{k}_window_exact",
-                                      v["window_exact"], int(leg2_start * MS), 0))
-        params["seconds"] = leg1_dur
+                                      v["window_exact"], int(start * MS), 0))
 
     c.log_batch(rid, metrics=metrics,
                 params=[Param(k, str(v)) for k, v in params.items()])
-    for art in ("runs/codec/train_log.jsonl", "results/g1b_codec_train.json",
-                "results/codec_diag.json", "results/codec_diag2.json"):
-        c.log_artifact(rid, os.path.join(ROOT, art))
+
+    artifacts = ["runs/codec/train_log.jsonl",
+                 "results/g1b_codec_train_leg1.json"]
+    if summary:
+        artifacts.append("results/g1b_codec_train.json")
     if leg_name == "leg1":
+        artifacts += ["results/codec_diag.json", "results/codec_diag2.json"]
+    if leg_name in UTIL and leg_name != "leg1":
+        artifacts.append("results/codec_diag2_leg2.json")
+    for art in artifacts:
+        if os.path.exists(os.path.join(ROOT, art)):
+            c.log_artifact(rid, os.path.join(ROOT, art))
+
+    if summary:
         c.set_terminated(rid, status="FINISHED",
-                         end_time=int(leg2_start * MS))
+                         end_time=int((start + summary["seconds"]) * MS))
     print(f"logged {leg_name}: {len(metrics)} metrics, {len(params)} params, "
-          f"start {time.strftime('%H:%M:%S', time.localtime(start))}")
+          f"start {time.strftime('%d %b %H:%M', time.localtime(start))}"
+          f"{', FINISHED' if summary else ', RUNNING'}")
 
 print("DONE")

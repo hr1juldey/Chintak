@@ -15,12 +15,15 @@ echo "== preflight: state checkpoint =="
 test -f runs/codec/state.pt || { echo "REFUSING: runs/codec/state.pt missing"; exit 1; }
 
 STEP=$(uv run python -c "import torch; print(torch.load('runs/codec/state.pt', map_location='cpu')['step'])")
-UPD=$((STEP + 7000))
+UPD=$((STEP + 9000))
 echo "== resuming from step $STEP -> $UPD =="
 
 echo "== preflight: GPU =="
+# threshold 3000: machine idle baseline (desktop + remnant) measures
+# ~1526 MiB; a real training job is 5.7 GB. 1500 was below the floor and
+# refused a free GPU (F15).
 nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | awk '
-  { if ($1 > 1500) { print "REFUSING: GPU has " $1 " MiB in use"; exit 1 } }'
+  { if ($1 > 3000) { print "REFUSING: GPU has " $1 " MiB in use"; exit 1 } }'
 
 echo "== LAUNCHING LEG 3 (chain-to-09:00) =="
 exec uv run python scripts/g1b_codec_train.py \
