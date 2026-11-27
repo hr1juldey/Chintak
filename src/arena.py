@@ -19,6 +19,42 @@ def checkout(repo: Path, sha: str, workdir: Path) -> Path:
     return workdir
 
 
+def checkout_snapshot(repo: Path, sha: str, workdir: Path) -> Path:
+    """History-free checkout for RL rollouts: `git archive` -> plain dir, NO .git.
+
+    A worktree shares the parent clone's object database, so the policy under
+    training could `git log --all` and mine the gold patch (the documented
+    SWE-Bench-Pro root exploit). A snapshot has zero history to mine.
+    `git apply` still works here (patch application needs no repo).
+    """
+    import tarfile, io
+    workdir.mkdir(parents=True, exist_ok=True)
+    p = subprocess.run(["git", "archive", "--format=tar", sha],
+                       cwd=repo, capture_output=True)
+    if p.returncode != 0:
+        raise RuntimeError(f"git archive failed: {p.stderr[-400:]!r}")
+    with tarfile.open(fileobj=io.BytesIO(p.stdout)) as tf:
+        try:
+            tf.extractall(workdir, filter="data")
+        except TypeError:                      # py<3.12: no filter kwarg
+            tf.extractall(workdir)
+    return workdir
+
+
+
+def sandbox_env(workdir: Path) -> dict:
+    """Env for child processes in a snapshot sandbox: absolute git ceiling so
+    discovery stops before ANY parent repo (the episode repo's objects AND the
+    orchestrator's own repo both become invisible; git apply still works)."""
+    wd = Path(workdir).resolve()
+    return {"GIT_CEILING_DIRECTORIES": str(wd.parent)}
+
+
+def cleanup_snapshot(workdir: Path) -> None:
+    import shutil
+    shutil.rmtree(workdir, ignore_errors=True)
+
+
 def _preexec() -> None:  # child-side limits
     resource.setrlimit(resource.RLIMIT_AS, (6 << 30, 6 << 30))   # 6 GB address space
     resource.setrlimit(resource.RLIMIT_CPU, (300, 300))          # 5 min CPU
