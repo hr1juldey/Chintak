@@ -160,6 +160,26 @@ def main():
             # full-state patch): fresh optimizer/RNG/step, weights warm-start
             model.load_state_dict(state)
             print("RESUMED (weights-only, fresh optimizer)", flush=True)
+    # live MLflow for REAL runs only (default out-dir); tests stay isolated
+    mrun = None
+    if outdir == (ROOT / "runs" / "codec"):
+        from src.tracking import mlflow_run
+        import mlflow as _mlf
+        mrun = mlflow_run(f"g1b-train-{time.strftime('%m%d-%H%M')}",
+                          experiment="g1b-codec", gate="train",
+                          model=args.model, device=args.device)
+        _mlf.log_params({
+            "updates": args.updates, "bs": args.bs, "accum": args.accum,
+            "eff_batch": args.bs * args.accum, "ema_decay": args.ema_decay,
+            "lr_peak": args.lr_peak, "lr_floor": args.lr_floor,
+            "eval_every": args.eval_every, "eval_n": args.eval_n,
+            "model": args.model, "device": args.device,
+            "resume": args.resume or "none (cold start)",
+            "params_m": round(n_params, 1),
+            "train_file": args.train_file or "default Stack corpus",
+            "eval_file": args.eval_file or "our-repo held-out",
+        })
+
     while step <= args.updates:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
@@ -184,6 +204,10 @@ def main():
             print(json.dumps(rec), flush=True)
             with open(log_path, "a") as f:
                 f.write(json.dumps(rec) + "\n")
+            if mrun is not None:
+                import mlflow as _mlf
+                _mlf.log_metrics({"ce": rec["ce"], "vq": rec["vq"],
+                                  "lr": rec["lr"]}, step=step)
 
         if step % args.eval_every == 0 or step == args.updates:
             m = evaluate(model, ev, gold_parses)
@@ -191,6 +215,10 @@ def main():
             print("EVAL " + json.dumps(rec), flush=True)
             with open(log_path, "a") as f:
                 f.write(json.dumps({"eval": rec}) + "\n")
+            if mrun is not None:
+                import mlflow as _mlf
+                _mlf.log_metrics({k: float(v) for k, v in m.items()},
+                                 step=step)
             # stagnation detector: <0.5pt gain 3 evals in a row (at non-floor LR)
             gain = m["window_exact"] - last_window_exact if last_window_exact >= 0 else 1.0
             if gain < 0.005:
@@ -230,6 +258,16 @@ def main():
         (ROOT / "results" / "g1b_codec_train.json").write_text(
             json.dumps(summary, indent=2))
         gate_run("g1b_codec_train", summary)
+    if mrun is not None:
+        import mlflow as _mlf
+        _mlf.set_tag("verdict", summary["verdict"])
+        _mlf.log_metrics({"best_window_exact": summary["best"]["window_exact"],
+                          "seconds": summary["seconds"]})
+        for art in ("train_log.jsonl", "summary.json", "best.pt"):
+            p = outdir / art
+            if p.exists() and art != "best.pt":
+                _mlf.log_artifact(str(p))
+        _mlf.end_run(status="FINISHED")
     print(json.dumps(summary), flush=True)
 
 

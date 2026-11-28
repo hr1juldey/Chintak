@@ -42,6 +42,7 @@ from models.vqvae import VQVAE  # noqa: E402
 from scripts.codec_probe import build_model  # noqa: E402
 from src.audit import WORKROOT, _pytest  # noqa: E402
 from src.episodes import load_episodes  # noqa: E402
+from src.tracking import mlflow_run  # noqa: E402
 
 OUTDIR = ROOT / "runs" / "codec_retention"
 CTX = 48
@@ -174,39 +175,69 @@ def main():
         return
     out = OUTDIR / f"{args.tag}.jsonl"
     eps = pass_episodes()[:args.limit]
-    n = passed = skipped = 0
-    for ep, rec in eps:
-        t0 = time.time()
-        r = subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()),
-             "--one", ep.repo, str(ep.pr_number),
-             "--checkpoint", args.checkpoint]
-            + (["--keep-failing"] if args.keep_failing else [])
-            + (["--text-only"] if args.text_only else []),
-            cwd=ROOT, capture_output=True, text=True, timeout=600)
-        line = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "{}"
-        try:
-            d = json.loads(line)
-        except Exception:
-            d = {"repo": ep.repo, "pr": ep.pr_number, "error": r.stderr[-300:]}
-        d["seconds"] = round(time.time() - t0, 1)
-        with open(out, "a") as f:
-            f.write(json.dumps(d) + "\n")
-        n += 1
-        if "skipped" in d:
-            skipped += 1
-        elif not args.text_only and d.get("retained_f2p_pass"):
-            passed += 1
-        print(f"[{n}/{len(eps)}] {ep.repo}#{ep.pr_number} "
-              f"{d.get('retained_f2p_pass', d.get('skipped', 'text'))}", flush=True)
-    summary = {"episodes": n, "skipped": skipped,
-               "mode": "text_only" if args.text_only
-                       else ("keep_failing" if args.keep_failing else "full"),
-               "retained_pass": passed,
-               "retention": round(passed / max(1, n - skipped), 4)
-               if not args.text_only else None}
-    (OUTDIR / f"{args.tag}_summary.json").write_text(json.dumps(summary, indent=2))
-    print(json.dumps(summary), flush=True)
+    mode = ("text_only" if args.text_only
+            else ("keep_failing" if args.keep_failing else "full"))
+    with mlflow_run(f"retention-{args.tag}", experiment="g1b-codec",
+                    gate="retention", mode=mode,
+                    pre_registered="threshold set by user ruling before "
+                                   "first full run") as mrun:
+        import mlflow
+        mlflow.log_params({
+            "checkpoint": args.checkpoint, "episodes": len(eps),
+            "mode": mode, "limit": args.limit, "tag": args.tag,
+        })
+        n = passed = skipped = 0
+        for ep, rec in eps:
+            t0 = time.time()
+            r = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()),
+                 "--one", ep.repo, str(ep.pr_number),
+                 "--checkpoint", args.checkpoint]
+                + (["--keep-failing"] if args.keep_failing else [])
+                + (["--text-only"] if args.text_only else []),
+                cwd=ROOT, capture_output=True, text=True, timeout=600)
+            line = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "{}"
+            try:
+                d = json.loads(line)
+            except Exception:
+                d = {"repo": ep.repo, "pr": ep.pr_number, "error": r.stderr[-300:]}
+            d["seconds"] = round(time.time() - t0, 1)
+            with open(out, "a") as f:
+                f.write(json.dumps(d) + "\n")
+            n += 1
+            if "skipped" in d:
+                skipped += 1
+            elif not args.text_only and d.get("retained_f2p_pass"):
+                passed += 1
+            # live per-episode metrics (step = episode index)
+            em = {"episode_seconds": d["seconds"]}
+            for k in ("window_exact", "token_exact", "n_windows"):
+                if k in d and isinstance(d[k], (int, float)):
+                    em[k] = float(d[k])
+            if "identical" in d:
+                em["identical"] = float(bool(d["identical"]))
+            if not args.text_only:
+                em["retained_f2p_pass"] = float(
+                    bool(d.get("retained_f2p_pass")))
+                if "skipped" in d:
+                    em["skipped_flag"] = 1.0
+            mlflow.log_metrics(em, step=n - 1)
+            print(f"[{n}/{len(eps)}] {ep.repo}#{ep.pr_number} "
+                  f"{d.get('retained_f2p_pass', d.get('skipped', 'text'))}",
+                  flush=True)
+        summary = {"episodes": n, "skipped": skipped,
+                   "mode": mode,
+                   "retained_pass": passed,
+                   "retention": round(passed / max(1, n - skipped), 4)
+                   if not args.text_only else None}
+        (OUTDIR / f"{args.tag}_summary.json").write_text(
+            json.dumps(summary, indent=2))
+        mlflow.log_metrics({k: float(v) for k, v in summary.items()
+                            if isinstance(v, (int, float))})
+        mlflow.log_artifact(str(out))
+        mlflow.log_artifact(str(OUTDIR / f"{args.tag}_summary.json"))
+        print(json.dumps(summary), flush=True)
+        print("mlflow run:", mrun.info.run_id, flush=True)
 
 
 if __name__ == "__main__":
