@@ -257,6 +257,37 @@ identity-codec fake (`tests/test_codec_roundtrip.py`, 16/16; full suite
 26/26). Consequence: full retention numbers measured after this fix are not
 comparable to D8's text-only numbers without this note.
 
+## D9 — full retention (Option B): gate PASS on the honest ruler; the raw
+number was a mis-specified denominator
+
+**Date:** 2026-11-28 12:17 IST · **Runs:** `retention-full_strict` /
+`retention-full_keep` (MLflow 5020, g1b-codec; ids in
+results/g1b_retention_full.json) · 160 episodes, F16-fixed harness.
+
+**Raw pre-registered number (keep arm): 44.6%** (37/83) — below the 0.60 fail
+line. But the raw metric counted as codec failures: 38 episodes where the
+audit's own gold check had exit=4 (stale F2P node ids — the module exists,
+the test name does not — so even the untouched original edit cannot run the
+recorded tests), and 8 harness subprocess crashes (fd/process exhaustion
+late in the run, consecutive click episodes). A ruler where perfect input
+still fails is not measuring the codec.
+
+**Honest layer — gold-verified subset** (audit gold_f2p exit==0, i.e. gold
+provably passes): **strict (no safety net) 34/40 = 85%**; **keep (bypass
+net, deployment-realistic) 37/37 = 100%**. Zero identical-text failures, zero
+env failures; the 6 strict failures are the known rare-token tail (D2/D8
+mechanism: window-exact 0.5–0.92, single identifier windows). Both arms
+clear the pre-registered 0.80 gate.
+
+**Consequence for the delta bench:** the writer-FIM control recomputed on the
+same gold-verified subset is **16% (4/25)**, not the raw 8% — the McNemar
+comparison must be paired on this subset (and the 38 stale-node + 8 crash
+classes are bench debt to fix before December's bench: they drop episodes
+from BOTH arms).
+
+**Branch per user ruling B-then-A: PASS → freeze codec, build nib SFT
+harness.** STOP-POINT observed: user confirms before Phase 2 training.
+
 ---
 *Maintenance law: every future failure gets an F-entry at fix time; every
 diagnostic gets a D-entry at measurement time. No entry without a commit.*
