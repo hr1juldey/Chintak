@@ -34,9 +34,12 @@ c = MlflowClient(tracking_uri=TRACK)
 MS = 1000
 exp = mlflow.set_experiment("g1b-codec")
 
-# ---------- single-pass parse: step reset = new leg ----------
+# ---------- single-pass parse: leg boundary = step reset OR elapsed jump ----------
+# leg1->leg2: weights-only resume (step counter restarts at 1)
+# leg2->leg3+: full-state resume (step CONTINUES 15000->15001, but elapsed_s
+# jumps by the boundary gap: eval + exit + relaunch + preflight)
 lines = []          # (leg_name, kind, step, dict)
-leg_no, last_step = 1, 0
+leg_no, last_loss_step, last_loss_el = 1, 0, -1
 with open(LOG) as f:
     for line in f:
         d = json.loads(line)
@@ -44,9 +47,18 @@ with open(LOG) as f:
         if kind is None:
             continue
         step = d["step"] if kind == "loss" else d["eval"]["step"]
-        if step < last_step - 1000:            # counter reset -> next leg
-            leg_no += 1
-        last_step = step
+        if kind == "loss":
+            # boundary ONLY between consecutive LOSS lines: eval steps must
+            # not contaminate the delta (that created phantom legs)
+            if last_loss_el >= 0:
+                gap = ((d["elapsed_s"] - last_loss_el)
+                       - (step - last_loss_step) * 1.9)
+                if step < last_loss_step - 1000 or gap > 600:
+                    leg_no += 1
+            last_loss_el, last_loss_step = d["elapsed_s"], step
+        else:
+            if step < last_loss_step - 1000:   # fresh-counter leg boundary
+                leg_no += 1
         leg = f"leg{leg_no}"
         lines.append((leg, kind, step, d if kind == "loss" else d["eval"]))
 
@@ -54,6 +66,8 @@ seq = []
 for leg, *_ in lines:
     if leg not in seq:
         seq.append(leg)
+losses = {k: [d for lg, t, s, d in lines if lg == k and t == "loss"]
+          for k in seq}
 
 # ---------- per-leg summaries (files on disk only) ----------
 SUMMARIES = {}
@@ -72,19 +86,53 @@ if os.path.exists(p):
             SUMMARIES[k] = cur
             break
 
-# ---------- wall-clock anchors ----------
-mtime = os.path.getmtime(LOG)
-losses = {k: [d for lg, t, s, d in lines if lg == k and t == "loss"]
-          for k in seq}
+# ---------- wall-clock anchors: RECORDED FACTS, not derivation ----------
+# Boundary times captured from terminal/chain logs at the moment they
+# happened (traceable). Deriving them from elapsed_s drifts by the boundary
+# gaps (eval + exit + relaunch + preflight) — ±2 min accuracy here.
+FMT = "%Y-%m-%d %H:%M:%S"
+BOUNDARIES = {
+    "leg1": "2026-11-27 15:10:00",   # cold start (leg-1 launch terminal)
+    "leg2": "2026-11-27 20:26:00",   # weights-only warm start
+    "leg3": "2026-11-28 04:15:00",   # full-state resume (relaunch, F15)
+}
 starts = {}
-if losses[seq[-1]]:
-    starts[seq[-1]] = mtime - losses[seq[-1]][-1]["elapsed_s"]
-for k in reversed(seq[:-1]):
-    nxt = seq[seq.index(k) + 1]
-    dur = losses[k][-1]["elapsed_s"] if losses[k] else 0
-    starts[k] = starts[nxt] - dur
-sec_per_upd = {k: (losses[k][-1]["elapsed_s"] / losses[k][-1]["step"])
-               if losses[k] else 1.0 for k in seq}
+for k in seq:
+    if k in BOUNDARIES:
+        starts[k] = time.mktime(time.strptime(BOUNDARIES[k], FMT))
+    else:  # unknown future leg: previous leg's end + 5 min default
+        prev = seq[seq.index(k) - 1]
+        prev_dur = (SUMMARIES.get(prev, {}).get("seconds")
+                    or (losses[prev][-1]["elapsed_s"] if losses[prev] else 0))
+        starts[k] = starts.get(prev, time.time()) + prev_dur + 300
+
+# elapsed-clock offset per leg: what elapsed_s read at the leg's start.
+# own-clock legs (leg1/leg2) start near 0; full-state legs continue the
+# previous clock — offset them so timestamps are wall-correct.
+EL0 = {}
+for k in seq:
+    ls = losses[k]
+    if not ls:
+        EL0[k] = 0
+        continue
+    if k in ("leg1", "leg2"):
+        EL0[k] = max(ls[0]["elapsed_s"] - ls[0]["step"] * 1.9, 0)
+    else:
+        prev_last = (losses[seq[seq.index(k) - 1]][-1]["elapsed_s"]
+                     if losses[seq[seq.index(k) - 1]] else 0)
+        EL0[k] = ls[0]["elapsed_s"] - (ls[0]["step"]
+                                       - losses[seq[seq.index(k) - 1]][-1]["step"]) * 1.9
+
+# per-leg elapsed interpolation for eval timestamps
+def elapsed_at(leg, step):
+    ls = losses[leg]
+    if not ls:
+        return step * 1.85
+    for a, b in zip(ls, ls[1:]):
+        if a["step"] <= step <= b["step"]:
+            f = (step - a["step"]) / max(b["step"] - a["step"], 1)
+            return a["elapsed_s"] + f * (b["elapsed_s"] - a["elapsed_s"])
+    return ls[-1]["elapsed_s"] + (step - ls[-1]["step"]) * 1.85
 
 # ---------- diagnostics (D1 + domain checks) ----------
 diag = json.load(open(os.path.join(ROOT, "results", "codec_diag.json")))
@@ -136,16 +184,28 @@ TAGS = {
 }
 
 # ---------- log ----------
+import re  # noqa: E402
+
+# purge phantom legs from earlier mis-parses: legN for N > actual leg count
+for r in c.search_runs([exp.experiment_id]):
+    name = r.data.tags.get("mlflow.runName") or ""
+    m = re.match(r"leg(\d+)-", name)
+    if m and int(m.group(1)) > len(seq):
+        c.delete_run(r.info.run_id)
+
 for leg_name in seq:
     lp = [(t, s, d) for lg, t, s, d in lines if lg == leg_name]
     if not lp:
         continue
     start = starts[leg_name]
     summary = SUMMARIES.get(leg_name)
-    # idempotent: remove previous runs of this leg
+    # idempotent: remove previous runs of this leg AND any phantom legs
     for r in c.search_runs([exp.experiment_id]):
-        if (r.data.tags.get("mlflow.runName") or "").startswith(leg_name + "-"):
-            c.delete_run(r.info.run_id)
+        name = r.data.tags.get("mlflow.runName") or ""
+        for tag_leg in seq:
+            if name.startswith(tag_leg + "-"):
+                c.delete_run(r.info.run_id)
+                break
 
     tags = {"mlflow.runName": f"{leg_name}-{time.strftime(
         '%Y-%m-%d', time.localtime(start))}",
@@ -168,7 +228,9 @@ for leg_name in seq:
                        "seconds": summary["seconds"]})
 
     for kind, step, d in lp:
-        ts = int((start + step * sec_per_upd[leg_name]) * MS)
+        el = (d["elapsed_s"] if kind == "loss"
+              else elapsed_at(leg_name, step))
+        ts = int((starts[leg_name] + el - EL0[leg_name]) * MS)
         if kind == "loss":
             metrics += [Metric(k, d[k], ts, step) for k in ("ce", "vq", "lr")]
         else:
@@ -179,8 +241,8 @@ for leg_name in seq:
     if summary:
         metrics.append(Metric(
             "best_window_exact", summary["best"]["window_exact"],
-            int((start + summary["best"]["step"]
-                 * sec_per_upd[leg_name]) * MS),
+            int((start + (elapsed_at(leg_name, summary["best"]["step"])
+                          - EL0[leg_name])) * MS),
             summary["best"]["step"]))
 
     # codebook utilization (D1), per leg where measured
