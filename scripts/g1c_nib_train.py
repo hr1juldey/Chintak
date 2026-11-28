@@ -143,9 +143,9 @@ def main():
                     label_smoothing=args.label_smoothing)
                 pred = logits.argmax(-1)[0].cpu()
                 exacts.append(float(((pred == tgt) | ~mask).all()))
-                top5.append(float((logits.topk(5, -1).indices[0].cpu()
-                                   == tgt.unsqueeze(0).expand_as(pred)
-                                   ).any(-1)[mask].float().mean()))
+                t5 = logits.topk(5, -1).indices[0].cpu()   # (800, 5)
+                top5.append(float(
+                    (t5 == tgt.unsqueeze(-1)).any(-1)[mask].float().mean()))
                 ces.append(float(ce))
         model.train()
         return {"val_ce": sum(ces) / len(ces),
