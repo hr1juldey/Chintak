@@ -229,6 +229,18 @@ Confirms: same-recipe continuation is exhausted; remaining window-exact gains
 require mechanism levers (dead-code revival, corpus v2 variety), not more
 steps. Empirical basis for the "no leg 4 of the same recipe" decision.
 
+## D8 — Retention text-only: 53% of gold edits round-trip perfectly
+**Date:** 2026-11-28 09:09 · **Run:** codec_retention --text-only, 141 gold
+edits (19 test-only skipped), 633 windows, best codec weights (0.9055)
+Per-episode window-exact: **mean 81.4%, median 100%** — bimodal: **75/141
+(53.2%) fully intact**, the rest lose ≥1 window to single-token errors.
+Per-episode token-exact mean 99.59% (min 93.2%); char delta median −3
+(total 62,937→62,350 chars, −0.9%). Worst tail: single-window click edits
+decoding to 0% (rare-token identifiers, D2). Implication: the 95%-window
+inherited gate is unreachable at this recipe; the honest rulers are token
+parity (MET: 99.74% eval / 99.59% gold-edit) and the full test-run retention
+(threshold = user ruling, pre-registered before first full run).
+
 ---
 *Maintenance law: every future failure gets an F-entry at fix time; every
 diagnostic gets a D-entry at measurement time. No entry without a commit.*
