@@ -58,8 +58,8 @@ def main():
     ap.add_argument("--tag", default="leg1")
     args = ap.parse_args()
 
-    outdir = Path(args.out_dir)
-    outdir.mkdir(parents=True, exist_ok=True)
+    outdir = Path(args.out_dir).resolve()   # normalize: relative CLI paths
+    outdir.mkdir(parents=True, exist_ok=True)   # must equal DEFAULT_OUT for MLflow
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.manual_seed(0)
     random.seed(0)

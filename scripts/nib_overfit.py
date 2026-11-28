@@ -113,6 +113,7 @@ def main():
         print(f"OVERFIT10 {'PASS' if passed else 'FAIL'} "
               f"ce={ce_f:.4f} exact={n_exact}/10", flush=True)
         print("mlflow run:", mrun.info.run_id, flush=True)
+        mlflow.end_run(status="FINISHED" if passed else "FAILED")
         sys.exit(0 if passed else 2)
 
 
