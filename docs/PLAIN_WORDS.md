@@ -55,6 +55,10 @@
 
 ## Where things stand (as of this doc's date)
 
-Codec trained and measured; retention gate running now; if it passes ≥0.80 →
-codec gets frozen and the nib build starts; 60–80% → same but codec fixes
-first; below 60% → codec fixes only, no freeze.
+**2026-11-28 update: the survival test PASSED.** On the fair exam (episodes
+with a working answer key): stenographer round-trip with safety net = 100%,
+without safety net = 85%, hired-expert-alone baseline = 16%. Both beat the
+80% pass-mark. Next: freeze the stenographer, build the nib (editor brain),
+first real exam Dec 3–4. The full nib plan + "what if it fails" playbook:
+`.hermes/plans/2026-11-28_112824-chintak-b-then-a-nib.md` (sections "Nib
+training design" and "Failure playbook").

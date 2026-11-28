@@ -63,6 +63,25 @@ def pass_episodes():
     return out
 
 
+def _windows(ids: list[int]):
+    """48-token windowing law (shared with src/nib_data):
+    non-overlapping windows; short inputs get an EOS(50256)-padded tail;
+    a final leftover r>0 backs the last window up to the final 48 tokens.
+    Returns (windows, tails, backup) — for a backed-up window the real
+    positions are its LAST r tokens (F16)."""
+    L = len(ids)
+    if L == 0:
+        return [], [], []
+    if L < CTX:
+        return [ids + [50256] * (CTX - L)], [L], [False]
+    ws = [ids[i:i + CTX] for i in range(0, L - CTX + 1, CTX)]
+    r = L - CTX * len(ws)
+    if r > 0:
+        ws.append(ids[L - CTX:L])
+        return ws, [CTX] * (len(ws) - 1) + [r], [False] * (len(ws) - 1) + [True]
+    return ws, [CTX] * len(ws), [False] * len(ws)
+
+
 @torch.no_grad()
 def codec_roundtrip(model, tok, text: str, keep_failing: bool,
                     device: str = "cuda"):
@@ -76,24 +95,9 @@ def codec_roundtrip(model, tok, text: str, keep_failing: bool,
     Returns (text, stats).
     """
     ids = tok.encode(text)
-    L = len(ids)
-    if L == 0:
+    windows, tails, backup = _windows(ids)
+    if not windows:
         return text, {"n_windows": 0, "window_exact": 1.0, "token_exact": 1.0}
-    if L < CTX:
-        pad = [50256] * (CTX - L)  # EOS pad, trimmed after decode
-        windows = [ids + pad]
-        tails = [L]
-        backup = [False]
-    else:
-        windows = [ids[i:i + CTX] for i in range(0, L - CTX + 1, CTX)]
-        r = L - CTX * len(windows)
-        backup = [False] * len(windows)
-        if r > 0:
-            windows.append(ids[L - CTX:L])
-            tails = [CTX] * (len(windows) - 1) + [r]
-            backup.append(True)
-        else:
-            tails = [CTX] * len(windows)
     x = torch.tensor([w for w in windows], dtype=torch.long, device=device)
     idx = model.encode(x)
     pred = torch.argmax(model.decode(idx), dim=-1)
