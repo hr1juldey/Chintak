@@ -9,7 +9,7 @@ from __future__ import annotations
 REPOS = [
     "fastapi/fastapi", "Textualize/rich", "pydantic/pydantic",
     "encode/httpx", "encode/starlette", "encode/uvicorn",
-    "tiangolo/typer", "python-anyio/anyio", "aio-libs/aiohttp",
+    "tiangolo/typer", "agronholm/anyio", "aio-libs/aiohttp",
     "marshmallow-code/marshmallow", "psf/black", "tox-dev/tox",
     "sphinx-doc/sphinx", "urllib3/urllib3", "python-poetry/poetry",
     "pandas-dev/pandas", "huggingface/transformers", "sympy/sympy",
