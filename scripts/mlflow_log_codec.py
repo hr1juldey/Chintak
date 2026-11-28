@@ -74,11 +74,12 @@ for leg, *_ in lines:
 losses = {k: [d for lg, t, s, d in lines if lg == k and t == "loss"]
           for k in seq}
 
-# ---------- per-leg summaries (files on disk only) ----------
+# ---------- per-leg summaries (per-leg archive files first) ----------
 SUMMARIES = {}
-p = os.path.join(ROOT, "results", "g1b_codec_train_leg1.json")
-if os.path.exists(p):
-    SUMMARIES["leg1"] = json.load(open(p))
+for leg_idx in range(1, len(seq) + 1):
+    p = os.path.join(ROOT, "results", f"g1b_codec_train_leg{leg_idx}.json")
+    if os.path.exists(p):
+        SUMMARIES[f"leg{leg_idx}"] = json.load(open(p))
 p = os.path.join(ROOT, "results", "g1b_codec_train.json")
 if os.path.exists(p):
     cur = json.load(open(p))
@@ -88,7 +89,8 @@ if os.path.exists(p):
     for k in reversed(seq):
         mx = max((s for lg, t, s, d in lines if lg == k), default=-1)
         if mx in (best_step, best_step + 1, upd - 1, upd):
-            SUMMARIES[k] = cur
+            if k not in SUMMARIES:
+                SUMMARIES[k] = cur
             break
 
 # ---------- wall-clock anchors: RECORDED FACTS, not derivation ----------

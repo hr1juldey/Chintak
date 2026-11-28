@@ -1,0 +1,96 @@
+{
+  "util_repo500": {
+    "level0": {
+      "len": 4,
+      "unique": 1001,
+      "util": 0.244
+    },
+    "level1": {
+      "len": 6,
+      "unique": 771,
+      "util": 0.188
+    },
+    "level2": {
+      "len": 10,
+      "unique": 906,
+      "util": 0.221
+    },
+    "level3": {
+      "len": 14,
+      "unique": 896,
+      "util": 0.219
+    },
+    "level4": {
+      "len": 20,
+      "unique": 959,
+      "util": 0.234
+    },
+    "level5": {
+      "len": 26,
+      "unique": 1071,
+      "util": 0.261
+    },
+    "level6": {
+      "len": 32,
+      "unique": 1077,
+      "util": 0.263
+    },
+    "level7": {
+      "len": 40,
+      "unique": 1021,
+      "util": 0.249
+    },
+    "level8": {
+      "len": 48,
+      "unique": 1101,
+      "util": 0.269
+    }
+  },
+  "util_stack2000": {
+    "level0": {
+      "len": 4,
+      "unique": 1902,
+      "util": 0.464
+    },
+    "level1": {
+      "len": 6,
+      "unique": 2553,
+      "util": 0.623
+    },
+    "level2": {
+      "len": 10,
+      "unique": 2570,
+      "util": 0.627
+    },
+    "level3": {
+      "len": 14,
+      "unique": 2363,
+      "util": 0.577
+    },
+    "level4": {
+      "len": 20,
+      "unique": 2174,
+      "util": 0.531
+    },
+    "level5": {
+      "len": 26,
+      "unique": 2021,
+      "util": 0.493
+    },
+    "level6": {
+      "len": 32,
+      "unique": 1959,
+      "util": 0.478
+    },
+    "level7": {
+      "len": 40,
+      "unique": 1704,
+      "util": 0.416
+    },
+    "level8": {
+      "len": 48,
+      "unique": 2026,
+      "util": 0.495
+    }
+  }
+}

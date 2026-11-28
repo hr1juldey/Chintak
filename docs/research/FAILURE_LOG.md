@@ -220,6 +220,15 @@ overnight chain exited after leg-2 and the GPU sat idle for ~4 minutes
 updates to still land ~09:00. **Lesson: a resource guard must be measured
 against the machine's idle floor, not assumed zero.**
 
+## D7 — Leg 3: the corrected recipe's ceiling is ~90.5%
+**Date:** 2026-11-28 08:52 · **Leg:** g1b leg 3 (+9,000 updates 15k→24k at cosine
+tail ~8e-5→5e-5, full-state resume from leg-2)
+Final 0.9035, best **unchanged at 0.9055** (leg-2's final); evals 89.65 /
+89.95 / 90.45 / 90.35 — 9,000 additional updates bought nothing measurable.
+Confirms: same-recipe continuation is exhausted; remaining window-exact gains
+require mechanism levers (dead-code revival, corpus v2 variety), not more
+steps. Empirical basis for the "no leg 4 of the same recipe" decision.
+
 ---
 *Maintenance law: every future failure gets an F-entry at fix time; every
 diagnostic gets a D-entry at measurement time. No entry without a commit.*
