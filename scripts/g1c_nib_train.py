@@ -1,0 +1,239 @@
+"""G1c — nib SFT trainer (mirrors g1b laws: full-state resume, stagnation
+detector, safe-stop checkpoints, MLflow live for real runs only, per-leg
+results archive).
+
+Laws:
+- loss ONLY on real target code positions (keep-mask doctrine)
+- label smoothing 0.1 (real SFT; overfit falsifier uses plain CE)
+- curriculum 'copy' (default, first --curriculum-steps: task latents zeroed —
+  penmanship before choice; LLaDA AR-init analogue)
+- eval every --eval-every: val CE + teacher-forced decode-window-exact +
+  top-5 code accuracy on a held-out split (leak-guarded)
+- checkpoints state.pt every eval (safe-stop); best.pt on best decode-exact
+- stagnation: val CE improvement < 2e-3 for 3 evals -> flag
+- real run (default out-dir runs/nib/) -> MLflow experiment g1c-nib, live
+
+Usage:
+  uv run python scripts/g1c_nib_train.py --episodes 'data/episodes/*.jsonl' \
+      --updates 3000 --out-dir runs/nib_probe
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+DEFAULT_OUT = ROOT / "runs" / "nib"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--episodes", required=True,
+                    help="glob of episode jsonl files (train+val source)")
+    ap.add_argument("--updates", type=int, default=25000)
+    ap.add_argument("--bs", type=int, default=4)
+    ap.add_argument("--accum", type=int, default=4)
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--lr-floor", type=float, default=3e-5)
+    ap.add_argument("--label-smoothing", type=float, default=0.1)
+    ap.add_argument("--eval-every", type=int, default=2500)
+    ap.add_argument("--val-frac", type=float, default=0.1)
+    ap.add_argument("--curriculum", choices=["copy", "off"], default="copy")
+    ap.add_argument("--curriculum-steps", type=int, default=2000)
+    ap.add_argument("--task-source", choices=["cache", "zeros"],
+                    default="cache")
+    ap.add_argument("--device", default="cuda")
+    ap.add_argument("--out-dir", default=str(DEFAULT_OUT))
+    ap.add_argument("--resume", default=None)
+    ap.add_argument("--tag", default="leg1")
+    args = ap.parse_args()
+
+    outdir = Path(args.out_dir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.manual_seed(0)
+    random.seed(0)
+
+    from src.nib import Nib
+    from src.nib_data import NibDataset, build_task_cache, assert_disjoint
+
+    ds = NibDataset(episodes_glob=args.episodes,
+                    codec_ckpt=ROOT / "models" / "codec_v1.pt",
+                    device=args.device)
+    # held-out val split (leak-guarded, seeded)
+    idx = list(range(len(ds)))
+    random.Random(42).shuffle(idx)
+    n_val = max(2, int(len(ds) * args.val_frac))
+    val_idx, train_idx = set(idx[:n_val]), idx[n_val:]
+    assert_disjoint([ds.keys[i] for i in train_idx],
+                    [ds.keys[i] for i in val_idx])
+
+    if args.task_source == "cache":
+        cache = DEFAULT_OUT / f"task_cache_{args.tag}.pt"
+        pool = (torch.load(cache).float() if cache.exists()
+                else build_task_cache(ds, cache, writer_device=args.device))
+    else:
+        pool = None            # zeros (ablation / CPU tests)
+
+    items = [ds[i] for i in train_idx]
+    val_items = [ds[i] for i in sorted(val_idx)]
+    print(json.dumps({"episodes": len(ds), "train": len(items),
+                      "val": len(val_items)}), flush=True)
+
+    model = Nib().to(args.device)
+    step, best, t0 = 1, {"decode_exact": -1.0, "step": 0}, time.time()
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    if args.resume:
+        st = torch.load(args.resume, map_location=args.device)
+        model.load_state_dict(st["model"] if "model" in st else st)
+        if "model" in st:
+            opt.load_state_dict(st["opt"])
+            step = st["step"] + 1
+        print(f"RESUMED from {args.resume} at step {step}", flush=True)
+
+    def lr_at(s):
+        p = min(1.0, max(0.0, (s - 1) / max(1, args.updates)))
+        return args.lr_floor + 0.5 * (args.lr - args.lr_floor) * (
+            1 + torch.cos(torch.tensor(torch.pi * p, dtype=torch.float64))
+        ).item()
+
+    mrun = None
+    if outdir == DEFAULT_OUT:
+        from src.tracking import mlflow_run
+        import mlflow as _mlf
+        mrun = mlflow_run(f"g1c-nib-{time.strftime('%m%d-%H%M')}",
+                          experiment="g1c-nib", gate="train")
+        _mlf.log_params({
+            "episodes": len(ds), "train": len(items), "val": len(val_items),
+            "updates": args.updates, "bs": args.bs, "accum": args.accum,
+            "eff_batch": args.bs * args.accum, "lr": args.lr,
+            "lr_floor": args.lr_floor, "label_smoothing": args.label_smoothing,
+            "curriculum": args.curriculum, "task_source": args.task_source,
+            "resume": args.resume or "none", "tag": args.tag,
+        })
+
+    log_path = outdir / "train_log.jsonl"
+    last_val_ce, stag = float("inf"), 0
+
+    def evaluate():
+        model.eval()
+        ces, exacts, top5 = [], [], []
+        with torch.no_grad():
+            for ctx, tgt, task, mask, meta in val_items:
+                task_in = task if (args.curriculum == "off"
+                                   or step > args.curriculum_steps
+                                   or args.task_source == "zeros") \
+                    else torch.zeros_like(task)
+                logits = model(ctx.unsqueeze(0).to(args.device),
+                               task_in.unsqueeze(0).to(args.device),
+                               tgt.unsqueeze(0).to(args.device))
+                sel = mask.unsqueeze(0).to(args.device)
+                ce = F.cross_entropy(
+                    logits[sel].float(), tgt.unsqueeze(0).to(args.device)[sel],
+                    label_smoothing=args.label_smoothing)
+                pred = logits.argmax(-1)[0].cpu()
+                exacts.append(float(((pred == tgt) | ~mask).all()))
+                top5.append(float((logits.topk(5, -1).indices[0].cpu()
+                                   == tgt.unsqueeze(0).expand_as(pred)
+                                   ).any(-1)[mask].float().mean()))
+                ces.append(float(ce))
+        model.train()
+        return {"val_ce": sum(ces) / len(ces),
+                "decode_exact": sum(exacts) / len(exacts),
+                "top5_acc": sum(top5) / len(top5)}
+
+    while step <= args.updates:
+        for g in opt.param_groups:
+            g["lr"] = lr_at(step)
+        opt.zero_grad(set_to_none=True)
+        for _ in range(args.accum):
+            b = random.sample(items, min(args.bs, len(items)))
+            ctx = torch.stack([x[0] for x in b]).to(args.device)
+            tgt = torch.stack([x[1] for x in b]).to(args.device)
+            task = torch.stack([x[2] for x in b]).to(args.device)
+            mask = torch.stack([x[3] for x in b]).to(args.device)
+            if (args.curriculum == "copy" and step <= args.curriculum_steps
+                    and args.task_source != "zeros"):
+                task = torch.zeros_like(task)      # phase A: penmanship
+            logits = model(ctx, task, tgt)
+            ce = F.cross_entropy(logits[mask].float(), tgt[mask],
+                                 label_smoothing=args.label_smoothing)
+            (ce / args.accum).backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        if not torch.isfinite(ce):
+            print(f"ABORT: non-finite loss at step {step}", flush=True)
+            sys.exit(1)
+
+        if step % 500 == 0:
+            rec = {"step": step, "ce": round(float(ce), 4),
+                   "lr": round(lr_at(step), 7),
+                   "elapsed_s": round(time.time() - t0)}
+            print(json.dumps(rec), flush=True)
+            with open(log_path, "a") as f:
+                f.write(json.dumps(rec) + "\n")
+            if mrun is not None:
+                import mlflow as _mlf
+                _mlf.log_metrics({"ce": rec["ce"], "lr": rec["lr"]},
+                                 step=step)
+
+        if step % args.eval_every == 0 or step == args.updates:
+            m = evaluate()
+            rec = {"step": step, **{k: round(v, 4) for k, v in m.items()}}
+            print("EVAL " + json.dumps(rec), flush=True)
+            with open(log_path, "a") as f:
+                f.write(json.dumps({"eval": rec}) + "\n")
+            if mrun is not None:
+                import mlflow as _mlf
+                _mlf.log_metrics({k: float(v) for k, v in m.items()},
+                                 step=step)
+            if m["decode_exact"] > best["decode_exact"]:
+                best = {"decode_exact": m["decode_exact"], "step": step}
+                torch.save(model.state_dict(), outdir / "best.pt")
+            torch.save({"model": model.state_dict(),
+                        "opt": opt.state_dict(), "step": step,
+                        "best": best, "elapsed_s": time.time() - t0},
+                       outdir / "state.pt")
+            if last_val_ce - m["val_ce"] < 2e-3:
+                stag += 1
+            else:
+                stag = 0
+            last_val_ce = m["val_ce"]
+            if stag >= 3:
+                print("STAGNATION: val CE gain < 2e-3 for 3 evals",
+                      flush=True)
+                with open(log_path, "a") as f:
+                    f.write(json.dumps({"stagnation": {"step": step}}) + "\n")
+        step += 1
+
+    torch.save(model.state_dict(), outdir / "final.pt")
+    summary = {"updates_run": step - 1, "best": best, "seconds":
+               round(time.time() - t0, 1), "final_eval": m,
+               "train_episodes": len(items), "val_episodes": len(val_items),
+               "task_source": args.task_source, "tag": args.tag}
+    (outdir / "summary.json").write_text(json.dumps(summary, indent=2))
+    if outdir == DEFAULT_OUT:
+        (ROOT / "results" / f"g1c_nib_train_{args.tag}.json").write_text(
+            json.dumps(summary, indent=2))
+    if mrun is not None:
+        import mlflow as _mlf
+        _mlf.set_tag("verdict", "leg_complete")
+        _mlf.log_metrics({"best_decode_exact": best["decode_exact"]})
+        _mlf.log_artifact(str(outdir / "train_log.jsonl"))
+        _mlf.log_artifact(str(outdir / "summary.json"))
+        _mlf.end_run(status="FINISHED")
+    print(json.dumps(summary), flush=True)
+
+
+if __name__ == "__main__":
+    main()
