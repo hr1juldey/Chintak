@@ -120,9 +120,13 @@ def build_task_cache(ds: NibDataset, out_path, writer_device="cuda"):
         ep = ds.eps[(repo, pr)]
         with torch.no_grad():
             h = trunk_hidden(w, wtok, (ep.task_text or "")[:1000]).cpu()
-        idx = torch.linspace(0, max(0, h.shape[0] - 1),
-                             ds.task_latents).long()
-        out.append(h[idx])
+        h = h[0] if h.dim() == 3 else h          # (B,T,H) -> (T,H)
+        if h.shape[0] == 0:
+            out.append(torch.zeros(ds.task_latents, 1536))
+        else:
+            idx = torch.linspace(0, h.shape[0] - 1,
+                                 ds.task_latents).long()
+            out.append(h[idx].float())
         if (i + 1) % 20 == 0:
             print(f"task cache {i + 1}/{len(ds)}", flush=True)
     pool = torch.stack(out)
