@@ -241,6 +241,22 @@ inherited gate is unreachable at this recipe; the honest rulers are token
 parity (MET: 99.74% eval / 99.59% gold-edit) and the full test-run retention
 (threshold = user ruling, pre-registered before first full run).
 
+## F16 — retention harness reassembly tail bug (biased D8 downward)
+
+**Date:** 2026-11-28 11:5x · **Found by:** the 3-episode full-mode smoke
+(Task 1.2 of the B→A plan — the smoke did exactly its job: click#1455 decoded
+330 chars vs 332 gold with window/token-exact 1.0).
+`codec_roundtrip`'s final backed-up window emitted its FIRST r tokens (a
+duplicate of earlier text) instead of its LAST r (the true tail) whenever
+`len(tokens) % 48 != 0`. Systematic: D8's −0.9% char delta and part of its
+"one window off" tail class were this bug, not codec errors — **D8's 53.2%
+fully-intact was a lower bound** (the bug only ever corrupted text, never
+improved it). Fixed with `slice(-t, None)` for backed-up windows (both stats
+and reassembly); regression-tested over 15 length classes with an
+identity-codec fake (`tests/test_codec_roundtrip.py`, 16/16; full suite
+26/26). Consequence: full retention numbers measured after this fix are not
+comparable to D8's text-only numbers without this note.
+
 ---
 *Maintenance law: every future failure gets an F-entry at fix time; every
 diagnostic gets a D-entry at measurement time. No entry without a commit.*

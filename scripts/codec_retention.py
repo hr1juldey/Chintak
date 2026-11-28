@@ -64,12 +64,16 @@ def pass_episodes():
 
 
 @torch.no_grad()
-def codec_roundtrip(model, tok, text: str, keep_failing: bool):
+def codec_roundtrip(model, tok, text: str, keep_failing: bool,
+                    device: str = "cuda"):
     """text -> 48-token windows -> encode/decode -> reassembled text.
 
     Windows are non-overlapping except the final one, which backs up to the
     last 48 tokens (no padding — training windows were all-real-tokens, and
-    padded tails would be distribution shift). Returns (text, stats).
+    padded tails would be distribution shift). The backed-up window's REAL
+    positions are its LAST r tokens (F16: the first r were a duplicate of
+    earlier text — found by the full-mode smoke 2026-11-28, click#1455).
+    Returns (text, stats).
     """
     ids = tok.encode(text)
     L = len(ids)
@@ -79,28 +83,36 @@ def codec_roundtrip(model, tok, text: str, keep_failing: bool):
         pad = [50256] * (CTX - L)  # EOS pad, trimmed after decode
         windows = [ids + pad]
         tails = [L]
+        backup = [False]
     else:
         windows = [ids[i:i + CTX] for i in range(0, L - CTX + 1, CTX)]
         r = L - CTX * len(windows)
+        backup = [False] * len(windows)
         if r > 0:
             windows.append(ids[L - CTX:L])
-        tails = [CTX] * (len(windows) - 1) + ([r] if r > 0 else [CTX])
-    x = torch.tensor([w for w in windows], dtype=torch.long, device="cuda")
+            tails = [CTX] * (len(windows) - 1) + [r]
+            backup.append(True)
+        else:
+            tails = [CTX] * len(windows)
+    x = torch.tensor([w for w in windows], dtype=torch.long, device=device)
     idx = model.encode(x)
     pred = torch.argmax(model.decode(idx), dim=-1)
     eq = pred == x
     exact = int(eq.all(dim=-1).sum())
-    # token stats only over REAL token positions (pad tail excluded)
+    # token stats only over REAL token positions (pad tail excluded); for the
+    # backed-up final window the real positions are the LAST r
     tok_c = tok_t = 0
     for j, t in enumerate(tails):
-        tok_c += int(eq[j, :t].sum())
+        sl = slice(-t, None) if backup[j] else slice(0, t)
+        tok_c += int(eq[j, sl].sum())
         tok_t += t
     pieces = []
     for j, t in enumerate(tails):
+        sl = slice(-t, None) if backup[j] else slice(0, t)
         if keep_failing and not bool(eq[j].all()):
-            pieces.append(tok.decode(windows[j][:t]))  # KEEP region: bypass
+            pieces.append(tok.decode(windows[j][sl]))  # KEEP region: bypass
         else:
-            pieces.append(tok.decode(pred[j][:t].tolist()))
+            pieces.append(tok.decode(pred[j][sl].tolist()))
     return "".join(pieces), {"n_windows": len(windows),
                              "window_exact": exact / len(windows),
                              "token_exact": tok_c / max(1, tok_t)}
