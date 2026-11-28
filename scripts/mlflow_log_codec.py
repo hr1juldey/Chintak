@@ -39,7 +39,7 @@ exp = mlflow.set_experiment("g1b-codec")
 # leg2->leg3+: full-state resume (step CONTINUES 15000->15001, but elapsed_s
 # jumps by the boundary gap: eval + exit + relaunch + preflight)
 lines = []          # (leg_name, kind, step, dict)
-leg_no, last_loss_step, last_loss_el = 1, 0, -1
+leg_no, last_loss_step, last_loss_el, last_loss_lr = 1, 0, -1, 0.0
 with open(LOG) as f:
     for line in f:
         d = json.loads(line)
@@ -48,14 +48,19 @@ with open(LOG) as f:
             continue
         step = d["step"] if kind == "loss" else d["eval"]["step"]
         if kind == "loss":
-            # boundary ONLY between consecutive LOSS lines: eval steps must
-            # not contaminate the delta (that created phantom legs)
+            # boundaries: step-counter reset, elapsed gap, or LR JUMP
+            # (full-state resume continues steps+elapsed seamlessly, but the
+            # new schedule restarts LR above the old leg's decayed floor —
+            # lr 5e-5 -> 7.7e-5 at the leg2->leg3 boundary)
             if last_loss_el >= 0:
                 gap = ((d["elapsed_s"] - last_loss_el)
                        - (step - last_loss_step) * 1.9)
-                if step < last_loss_step - 1000 or gap > 600:
+                lr_jump = (step > last_loss_step
+                           and d["lr"] > last_loss_lr * 1.05)
+                if (step < last_loss_step - 1000 or gap > 600 or lr_jump):
                     leg_no += 1
-            last_loss_el, last_loss_step = d["elapsed_s"], step
+            last_loss_el, last_loss_step, last_loss_lr = (
+                d["elapsed_s"], step, d["lr"])
         else:
             if step < last_loss_step - 1000:   # fresh-counter leg boundary
                 leg_no += 1
@@ -193,19 +198,19 @@ for r in c.search_runs([exp.experiment_id]):
     if m and int(m.group(1)) > len(seq):
         c.delete_run(r.info.run_id)
 
+# idempotent: delete ALL runs of the current legs ONCE, before re-logging
+# (a per-leg delete loop would delete runs created by earlier iterations)
+for r in c.search_runs([exp.experiment_id]):
+    name = r.data.tags.get("mlflow.runName") or ""
+    if any(name.startswith(k + "-") for k in seq):
+        c.delete_run(r.info.run_id)
+
 for leg_name in seq:
     lp = [(t, s, d) for lg, t, s, d in lines if lg == leg_name]
     if not lp:
         continue
     start = starts[leg_name]
     summary = SUMMARIES.get(leg_name)
-    # idempotent: remove previous runs of this leg AND any phantom legs
-    for r in c.search_runs([exp.experiment_id]):
-        name = r.data.tags.get("mlflow.runName") or ""
-        for tag_leg in seq:
-            if name.startswith(tag_leg + "-"):
-                c.delete_run(r.info.run_id)
-                break
 
     tags = {"mlflow.runName": f"{leg_name}-{time.strftime(
         '%Y-%m-%d', time.localtime(start))}",
