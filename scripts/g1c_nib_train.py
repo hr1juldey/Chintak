@@ -99,7 +99,7 @@ def main():
                       "val": len(val_items)}), flush=True)
 
     model = Nib().to(args.device)
-    step, best, t0 = 1, {"decode_exact": -1.0, "step": 0}, time.time()
+    step, best, t0 = 1, {"val_top1": -1.0, "step": 0}, time.time()
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr)
     if args.resume:
         st = torch.load(args.resume, map_location=args.device)
@@ -248,8 +248,8 @@ def main():
                 import mlflow as _mlf
                 _mlf.log_metrics({k: float(v) for k, v in m.items()},
                                  step=step)
-            if m["decode_exact"] > best["decode_exact"]:
-                best = {"decode_exact": m["decode_exact"], "step": step}
+            if m["val_top1"] > best["val_top1"]:      # F20: decode_exact is
+                best = {"val_top1": m["val_top1"], "step": step}  # pinned ~0
                 torch.save(model.state_dict(), outdir / "best.pt")
             torch.save({"model": model.state_dict(),
                         "opt": opt.state_dict(), "step": step,
@@ -279,7 +279,7 @@ def main():
     if mrun is not None:
         import mlflow as _mlf
         _mlf.set_tag("verdict", "leg_complete")
-        _mlf.log_metrics({"best_decode_exact": best["decode_exact"]})
+        _mlf.log_metrics({"best_val_top1": best["val_top1"]})
         _mlf.log_artifact(str(outdir / "train_log.jsonl"))
         _mlf.log_artifact(str(outdir / "summary.json"))
         _mlf.end_run(status="FINISHED")

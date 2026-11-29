@@ -18,6 +18,19 @@ REPOS = [
     "google/python-fire", "boltons/boltons", "more-itertools/more-itertools",
     "tkem/cachetools", "jcrist/msgspec", "ijl/orjson",
     "dateutil/dateutil",
+    # wave-7 expansion (2026-11-29): 34 more famous Python repos — the
+    # leg3 flat-val diagnosis made data volume the primary lever
+    "pallets/werkzeug", "pallets/jinja", "psf/requests",
+    "numpy/numpy", "scipy/scipy", "scikit-image/scikit-image",
+    "statsmodels/statsmodels", "pydata/xarray", "astropy/astropy",
+    "python/mypy", "PyCQA/flake8", "PyCQA/pylint", "PyCQA/isort",
+    "pytest-dev/pytest-cov", "scrapy/scrapy", "locustio/locust",
+    "httpie/cli", "certbot/certbot", "sqlalchemy/sqlalchemy",
+    "tiangolo/sqlmodel", "tqdm/tqdm", "pypa/setuptools", "pypa/wheel",
+    "pypa/pipenv", "pypa/build", "pre-commit/pre-commit",
+    "asottile/pyupgrade", "wagtail/wagtail", "huggingface/accelerate",
+    "huggingface/datasets", "huggingface/diffusers", "zulip/zulip",
+    "ansible/ansible", "saltstack/salt",
 ]
 
 
