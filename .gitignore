@@ -34,3 +34,17 @@ data/gh_cache/
 data/episodes/
 runs/overnight/audit/
 models/*.pt
+
+# third-party course material (kept locally, never published)
+docs/study/dlm_course/raw/
+docs/study/dlm_course/transcripts/
+
+# standard test/build outputs & caches
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+.cache/
+*.log
