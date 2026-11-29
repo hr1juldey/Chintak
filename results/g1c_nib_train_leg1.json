@@ -1,0 +1,17 @@
+{
+  "updates_run": 11300,
+  "best": {
+    "decode_exact": 0.7659574468085106,
+    "step": 2500
+  },
+  "seconds": 41486.1,
+  "final_eval": {
+    "val_ce": 1.1643347917719091,
+    "decode_exact": 0.7659574468085106,
+    "top5_acc": 0.9996276535886399
+  },
+  "train_episodes": 428,
+  "val_episodes": 47,
+  "task_source": "cache",
+  "tag": "leg1"
+}

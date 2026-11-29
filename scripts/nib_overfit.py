@@ -96,10 +96,10 @@ def main():
         with torch.no_grad():
             n_exact = 0
             for ctx, tgt, task, mask, meta in items:
-                logits = model(ctx.unsqueeze(0).to(args.device),
-                               task.unsqueeze(0).to(args.device),
-                               shift_right(tgt.unsqueeze(0)).to(args.device))
-                pred = logits.argmax(dim=-1)[0].cpu()
+                # F17 rule: the falsifier must measure FREE decode (no gold
+                # in the input) — teacher-forced argmax proved only copying.
+                pred = model.generate(ctx.unsqueeze(0).to(args.device),
+                                      task.unsqueeze(0).to(args.device))[0].cpu()
                 ok = bool(((pred == tgt) | ~mask).all())
                 n_exact += ok
                 if not ok:
