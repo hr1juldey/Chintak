@@ -76,3 +76,15 @@ def test_rejects_no_f2p():
     ep.f2p_nodes, ep.f2p_files = [], []
     ok, why = episode_ok(ep, _tok(), banned=set())
     assert not ok and "f2p" in why
+
+
+def test_pr_list_query_is_windowed():
+    """F18-class fix: gh pr list must SEARCH the era window, else the newest
+    800 merged PRs (all post-2023 for active repos) leave the window empty."""
+    from src.miner import _pr_list_args
+    argv = _pr_list_args(400)
+    s = " ".join(argv)
+    assert "--state" in s and "merged" in s
+    assert "--search" in s
+    assert "merged:2019-06-01..2023-12-31" in s
+    assert "400" in s
