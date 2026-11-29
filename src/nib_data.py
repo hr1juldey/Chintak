@@ -49,14 +49,18 @@ def _encode(model, tok, text: str, n_windows: int, _windows=None) -> torch.Tenso
 class NibDataset(torch.utils.data.Dataset):
     def __init__(self, episodes_glob, codec_ckpt, n_ctx_windows=8,
                  n_tgt_windows=4, task_latents=16, device="cpu",
-                 max_episodes=None, task_pool: torch.Tensor | None = None):
-        from src.episodes import load_episodes
+                 max_episodes=None, task_pool: torch.Tensor | None = None,
+                 extra_mined=None):
+        from src.episodes import load_episodes, load_mined
         from scripts.bench_base import hunk_split
         from scripts.codec_probe import build_model
 
         eps = {}
         for f in sorted(Path(episodes_glob).parent.glob(Path(episodes_glob).name)):
             for e in load_episodes(f):
+                eps[(e.repo, e.pr_number)] = e
+        if extra_mined:
+            for e in load_mined(extra_mined):
                 eps[(e.repo, e.pr_number)] = e
         self.eps = eps
         self.keys, self.splits = [], []

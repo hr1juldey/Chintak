@@ -48,6 +48,8 @@ def main():
     ap.add_argument("--label-smoothing", type=float, default=0.1)
     ap.add_argument("--eval-every", type=int, default=2500)
     ap.add_argument("--val-frac", type=float, default=0.1)
+    ap.add_argument("--mined", default=None,
+                    help="mined corpus jsonl (training food only, D9 law)")
     ap.add_argument("--curriculum", choices=["copy", "off"], default="copy")
     ap.add_argument("--curriculum-steps", type=int, default=2000)
     ap.add_argument("--task-source", choices=["cache", "zeros"],
@@ -69,7 +71,8 @@ def main():
 
     ds = NibDataset(episodes_glob=args.episodes,
                     codec_ckpt=ROOT / "models" / "codec_v1.pt",
-                    device=args.device)
+                    device=args.device,
+                    extra_mined=args.mined)
     # held-out val split (leak-guarded, seeded)
     idx = list(range(len(ds)))
     random.Random(42).shuffle(idx)

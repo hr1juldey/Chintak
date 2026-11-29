@@ -71,3 +71,17 @@ def save_episodes(eps: list[Episode], path: str | Path) -> None:
 def load_episodes(path: str | Path) -> list[Episode]:
     return [Episode.from_dict(json.loads(l))
             for l in Path(path).read_text().splitlines() if l.strip()]
+
+
+def load_mined(path: str | Path) -> list[Episode]:
+    """Mined-corpus adapter (data/nib_sft/episodes.jsonl): 'pr'->'pr_number',
+    then the standard Episode.from_dict. Mined episodes are TRAINING food
+    only — never eval (D9 law); the miner already enforced the banned keys."""
+    eps = []
+    for l in Path(path).read_text().splitlines():
+        if not l.strip():
+            continue
+        d = json.loads(l)
+        d["pr_number"] = d.pop("pr", d.get("pr_number"))
+        eps.append(Episode.from_dict(d))
+    return eps

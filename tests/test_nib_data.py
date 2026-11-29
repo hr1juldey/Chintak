@@ -58,3 +58,21 @@ def test_disjointness_guard():
     assert assert_disjoint([("click", 1402)], [("pytest", 9651)]) is None
     with pytest.raises(AssertionError):
         assert_disjoint([("click", 1402)], [("click", 1402)])
+
+
+def test_load_mined_adapter():
+    """Mined jsonl -> Episode objects (pr->pr_number), enough for
+    hunk_split + NibDataset (task_text, hunks, sha_base)."""
+    from src.episodes import load_mined, Hunk
+    from pathlib import Path
+    p = Path("data/nib_sft/episodes.jsonl")
+    if not p.exists():
+        import pytest
+        pytest.skip("mined corpus not built yet")
+    eps = load_mined(p)
+    assert len(eps) > 100
+    e = eps[0]
+    assert isinstance(e.pr_number, int)
+    assert e.task_text is not None
+    assert isinstance(e.hunks[0], Hunk)
+    assert e.sha_base
