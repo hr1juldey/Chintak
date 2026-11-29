@@ -23,7 +23,7 @@ import torch.nn.functional as F
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.nib import Nib  # noqa: E402
+from src.nib import Nib, shift_right  # noqa: E402
 from src.nib_data import NibDataset, build_task_cache  # noqa: E402
 from src.tracking import mlflow_run  # noqa: E402
 
@@ -71,7 +71,7 @@ def main():
             tgt = torch.stack([b[1] for b in batch]).to(args.device)
             task = torch.stack([b[2] for b in batch]).to(args.device)
             mask = torch.stack([b[3] for b in batch]).to(args.device)
-            logits = model(ctx, task, tgt)          # teacher-forced
+            logits = model(ctx, task, shift_right(tgt))  # F17: AR shift
             sel = mask.bool()
             ce = F.cross_entropy(logits[sel].float(), tgt[sel])
             opt.zero_grad(set_to_none=True)
@@ -98,7 +98,7 @@ def main():
             for ctx, tgt, task, mask, meta in items:
                 logits = model(ctx.unsqueeze(0).to(args.device),
                                task.unsqueeze(0).to(args.device),
-                               tgt.unsqueeze(0).to(args.device))
+                               shift_right(tgt.unsqueeze(0)).to(args.device))
                 pred = logits.argmax(dim=-1)[0].cpu()
                 ok = bool(((pred == tgt) | ~mask).all())
                 n_exact += ok

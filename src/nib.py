@@ -29,6 +29,13 @@ TASK_DIM = 1536
 S = TASK_LATENTS + CTX_LEN + TGT_LEN
 
 
+def shift_right(tgt: torch.Tensor, pad_code: int = 0) -> torch.Tensor:
+    """F17 law: AR input at position j = code j-1 (position 0 = pad).
+    Feeding the unshifted target trains a copier (found 2026-11-29)."""
+    pad = torch.full_like(tgt[..., :1], pad_code)
+    return torch.cat([pad, tgt[..., :-1]], dim=-1)
+
+
 def block_causal_mask() -> torch.Tensor:
     """(S, S) float mask: 0 = attend, -inf = blocked.
     Rows: [task 16][ctx 1600][tgt 800]. Every position sees task+ctx;
@@ -89,12 +96,20 @@ class Nib(nn.Module):
     @torch.no_grad()
     def generate(self, ctx: torch.Tensor, task: torch.Tensor,
                  max_len: int = TGT_LEN, pad_code: int = 0) -> torch.Tensor:
-        """Greedy autoregressive decode over the tgt block (full re-forward
-        per step — correctness first; KV-cache when the bench needs speed)."""
+        """Greedy autoregressive decode over the tgt block.
+
+        Shift law (F17): the tgt input at position j is code j-1 (position 0
+        = pad); the model's output at position j predicts code j. Feeding the
+        UNshifted target as input trains pure transcription (copy), found
+        2026-11-29 by nib_demo free-decode. Full re-forward per step —
+        correctness first; KV-cache when the bench needs speed."""
         B = ctx.shape[0]
-        out = torch.full((B, max_len), pad_code, dtype=torch.long,
-                         device=ctx.device)
+        dev = ctx.device
+        out = torch.full((B, max_len), pad_code, dtype=torch.long, device=dev)
         for i in range(max_len):
-            logits = self.forward(ctx, task, out[:, :i] if i else None)
+            pad_col = torch.full((B, 1), pad_code, dtype=torch.long,
+                                 device=dev)
+            t_in = torch.cat([pad_col, out[:, :i]], dim=1)   # length i+1
+            logits = self.forward(ctx, task, t_in)           # (B, i+1, 4096)
             out[:, i] = logits[:, i].argmax(dim=-1)
         return out

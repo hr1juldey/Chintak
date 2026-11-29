@@ -82,3 +82,25 @@ def test_generate_partial_prefix_mask():
         out = m.generate(ctx, task, max_len=3)
     assert out.shape == (1, 3)
     assert out.dtype == torch.long
+
+
+def test_shift_right_contract():
+    """F17: input position j = code j-1; position 0 = pad."""
+    from src.nib import shift_right
+    t = torch.tensor([[5, 6, 7, 8]])
+    s = shift_right(t)
+    assert s.tolist() == [[0, 5, 6, 7]]
+
+
+def test_generate_consistent_with_shifted_teacher_forcing():
+    """generate step i must equal teacher-forced prediction at position i
+    given the generated prefix (the contract the old wiring broke)."""
+    m = make().eval()
+    ctx = torch.zeros(1, 1600, dtype=torch.long)
+    task = torch.zeros(1, 16, 1536)
+    with torch.no_grad():
+        out = m.generate(ctx, task, max_len=4)
+        pad = torch.zeros(1, 1, dtype=torch.long)
+        t_in = torch.cat([pad, out[:, :3]], dim=1)
+        logits = m(ctx, task, t_in)
+    assert torch.equal(logits[:, 3].argmax(-1), out[:, 3])

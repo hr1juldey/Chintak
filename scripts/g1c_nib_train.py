@@ -64,7 +64,7 @@ def main():
     torch.manual_seed(0)
     random.seed(0)
 
-    from src.nib import Nib
+    from src.nib import Nib, shift_right
     from src.nib_data import NibDataset, build_task_cache, assert_disjoint
 
     ds = NibDataset(episodes_glob=args.episodes,
@@ -136,7 +136,7 @@ def main():
                     else torch.zeros_like(task)
                 logits = model(ctx.unsqueeze(0).to(args.device),
                                task_in.unsqueeze(0).to(args.device),
-                               tgt.unsqueeze(0).to(args.device))
+                               shift_right(tgt.unsqueeze(0)).to(args.device))
                 sel = mask.unsqueeze(0).to(args.device)
                 ce = F.cross_entropy(
                     logits[sel].float(), tgt.unsqueeze(0).to(args.device)[sel],
@@ -165,7 +165,7 @@ def main():
             if (args.curriculum == "copy" and step <= args.curriculum_steps
                     and args.task_source != "zeros"):
                 task = torch.zeros_like(task)      # phase A: penmanship
-            logits = model(ctx, task, tgt)
+            logits = model(ctx, task, shift_right(tgt))   # F17: AR shift
             ce = F.cross_entropy(logits[mask].float(), tgt[mask],
                                  label_smoothing=args.label_smoothing)
             (ce / args.accum).backward()
