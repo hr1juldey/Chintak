@@ -9,6 +9,40 @@ schedule, trained on real code evolution (git history of mature pre-LLM repos).
 - Campaign budget: through **2026-11-30**. Deterministic gates G0–G5.
 - Hardware: RTX 3060 12 GB (Ampere SM86 — no NVFP4/FP8; NF4/QLoRA only).
 
+## Where the campaign stands (2026-11-29)
+
+Three rungs on the December ladder: **codec frozen** (90.55% window fidelity,
+D9 retention gate PASS, `models/codec_v1.pt`) → **nib SFT running** (64M
+edit-head, 12 layers, honest per-code metrics after F19/F20) → RL stage
+after the December bench. A **continuous prepare→consume→evaluate pipeline**
+now runs the training campaign unattended:
+
+```
+discovery (3,945-repo GitHub pool)  →  mining shards (CPU, year-sliced,
+                                       resumable, done-set tracked)
+        ↓ episodes.jsonl (grows monotonically)
+pipeline supervisor  →  fast tests → preflight (every model input asserted)
+        ↓ GPU free + ≥25% new data
+fresh training leg  →  12-epoch data law → MLflow verdict → state file → loop
+```
+
+Grading doctrine: the gym's **CPU pytest referee** is the style-invariant
+scorer — tests pass or they don't; variable names and style never counted.
+Exact-match metrics are stage-1 training signals only (see the F20 lesson).
+
+## The failure ledger and the chronicle
+
+This repo's most valuable artifact is its record of what went wrong:
+
+- **`docs/research/FAILURE_LOG.md`** — F1–F20, written at fix time, each with
+  root cause, measured evidence, the fix, and the general lesson. Headlines:
+  the copier (F17: teacher-forcing can't distinguish copy from generation),
+  the blind trainer (F19: loaded is not delivered), the impossible ruler
+  (F20: an N-exact metric is p^N — compute the floor before trusting zeros).
+- **`docs/chronicle/`** — the engineer's log: the story of each failure and
+  build, written the day it happened, cross-referenced to commits.
+- **`docs/PLAIN_WORDS.md`** — plain-language definitions of every term.
+
 ## Laws binding this repo
 
 1. **UV always** — `uv sync` / `uv add`; never raw pip or `python -m venv`.
