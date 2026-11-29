@@ -137,7 +137,7 @@ def main():
 
     def evaluate():
         model.eval()
-        ces, exacts, top5 = [], [], []
+        ces, exacts, top5, top1s = [], [], [], []
         with torch.no_grad():
             for ctx, tgt, task, mask, meta in val_items:
                 task_in = task if (args.curriculum == "off"
@@ -152,6 +152,8 @@ def main():
                     logits[sel].float(), tgt.unsqueeze(0).to(args.device)[sel],
                     label_smoothing=args.label_smoothing)
                 pred = logits.argmax(-1)[0].cpu()
+                top1s.append(float(((pred == tgt) & mask).float().sum()
+                                    / mask.float().sum()))
                 exacts.append(float(((pred == tgt) | ~mask).all()))
                 t5 = logits.topk(5, -1).indices[0].cpu()   # (800, 5)
                 top5.append(float(
@@ -162,6 +164,7 @@ def main():
         # minutes instead of 11.5 h. CUDA only: 800 re-forwards on CPU would
         # hang cheap test arms for hours.
         probe = -1.0
+        probe_top1 = -1.0
         if args.device == "cuda" and val_items:
             try:
                 pb = val_items[:4]
@@ -169,17 +172,24 @@ def main():
                 ptask = torch.stack([x[2] for x in pb]).to(args.device)
                 ppred = model.generate(pctx, ptask)
                 hits = 0
+                accs = []
                 for k, (_c, t, _tk, m, _mt) in enumerate(pb):
                     hits += int((ppred[k][: int(m.sum())] ==
                                  t[: int(m.sum())].to(args.device)).all())
+                    accs.append(float((ppred[k][: int(m.sum())] ==
+                                       t[: int(m.sum())].to(
+                                           args.device)).float().mean()))
                 probe = hits / len(pb)
+                probe_top1 = sum(accs) / len(accs)
             except Exception:
                 pass
         model.train()
         return {"val_ce": sum(ces) / len(ces),
                 "decode_exact": sum(exacts) / len(exacts),
+                "val_top1": sum(top1s) / len(top1s),
                 "top5_acc": sum(top5) / len(top5),
-                "free_decode_exact": probe}
+                "free_decode_exact": probe,
+                "free_decode_top1": probe_top1}
 
     while step <= args.updates:
         for g in opt.param_groups:

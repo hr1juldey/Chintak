@@ -370,3 +370,39 @@ while the trainer fails is the signature of a forked contract). New launch
 gate: a preflight script walks every model input (ctx codes, task latents,
 keep mask, shift, split disjointness) and prints measured magnitudes — a
 long run is not allowed to start until every row is green.
+
+---
+
+## F20 — Impossible ruler: decode_exact demands 800-code perfection (2026-11-29)
+
+**Cost:** misread of leg1 AND leg2 progress. Every "0.0000" panic and every
+"76.6% success" was the same metric artifact from opposite directions.
+
+**Root cause:** gold targets are always the FULL 800-code window — short
+edits are tail-filled with EOS-filler codes (never code 0; mask is all-true
+by design, `mask.sum()==800` on every episode; measured 59/59 sampled).
+`decode_exact` requires ALL 800 codes exactly right. Per-code accuracy p
+compounds as p^800: p=0.99 → 0.03%; p=0.999 → 45%. An honest learner at
+1k-episode scale sits near p≈0.4-0.6 → the metric is arithmetically pinned
+to zero. The copier "passed" it (76.6%) only because transcription of all
+800 inputs is trivial. `generate()`'s pad_code=0 self-stop convention also
+never matches a real target code — stopping is expressed as EOS-filler
+codes, not 0.
+
+**What it corrupted:** all decode_exact / free_decode_exact read-outs
+(legs 1-2); the morning "saturation" diagnosis; the user's correct
+instinct that "fully 0 is too much" was misattributed to model size.
+
+**Fix (commit this entry rides):** eval now logs `val_top1` (teacher-forced
+per-code accuracy) and `free_decode_top1` (free-decode per-code accuracy) —
+the metrics that CAN climb honestly at our scale; decode_exact stays for
+continuity but is read as a perfection index, not progress. Launch gate
+(preflight_g1c.py) gains a gold-length row so an all-full-window dataset is
+a visible fact, not a surprise.
+
+**Lesson (general):** a metric that requires N independent successes is
+p^N — compute the floor BEFORE trusting zeros. All-or-nothing metrics on
+long sequences are perfection indices; pair every exact-match metric with
+its per-position accuracy. The falsifier ladder holds: an overfit copier
+and an overfit generator BOTH pass 800-code exact — only free-decode
+per-code + val generalization separate them.
