@@ -291,3 +291,35 @@ harness.** STOP-POINT observed: user confirms before Phase 2 training.
 ---
 *Maintenance law: every future failure gets an F-entry at fix time; every
 diagnostic gets a D-entry at measurement time. No entry without a commit.*
+
+## F17 — SFT trained a copier: unshifted gold as AR input (2026-11-29)
+
+**Found by:** the morning demo's free-decode path. `nib.generate()` crashed on
+partial prefixes (mask shape, fixed same morning), and reading the call chain
+exposed the real defect: `g1c_nib_train.py` line 168 and the eval block both
+called `model(ctx, task, tgt)` — the gold target fed **unshifted** as the tgt
+input, with the block-causal mask allowing output j to attend input j. The
+network's optimal solution was transcription, not generation.
+
+**What it corrupted (all numbers from leg1, 2026-11-28/29):**
+- overfit-10 PASS (CE 0.0002, 10/10) — a copier trivially memorizes: the
+  falsifier did NOT prove generation wiring, only copy wiring;
+- `decode_exact 0.766` = copy fidelity on val codes (fails on rare codebook
+  entries never seen in train) — NOT an edit-generation score;
+- `top5_acc 0.9996` — the answer was in the input; nearly meaningless;
+- flat-line at 0.766 from checkpoint 1 (step 2500) was the tell: a real
+  learner does not plateau at the first eval; a copier does, at its
+  rare-code ceiling.
+
+**Fix (commit this entry rides):** `shift_right()` in `src/nib.py` — AR input
+at position j = code j-1, position 0 = pad — applied at the trainer's train +
+eval calls and in `nib_overfit.py`; `generate()` rewritten on the same
+contract. Regression tests: `test_shift_right_contract`,
+`test_generate_consistent_with_shifted_teacher_forcing` (fails on the old
+wiring by construction), plus the partial-prefix mask slice test.
+
+**Lesson (general):** teacher-forcing metrics cannot distinguish copy from
+generation when the label is also an input at the attended position. Any AR
+trainer must be validated by a FREE-DECODE path (no label in input) before
+its teacher-forced numbers mean anything. The falsifier ladder gains a rule:
+the overfit falsifier must measure free decode, not teacher-forced argmax.
