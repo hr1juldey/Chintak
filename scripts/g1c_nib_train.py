@@ -47,6 +47,9 @@ def main():
     ap.add_argument("--lr-floor", type=float, default=3e-5)
     ap.add_argument("--label-smoothing", type=float, default=0.1)
     ap.add_argument("--eval-every", type=int, default=2500)
+    ap.add_argument("--log-every", type=int, default=100,
+                    help="metrics cadence in steps (fine-grain law: first "
+                         "visible point within ~10 min)")
     ap.add_argument("--val-frac", type=float, default=0.1)
     ap.add_argument("--mined", default=None,
                     help="mined corpus jsonl (training food only, D9 law)")
@@ -122,7 +125,9 @@ def main():
             "eff_batch": args.bs * args.accum, "lr": args.lr,
             "lr_floor": args.lr_floor, "label_smoothing": args.label_smoothing,
             "curriculum": args.curriculum, "task_source": args.task_source,
+            "log_every": args.log_every, "probe_episodes": 4,
             "resume": args.resume or "none", "tag": args.tag,
+            "mined": bool(args.mined),
         })
 
     log_path = outdir / "train_log.jsonl"
@@ -150,15 +155,35 @@ def main():
                 top5.append(float(
                     (t5 == tgt.unsqueeze(-1)).any(-1)[mask].float().mean()))
                 ces.append(float(ce))
+        # F17 vaccine: live FREE-DECODE probe (no gold in input) on a small
+        # val batch — the metric that would have exposed the copier in
+        # minutes instead of 11.5 h. CUDA only: 800 re-forwards on CPU would
+        # hang cheap test arms for hours.
+        probe = -1.0
+        if args.device == "cuda" and val_items:
+            try:
+                pb = val_items[:4]
+                pctx = torch.stack([x[0] for x in pb]).to(args.device)
+                ptask = torch.stack([x[2] for x in pb]).to(args.device)
+                ppred = model.generate(pctx, ptask)
+                hits = 0
+                for k, (_c, t, _tk, m, _mt) in enumerate(pb):
+                    hits += int((ppred[k][: int(m.sum())] ==
+                                 t[: int(m.sum())].to(args.device)).all())
+                probe = hits / len(pb)
+            except Exception:
+                pass
         model.train()
         return {"val_ce": sum(ces) / len(ces),
                 "decode_exact": sum(exacts) / len(exacts),
-                "top5_acc": sum(top5) / len(top5)}
+                "top5_acc": sum(top5) / len(top5),
+                "free_decode_exact": probe}
 
     while step <= args.updates:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         opt.zero_grad(set_to_none=True)
+        bexact = 0.0
         for _ in range(args.accum):
             b = random.sample(items, min(args.bs, len(items)))
             ctx = torch.stack([x[0] for x in b]).to(args.device)
@@ -172,22 +197,33 @@ def main():
             ce = F.cross_entropy(logits[mask].float(), tgt[mask],
                                  label_smoothing=args.label_smoothing)
             (ce / args.accum).backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            bexact = float((((logits.argmax(-1) == tgt) & mask)
+                            .float().sum() / mask.float().sum()).item())
+        gn = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         if not torch.isfinite(ce):
             print(f"ABORT: non-finite loss at step {step}", flush=True)
             sys.exit(1)
 
-        if step % 500 == 0:
+        if step % args.log_every == 0:
             rec = {"step": step, "ce": round(float(ce), 4),
                    "lr": round(lr_at(step), 7),
+                   "grad_norm": round(float(gn), 4),
+                   "batch_argmax_exact": round(bexact, 4),
+                   "curriculum_phase": "copy" if (args.curriculum == "copy"
+                                                 and step <= args.curriculum_steps
+                                                 and args.task_source != "zeros")
+                                       else "task",
                    "elapsed_s": round(time.time() - t0)}
             print(json.dumps(rec), flush=True)
             with open(log_path, "a") as f:
                 f.write(json.dumps(rec) + "\n")
             if mrun is not None:
                 import mlflow as _mlf
-                _mlf.log_metrics({"ce": rec["ce"], "lr": rec["lr"]},
+                _mlf.log_metrics({"ce": rec["ce"], "lr": rec["lr"],
+                                  "grad_norm": rec["grad_norm"],
+                                  "batch_argmax_exact":
+                                      rec["batch_argmax_exact"]},
                                  step=step)
 
         if step % args.eval_every == 0 or step == args.updates:
