@@ -78,8 +78,10 @@ class Nib(nn.Module):
                 B, TGT_LEN, x.shape[-1], device=dev)], dim=1)
         pos = torch.arange(x.shape[1], device=dev)
         x = x + self.pos.weight[pos].unsqueeze(0)
+        L = x.shape[1]
+        m = self.mask if L == S else self.mask[:L, :L]
         for b in self.blocks:
-            x = b(x, src_mask=self.mask)
+            x = b(x, src_mask=m)
         h = self.norm(x)
         t0 = TASK_LATENTS + CTX_LEN
         return self.head(h[:, t0:])                       # (B,800,4096)

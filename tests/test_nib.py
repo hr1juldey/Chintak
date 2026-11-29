@@ -68,3 +68,17 @@ def test_context_visible_to_first_target():
     # the WHOLE context (and task) must be visible when predicting target 0
     assert (a[:, :10] - b[:, :10]).abs().max() > 1e-4, \
         "context not visible — mask blocks conditioning"
+
+
+def test_generate_partial_prefix_mask():
+    """generate() forwards partial tgt prefixes; the (S,S) buffer must be
+    sliced to the live length (found by nib_demo 2026-11-29: merge_masks
+    shape error at seq 1617)."""
+    import torch
+    m = make().eval()
+    ctx = torch.zeros(1, 1600, dtype=torch.long)
+    task = torch.zeros(1, 16, 1536)
+    with torch.no_grad():
+        out = m.generate(ctx, task, max_len=3)
+    assert out.shape == (1, 3)
+    assert out.dtype == torch.long
