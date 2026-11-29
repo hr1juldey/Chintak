@@ -45,3 +45,39 @@ def test_tiny_arm_runs_and_is_isolated(tmp_path):
     # isolation: no MLflow run created, no results/ files
     assert _run_count() == n_before, "trainer created an MLflow run"
     assert not (ROOT / "results" / "g1c_nib_train_tinytest.json").exists()
+
+
+def test_task_pool_attachment_f19():
+    """F19: the trainer dropped the task cache — instructions never reached
+    the model. attach_task_pool must (a) assign real latents, (b) CRASH on
+    length mismatch (stale cache), (c) CRASH on an all-zero pool, (d) allow
+    explicit None for the CPU/zeros ablation."""
+    import torch
+    from src.nib_data import attach_task_pool
+
+    class FakeDS:                    # minimal dataset stand-in with len()
+        task_pool = None
+        def __len__(self):
+            return 10
+
+    ds = FakeDS()
+
+    pool = torch.randn(10, 16, 1536) * 2.9   # realistic magnitudes
+    attach_task_pool(ds, pool)
+    assert ds.task_pool is pool               # delivered, not dropped
+
+    try:
+        attach_task_pool(ds, torch.randn(9, 16, 1536))
+        raise AssertionError("length mismatch must crash (F19)")
+    except ValueError:
+        pass
+
+    try:
+        attach_task_pool(ds, torch.zeros(10, 16, 1536))
+        raise AssertionError("all-zero pool must crash (F19)")
+    except ValueError:
+        pass
+
+    ds.task_pool = None
+    attach_task_pool(ds, None)                # ablation stays legal
+    assert ds.task_pool is None

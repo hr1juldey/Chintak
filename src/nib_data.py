@@ -18,6 +18,7 @@ episodes must NEVER appear in a train corpus.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Protocol
 
 import torch
 
@@ -111,6 +112,31 @@ class NibDataset(torch.utils.data.Dataset):
         meta = {"repo": repo, "pr": pr, "gold_text": gold,
                 "n_real_tgt_codes": int(mask.sum())}
         return ctx, tgt, task, mask, meta
+
+
+class _TaskPoolHost(Protocol):
+    """Structural type: anything holding task_pool with a length (the real
+    NibDataset and test fakes both satisfy this)."""
+    task_pool: torch.Tensor | None
+    def __len__(self) -> int: ...
+
+
+def attach_task_pool(ds: _TaskPoolHost, pool: torch.Tensor | None) -> None:
+    """F19 fix (2026-11-29): the trainer loaded the task cache and DROPPED it
+    — ds.task_pool stayed None, every batch trained with zeroed instructions
+    for 2 legs. Central attachment with hard length guard: a cache built for
+    a different episode count must CRASH, not silently misindex."""
+    if pool is None:
+        return
+    if pool.shape[0] != len(ds):
+        raise ValueError(
+            f"task pool has {pool.shape[0]} entries but dataset has "
+            f"{len(ds)} episodes — rebuild the cache (build_task_cache) "
+            f"before training; refusing to silently misindex (F19 law)")
+    if pool.abs().sum() == 0:
+        raise ValueError("task pool is all zeros — instructions missing "
+                         "(F19 law)")
+    ds.task_pool = pool
 
 
 def build_task_cache(ds: NibDataset, out_path, writer_device="cuda"):

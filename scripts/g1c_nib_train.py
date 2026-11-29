@@ -70,7 +70,8 @@ def main():
     random.seed(0)
 
     from src.nib import Nib, shift_right
-    from src.nib_data import NibDataset, build_task_cache, assert_disjoint
+    from src.nib_data import (NibDataset, build_task_cache, assert_disjoint,
+                              attach_task_pool)
 
     ds = NibDataset(episodes_glob=args.episodes,
                     codec_ckpt=ROOT / "models" / "codec_v1.pt",
@@ -90,6 +91,7 @@ def main():
                 else build_task_cache(ds, cache, writer_device=args.device))
     else:
         pool = None            # zeros (ablation / CPU tests)
+    attach_task_pool(ds, pool)   # F19: instructions MUST reach the model
 
     items = [ds[i] for i in train_idx]
     val_items = [ds[i] for i in sorted(val_idx)]

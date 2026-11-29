@@ -323,3 +323,50 @@ generation when the label is also an input at the attended position. Any AR
 trainer must be validated by a FREE-DECODE path (no label in input) before
 its teacher-forced numbers mean anything. The falsifier ladder gains a rule:
 the overfit falsifier must measure free decode, not teacher-forced argmax.
+
+---
+
+## F19 — Task-blind trainer: instructions loaded, then dropped (2026-11-29)
+
+**Cost:** leg2 SFT, ~5.2 GPU-hours (10:40–16:00, 1,053 episodes), plus leg1's
+data-poorness misdiagnosis — leg1's "saturation" was F17 *and* this.
+
+**Symptom (the tell the user caught):** `decode_exact 0.0000` and
+`free_decode_exact 0/4` at the first eval while teacher-forced train accuracy
+hit 96% — a 64M model that memorizes 948 episodes has capacity; a model with
+instructions has signal. A hard zero with a healthy train curve is not
+"small model" or "data saturation"; it is a missing input.
+
+**Root cause:** `g1c_nib_train.py` built/loaded the task-latent pool
+(`task_cache_leg2.pt`, 1053×16×1536, mean |latent| 2.95) and **never assigned
+it to the dataset** — `ds.task_pool` stayed `None`, so every `ds[i]` returned
+`task = torch.zeros(16, 1536)`. The falsifier `nib_overfit.py` line 54 *did*
+attach it (`ds.task_pool = pool`), which is why the falsifier passed 10/10
+while the trainer trained blind. Two scripts, one contract, no shared
+enforcement. The curriculum was also a silent no-op: with task already zero,
+"copy phase" and "task phase" fed identical inputs.
+
+**Empirical proof (not code-reading alone):** cache holds nonzero latents for
+1053/1053 episodes; the dataset's task tensor after the trainer's exact load
+path is abs-max 0.000000.
+
+**What it explains:** val_ce 4.38 vs train 1.49 (un-inferable mapping without
+instructions); top5 55% (the model learned the marginal edit distribution —
+guessing the average edit, exactly what a task-blind learner must do);
+decode_exact 0 (per-code accuracy ~0.4 compounded over ~40+ codes per episode:
+0.4^40 ≈ 1e-16 — the arithmetic FORCES zero until per-code ≥ ~0.93).
+
+**Fix (commit this entry rides):** central `attach_task_pool(ds, pool)` in
+`src/nib_data.py` — hard crash on pool/dataset length mismatch (stale cache
+must not silently misindex), hard crash on all-zero pool, no-op only on
+explicit None (CPU/zeros ablation). Trainer now calls it immediately after
+loading. Regression test `test_task_pool_attachment_f19` (assign / length
+crash / zero crash / None legal).
+
+**Lesson (general):** "loaded" is not "delivered." Any tensor that gates
+learning must be asserted at the point of use, not assumed from the loader.
+The falsifier/trainer pair must share ONE data path (the falsifier passing
+while the trainer fails is the signature of a forked contract). New launch
+gate: a preflight script walks every model input (ctx codes, task latents,
+keep mask, shift, split disjointness) and prints measured magnitudes — a
+long run is not allowed to start until every row is green.
