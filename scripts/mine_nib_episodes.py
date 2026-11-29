@@ -38,6 +38,19 @@ def clone(slug: str) -> Path:
     return dest
 
 
+def resolve_repos(arg: str) -> list[str]:
+    """'all' -> static REPOS; short names filter it; full owner/name slugs
+    (the discovery pool) extend beyond the static list — the path to the
+    user's 200k-episode target."""
+    from src.mine_nib import REPOS
+    if arg == "all":
+        return list(REPOS)
+    toks = arg.split(",")
+    full = [t for t in toks if "/" in t]
+    want = {t for t in toks if "/" not in t}
+    return [r for r in REPOS if r.split("/")[1] in want] + full
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repos", default="all",
@@ -62,10 +75,7 @@ def main():
     print(f"banned (dev/eval) keys: {len(banned)}", flush=True)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    repos = REPOS
-    if args.repos != "all":
-        want = set(args.repos.split(","))
-        repos = [r for r in REPOS if r.split("/")[1] in want]
+    repos = resolve_repos(args.repos)
 
     out_path = OUT / "episodes.jsonl"
     seen = set()
