@@ -88,3 +88,15 @@ def test_pr_list_query_is_windowed():
     assert "--search" in s
     assert "merged:2019-06-01..2023-12-31" in s
     assert "400" in s
+
+
+def test_pr_list_year_slice_query():
+    """Year-sliced search bypasses the ~1000/query cap; each year gets its
+    own merged range and cache key."""
+    from src.miner import _pr_list_args
+    argv = _pr_list_args(1000, year=2021)
+    s = " ".join(argv)
+    assert "merged:2021-01-01..2021-12-31" in s
+    assert "merged:2019-06-01..2023-12-31" not in s
+    full = _pr_list_args(1000)
+    assert "merged:2019-06-01..2023-12-31" in " ".join(full)

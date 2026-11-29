@@ -38,24 +38,29 @@ def _gh(args: list[str], retries: int = 3) -> str:
     raise RuntimeError(f"gh failed: {' '.join(args[:4])} :: {p.stderr[:200]}")
 
 
-def _pr_list_args(limit: int) -> list[str]:
+def _pr_list_args(limit: int, year: int | None = None) -> list[str]:
     """F18 fix (re-applied after being lost in a concurrent commit): gh pr
     list must SEARCH the era window, else the newest merged PRs (post-2023
     for active repos) leave the 2019-2023 window empty. Cache key carries
-    the limit so deeper waves don't reuse shallow lists."""
+    the limit (+year when sliced) so deep waves don't reuse shallow lists.
+    Year slicing bypasses the search API's ~1000-results-per-query cap."""
+    lo, hi = ((f"{year}-01-01", f"{year}-12-31") if year
+              else (WINDOW[0], WINDOW[1]))
     return ["pr", "list", "-R", "{slug}", "--state", "merged",
-            "--search", f"merged:{WINDOW[0]}..{WINDOW[1]}",
+            "--search", f"merged:{lo}..{hi}",
             "--limit", str(limit),
             "--json", "number,title,body,mergeCommit,mergedAt"]
 
 
-def gh_cached(kind: str, slug: str, limit: int) -> list | dict:
+def gh_cached(kind: str, slug: str, limit: int, year: int | None = None
+              ) -> list | dict:
     GH_CACHE.mkdir(parents=True, exist_ok=True)
     if kind == "pr_list":
-        path = GH_CACHE / f"{slug.replace('/', '__')}_prlist_win{limit}.json"
+        suffix = f"win{limit}" + (f"_{year}" if year else "")
+        path = GH_CACHE / f"{slug.replace('/', '__')}_prlist_{suffix}.json"
         if path.exists():
             return json.loads(path.read_text())
-        argv = [a.replace("{slug}", slug) for a in _pr_list_args(limit)]
+        argv = [a.replace("{slug}", slug) for a in _pr_list_args(limit, year)]
         data = json.loads(_gh(argv))
         path.write_text(json.dumps(data))
         return data
@@ -165,8 +170,9 @@ def build_episode(repo: Path, slug: str, pr: dict, reviews: dict) -> Episode | N
         gold_diff=diff, f2p_files=f2p, f2p_nodes=nodes, p2p_files=p2p)
 
 
-def mine_repo(repo: Path, slug: str, limit: int = 120) -> list[Episode]:
-    prs = gh_cached("pr_list", slug, 800)
+def mine_repo(repo: Path, slug: str, limit: int = 120,
+              year: int | None = None) -> list[Episode]:
+    prs = gh_cached("pr_list", slug, 800, year)
     prs = [p for p in prs if WINDOW[0] <= (p.get("mergedAt") or "")[:10] <= WINDOW[1]]
     prs.sort(key=lambda p: p.get("mergedAt") or "", reverse=True)
     prs = prs[:limit]

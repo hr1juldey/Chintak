@@ -43,6 +43,9 @@ def main():
     ap.add_argument("--repos", default="all",
                     help="'all' or comma-separated short names")
     ap.add_argument("--limit-per-repo", type=int, default=200)
+    ap.add_argument("--year-slices", action="store_true",
+                    help="query each year of the era window separately "
+                         "(bypasses the ~1000/query search cap)")
     args = ap.parse_args()
 
     from src.episodes import load_episodes
@@ -79,7 +82,13 @@ def main():
             name = slug.split("/")[1]
             try:
                 repo = clone(slug)
-                eps = mine_repo(repo, slug, limit=args.limit_per_repo)
+                if args.year_slices:
+                    eps = []
+                    for yr in range(2019, 2024):
+                        eps += mine_repo(repo, slug,
+                                         limit=args.limit_per_repo, year=yr)
+                else:
+                    eps = mine_repo(repo, slug, limit=args.limit_per_repo)
             except Exception as ex:
                 print(f"MINE-FAIL {slug}: {str(ex)[:160]}", flush=True)
                 stats[name] = {"error": str(ex)[:160]}
