@@ -38,17 +38,31 @@ def _gh(args: list[str], retries: int = 3) -> str:
     raise RuntimeError(f"gh failed: {' '.join(args[:4])} :: {p.stderr[:200]}")
 
 
+def _pr_list_args(limit: int) -> list[str]:
+    """F18 fix (re-applied after being lost in a concurrent commit): gh pr
+    list must SEARCH the era window, else the newest merged PRs (post-2023
+    for active repos) leave the 2019-2023 window empty. Cache key carries
+    the limit so deeper waves don't reuse shallow lists."""
+    return ["pr", "list", "-R", "{slug}", "--state", "merged",
+            "--search", f"merged:{WINDOW[0]}..{WINDOW[1]}",
+            "--limit", str(limit),
+            "--json", "number,title,body,mergeCommit,mergedAt"]
+
+
 def gh_cached(kind: str, slug: str, limit: int) -> list | dict:
     GH_CACHE.mkdir(parents=True, exist_ok=True)
+    if kind == "pr_list":
+        path = GH_CACHE / f"{slug.replace('/', '__')}_prlist_win{limit}.json"
+        if path.exists():
+            return json.loads(path.read_text())
+        argv = [a.replace("{slug}", slug) for a in _pr_list_args(limit)]
+        data = json.loads(_gh(argv))
+        path.write_text(json.dumps(data))
+        return data
     path = GH_CACHE / f"{slug.replace('/', '__')}_{kind}.json"
     if path.exists():
         return json.loads(path.read_text())
-    if kind == "pr_list":
-        out = _gh(["pr", "list", "-R", slug, "--state", "merged",
-                   "--limit", str(limit), "--json",
-                   "number,title,body,mergeCommit,mergedAt"])
-        data = json.loads(out)
-    elif kind == "pr_reviews":
+    if kind == "pr_reviews":
         out = _gh(["pr", "view", str(limit), "-R", slug,
                    "--json", "reviews,comments"])
         data = json.loads(out)
