@@ -122,6 +122,14 @@ def preflight_green(tag: str) -> bool:
     return ok
 
 
+def leg_tag(legs_done: int) -> str:
+    """Single source of truth for the fresh-cache tag namespace (pl001, ...).
+    2026-11-30: preflight and launch had two inline f-strings ('leg1' vs
+    'pl001') that drifted — the supervisor preflighted a STALE leg-era cache
+    and backed off forever. One helper, both call sites, drift impossible."""
+    return f"pl{legs_done + 1:03d}"
+
+
 def run_leg(tag: str, updates: int) -> dict | None:
     """Launch one training leg and WAIT for it (supervisor consumes the
     leg; mining shards keep running in parallel on CPU)."""
@@ -187,11 +195,11 @@ def main():
                 time.sleep(POLL_S)
                 continue
             if not fast_tests_green() or not preflight_green(
-                    f"leg{st.data['legs'] + 1}"):
+                    leg_tag(st.data["legs"])):
                 log("gates red — backing off 10 min (never launch blind)")
                 time.sleep(600)
                 continue
-            tag = f"pl{st.data['legs'] + 1:03d}"   # fresh cache namespace —
+            tag = leg_tag(st.data["legs"])   # fresh cache namespace —
             # never reuse historical legN caches (stale-length guard fires)
             verdict = run_leg(tag, leg_updates(n))
             if verdict and verdict.get("best_val_top1", -1) > \

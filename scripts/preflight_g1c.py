@@ -63,8 +63,14 @@ def main():
             pool = None
     else:
         pool = None
+        # Absent cache is NOT a launch blocker: g1c_nib_train builds it fresh
+        # from the CURRENT dataset at launch (g1c_nib_train.py:88-91) and
+        # attach_task_pool enforces the same F19 guards at runtime (length
+        # mismatch + all-zero crash). A cache that EXISTS and mismatches
+        # still hard-fails above — that is the stale-cache gate.
         check("task cache exists", False,
-              f"{cache.name} MISSING — build_task_cache first", required=True)
+              f"{cache.name} absent — trainer builds fresh at launch "
+              f"(F19 attach guards at runtime)", required=False)
 
     # sample real items — measured magnitudes, not assumptions
     idx = list(range(n))

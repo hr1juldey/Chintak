@@ -71,3 +71,14 @@ def test_goal_check():
     assert not st.goal_reached(goal=0.90)
     st.data["best_val_top1"] = 0.91
     assert st.goal_reached(goal=0.90)
+
+
+def test_leg_tag_namespace():
+    """Regression (2026-11-30 stall): preflight and launch must use the SAME
+    tag format. The 08:26 backoff loop happened because preflight asked for
+    'leg1' (stale 475-entry cache) while the launch tag was 'pl001' — the
+    cache namespace drifted between two inline f-strings."""
+    from scripts.continuous_pipeline import leg_tag
+    assert leg_tag(0) == "pl001"
+    assert leg_tag(3) == "pl004"
+    assert leg_tag(10) == "pl011"
