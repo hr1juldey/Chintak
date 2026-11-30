@@ -82,3 +82,88 @@ def test_leg_tag_namespace():
     assert leg_tag(0) == "pl001"
     assert leg_tag(3) == "pl004"
     assert leg_tag(10) == "pl011"
+
+
+# ---- power-cut resume law (2026-11-30: two cuts, one day, both restarted
+# the trainer from step 0 because run_leg never passed --resume) ----
+
+def _write_state(root, tag=None, step=1250):
+    """Minimal trainer state file at the CONTRACT path: <root>/runs/nib/state.pt."""
+    import torch
+    d = {"model": {}, "opt": {}, "step": step, "best": {"val_top1": 0.45, "step": step}}
+    if tag is not None:
+        d["tag"] = tag
+    nib = Path(root) / "runs" / "nib"
+    nib.mkdir(parents=True, exist_ok=True)
+    torch.save(d, nib / "state.pt")
+
+
+def test_resume_args_matching_tag(tmp_path):
+    from scripts.continuous_pipeline import resume_args
+    _write_state(tmp_path, tag="pl001")
+    args = resume_args("pl001", root=tmp_path)
+    assert args == ["--resume", str(tmp_path / "runs" / "nib" / "state.pt")]
+
+
+def test_resume_args_tag_mismatch_is_refused(tmp_path):
+    """pl001's checkpoint must NEVER leak into pl002's fresh leg."""
+    from scripts.continuous_pipeline import resume_args
+    _write_state(tmp_path, tag="pl001")
+    assert resume_args("pl002", root=tmp_path) == []
+
+
+def test_resume_args_absent_state(tmp_path):
+    from scripts.continuous_pipeline import resume_args
+    assert resume_args("pl001", root=tmp_path) == []
+
+
+def test_resume_args_corrupt_state_is_survivable(tmp_path):
+    """A power-cut mid-save can leave a half-written state.pt — the
+    supervisor must degrade to a fresh leg, not die at import."""
+    from scripts.continuous_pipeline import resume_args
+    _write_state(tmp_path, tag="pl001")
+    (tmp_path / "runs" / "nib" / "state.pt").write_bytes(b"\x00garbage")
+    assert resume_args("pl001", root=tmp_path) == []
+
+
+def test_archive_state_rotates_completed_leg(tmp_path):
+    """After a leg's verdict is read, its state.pt must be rotated away so
+    the NEXT tag starts fresh (legacy no-tag files stop matching)."""
+    from scripts.continuous_pipeline import archive_state
+    _write_state(tmp_path, tag="pl001")
+    archive_state("pl001", root=tmp_path)
+    assert not (tmp_path / "runs" / "nib" / "state.pt").exists()
+    assert (tmp_path / "runs" / "nib" / "state_pl001.pt").exists()
+    archive_state("pl001", root=tmp_path)  # idempotent
+
+
+def test_run_leg_cmd_carries_resume(tmp_path, monkeypatch):
+    """The launch command itself must include --resume when state matches —
+    the exact line the two power cuts proved was missing."""
+    from scripts import continuous_pipeline as cp
+    runs = {}
+
+    def fake_run_verdict(tag):
+        return None
+
+    monkeypatch.setattr(cp, "n_episodes", lambda: 17_309)
+    monkeypatch.setattr(cp, "read_verdict", fake_run_verdict)
+    monkeypatch.setattr(cp, "ROOT", tmp_path)
+    _write_state(tmp_path, tag="pl001")
+
+    captured = {}
+
+    class FakePopen:
+        def __init__(self, cmd, **kw):
+            captured["cmd"] = cmd
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(cp.subprocess, "Popen", FakePopen)
+    (tmp_path / "runs" / "nib" / "pl001.log").write_text("")
+    cp.run_leg("pl001", 100)
+    assert "--resume" in captured["cmd"]
+    assert str(tmp_path / "runs" / "nib" / "state.pt") in captured["cmd"]
+    # a crashed leg (verdict None) KEEPS its checkpoint for the retry;
+    # only a completed leg rotates it away
+    assert (tmp_path / "runs" / "nib" / "state.pt").exists()

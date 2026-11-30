@@ -61,7 +61,15 @@ class PipelineState:
         self.data = {"legs": 0, "episodes_trained": 0, "best_val_top1": 0.0,
                      "history": []}
         if self.path.exists():
-            self.data.update(json.loads(self.path.read_text()))
+            try:
+                self.data.update(json.loads(self.path.read_text()))
+            except (json.JSONDecodeError, ValueError) as ex:
+                # F21 hardening: the disk crunch zeroed this file once and
+                # killed the supervisor at startup (the load sat outside the
+                # retry loop). State is derived, not truth: degrade + warn.
+                print(f"WARNING: corrupt pipeline state {self.path} "
+                      f"({ex.__class__.__name__}); starting from defaults",
+                      flush=True)
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -130,6 +138,38 @@ def leg_tag(legs_done: int) -> str:
     return f"pl{legs_done + 1:03d}"
 
 
+def resume_args(tag: str, root: Path | None = None) -> list[str]:
+    """--resume flag iff runs/nib/state.pt exists and belongs to `tag`.
+
+    Power-cut law (2026-11-30, two cuts in one day): relaunching a leg must
+    continue from the last checkpoint, never from step 0. A checkpoint from
+    a DIFFERENT tag must never leak into a fresh leg; a corrupt (cut
+    mid-save) state file degrades to a fresh start, never a supervisor
+    crash. Legacy files without a tag are trusted (pre-tag era)."""
+    root = ROOT if root is None else Path(root)
+    state_pt = root / "runs" / "nib" / "state.pt"
+    if not state_pt.exists():
+        return []
+    import torch
+    try:
+        st = torch.load(state_pt, map_location="cpu", weights_only=False)
+    except Exception:
+        return []
+    st_tag = st.get("tag") if isinstance(st, dict) else None
+    if st_tag is not None and st_tag != tag:
+        return []
+    return ["--resume", str(state_pt)]
+
+
+def archive_state(tag: str, root: Path | None = None) -> None:
+    """Rotate a COMPLETED leg's state.pt to state_{tag}.pt so the next tag
+    starts fresh (history kept for provenance). Idempotent."""
+    root = ROOT if root is None else Path(root)
+    state_pt = root / "runs" / "nib" / "state.pt"
+    if state_pt.exists():
+        state_pt.rename(root / "runs" / "nib" / f"state_{tag}.pt")
+
+
 def run_leg(tag: str, updates: int) -> dict | None:
     """Launch one training leg and WAIT for it (supervisor consumes the
     leg; mining shards keep running in parallel on CPU)."""
@@ -139,13 +179,19 @@ def run_leg(tag: str, updates: int) -> dict | None:
            "--updates", str(updates), "--bs", "4", "--accum", "2",
            "--eval-every", "1250", "--log-every", "100",
            "--curriculum-steps", "500", "--tag", tag, "--device", "cuda"]
+    resume = resume_args(tag)        # power-cut law: never restart from 0
+    cmd += resume
     log(f"launching leg {tag}: {updates} updates "
-        f"({n_episodes()} episodes, {EPOCHS} epochs)")
+        f"({n_episodes()} episodes, {EPOCHS} epochs)"
+        + (" [RESUME from checkpoint]" if resume else ""))
     with open(ROOT / "runs" / "nib" / f"{tag}.log", "w") as lf:
         p = subprocess.Popen(cmd, cwd=ROOT, stdout=lf, stderr=lf)
         rc = p.wait()
     log(f"leg {tag} exited rc={rc}")
-    return read_verdict(tag)
+    verdict = read_verdict(tag)
+    if verdict is not None:
+        archive_state(tag)   # completed leg: rotate so the next tag is fresh
+    return verdict
 
 
 def read_verdict(tag: str) -> dict | None:

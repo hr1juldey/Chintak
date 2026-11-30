@@ -253,7 +253,8 @@ def main():
                 torch.save(model.state_dict(), outdir / "best.pt")
             torch.save({"model": model.state_dict(),
                         "opt": opt.state_dict(), "step": step,
-                        "best": best, "elapsed_s": time.time() - t0},
+                        "best": best, "elapsed_s": time.time() - t0,
+                        "tag": args.tag},
                        outdir / "state.pt")
             if last_val_ce - m["val_ce"] < 2e-3:
                 stag += 1

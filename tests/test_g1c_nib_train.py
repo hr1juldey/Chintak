@@ -42,6 +42,12 @@ def test_tiny_arm_runs_and_is_isolated(tmp_path):
     assert "final_eval" in summary and "val_ce" in summary["final_eval"]
     assert (tmp_path / "state.pt").exists()
     assert (tmp_path / "best.pt").exists()
+    # power-cut resume law: the checkpoint must carry its tag so the
+    # supervisor can refuse cross-leg contamination (pl001 state into pl002)
+    import torch
+    st = torch.load(tmp_path / "state.pt", map_location="cpu",
+                    weights_only=False)
+    assert st.get("tag") == "tinytest"
     # isolation: no MLflow run created, no results/ files
     assert _run_count() == n_before, "trainer created an MLflow run"
     assert not (ROOT / "results" / "g1c_nib_train_tinytest.json").exists()
