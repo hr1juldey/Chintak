@@ -406,3 +406,52 @@ long sequences are perfection indices; pair every exact-match metric with
 its per-position accuracy. The falsifier ladder holds: an overfit copier
 and an overfit generator BOTH pass 800-code exact — only free-decode
 per-code + val generalization separate them.
+
+---
+
+## F21 — Unbounded mining clones: the disk disaster (2026-11-30)
+
+**What happened:** the never-stop miner (built 2026-11-29 night) cloned
+2,101 repositories to data/repos with no disk budget, no size cap, and no
+cleanup after episode extraction. Total: **454 GB** of clones against a
+durable product of 163 MB of episodes — a **2,700:1
+scaffolding-to-product ratio**. The disk hit 95% (44 GB free of 907 GB).
+pl001 (launched 08:38, step ~500) died on an MLflow sqlalchemy flush
+error when the disk pressure killed the DB write. The user ordered a full
+stop; 2,101 clones were deleted (44 → 498 GB free, 575 GB after further
+rulings); AIRA's re-derivable pathology cache (78 GB) went too.
+
+**Root cause:** the miner treated *transient* scaffolding (a clone exists
+only to extract episodes) as *durable* data. Nothing bounded the loop:
+no free-space check before a clone, no per-repo cap, no delete-after-use,
+no stop condition on the bank. "Get more data" was implemented as "clone
+everything, keep everything."
+
+**What it corrupted:** pl001's first attempt (~40 min lost; task cache
+survived); the user's trust in autonomous mining; a panic deletion streak
+(the raw Stack corpus went; the codec's lineage survived — verified
+byte-identical, sha 20c7bdb684b09c56).
+
+**Fix (commit this entry rides):** `src/storage_guard.py` — the F21 law
+as code, 10 tests + 5 state-hardening tests, plus a live proof (a real
+partial clone of Textualize/rich through the guard, deleted after use;
+the starve gate blocks on the real bank: 17,309 episodes, trained 0):
+1. **Disk floor 100 GB**, checked before EVERY clone — refusal, not hope.
+2. **Partial clones** (`--filter=blob:none`) — history without blobs.
+3. **Transient by construction** — clone → extract → ALWAYS delete in
+   `finally` (success or failure); gym referee repos are the only KEEP.
+4. **Per-repo cap 1.5 GB** — oversized clones abort and delete.
+5. **Starve gate** — mining only while bank < 2× trained; a fed machine
+   sleeps. Legacy non-KEEP clones found on disk are consumed once, then
+   deleted (self-healing).
+
+Also hardened: `PipelineState` now survives a corrupt/empty state file
+(the disk crunch zeroed pipeline_state.json and killed the supervisor at
+startup — the load sat outside the retry loop; state is derived, not
+truth: degrade to defaults + warn).
+
+**Lesson (general):** every transient resource must be bounded at
+acquisition time — floor before fetch, cap on size, delete in `finally`.
+A machine that cannot refuse work will eat its own disk. And measure the
+scaffolding-to-product ratio of every pipeline stage: if it is 2,700:1,
+the scaffolding is not data, it is debt.

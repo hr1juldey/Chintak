@@ -10,6 +10,11 @@ only — never eval).
 Usage:
   uv run python scripts/mine_nib_episodes.py --repos all [--limit-per-repo 200]
   uv run python scripts/mine_nib_episodes.py --repos rich --limit-per-repo 20  # smoke
+
+F21 storage law (2026-11-30): every clone is transient (clone -> extract ->
+delete), disk floor checked before any clone, partial clones
+(--filter=blob:none), per-repo cap 1.5 GB, and the whole run is starve-gated
+(bank < 2x trained). --force overrides the starve gate for manual runs only.
 """
 from __future__ import annotations
 
@@ -27,15 +32,31 @@ REPOS_DIR = ROOT / "data" / "repos"
 
 
 def clone(slug: str) -> Path:
+    """F21: guarded clone — disk floor first, partial (blobless) clone."""
+    from src.storage_guard import assert_disk_floor, clone_partial
     name = slug.split("/")[1]
     dest = REPOS_DIR / name
     if dest.exists():
         return dest
-    subprocess.run(["git", "clone", "--quiet",
-                    f"https://github.com/{slug}.git", str(dest)],
-                   check=True, timeout=1800)
-    print(f"cloned {slug}", flush=True)
-    return dest
+    assert_disk_floor()
+    return clone_partial(slug, dest)
+
+
+def n_bank(out_path: Path) -> int:
+    """Episodes already in the bank (the durable product)."""
+    if not out_path.exists():
+        return 0
+    return sum(1 for _ in out_path.open())
+
+
+def n_trained() -> int:
+    """Episodes consumed by the last completed pipeline leg (state file)."""
+    state = ROOT / "runs" / "nib" / "pipeline_state.json"
+    try:
+        d = json.loads(state.read_text())
+        return int(d.get("episodes_trained", 0))
+    except (OSError, ValueError):
+        return 0
 
 
 def resolve_repos(arg: str) -> list[str]:
@@ -59,13 +80,28 @@ def main():
     ap.add_argument("--year-slices", action="store_true",
                     help="query each year of the era window separately "
                          "(bypasses the ~1000/query search cap)")
+    ap.add_argument("--force", action="store_true",
+                    help="override the F21 starve gate (manual runs only)")
     args = ap.parse_args()
 
     from src.episodes import load_episodes
     from src.mine_nib import REPOS, episode_ok
     from src.miner import mine_repo
+    from src.storage_guard import (DiskFloorError, RepoTooBigError,
+                                   assert_disk_floor, gate_miner,
+                                   transient_clone)
     from transformers import GPT2TokenizerFast
     tok = GPT2TokenizerFast.from_pretrained("gpt2")
+
+    # F21 law 5: mine only when starved (bank < 2x trained)
+    out_path = OUT / "episodes.jsonl"
+    ok, why = gate_miner(bank=n_bank(out_path), trained=n_trained(),
+                         force=args.force)
+    print(f"starve gate: {why}", flush=True)
+    if not ok:
+        return
+    # F21 law 1: fail fast before any setup if we are already at the floor
+    assert_disk_floor()
 
     # leak law: every dev/eval key is banned from the new corpus
     banned = set()
@@ -77,7 +113,6 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     repos = resolve_repos(args.repos)
 
-    out_path = OUT / "episodes.jsonl"
     seen = set()
     if out_path.exists():                       # resumable: skip mined keys
         for line in out_path.read_text().splitlines():
@@ -91,14 +126,25 @@ def main():
         for slug in repos:
             name = slug.split("/")[1]
             try:
-                repo = clone(slug)
-                if args.year_slices:
-                    eps = []
-                    for yr in range(2019, 2024):
-                        eps += mine_repo(repo, slug,
-                                         limit=args.limit_per_repo, year=yr)
-                else:
-                    eps = mine_repo(repo, slug, limit=args.limit_per_repo)
+                # F21 law 3: transient clone — deleted in finally, always
+                with transient_clone(slug, REPOS_DIR / name) as repo:
+                    if args.year_slices:
+                        eps = []
+                        for yr in range(2019, 2024):
+                            eps += mine_repo(repo, slug,
+                                             limit=args.limit_per_repo,
+                                             year=yr)
+                    else:
+                        eps = mine_repo(repo, slug,
+                                        limit=args.limit_per_repo)
+            except DiskFloorError as ex:
+                # F21 law 1: floor reached mid-run -> park the whole miner
+                print(f"F21 ABORT (disk floor): {ex}", flush=True)
+                break
+            except RepoTooBigError as ex:
+                print(f"F21 SKIP (repo too big): {ex}", flush=True)
+                stats[name] = {"error": "repo over cap"}
+                continue
             except Exception as ex:
                 print(f"MINE-FAIL {slug}: {str(ex)[:160]}", flush=True)
                 stats[name] = {"error": str(ex)[:160]}
