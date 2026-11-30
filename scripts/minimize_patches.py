@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -69,11 +70,17 @@ def prepare_referee(repo_dir: Path, ep, rec: dict):
         venv = str(era_venv(ep.repo, rec.get("era", "3.8")))
     venv = Path(venv)
     wd = WORKROOT / f"pm_{ep.repo}_{ep.pr_number}"
+    snap = WORKROOT / f"pm_snap_{ep.repo}_{ep.pr_number}"
+    if snap.exists():
+        shutil.rmtree(snap)
 
     arena.cleanup(repo_dir, wd)
     arena.checkout(repo_dir, ep.sha_base, wd)
-    inst = arena.run(["uv", "pip", "install", "--python", str(venv),
-                      "-e", str(wd)], cwd=wd, timeout=300)
+    # --reinstall: uv no-ops same-version editable installs, skipping the
+    # build that regenerates scm-version files in the src tree
+    inst = arena.run(["uv", "pip", "install", "--reinstall",
+                      "--python", str(venv), "-e", str(wd)],
+                     cwd=wd, timeout=600)
     if inst["exit"] != 0:
         raise RuntimeError(f"editable install failed: {inst.get('err', '')[:200]}")
     tr = wd / "tests" / "requirements.txt"
@@ -82,9 +89,36 @@ def prepare_referee(repo_dir: Path, ep, rec: dict):
                    "-r", str(tr)], cwd=wd, timeout=240)
     blocks = split_gold_diff(ep.gold_diff)
 
+    # build-generated files (setuptools-scm _version.py, .so, egg-info)
+    # exist ONLY in the tree the install ran in; a fresh `git worktree add`
+    # wipes them and the venv's editable .pth dies at import. scm-version
+    # files are GITIGNORED, so --ignored is required to even see them.
+    # Snapshot once, restore after every checkout.
+    st = arena.run(["git", "status", "--porcelain", "--ignored",
+                    "-uall"], cwd=wd, timeout=60)
+    for line in st["out"].splitlines():
+        if line[:3] in ("?? ", "!! "):
+            rel = Path(line[3:].strip().strip('"'))
+            src, dst = wd / rel, snap / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if src.is_dir():
+                shutil.copytree(src, dst, dirs_exist_ok=True)
+            else:
+                shutil.copy2(src, dst)
+
+    def _restore() -> None:
+        if not snap.exists():
+            return
+        for p in snap.rglob("*"):
+            if p.is_file():
+                tgt = wd / p.relative_to(snap)
+                tgt.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, tgt)
+
     def ref(ids: set[str]) -> bool:
         arena.cleanup(repo_dir, wd)
         arena.checkout(repo_dir, ep.sha_base, wd)
+        _restore()
         diff = "".join(text for hid, text in blocks if hid in ids)
         if diff:
             r = arena.apply_diff(wd, diff)
@@ -125,6 +159,20 @@ def main():
             ref, blocks = prepare_referee(ROOT / "data" / "repos" / ep.repo,
                                           ep, rec)
             hunks = [Hunk(hid, text) for hid, text in blocks]
+            # f2p precondition: the BASE must FAIL the referee. If the
+            # empty patch "passes", the environment is lying (trivially-
+            # passing tests) and every 'ok' downstream would be false.
+            if hunks and ref(set()):
+                out_path.write_text(json.dumps({
+                    "repo": ep.repo, "pr": ep.pr_number,
+                    "status": "error",
+                    "err": "referee false-pass: base passes f2p — "
+                           "environment broken, results untrustworthy",
+                }, indent=2))
+                stats["error"] = stats.get("error", 0) + 1
+                print(f"[{i+1}/{len(eps)}] {ep.repo}#{ep.pr_number}: ERROR "
+                      f"referee false-pass (base passes f2p)", flush=True)
+                continue
             r = minimize(hunks, ref)
             minimized = "".join(text for hid, text in blocks
                                 if hid in r.kept)
