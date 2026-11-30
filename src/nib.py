@@ -113,3 +113,30 @@ class Nib(nn.Module):
             logits = self.forward(ctx, task, t_in)           # (B, i+1, 4096)
             out[:, i] = logits[:, i].argmax(dim=-1)
         return out
+
+    def sample(self, ctx: torch.Tensor, task: torch.Tensor, n: int = 1,
+               temperature: float = 1.0, max_len: int = TGT_LEN,
+               pad_code: int = 0) -> torch.Tensor:
+        """Temperature-sampled decode over the tgt block, n candidates per
+        input (best-of-K machinery). temperature=0 reproduces greedy
+        generate() exactly; temperature>0 diversifies — DiffuCoder's
+        point: temperature diversity IS the search space for best-of-K/RL.
+        Batch expands to B*n rows. Full re-forward per step, no KV-cache
+        (same law as generate: correct first, fast at bench time)."""
+        B = ctx.shape[0]
+        dev = ctx.device
+        ctx = ctx.repeat_interleave(n, dim=0)
+        task = task.repeat_interleave(n, dim=0)
+        out = torch.full((B * n, max_len), pad_code, dtype=torch.long, device=dev)
+        for i in range(max_len):
+            pad_col = torch.full((B * n, 1), pad_code, dtype=torch.long,
+                                 device=dev)
+            t_in = torch.cat([pad_col, out[:, :i]], dim=1)   # length i+1
+            logits = self.forward(ctx, task, t_in)           # (B*n, i+1, 4096)
+            step = logits[:, i].float()
+            if temperature and temperature > 0:
+                probs = torch.softmax(step / temperature, dim=-1)
+                out[:, i] = torch.multinomial(probs, 1).squeeze(-1)
+            else:
+                out[:, i] = step.argmax(dim=-1)
+        return out

@@ -1,0 +1,47 @@
+# PROMOTION CONTRACT — rung 1 → rung 2 (pre-registered 2026-11-30)
+
+Written BEFORE any rung-2 code exists. The promotion exam is frozen:
+160 locked episodes, 3 seeds, paired McNemar, referee (tests-pass) grading,
+same corpus as rung 1. Data cannot buy promotion — architecture must.
+
+## Pre-registered prediction
+
+The cross-attention graft (one-mouth fusion) specifically fixes the
+POSITIONAL-BINDING failure class: episodes where the instruction references
+a location the two-mouth head cannot point at (task latents carry meaning
+but no position; codec codes carry position but no semantics — neither
+mouth carries both, so the 64M head does all the binding).
+
+## Verdicts
+
+- **PROMOTE** iff: paired delta > 0 (McNemar p < 0.05, consistent across
+  3 seeds) AND the positional-binding failure class shrinks vs rung 1.
+- **INVESTIGATE** iff: delta > 0 but binding class flat — the win came from
+  capacity, not fusion. Do not promote on this alone.
+- **STOP** iff: delta <= 0. Ladder ends. Negative result is ledgered
+  (FAILURE_LOG + chronicle) and published. No retry with more data.
+
+## Floors and ceilings
+
+- Floor guarantee: distillation bridge — warm-start the rung-2 head from
+  rung-1 weights (`src/weight_transfer.py`, skip=["task_proj"]), then train
+  ONLY the adapter to reproduce rung-1's outputs through the new body.
+  Rung-2 cannot start below rung-1's level by construction.
+- Data frozen at exam time. Eval set capped per the (pending user) cadence
+  ruling — cadence is a measurement-precision decision, never a promotion
+  variable.
+
+## Grading machinery this contract depends on
+
+- `src/best_of_k.py` + `Nib.sample()` — K candidates, referee selects:
+  the metric is "a working edit exists in the sample", not "the argmax
+  edit works" (R2E-Gym hybrid-verifier lesson).
+- `src/patch_min.py` — minimal functional gold (R2E-Gym patch
+  minimization): the entropy of "which valid edit did the human write"
+  collapses toward "the minimal edit that passes the tests".
+- `scripts/minimize_patches.py` driver (gym episodes, referee re-runs).
+
+## Failure taxonomy fields (bench output must carry these)
+
+per-episode: `{episode key, rung1_pass, rung2_pass, binding_class: bool,
+n_hunks_minimal (from patch_min), best_of_k_used: bool}`
