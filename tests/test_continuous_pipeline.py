@@ -167,3 +167,53 @@ def test_run_leg_cmd_carries_resume(tmp_path, monkeypatch):
     # a crashed leg (verdict None) KEEPS its checkpoint for the retry;
     # only a completed leg rotates it away
     assert (tmp_path / "runs" / "nib" / "state.pt").exists()
+
+
+# ---- phantom-completion law (2026-11-30: a killed trainer's MLflow run is
+# still stamped RUNNING; the supervisor recorded it as a COMPLETED leg,
+# advanced the tag, and deadlocked the data gate — and this same bug
+# defeats the resume law after every power cut) ----
+
+class _FakeRun:
+    def __init__(self, status):
+        import types
+        self.info = types.SimpleNamespace(status=status,
+                                          run_name="g1c-nib-1130-9999")
+        self.data = types.SimpleNamespace(
+            tags={"mlflow.runName": "g1c-nib-1130-9999"},
+            params={"tag": "pl001"}, metrics={"best_val_top1": 0.45})
+
+
+class _FakeClient:
+    def __init__(self, uri):
+        pass
+    def search_runs(self, *a, **kw):
+        return [_FakeRun(_FakeClient.status)]
+
+
+def _patch_client(monkeypatch, status):
+    import mlflow
+    _FakeClient.status = status
+    monkeypatch.setattr(mlflow, "MlflowClient", _FakeClient)
+
+
+def test_running_verdict_is_not_a_leg(monkeypatch):
+    """A RUNNING-stamped run is a DEAD leg (power cut / kill), not a
+    completed one — read_verdict must refuse it so the tag stays put and
+    the checkpoint stays resumable."""
+    from scripts.continuous_pipeline import read_verdict
+    _patch_client(monkeypatch, "RUNNING")
+    assert read_verdict("pl001") is None
+
+
+def test_killed_verdict_is_not_a_leg(monkeypatch):
+    from scripts.continuous_pipeline import read_verdict
+    _patch_client(monkeypatch, "KILLED")
+    assert read_verdict("pl001") is None
+
+
+def test_finished_verdict_counts(monkeypatch):
+    from scripts.continuous_pipeline import read_verdict
+    _patch_client(monkeypatch, "FINISHED")
+    v = read_verdict("pl001")
+    assert v is not None and v["best_val_top1"] == 0.45

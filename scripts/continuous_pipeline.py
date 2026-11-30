@@ -208,6 +208,15 @@ def read_verdict(tag: str) -> dict | None:
         tag_f = r.data.tags.get("mlflow.runName", "")
         if tag in str(r.data.params.get("tag", "")) or \
                 f"-{tag}" in tag_f:
+            if r.info.status != "FINISHED":
+                # Phantom-completion law (2026-11-30): a killed trainer's
+                # MLflow run is still stamped RUNNING. Treating it as a
+                # verdict recorded a COMPLETED leg that never finished —
+                # the tag advanced and the data gate deadlocked; at every
+                # power cut this same bug defeats the resume law. A dead
+                # leg is NOT a verdict: same tag relaunches, checkpoint
+                # stays resumable.
+                return None
             best = r.data.metrics.get("best_val_top1", -1)
             return {"best_val_top1": best,
                     "status": r.info.status}
