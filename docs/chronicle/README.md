@@ -8,7 +8,7 @@ on a single RTX 3060.
 numbers that measured it and the commit that fixed it. Failures get the
 most words, because failures are where the pipeline matured. Nothing here
 is retconned — the ledger it cross-references
-([`docs/research/FAILURE_LOG.md`](../research/FAILURE_LOG.md), F1–F20) was
+([`docs/research/FAILURE_LOG.md`](../research/FAILURE_LOG.md), F1–F21) was
 written at fix time, not in hindsight.
 
 **How to read it.** Plain words first: `PLAIN_WORDS.md` defines every term.
@@ -25,6 +25,14 @@ one lesson that cost a night or a week.
 - **003 — The Machine That Never Stops** (2026-11-29, evening): the
   continuous prepare→consume→evaluate pipeline, the 3,945-repo discovery
   pool, and the campaign toward 200k episodes.
+- **004 — The 454-Gigabyte Lesson** (2026-11-30, morning): the machine
+  that never stopped, stopped the machine. 2,101 clones, 2,700:1
+  scaffolding-to-product, a trainer killed by its own logging — and the
+  five laws that make the disk disaster structurally impossible.
+- **005 — The Day the Power Cut Twice** (2026-11-30, afternoon): two
+  cuts, two restarts from step zero — a supervisor that never passed
+  `--resume`, and a dead MLflow run impersonating a finished leg.
+  Recovery is a code path, not a reflex.
 
 ## Maintenance law
 
