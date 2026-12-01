@@ -45,8 +45,9 @@ def codes_to_text(model, tok, codes: list[int]) -> str:
     """codes (n_windows*200 flat) -> text via codec decode + detokenize.
     Mirrors scripts/codec_probe.py's proven decode path."""
     n_windows = len(codes) // 200
+    dev = next(model.parameters()).device
     idx = torch.tensor(codes[: n_windows * 200],
-                       dtype=torch.long).view(n_windows, 200)
+                       dtype=torch.long).view(n_windows, 200).to(dev)
     with torch.no_grad():
         logits = model.decode(idx)
     pred = torch.argmax(logits, dim=-1)          # (n_windows, 48)
