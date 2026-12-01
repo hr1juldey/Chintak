@@ -42,6 +42,35 @@ def clone(slug: str) -> Path:
     return clone_partial(slug, dest)
 
 
+def resolve_out_path(custom: str | None) -> Path:
+    """--out routes the wave to a separate corpus file so parallel mining
+    never appends to the live corpus the trainer's task cache was built
+    from (the F19 loaded != delivered guard would refuse the resume)."""
+    if custom:
+        p = Path(custom)
+        return p if p.is_absolute() else ROOT / p
+    return OUT / "episodes.jsonl"
+
+
+def seen_keys(out_path: Path, live: Path | None = None) -> set:
+    """Resume keys from the out file, UNION the live corpus keys when
+    mining to a separate file - the bank is never re-mined. Tolerates a
+    truncated last line (power cut mid-append)."""
+    live = OUT / "episodes.jsonl" if live is None else live
+    seen = set()
+    files = [out_path] if out_path == live else [out_path, live]
+    for f in files:
+        if not f.exists():
+            continue
+        for line in f.read_text().splitlines():
+            try:
+                d = json.loads(line)
+                seen.add((d["repo"], d["pr"]))
+            except Exception:
+                pass
+    return seen
+
+
 def n_bank(out_path: Path) -> int:
     """Episodes already in the bank (the durable product)."""
     if not out_path.exists():
@@ -82,6 +111,9 @@ def main():
                          "(bypasses the ~1000/query search cap)")
     ap.add_argument("--force", action="store_true",
                     help="override the F21 starve gate (manual runs only)")
+    ap.add_argument("--out", default=None,
+                    help="separate corpus file (parallel wave law: never "
+                         "append to the live corpus mid-run)")
     args = ap.parse_args()
 
     from src.episodes import load_episodes
@@ -94,7 +126,7 @@ def main():
     tok = GPT2TokenizerFast.from_pretrained("gpt2")
 
     # F21 law 5: mine only when starved (bank < 2x trained)
-    out_path = OUT / "episodes.jsonl"
+    out_path = resolve_out_path(args.out)
     ok, why = gate_miner(bank=n_bank(out_path), trained=n_trained(),
                          force=args.force)
     print(f"starve gate: {why}", flush=True)
@@ -113,14 +145,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     repos = resolve_repos(args.repos)
 
-    seen = set()
-    if out_path.exists():                       # resumable: skip mined keys
-        for line in out_path.read_text().splitlines():
-            try:
-                d = json.loads(line)
-                seen.add((d["repo"], d["pr"]))
-            except Exception:
-                pass
+    seen = seen_keys(out_path)
+    print(f"resume keys (out union live): {len(seen)}", flush=True)
     stats, n_total, n_new = {}, 0, 0
     with open(out_path, "a") as out:
         for slug in repos:
