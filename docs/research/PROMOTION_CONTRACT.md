@@ -77,6 +77,18 @@ are REJECTED BY DESIGN here. Open question for the collaborator: sole
 non-AR writer at 64M/17k-episode scale has no published precedent
 (question list in Downloads, 2026-12-01).
 
+Refinement (owner, 2026-12-01 21:00): the writer's AR head has TWO
+legitimate LAB roles and zero production roles:
+- CONTROL ARM: to know whether the NCM head is actually doing its work,
+  it must be compared against the AR head consuming the same latents on
+  the same episodes. AR writes in the lab, NCM writes in the product.
+- INTERPRETABILITY PROBE: we cannot see inside the NCM head without
+  decoding its output to text; comparing the decoded text of both heads
+  on the same conditioning is how "what is it actually doing" gets
+  answered.
+The law forbids the AR head in the PRODUCTION writing path. It does not
+forbid measurement, and measurement is mandatory.
+
 Consequences:
 - the oracle-latent diagnostic is a DIAGNOSTIC only: it locates where the
   deficit lives (input information vs generation paradigm), it never
