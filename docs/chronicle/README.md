@@ -37,6 +37,13 @@ one lesson that cost a night or a week.
   Conditional accuracy climbed 47.6 to 62.47 on 8x data; free-decode sat
   at 8 percent for all twenty evals. The p^800 ruler, the 13-point
   ranking gap, and the law: never promote on the crutch metric.
+- **007 — The Door** (2026-12-01 night): five probes, three GPU-hours,
+  one verdict. Rollouts die at the first code (58/64), mistakes do not
+  snowball, the opening is unlearned, the 62.47 was ~37 real plus
+  freebie filler the loss mask had marked as content, and the oracle
+  run put the answer inside the latents and the head still wrote blank
+  space. VERDICT: HEAD-BOUND. The night prescribed pl003 and retired
+  the lying instrument.
 
 ## Maintenance law
 
