@@ -6,7 +6,41 @@ No new GPU work launches after the oracle tonight - the GPU returns to
 the owner. All CPU-side prep (trainer patches, scripts, tests) builds
 tonight so each GPU job below is a single launch command.
 
-## Inputs (in measurement order)
+## RESULTS (all four inputs measured, night of Dec 1-2)
+
+1. ORACLE: **HEAD-BOUND** - 59/64 die at code 0 with gold in the
+   latents; ratio 0.71x (oracle no better than real). GAIN PROBE:
+   flat at k in {0.5..8x} - no weight-space shortcut.
+   [results/oracle_diag.json, results/task_gain_diag.json]
+2. DECODE SWEEP: first-code any-hit 25% at T0.8/K16 (2.5x greedy 9.4%)
+   - sampling+selection is a real multiplier to STACK on a retrained
+   head, not a rescue. Oracle-best per-code 12% vs mean 7% at K=16.
+   Parallel-window decode 0.4% vs sequential 5.6%: this head is
+   sequential-only; NCM-style parallel generation needs a retrained
+   multi-level design (rung-2 question, measured).
+   [results/decode_sweep.json]
+3. AR CONTROL: the trunk's own native FIM through the same codec
+   referee: 4.2% content per-code, 61/64 die at pos 0, zero text-
+   exact. WORSE than the NCM head. The per-code exact-reproduction
+   framing is a wall for ANY generator at this granularity (the
+   first code is a VQ-fingerprint of the whole 48-token window).
+   The product referee must be the F2P tests, not per-code exact.
+   [results/ar_control_diag.json]
+4. ATTACH e2e: pipeline measured end to end (episode -> head codes
+   -> codec decode -> splice -> F2P tests -> JSON verdict): f2p_pass
+   false, decoded text shows the predicted failure signature.
+   [runs/nib/attach_e2e.jsonl]
+
+**Net diagnosis (revised):** Branch A stands - the head cannot read
+conditioning (oracle + gain agree) - AND the free_decode_top1 per-code
+gate was never a reachable product metric (AR control proves the
+framing itself is harsher than any 1.5B-class generator). pl003's
+success criteria shift to first-code ranking + F2P bench movement;
+the per-code free-decode number is kept as a tracked diagnostic, not
+the promotion gate. PROMOTION_CONTRACT gate language to be updated at
+the bench with the owner present.
+
+## Inputs (in measurement order) [original pre-registration]
 
 1. ORACLE VERDICT (tonight ~00:30) - ratio = oracle survival / real
    survival (real = 0.0001, so any nonzero oracle survival dominates).
