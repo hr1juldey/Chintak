@@ -455,3 +455,43 @@ acquisition time — floor before fetch, cap on size, delete in `finally`.
 A machine that cannot refuse work will eat its own disk. And measure the
 scaffolding-to-product ratio of every pipeline stage: if it is 2,700:1,
 the scaffolding is not data, it is debt.
+
+## F22 — The freebie mask: half the exam was free points (2026-12-01)
+
+**What failed:** the training/eval loss mask marked ALL 800 target
+codes as content (`mask[:len(tgt)] = True` with len(tgt) always 800 —
+`_encode` pads short golds to 4 windows with EOS-window codes). The
+pad region is near-constant filler: it trained to 99.1% accuracy
+while real content ran 37.4%. 39/64 val episodes are ~49% filler.
+Every absolute score before 2026-12-01 (62.47 headline, 47.6 leg3)
+blended real accuracy with free points; the training loss was equally
+diluted — half the gradient budget taught predicting EOS-window
+garbage.
+
+**How it hid:** comparisons within the same mask stayed valid (pl001
+> leg3 is real: same inflation both sides), so every promotion
+decision was sound while every absolute number was inflated. The
+dashboard "climbing" curve was partly the model getting better at
+filler it had already mastered. decode_exact flickering at 1/1778 on
+short (mostly-filler) episodes was the tell nobody read.
+
+**What exposed it:** the owner's demand to decode the text. Decoding
+GOLD episodes through the codec produced garbage tails ("UNUN...
+L Water Daily") in 5/8 spot checks — investigated the mask semantics,
+measured filler vs content accuracy directly, found the split
+(99.1 vs 37.4).
+
+**Fix (commits a211573, riding this entry):** `src/train_augment.content_len`
+— the honest mask boundary from the F16 windowing law (ceil(n_ids/48)
+windows carry content, capped at 4). `NibDataset.__getitem__` now
+masks only real content. Known caveat kept on the books: golds
+shorter than 48 tokens still carry intra-window EOS junk inside
+their single content window (codec-level; a reason to prefer golds
+>= 48 tokens in future mining filters).
+
+**Lesson (general):** audit the mask before trusting the metric. A
+loss mask is part of the instrument, not part of the data — a mask
+that marks filler as content launders the headline. And the
+interpretability probe the owner insisted on (decode and LOOK at the
+text) was the only thing that could have caught it: no scalar on the
+dashboard ever showed the split between 37% skill and 49% free points.
