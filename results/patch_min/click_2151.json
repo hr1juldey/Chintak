@@ -1,0 +1,20 @@
+{
+  "repo": "click",
+  "pr": 2151,
+  "status": "ok",
+  "kept": [
+    "tests/test_commands.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#2",
+    "src/click/core.py#3",
+    "src/click/core.py#4",
+    "src/click/core.py#5"
+  ],
+  "n_hunks": 7,
+  "n_referee_calls": 8,
+  "minimized_diff": "diff --git a/tests/test_commands.py b/tests/test_commands.py\nindex fa2773d..bf6a5db 100644\n--- a/tests/test_commands.py\n+++ b/tests/test_commands.py\n@@ -95,6 +95,20 @@ def test_auto_shorthelp(runner):\n     )\n \n \n+def test_help_truncation(runner):\n+    @click.command()\n+    def cli():\n+        \"\"\"This is a command with truncated help.\n+        \\f\n+\n+        This text should be truncated.\n+        \"\"\"\n+\n+    result = runner.invoke(cli, [\"--help\"])\n+    assert result.exit_code == 0\n+    assert \"This is a command with truncated help.\" in result.output\n+\n+\n def test_no_args_is_help(runner):\n     @click.command(no_args_is_help=True)\n     def cli():\n",
+  "seconds": 2.6
+}

@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1468,
+  "status": "ok",
+  "kept": [
+    "tests/test_arguments.py#1",
+    "tests/test_arguments.py#2"
+  ],
+  "removed": [
+    "click/types.py#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/tests/test_arguments.py b/tests/test_arguments.py\nindex 4428042..65d9a1e 100644\n--- a/tests/test_arguments.py\n+++ b/tests/test_arguments.py\n@@ -1,7 +1,8 @@\n # -*- coding: utf-8 -*-\n import pytest\n import click\n-from click._compat import PY2\n+import sys\n+from click._compat import PY2, text_type\n \n \n def test_nargs_star(runner):\ndiff --git a/tests/test_arguments.py b/tests/test_arguments.py\nindex 4428042..65d9a1e 100644\n--- a/tests/test_arguments.py\n+++ b/tests/test_arguments.py\n@@ -84,6 +85,26 @@ def test_nargs_err(runner):\n     assert 'Got unexpected extra argument (bar)' in result.output\n \n \n+def test_bytes_args(runner, monkeypatch):\n+    @click.command()\n+    @click.argument('arg')\n+    def from_bytes(arg):\n+        assert isinstance(arg, text_type), \"UTF-8 encoded argument should be implicitly converted to Unicode\"\n+\n+    # Simulate empty locale environment variables\n+    if PY2:\n+        monkeypatch.setattr(sys.stdin, 'encoding', 'ANSI_X3.4-1968')\n+        monkeypatch.setattr(sys, 'getfilesystemencoding', lambda: 'ANSI_X3.4-1968')\n+        monkeypatch.setattr(sys, 'getdefaultencoding', lambda: 'ascii')\n+    else:\n+        monkeypatch.setattr(sys.stdin, 'encoding', 'utf-8')\n+        monkeypatch.setattr(sys, 'getfilesystemencoding', lambda: 'utf-8')\n+        monkeypatch.setattr(sys, 'getdefaultencoding', lambda: 'utf-8')\n+\n+    runner.invoke(from_bytes, [u'Something outside of ASCII range: \u6797'.encode('UTF-8')],\n+            catch_exceptions=False)\n+\n+\n def test_file_args(runner):\n     @click.command()\n     @click.argument('input', type=click.File('rb'))\n",
+  "seconds": 1.6
+}

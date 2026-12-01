@@ -1,0 +1,22 @@
+{
+  "repo": "click",
+  "pr": 1698,
+  "status": "ok",
+  "kept": [
+    "src/click/_termui_impl.py#1",
+    "src/click/_termui_impl.py#2",
+    "src/click/_termui_impl.py#3",
+    "src/click/termui.py#1",
+    "tests/test_termui.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/termui.py#2",
+    "src/click/termui.py#3",
+    "src/click/termui.py#4"
+  ],
+  "n_hunks": 9,
+  "n_referee_calls": 10,
+  "minimized_diff": "diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py\nindex 5394140..3104409 100644\n--- a/src/click/_termui_impl.py\n+++ b/src/click/_termui_impl.py\n@@ -62,6 +62,7 @@ class ProgressBar:\n         label=None,\n         file=None,\n         color=None,\n+        update_min_steps=1,\n         width=30,\n     ):\n         self.fill_char = fill_char\ndiff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py\nindex 5394140..3104409 100644\n--- a/src/click/_termui_impl.py\n+++ b/src/click/_termui_impl.py\n@@ -77,6 +78,8 @@ class ProgressBar:\n             file = _default_text_stdout()\n         self.file = file\n         self.color = color\n+        self.update_min_steps = update_min_steps\n+        self._completed_intervals = 0\n         self.width = width\n         self.autowidth = width == 0\n \ndiff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py\nindex 5394140..3104409 100644\n--- a/src/click/_termui_impl.py\n+++ b/src/click/_termui_impl.py\n@@ -290,13 +293,23 @@ class ProgressBar:\n         :param current_item: Optional item to set as ``current_item``\n             for the updated position.\n \n-        .. versionadded:: 8.0\n+        .. versionchanged:: 8.0\n             Added the ``current_item`` optional parameter.\n+\n+        .. versionchanged:: 8.0\n+            Only render when the number of steps meets the\n+            ``update_min_steps`` threshold.\n         \"\"\"\n-        self.make_step(n_steps)\n-        if current_item is not None:\n-            self.current_item = current_item\n-        self.render_progress()\n+        self._completed_intervals += n_steps\n+\n+        if self._completed_intervals >= self.update_min_steps:\n+            self.make_step(self._completed_intervals)\n+\n+            if current_item is not None:\n+                self.current_item = current_item\n+\n+            self.render_progress()\n+            self._completed_intervals = 0\n \n     def finish(self):\n         self.eta_known = 0\ndiff --git a/src/click/termui.py b/src/click/termui.py\nindex 84442ee..0801af3 100644\n--- a/src/click/termui.py\n+++ b/src/click/termui.py\n@@ -299,6 +299,7 @@ def progressbar(\n     width=36,\n     file=None,\n     color=None,\n+    update_min_steps=1,\n ):\n     \"\"\"This function creates an iterable context manager that can be used\n     to iterate over something while showing a progress bar.  It will\ndiff --git a/tests/test_termui.py b/tests/test_termui.py\nindex e199516..956de77 100644\n--- a/tests/test_termui.py\n+++ b/tests/test_termui.py\n@@ -344,6 +344,16 @@ def test_progressbar_update_with_item_show_func(runner, monkeypatch):\n     assert \"Custom 4\" in lines[2]\n \n \n+def test_progress_bar_update_min_steps(runner):\n+    bar = _create_progress(update_min_steps=5)\n+    bar.update(3)\n+    assert bar._completed_intervals == 3\n+    assert bar.pos == 0\n+    bar.update(2)\n+    assert bar._completed_intervals == 0\n+    assert bar.pos == 5\n+\n+\n @pytest.mark.parametrize(\"key_char\", (\"h\", \"H\", \"\u00e9\", \"\u00c0\", \" \", \"\u5b57\", \"\u00e0H\", \"\u00e0R\"))\n @pytest.mark.parametrize(\"echo\", [True, False])\n @pytest.mark.skipif(not WIN, reason=\"Tests user-input using the msvcrt module.\")\n",
+  "seconds": 3.0
+}

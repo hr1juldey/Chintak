@@ -1,0 +1,18 @@
+{
+  "repo": "click",
+  "pr": 1621,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#3",
+    "tests/test_chain.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#2"
+  ],
+  "n_hunks": 5,
+  "n_referee_calls": 6,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 22f7420..9651deb 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1258,18 +1258,13 @@ class MultiCommand(Command):\n             return value\n \n         if not ctx.protected_args:\n-            # If we are invoked without command the chain flag controls\n-            # how this happens.  If we are not in chain mode, the return\n-            # value here is the return value of the command.\n-            # If however we are in chain mode, the return value is the\n-            # return value of the result processor invoked with an empty\n-            # list (which means that no subcommand actually was executed).\n             if self.invoke_without_command:\n-                if not self.chain:\n-                    return Command.invoke(self, ctx)\n+                # No subcommand was invoked, so the result callback is\n+                # invoked with None for regular groups, or an empty list\n+                # for chained groups.\n                 with ctx:\n                     Command.invoke(self, ctx)\n-                    return _process_result([])\n+                    return _process_result([] if self.chain else None)\n             ctx.fail(\"Missing command.\")\n \n         # Fetch args back out\ndiff --git a/tests/test_chain.py b/tests/test_chain.py\nindex 0462779..74a04f1 100644\n--- a/tests/test_chain.py\n+++ b/tests/test_chain.py\n@@ -88,6 +88,25 @@ def test_chaining_with_options(runner):\n     assert result.output.splitlines() == [\"bdist called 1\", \"sdist called 2\"]\n \n \n+@pytest.mark.parametrize((\"chain\", \"expect\"), [(False, \"None\"), (True, \"[]\")])\n+def test_no_command_result_callback(runner, chain, expect):\n+    \"\"\"When a group has ``invoke_without_command=True``, the result\n+    callback is always invoked. A regular group invokes it with\n+    ``None``, a chained group with ``[]``.\n+    \"\"\"\n+\n+    @click.group(invoke_without_command=True, chain=chain)\n+    def cli():\n+        pass\n+\n+    @cli.resultcallback()\n+    def process_result(result):\n+        click.echo(str(result), nl=False)\n+\n+    result = runner.invoke(cli, [])\n+    assert result.output == expect\n+\n+\n def test_chaining_with_arguments(runner):\n     @click.group(chain=True)\n     def cli():\n",
+  "seconds": 2.0
+}

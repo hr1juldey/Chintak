@@ -1,0 +1,20 @@
+{
+  "repo": "click",
+  "pr": 1915,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_commands.py#2"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "docs/advanced.rst#1",
+    "docs/advanced.rst#2",
+    "examples/aliases/aliases.py#1",
+    "tests/test_commands.py#1"
+  ],
+  "n_hunks": 7,
+  "n_referee_calls": 8,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 63506ba..3a7533b 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1717,7 +1717,7 @@ class MultiCommand(Command):\n             if split_opt(cmd_name)[0]:\n                 self.parse_args(ctx, ctx.args)\n             ctx.fail(_(\"No such command {name!r}.\").format(name=original_cmd_name))\n-        return cmd.name if cmd else None, cmd, args[1:]\n+        return cmd_name if cmd else None, cmd, args[1:]\n \n     def get_command(self, ctx: Context, cmd_name: str) -> t.Optional[Command]:\n         \"\"\"Given a context and a command name, this returns a\ndiff --git a/tests/test_commands.py b/tests/test_commands.py\nindex 79f87fa..9ebf612 100644\n--- a/tests/test_commands.py\n+++ b/tests/test_commands.py\n@@ -296,6 +300,16 @@ def test_aliased_command_canonical_name(runner):\n     assert result.output.startswith(\"Usage: root push [OPTIONS]\")\n \n \n+def test_group_add_command_name(runner):\n+    cli = click.Group(\"cli\")\n+    cmd = click.Command(\"a\", params=[click.Option([\"-x\"], required=True)])\n+    cli.add_command(cmd, \"b\")\n+    # Check that the command is accessed through the registered name,\n+    # not the original name.\n+    result = runner.invoke(cli, [\"b\"], default_map={\"b\": {\"x\": 3}})\n+    assert result.exit_code == 0\n+\n+\n def test_unprocessed_options(runner):\n     @click.command(context_settings=dict(ignore_unknown_options=True))\n     @click.argument(\"args\", nargs=-1, type=click.UNPROCESSED)\n",
+  "seconds": 2.6
+}

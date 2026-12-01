@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1551,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_formatting.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 403a282..227025d 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1139,7 +1139,7 @@ class Command(BaseCommand):\n         \"\"\"Returns all the pieces that go into the usage line and returns\n         it as a list of strings.\n         \"\"\"\n-        rv = [self.options_metavar]\n+        rv = [self.options_metavar] if self.options_metavar else []\n         for param in self.get_params(ctx):\n             rv.extend(param.get_usage_pieces(ctx))\n         return rv\ndiff --git a/tests/test_formatting.py b/tests/test_formatting.py\nindex 407f0aa..f292c16 100644\n--- a/tests/test_formatting.py\n+++ b/tests/test_formatting.py\n@@ -350,3 +350,9 @@ def test_formatting_usage_no_option_padding(runner):\n         \"  --bar TEXT  This help message will be padded if it wraps.\",\n         \"  --help      Show this message and exit.\",\n     ]\n+\n+\n+def test_formatting_with_options_metavar_empty(runner):\n+    cli = click.Command(\"cli\", options_metavar=\"\", params=[click.Argument([\"var\"])])\n+    result = runner.invoke(cli, [\"--help\"])\n+    assert \"Usage: cli VAR\\n\" in result.output\n",
+  "seconds": 1.7
+}

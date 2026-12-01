@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1455,
+  "status": "ok",
+  "kept": [
+    "src/click/parser.py#1",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/parser.py b/src/click/parser.py\nindex b2ed7ad..f613947 100644\n--- a/src/click/parser.py\n+++ b/src/click/parser.py\n@@ -329,7 +329,9 @@ class OptionParser:\n \n     def _match_long_opt(self, opt, explicit_value, state):\n         if opt not in self._long_opt:\n-            possibilities = [word for word in self._long_opt if word.startswith(opt)]\n+            from difflib import get_close_matches\n+\n+            possibilities = get_close_matches(opt, self._long_opt)\n             raise NoSuchOption(opt, possibilities=possibilities, ctx=self.ctx)\n \n         option = self._long_opt[opt]\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 9f88e34..c57525c 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -86,6 +86,22 @@ def test_unknown_options(runner, unknown_flag):\n     assert f\"no such option: {unknown_flag}\" in result.output\n \n \n+@pytest.mark.parametrize(\n+    (\"value\", \"expect\"),\n+    [\n+        (\"--cat\", \"Did you mean --count?\"),\n+        (\"--bounds\", \"(Possible options: --bound, --count)\"),\n+        (\"--bount\", \"(Possible options: --bound, --count)\"),\n+    ],\n+)\n+def test_suggest_possible_options(runner, value, expect):\n+    cli = click.Command(\n+        \"cli\", params=[click.Option([\"--bound\"]), click.Option([\"--count\"])]\n+    )\n+    result = runner.invoke(cli, [value])\n+    assert expect in result.output\n+\n+\n def test_multiple_required(runner):\n     @click.command()\n     @click.option(\"-m\", \"--message\", multiple=True, required=True)\n",
+  "seconds": 1.8
+}

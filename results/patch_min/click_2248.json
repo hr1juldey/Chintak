@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 2248,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex a9a72c5..5abfb0f 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2580,6 +2580,9 @@ class Option(Parameter):\n                 if self.is_flag:\n                     raise TypeError(\"'count' is not valid with 'is_flag'.\")\n \n+            if self.multiple and self.is_flag:\n+                raise TypeError(\"'multiple' is not valid with 'is_flag', use 'count'.\")\n+\n     def to_info_dict(self) -> t.Dict[str, t.Any]:\n         info_dict = super().to_info_dict()\n         info_dict.update(\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 2e1f291..d4090c7 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -904,3 +904,21 @@ def test_type_from_flag_value():\n )\n def test_is_bool_flag_is_correctly_set(option, expected):\n     assert option.is_bool_flag is expected\n+\n+\n+@pytest.mark.parametrize(\n+    (\"kwargs\", \"message\"),\n+    [\n+        ({\"count\": True, \"multiple\": True}, \"'count' is not valid with 'multiple'.\"),\n+        ({\"count\": True, \"is_flag\": True}, \"'count' is not valid with 'is_flag'.\"),\n+        (\n+            {\"multiple\": True, \"is_flag\": True},\n+            \"'multiple' is not valid with 'is_flag', use 'count'.\",\n+        ),\n+    ],\n+)\n+def test_invalid_flag_combinations(runner, kwargs, message):\n+    with pytest.raises(TypeError) as e:\n+        click.Option([\"-a\"], **kwargs)\n+\n+    assert message in str(e.value)\n",
+  "seconds": 2.0
+}

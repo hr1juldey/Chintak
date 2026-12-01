@@ -1,0 +1,21 @@
+{
+  "repo": "click",
+  "pr": 2508,
+  "status": "ok",
+  "kept": [
+    "tests/test_arguments.py#1",
+    "tests/test_arguments.py#2"
+  ],
+  "removed": [
+    "requirements/build.txt#1",
+    "requirements/dev.txt#1",
+    "requirements/dev.txt#2",
+    "requirements/docs.txt#1",
+    "requirements/docs.txt#2",
+    "requirements/tests.txt#1"
+  ],
+  "n_hunks": 8,
+  "n_referee_calls": 9,
+  "minimized_diff": "diff --git a/tests/test_arguments.py b/tests/test_arguments.py\nindex 735df4b..3395c55 100644\n--- a/tests/test_arguments.py\n+++ b/tests/test_arguments.py\n@@ -1,4 +1,5 @@\n import sys\n+from unittest import mock\n \n import pytest\n \ndiff --git a/tests/test_arguments.py b/tests/test_arguments.py\nindex 735df4b..3395c55 100644\n--- a/tests/test_arguments.py\n+++ b/tests/test_arguments.py\n@@ -86,9 +87,12 @@ def test_bytes_args(runner, monkeypatch):\n         ), \"UTF-8 encoded argument should be implicitly converted to Unicode\"\n \n     # Simulate empty locale environment variables\n-    monkeypatch.setattr(sys.stdin, \"encoding\", \"utf-8\")\n     monkeypatch.setattr(sys, \"getfilesystemencoding\", lambda: \"utf-8\")\n     monkeypatch.setattr(sys, \"getdefaultencoding\", lambda: \"utf-8\")\n+    # sys.stdin.encoding is readonly, needs some extra effort to patch.\n+    stdin = mock.Mock(wraps=sys.stdin)\n+    stdin.encoding = \"utf-8\"\n+    monkeypatch.setattr(sys, \"stdin\", stdin)\n \n     runner.invoke(\n         from_bytes,\n",
+  "seconds": 3.5
+}

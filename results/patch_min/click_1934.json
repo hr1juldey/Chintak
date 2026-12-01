@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 1934,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_options.py#1",
+    "tests/test_options.py#2"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 5c7ed56..a89a3bf 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2528,7 +2528,7 @@ class Option(Parameter):\n             self.type = types.convert_type(None, flag_value)\n \n         self.is_flag: bool = is_flag\n-        self.is_bool_flag = isinstance(self.type, types.BoolParamType)\n+        self.is_bool_flag = is_flag and isinstance(self.type, types.BoolParamType)\n         self.flag_value: t.Any = flag_value\n \n         # Counting\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 323d1c4..bddd194 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -4,6 +4,7 @@ import re\n import pytest\n \n import click\n+from click import Option\n \n \n def test_prefixes(runner):\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 323d1c4..bddd194 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -763,3 +764,22 @@ def test_type_from_flag_value():\n     assert param.type is click.INT\n     param = click.Option([\"-b\", \"x\"], flag_value=8)\n     assert param.type is click.INT\n+\n+\n+@pytest.mark.parametrize(\n+    (\"option\", \"expected\"),\n+    [\n+        # Not boolean flags\n+        pytest.param(Option([\"-a\"], type=int), False, id=\"int option\"),\n+        pytest.param(Option([\"-a\"], type=bool), False, id=\"bool non-flag [None]\"),\n+        pytest.param(Option([\"-a\"], default=True), False, id=\"bool non-flag [True]\"),\n+        pytest.param(Option([\"-a\"], default=False), False, id=\"bool non-flag [False]\"),\n+        pytest.param(Option([\"-a\"], flag_value=1), False, id=\"non-bool flag_value\"),\n+        # Boolean flags\n+        pytest.param(Option([\"-a\"], is_flag=True), True, id=\"is_flag=True\"),\n+        pytest.param(Option([\"-a/-A\"]), True, id=\"secondary option [implicit flag]\"),\n+        pytest.param(Option([\"-a\"], flag_value=True), True, id=\"bool flag_value\"),\n+    ],\n+)\n+def test_is_bool_flag_is_correctly_set(option, expected):\n+    assert option.is_bool_flag is expected\n",
+  "seconds": 2.2
+}

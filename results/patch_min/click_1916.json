@@ -1,0 +1,20 @@
+{
+  "repo": "click",
+  "pr": 1916,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#2",
+    "src/click/core.py#3",
+    "tests/test_basic.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#4",
+    "tests/test_options.py#1"
+  ],
+  "n_hunks": 7,
+  "n_referee_calls": 8,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 3a7533b..7000cff 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2214,7 +2218,13 @@ class Parameter:\n \n             value = value()\n \n-        return self.type_cast_value(ctx, value)\n+        try:\n+            return self.type_cast_value(ctx, value)\n+        except BadParameter:\n+            if ctx.resilient_parsing:\n+                return value\n+\n+            raise\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         raise NotImplementedError()\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 3a7533b..7000cff 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2700,14 +2710,24 @@ class Option(Parameter):\n                 )\n                 extra.append(_(\"env var: {var}\").format(var=var_str))\n \n-        default_value = self.get_default(ctx, call=False)\n+        # Temporarily enable resilient parsing to avoid type casting\n+        # failing for the default. Might be possible to extend this to\n+        # help formatting in general.\n+        resilient = ctx.resilient_parsing\n+        ctx.resilient_parsing = True\n+\n+        try:\n+            default_value = self.get_default(ctx, call=False)\n+        finally:\n+            ctx.resilient_parsing = resilient\n+\n         show_default_is_str = isinstance(self.show_default, str)\n \n         if show_default_is_str or (\n             default_value is not None and (self.show_default or ctx.show_default)\n         ):\n             if show_default_is_str:\n-                default_string: t.Union[str, t.Any] = f\"({self.show_default})\"\n+                default_string = f\"({self.show_default})\"\n             elif isinstance(default_value, (list, tuple)):\n                 default_string = \", \".join(str(d) for d in default_value)\n             elif callable(default_value):\ndiff --git a/tests/test_basic.py b/tests/test_basic.py\nindex c35e69a..c38c1af 100644\n--- a/tests/test_basic.py\n+++ b/tests/test_basic.py\n@@ -547,3 +547,20 @@ def test_summary_line(runner):\n     result = runner.invoke(cli, [\"--help\"])\n     assert \"Summary line without period\" in result.output\n     assert \"Here is a sentence.\" not in result.output\n+\n+\n+def test_help_invalid_default(runner):\n+    cli = click.Command(\n+        \"cli\",\n+        params=[\n+            click.Option(\n+                [\"-a\"],\n+                type=click.Path(exists=True),\n+                default=\"not found\",\n+                show_default=True,\n+            ),\n+        ],\n+    )\n+    result = runner.invoke(cli, [\"--help\"])\n+    assert result.exit_code == 0\n+    assert \"default: not found\" in result.output\n",
+  "seconds": 3.2
+}

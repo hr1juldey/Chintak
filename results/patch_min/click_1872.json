@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1872,
+  "status": "ok",
+  "kept": [
+    "src/click/formatting.py#1",
+    "tests/test_formatting.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/formatting.py b/src/click/formatting.py\nindex 1e59fc2..ddd2a2f 100644\n--- a/src/click/formatting.py\n+++ b/src/click/formatting.py\n@@ -195,12 +195,11 @@ class HelpFormatter:\n         \"\"\"Writes re-indented text into the buffer.  This rewraps and\n         preserves paragraphs.\n         \"\"\"\n-        text_width = max(self.width - self.current_indent, 11)\n         indent = \" \" * self.current_indent\n         self.write(\n             wrap_text(\n                 text,\n-                text_width,\n+                self.width,\n                 initial_indent=indent,\n                 subsequent_indent=indent,\n                 preserve_paragraphs=True,\ndiff --git a/tests/test_formatting.py b/tests/test_formatting.py\nindex ec32bf9..f957e01 100644\n--- a/tests/test_formatting.py\n+++ b/tests/test_formatting.py\n@@ -335,3 +335,13 @@ def test_formatting_with_options_metavar_empty(runner):\n     cli = click.Command(\"cli\", options_metavar=\"\", params=[click.Argument([\"var\"])])\n     result = runner.invoke(cli, [\"--help\"])\n     assert \"Usage: cli VAR\\n\" in result.output\n+\n+\n+def test_help_formatter_write_text():\n+    text = \"Lorem ipsum dolor sit amet, consectetur adipiscing elit\"\n+    formatter = click.HelpFormatter(width=len(\"  Lorem ipsum dolor sit amet,\"))\n+    formatter.current_indent = 2\n+    formatter.write_text(text)\n+    actual = formatter.getvalue()\n+    expected = \"  Lorem ipsum dolor sit amet,\\n  consectetur adipiscing elit\\n\"\n+    assert actual == expected\n",
+  "seconds": 1.7
+}

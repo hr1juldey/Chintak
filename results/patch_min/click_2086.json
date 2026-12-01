@@ -1,0 +1,19 @@
+{
+  "repo": "click",
+  "pr": 2086,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#2",
+    "tests/test_options.py#2"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#3",
+    "tests/test_options.py#1"
+  ],
+  "n_hunks": 6,
+  "n_referee_calls": 7,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 52b3022..6cdba37 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2207,20 +2210,10 @@ class Parameter:\n         if value is None:\n             value = self.default\n \n-        if callable(value):\n-            if not call:\n-                # Don't type cast the callable.\n-                return value\n-\n+        if call and callable(value):\n             value = value()\n \n-        try:\n-            return self.type_cast_value(ctx, value)\n-        except BadParameter:\n-            if ctx.resilient_parsing:\n-                return value\n-\n-            raise\n+        return value\n \n     def add_to_parser(self, parser: OptionParser, ctx: Context) -> None:\n         raise NotImplementedError()\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 180468b..06a70b4 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -323,12 +323,27 @@ def test_intrange_default_help_text(type, expect):\n \n def test_count_default_type_help():\n     \"\"\"A count option with the default type should not show >=0 in help.\"\"\"\n-    option = click.Option([\"--couunt\"], count=True, help=\"some words\")\n+    option = click.Option([\"--count\"], count=True, help=\"some words\")\n     context = click.Context(click.Command(\"test\"))\n     result = option.get_help_record(context)[1]\n     assert result == \"some words\"\n \n \n+def test_file_type_help_default():\n+    \"\"\"The default for a File type is a filename string. The string\n+    should be displayed in help, not an open file object.\n+\n+    Type casting is only applied to defaults in processing, not when\n+    getting the default value.\n+    \"\"\"\n+    option = click.Option(\n+        [\"--in\"], type=click.File(), default=__file__, show_default=True\n+    )\n+    context = click.Context(click.Command(\"test\"))\n+    result = option.get_help_record(context)[1]\n+    assert __file__ in result\n+\n+\n def test_toupper_envvar_prefix(runner):\n     @click.command()\n     @click.option(\"--arg\")\n",
+  "seconds": 2.7
+}

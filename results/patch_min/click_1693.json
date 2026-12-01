@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1693,
+  "status": "ok",
+  "kept": [
+    "src/click/types.py#1",
+    "tests/test_shell_completion.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/types.py b/src/click/types.py\nindex 8c886d6..626287d 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -274,7 +274,14 @@ class Choice(ParamType):\n         from click.shell_completion import CompletionItem\n \n         str_choices = map(str, self.choices)\n-        return [CompletionItem(c) for c in str_choices if c.startswith(incomplete)]\n+\n+        if self.case_sensitive:\n+            matched = (c for c in str_choices if c.startswith(incomplete))\n+        else:\n+            incomplete = incomplete.lower()\n+            matched = (c for c in str_choices if c.lower().startswith(incomplete))\n+\n+        return [CompletionItem(c) for c in matched]\n \n \n class DateTime(ParamType):\ndiff --git a/tests/test_shell_completion.py b/tests/test_shell_completion.py\nindex e85dc32..40cb88f 100644\n--- a/tests/test_shell_completion.py\n+++ b/tests/test_shell_completion.py\n@@ -304,3 +304,13 @@ def test_context_settings(runner):\n         env={\"COMP_WORDS\": \"\", \"COMP_CWORD\": \"0\", \"_CLI_COMPLETE\": \"bash_complete\"},\n     )\n     assert result.output == \"plain,a\\nplain,b\\n\"\n+\n+\n+@pytest.mark.parametrize((\"value\", \"expect\"), [(False, [\"Au\", \"al\"]), (True, [\"al\"])])\n+def test_choice_case_sensitive(value, expect):\n+    cli = Command(\n+        \"cli\",\n+        params=[Option([\"-a\"], type=Choice([\"Au\", \"al\", \"Bc\"], case_sensitive=value))],\n+    )\n+    completions = _get_words(cli, [\"-a\"], \"a\")\n+    assert completions == expect\n",
+  "seconds": 1.8
+}

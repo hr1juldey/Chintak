@@ -1,0 +1,24 @@
+{
+  "repo": "click",
+  "pr": 1913,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "src/click/core.py#7",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#2",
+    "src/click/core.py#3",
+    "src/click/core.py#4",
+    "src/click/core.py#5",
+    "src/click/core.py#6",
+    "src/click/core.py#8",
+    "src/click/types.py#1"
+  ],
+  "n_hunks": 11,
+  "n_referee_calls": 12,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex ab325b2..63506ba 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -13,6 +13,7 @@ from gettext import gettext as _\n from gettext import ngettext\n from itertools import repeat\n \n+from . import types\n from ._unicodefun import _verify_python_env\n from .exceptions import Abort\n from .exceptions import BadParameter\ndiff --git a/src/click/core.py b/src/click/core.py\nindex ab325b2..63506ba 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2507,20 +2505,20 @@ class Option(Parameter):\n         if flag_value is None:\n             flag_value = not self.default\n \n+        if is_flag and type is None:\n+            # Re-guess the type from the flag value instead of the\n+            # default.\n+            self.type = types.convert_type(None, flag_value)\n+\n         self.is_flag: bool = is_flag\n+        self.is_bool_flag = isinstance(self.type, types.BoolParamType)\n         self.flag_value: t.Any = flag_value\n \n-        if self.is_flag and isinstance(self.flag_value, bool) and type in [None, bool]:\n-            self.type: \"ParamType\" = BOOL\n-            self.is_bool_flag = True\n-        else:\n-            self.is_bool_flag = False\n-\n         # Counting\n         self.count = count\n         if count:\n             if type is None:\n-                self.type = IntRange(min=0)\n+                self.type = types.IntRange(min=0)\n             if default_is_missing:\n                 self.default = 0\n \ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 94e5eb8..50e6b5a 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -756,3 +756,10 @@ def test_option_with_optional_value(runner, args, expect):\n \n     result = runner.invoke(cli, args, standalone_mode=False, catch_exceptions=False)\n     assert result.return_value == expect\n+\n+\n+def test_type_from_flag_value():\n+    param = click.Option([\"-a\", \"x\"], default=True, flag_value=4)\n+    assert param.type is click.INT\n+    param = click.Option([\"-b\", \"x\"], flag_value=8)\n+    assert param.type is click.INT\n",
+  "seconds": 3.7
+}

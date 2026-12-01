@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1990,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 97d699e..1ab2b20 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2511,7 +2511,7 @@ class Option(Parameter):\n             # flag if flag_value is set.\n             self._flag_needs_value = flag_value is not None\n \n-        if is_flag and default_is_missing:\n+        if is_flag and default_is_missing and not self.required:\n             self.default: t.Union[t.Any, t.Callable[[], t.Any]] = False\n \n         if flag_value is None:\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex ab230c4..3beff11 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -502,6 +502,15 @@ def test_missing_option_string_cast():\n     assert str(excinfo.value) == \"Missing parameter: a\"\n \n \n+def test_missing_required_flag(runner):\n+    cli = click.Command(\n+        \"cli\", params=[click.Option([\"--on/--off\"], is_flag=True, required=True)]\n+    )\n+    result = runner.invoke(cli)\n+    assert result.exit_code == 2\n+    assert \"Error: Missing option '--on'.\" in result.output\n+\n+\n def test_missing_choice(runner):\n     @click.command()\n     @click.option(\"--foo\", type=click.Choice([\"foo\", \"bar\"]), required=True)\n",
+  "seconds": 2.0
+}

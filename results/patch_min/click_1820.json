@@ -1,0 +1,11 @@
+{
+  "repo": "click",
+  "pr": 1820,
+  "status": "broken",
+  "kept": [],
+  "removed": [],
+  "n_hunks": 9,
+  "n_referee_calls": 1,
+  "minimized_diff": "",
+  "seconds": 1.1
+}

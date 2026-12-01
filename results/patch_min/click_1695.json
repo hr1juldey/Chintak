@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1695,
+  "status": "ok",
+  "kept": [
+    "src/click/utils.py#1",
+    "tests/test_basic.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/utils.py b/src/click/utils.py\nindex 0bff5c0..dfb84ce 100644\n--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -49,6 +49,9 @@ def make_str(value):\n \n def make_default_short_help(help, max_length=45):\n     \"\"\"Return a condensed version of help string.\"\"\"\n+    line_ending = help.find(\"\\n\\n\")\n+    if line_ending != -1:\n+        help = help[:line_ending]\n     words = help.split()\n     total_length = 0\n     result = []\ndiff --git a/tests/test_basic.py b/tests/test_basic.py\nindex de9b0ac..4735627 100644\n--- a/tests/test_basic.py\n+++ b/tests/test_basic.py\n@@ -528,3 +528,22 @@ def test_hidden_group(runner):\n     assert result.exit_code == 0\n     assert \"subgroup\" not in result.output\n     assert \"nope\" not in result.output\n+\n+\n+def test_summary_line(runner):\n+    @click.group()\n+    def cli():\n+        pass\n+\n+    @cli.command()\n+    def cmd():\n+        \"\"\"\n+        Summary line without period\n+\n+        Here is a sentence. And here too.\n+        \"\"\"\n+        pass\n+\n+    result = runner.invoke(cli, [\"--help\"])\n+    assert \"Summary line without period\" in result.output\n+    assert \"Here is a sentence.\" not in result.output\n",
+  "seconds": 1.8
+}

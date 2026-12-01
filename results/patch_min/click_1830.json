@@ -1,0 +1,21 @@
+{
+  "repo": "click",
+  "pr": 1830,
+  "status": "ok",
+  "kept": [
+    "src/click/utils.py#1",
+    "src/click/utils.py#2",
+    "tests/test_utils.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#2",
+    "src/click/core.py#3",
+    "src/click/core.py#4"
+  ],
+  "n_hunks": 8,
+  "n_referee_calls": 9,
+  "minimized_diff": "diff --git a/src/click/utils.py b/src/click/utils.py\nindex eccdfd9..4a52478 100644\n--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -1,5 +1,6 @@\n import os\n import sys\n+import typing as t\n \n from ._compat import _default_text_stderr\n from ._compat import _default_text_stdout\ndiff --git a/src/click/utils.py b/src/click/utils.py\nindex eccdfd9..4a52478 100644\n--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -482,3 +483,48 @@ def _detect_program_name(path=None, _main=sys.modules[\"__main__\"]):\n         py_module = f\"{py_module}.{name}\"\n \n     return f\"python -m {py_module.lstrip('.')}\"\n+\n+\n+def _expand_args(\n+    args: t.Iterable[str],\n+    *,\n+    user: bool = True,\n+    env: bool = True,\n+    glob_recursive: bool = True,\n+) -> t.List[str]:\n+    \"\"\"Simulate Unix shell expansion with Python functions.\n+\n+    See :func:`glob.glob`, :func:`os.path.expanduser`, and\n+    :func:`os.path.expandvars`.\n+\n+    This intended for use on Windows, where the shell does not do any\n+    expansion. It may not exactly match what a Unix shell would do.\n+\n+    :param args: List of command line arguments to expand.\n+    :param user: Expand user home directory.\n+    :param env: Expand environment variables.\n+    :param glob_recursive: ``**`` matches directories recursively.\n+\n+    .. versionadded:: 8.0\n+\n+    :meta private:\n+    \"\"\"\n+    from glob import glob\n+\n+    out = []\n+\n+    for arg in args:\n+        if user:\n+            arg = os.path.expanduser(arg)\n+\n+        if env:\n+            arg = os.path.expandvars(arg)\n+\n+        matches = glob(arg, recursive=glob_recursive)\n+\n+        if not matches:\n+            out.append(arg)\n+        else:\n+            out.extend(matches)\n+\n+    return out\ndiff --git a/tests/test_utils.py b/tests/test_utils.py\nindex cc0893d..441794b 100644\n--- a/tests/test_utils.py\n+++ b/tests/test_utils.py\n@@ -429,3 +429,13 @@ class MockMain:\n )\n def test_detect_program_name(path, main, expected):\n     assert click.utils._detect_program_name(path, _main=main) == expected\n+\n+\n+def test_expand_args(monkeypatch):\n+    user = os.path.expanduser(\"~\")\n+    assert user in click.utils._expand_args([\"~\"])\n+    monkeypatch.setenv(\"CLICK_TEST\", \"hello\")\n+    assert \"hello\" in click.utils._expand_args([\"$CLICK_TEST\"])\n+    assert \"setup.cfg\" in click.utils._expand_args([\"*.cfg\"])\n+    assert os.path.join(\"docs\", \"conf.py\") in click.utils._expand_args([\"**/conf.py\"])\n+    assert \"*.not-found\" in click.utils._expand_args([\"*.not-found\"])\n",
+  "seconds": 2.9
+}

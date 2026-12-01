@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1796,
+  "status": "ok",
+  "kept": [
+    "src/click/utils.py#1",
+    "tests/test_formatting.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/utils.py b/src/click/utils.py\nindex e889a4e..eccdfd9 100644\n--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -57,6 +57,9 @@ def make_default_short_help(help, max_length=45):\n     result = []\n     done = False\n \n+    if words[0] == \"\\b\":\n+        words = words[1:]\n+\n     for word in words:\n         if word[-1:] == \".\":\n             done = True\ndiff --git a/tests/test_formatting.py b/tests/test_formatting.py\nindex 9b501b1..bb2bb8f 100644\n--- a/tests/test_formatting.py\n+++ b/tests/test_formatting.py\n@@ -296,6 +296,25 @@ def test_truncating_docstring(runner):\n     ]\n \n \n+def test_removing_multiline_marker(runner):\n+    @click.group()\n+    def cli():\n+        pass\n+\n+    @cli.command()\n+    def cmd1():\n+        \"\"\"\\b\n+        This is command with a multiline help text\n+        which should not be rewrapped.\n+        The output of the short help text should\n+        not contain the multiline marker.\n+        \"\"\"\n+        pass\n+\n+    result = runner.invoke(cli, [\"--help\"])\n+    assert \"\\b\" not in result.output\n+\n+\n def test_global_show_default(runner):\n     @click.command(context_settings=dict(show_default=True))\n     @click.option(\"-f\", \"in_file\", default=\"out.txt\", help=\"Output file name\")\n",
+  "seconds": 1.7
+}

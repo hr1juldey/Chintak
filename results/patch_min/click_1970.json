@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 1970,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#2",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 6252f6d..34fae4b 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2748,7 +2748,8 @@ class Option(Parameter):\n             else:\n                 default_string = str(default_value)\n \n-            extra.append(_(\"default: {default}\").format(default=default_string))\n+            if default_string:\n+                extra.append(_(\"default: {default}\").format(default=default_string))\n \n         if isinstance(self.type, types._NumberRangeBase):\n             range_str = self.type._describe_range()\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex bddd194..53179e8 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -728,6 +728,16 @@ def test_do_not_show_no_default(runner):\n     assert \"[default: None]\" not in message\n \n \n+def test_do_not_show_default_empty_multiple():\n+    \"\"\"When show_default is True and multiple=True is set, it should not\n+    print empty default value in --help output.\n+    \"\"\"\n+    opt = click.Option([\"-a\"], multiple=True, help=\"values\", show_default=True)\n+    ctx = click.Context(click.Command(\"cli\"))\n+    message = opt.get_help_record(ctx)[1]\n+    assert message == \"values\"\n+\n+\n @pytest.mark.parametrize(\n     (\"args\", \"expect\"),\n     [\n",
+  "seconds": 2.2
+}

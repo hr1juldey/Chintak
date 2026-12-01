@@ -1,0 +1,15 @@
+{
+  "repo": "networkx",
+  "pr": 4321,
+  "status": "ok",
+  "kept": [
+    "networkx/tests/test_convert.py#1"
+  ],
+  "removed": [
+    "networkx/convert.py#1"
+  ],
+  "n_hunks": 2,
+  "n_referee_calls": 3,
+  "minimized_diff": "diff --git a/networkx/tests/test_convert.py b/networkx/tests/test_convert.py\nindex 72c9fee8e..3d4c0b5c6 100644\n--- a/networkx/tests/test_convert.py\n+++ b/networkx/tests/test_convert.py\n@@ -279,3 +279,38 @@ class TestConvert:\n         # this raise exception\n         # h._node.update((n, dd.copy()) for n, dd in g.nodes.items())\n         # assert isinstance(h._node[1], custom_dict)\n+\n+\n+@pytest.mark.parametrize(\n+    \"edgelist\",\n+    (\n+        # Graph with no edge data\n+        [(0, 1), (1, 2)],\n+        # Graph with edge data\n+        [(0, 1, {\"weight\": 1.0}), (1, 2, {\"weight\": 2.0})],\n+    ),\n+)\n+def test_to_dict_of_dicts_with_edgedata_param(edgelist):\n+    G = nx.Graph()\n+    G.add_edges_from(edgelist)\n+    # Innermost dict value == edge_data when edge_data != None.\n+    # In the case when G has edge data, it is overwritten\n+    expected = {0: {1: 10}, 1: {0: 10, 2: 10}, 2: {1: 10}}\n+    assert nx.to_dict_of_dicts(G, edge_data=10) == expected\n+\n+\n+def test_to_dict_of_dicts_with_edgedata_and_nodelist():\n+    G = nx.path_graph(5)\n+    nodelist = [2, 3, 4]\n+    expected = {2: {3: 10}, 3: {2: 10, 4: 10}, 4: {3: 10}}\n+    assert nx.to_dict_of_dicts(G, nodelist=nodelist, edge_data=10) == expected\n+\n+\n+def test_to_dict_of_dicts_with_edgedata_multigraph():\n+    \"\"\"Multi edge data overwritten when edge_data != None\"\"\"\n+    G = nx.MultiGraph()\n+    G.add_edge(0, 1, key=\"a\")\n+    G.add_edge(0, 1, key=\"b\")\n+    # Multi edge data lost when edge_data is not None\n+    expected = {0: {1: 10}, 1: {0: 10}}\n+    assert nx.to_dict_of_dicts(G, edge_data=10) == expected\n",
+  "seconds": 5.2
+}

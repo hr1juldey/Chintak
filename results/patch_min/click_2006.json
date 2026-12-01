@@ -1,0 +1,21 @@
+{
+  "repo": "click",
+  "pr": 2006,
+  "status": "ok",
+  "kept": [
+    "src/click/types.py#1",
+    "tests/conftest.py#1",
+    "tests/conftest.py#2",
+    "tests/test_types.py#1",
+    "tests/test_types.py#2"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/types.py#2",
+    "src/click/types.py#3"
+  ],
+  "n_hunks": 8,
+  "n_referee_calls": 9,
+  "minimized_diff": "diff --git a/src/click/types.py b/src/click/types.py\nindex 21f0e4f..cd39469 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -836,11 +836,20 @@ class Path(ParamType):\n \n         if not is_dash:\n             if self.resolve_path:\n-                # realpath on Windows Python < 3.8 doesn't resolve symlinks\n+                # Get the absolute directory containing the path.\n+                dir_ = os.path.dirname(os.path.abspath(rv))\n+\n+                # Resolve a symlink. realpath on Windows Python < 3.9\n+                # doesn't resolve symlinks. This might return a relative\n+                # path even if the path to the link is absolute.\n                 if os.path.islink(rv):\n                     rv = os.readlink(rv)\n \n-                rv = os.path.realpath(rv)\n+                # Join dir_ with the resolved symlink. If the resolved\n+                # path is relative, this will make it relative to the\n+                # original containing directory. If it is absolute, this\n+                # has no effect.\n+                rv = os.path.join(dir_, rv)\n \n             try:\n                 st = os.stat(rv)\ndiff --git a/tests/conftest.py b/tests/conftest.py\nindex 9440804..d33df11 100644\n--- a/tests/conftest.py\n+++ b/tests/conftest.py\n@@ -1,3 +1,7 @@\n+import os\n+import shutil\n+import tempfile\n+\n import pytest\n \n from click.testing import CliRunner\ndiff --git a/tests/conftest.py b/tests/conftest.py\nindex 9440804..d33df11 100644\n--- a/tests/conftest.py\n+++ b/tests/conftest.py\n@@ -6,3 +10,22 @@ from click.testing import CliRunner\n @pytest.fixture(scope=\"function\")\n def runner(request):\n     return CliRunner()\n+\n+\n+def check_symlink_impl():\n+    \"\"\"This function checks if using symlinks is allowed\n+    on the host machine\"\"\"\n+    tempdir = tempfile.mkdtemp(prefix=\"click-\")\n+    test_pth = os.path.join(tempdir, \"check_sym_impl\")\n+    sym_pth = os.path.join(tempdir, \"link\")\n+    open(test_pth, \"w\").close()\n+    rv = True\n+    try:\n+        os.symlink(test_pth, sym_pth)\n+    except (NotImplementedError, OSError):\n+        # Creating symlinks on Windows require elevated access.\n+        # OSError is thrown if the function is called without it.\n+        rv = False\n+    finally:\n+        shutil.rmtree(tempdir, ignore_errors=True)\n+    return rv\ndiff --git a/tests/test_types.py b/tests/test_types.py\nindex e7e531e..58d1b68 100644\n--- a/tests/test_types.py\n+++ b/tests/test_types.py\n@@ -1,6 +1,8 @@\n+import os.path\n import pathlib\n \n import pytest\n+from conftest import check_symlink_impl\n \n import click\n \ndiff --git a/tests/test_types.py b/tests/test_types.py\nindex e7e531e..58d1b68 100644\n--- a/tests/test_types.py\n+++ b/tests/test_types.py\n@@ -100,3 +102,28 @@ def test_path_type(runner, cls, expect):\n     result = runner.invoke(cli, [\"a/b/c.txt\"], standalone_mode=False)\n     assert result.exception is None\n     assert result.return_value == expect\n+\n+\n+@pytest.mark.skipif(not check_symlink_impl(), reason=\"symlink not allowed on device\")\n+@pytest.mark.parametrize(\n+    (\"sym_file\", \"abs_fun\"),\n+    [\n+        ((\"relative_symlink\",), os.path.basename),\n+        ((\"test\", \"absolute_symlink\"), lambda x: x),\n+    ],\n+)\n+def test_symlink_resolution(tmpdir, sym_file, abs_fun):\n+    \"\"\"This test ensures symlinks are properly resolved by click\"\"\"\n+    tempdir = str(tmpdir)\n+    real_path = os.path.join(tempdir, \"test_file\")\n+    sym_path = os.path.join(tempdir, *sym_file)\n+\n+    # create dirs and files\n+    os.makedirs(os.path.join(tempdir, \"test\"), exist_ok=True)\n+    open(real_path, \"w\").close()\n+    os.symlink(abs_fun(real_path), sym_path)\n+\n+    # test\n+    ctx = click.Context(click.Command(\"do_stuff\"))\n+    rv = click.Path(resolve_path=True).convert(sym_path, None, ctx)\n+    assert rv == real_path\n",
+  "seconds": 2.8
+}

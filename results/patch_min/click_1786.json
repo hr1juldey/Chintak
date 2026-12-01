@@ -1,0 +1,21 @@
+{
+  "repo": "click",
+  "pr": 1786,
+  "status": "ok",
+  "kept": [
+    "tests/test_termui.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#2",
+    "src/click/termui.py#1",
+    "src/click/termui.py#2",
+    "src/click/termui.py#3",
+    "src/click/termui.py#4"
+  ],
+  "n_hunks": 8,
+  "n_referee_calls": 9,
+  "minimized_diff": "diff --git a/tests/test_termui.py b/tests/test_termui.py\nindex 2b0380e..3958161 100644\n--- a/tests/test_termui.py\n+++ b/tests/test_termui.py\n@@ -446,3 +446,27 @@ def test_prompt_required_false(runner, args, expect):\n     result = runner.invoke(cli, args=args, input=\"prompt\", standalone_mode=False)\n     assert result.exception is None\n     assert result.return_value == expect\n+\n+\n+@pytest.mark.parametrize(\n+    (\"prompt\", \"input\", \"expect\"),\n+    [\n+        (True, \"password\\npassword\", \"password\"),\n+        (\"Confirm Password\", \"password\\npassword\\n\", \"password\"),\n+        (False, None, None),\n+    ],\n+)\n+def test_confirmation_prompt(runner, prompt, input, expect):\n+    @click.command()\n+    @click.option(\n+        \"--password\", prompt=prompt, hide_input=True, confirmation_prompt=prompt\n+    )\n+    def cli(password):\n+        return password\n+\n+    result = runner.invoke(cli, input=input, standalone_mode=False)\n+    assert result.exception is None\n+    assert result.return_value == expect\n+\n+    if prompt == \"Confirm Password\":\n+        assert \"Confirm Password: \" in result.output\n",
+  "seconds": 2.8
+}

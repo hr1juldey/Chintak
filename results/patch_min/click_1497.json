@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 1497,
+  "status": "ok",
+  "kept": [
+    "src/click/testing.py#1",
+    "src/click/testing.py#2",
+    "tests/test_testing.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/testing.py b/src/click/testing.py\nindex d7e5856..9443556 100644\n--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -40,6 +40,21 @@ class EchoingStdin:\n         return repr(self._input)\n \n \n+class _NamedTextIOWrapper(io.TextIOWrapper):\n+    def __init__(self, buffer, name=None, mode=None, **kwargs):\n+        super().__init__(buffer, **kwargs)\n+        self._name = name\n+        self._mode = mode\n+\n+    @property\n+    def name(self):\n+        return self._name\n+\n+    @property\n+    def mode(self):\n+        return self._mode\n+\n+\n def make_input_stream(input, charset):\n     # Is already an input stream.\n     if hasattr(input, \"read\"):\ndiff --git a/src/click/testing.py b/src/click/testing.py\nindex d7e5856..9443556 100644\n--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -186,17 +201,20 @@ class CliRunner:\n         if self.echo_stdin:\n             input = EchoingStdin(input, bytes_output)\n \n-        input = io.TextIOWrapper(input, encoding=self.charset)\n-        sys.stdout = io.TextIOWrapper(bytes_output, encoding=self.charset)\n-\n-        if not self.mix_stderr:\n-            bytes_error = io.BytesIO()\n-            sys.stderr = io.TextIOWrapper(bytes_error, encoding=self.charset)\n+        sys.stdin = input = _NamedTextIOWrapper(\n+            input, encoding=self.charset, name=\"<stdin>\", mode=\"r\"\n+        )\n+        sys.stdout = _NamedTextIOWrapper(\n+            bytes_output, encoding=self.charset, name=\"<stdout>\", mode=\"w\"\n+        )\n \n         if self.mix_stderr:\n             sys.stderr = sys.stdout\n-\n-        sys.stdin = input\n+        else:\n+            bytes_error = io.BytesIO()\n+            sys.stderr = _NamedTextIOWrapper(\n+                bytes_error, encoding=self.charset, name=\"<stderr>\", mode=\"w\"\n+            )\n \n         def visible_input(prompt=None):\n             sys.stdout.write(prompt or \"\")\ndiff --git a/tests/test_testing.py b/tests/test_testing.py\nindex 86c8708..758e173 100644\n--- a/tests/test_testing.py\n+++ b/tests/test_testing.py\n@@ -308,3 +308,14 @@ def test_command_standalone_mode_returns_value():\n     assert result.output == \"ok\\n\"\n     assert result.return_value == \"Hello, World!\"\n     assert result.exit_code == 0\n+\n+\n+def test_file_stdin_attrs(runner):\n+    @click.command()\n+    @click.argument(\"f\", type=click.File())\n+    def cli(f):\n+        click.echo(f.name)\n+        click.echo(f.mode, nl=False)\n+\n+    result = runner.invoke(cli, [\"-\"])\n+    assert result.output == \"<stdin>\\nr\"\n",
+  "seconds": 1.9
+}

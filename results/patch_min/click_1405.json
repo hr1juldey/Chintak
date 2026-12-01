@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 1405,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#2",
+    "tests/test_basic.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex a678bd7..2df179f 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1457,8 +1466,14 @@ class Group(MultiCommand):\n \n     def __init__(self, name=None, commands=None, **attrs):\n         super().__init__(name, **attrs)\n-        #: the registered subcommands by their exported names.\n-        self.commands = commands or {}\n+\n+        if commands is None:\n+            commands = {}\n+        elif isinstance(commands, (list, tuple)):\n+            commands = {c.name: c for c in commands}\n+\n+        #: The registered subcommands by their exported names.\n+        self.commands = commands\n \n     def add_command(self, cmd, name=None):\n         \"\"\"Registers another :class:`Command` with this group.  If the name\ndiff --git a/tests/test_basic.py b/tests/test_basic.py\nindex 8ab94dc..cc0d0f2 100644\n--- a/tests/test_basic.py\n+++ b/tests/test_basic.py\n@@ -80,6 +80,30 @@ def test_basic_group(runner):\n     assert \"SUBCOMMAND EXECUTED\" in result.output\n \n \n+def test_group_commands_dict(runner):\n+    \"\"\"A Group can be built with a dict of commands.\"\"\"\n+\n+    @click.command()\n+    def sub():\n+        click.echo(\"sub\", nl=False)\n+\n+    cli = click.Group(commands={\"other\": sub})\n+    result = runner.invoke(cli, [\"other\"])\n+    assert result.output == \"sub\"\n+\n+\n+def test_group_from_list(runner):\n+    \"\"\"A Group can be built with a list of commands.\"\"\"\n+\n+    @click.command()\n+    def sub():\n+        click.echo(\"sub\", nl=False)\n+\n+    cli = click.Group(commands=[sub])\n+    result = runner.invoke(cli, [\"sub\"])\n+    assert result.output == \"sub\"\n+\n+\n def test_basic_option(runner):\n     @click.command()\n     @click.option(\"--foo\", default=\"no value\")\n",
+  "seconds": 1.9
+}

@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1606,
+  "status": "ok",
+  "kept": [
+    "src/click/types.py#1",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/types.py b/src/click/types.py\nindex b7161d9..721c556 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -497,11 +497,15 @@ class BoolParamType(ParamType):\n     def convert(self, value, param, ctx):\n         if isinstance(value, bool):\n             return bool(value)\n-        value = value.lower()\n-        if value in {\"1\", \"true\", \"t\", \"yes\", \"y\", \"on\"}:\n+\n+        norm = value.strip().lower()\n+\n+        if norm in {\"1\", \"true\", \"t\", \"yes\", \"y\", \"on\"}:\n             return True\n-        elif value in {\"0\", \"false\", \"f\", \"no\", \"n\", \"off\"}:\n+\n+        if norm in {\"0\", \"false\", \"f\", \"no\", \"n\", \"off\"}:\n             return False\n+\n         self.fail(f\"{value!r} is not a valid boolean value.\", param, ctx)\n \n     def __repr__(self):\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex c57525c..e86a82a 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -164,6 +164,17 @@ def test_multiple_envvar(runner):\n     assert result.output == \"foo|bar\\n\"\n \n \n+def test_trailing_blanks_boolean_envvar(runner):\n+    @click.command()\n+    @click.option(\"--shout/--no-shout\", envvar=\"SHOUT\")\n+    def cli(shout):\n+        click.echo(f\"shout: {shout!r}\")\n+\n+    result = runner.invoke(cli, [], env={\"SHOUT\": \" true \"})\n+    assert result.exit_code == 0\n+    assert result.output == \"shout: True\\n\"\n+\n+\n def test_multiple_default_help(runner):\n     @click.command()\n     @click.option(\"--arg1\", multiple=True, default=(\"foo\", \"bar\"), show_default=True)\n",
+  "seconds": 1.8
+}

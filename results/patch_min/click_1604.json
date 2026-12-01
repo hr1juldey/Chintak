@@ -1,0 +1,19 @@
+{
+  "repo": "click",
+  "pr": 1604,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "src/click/parser.py#1",
+    "tests/test_arguments.py#1",
+    "tests/test_arguments.py#3"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "tests/test_arguments.py#2"
+  ],
+  "n_hunks": 6,
+  "n_referee_calls": 7,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 9651deb..346350b 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1624,12 +1624,26 @@ class Parameter:\n \n         if value is None and not ctx.resilient_parsing:\n             value = self.get_default(ctx)\n+\n             if value is not None:\n                 ctx.set_parameter_source(self.name, ParameterSource.DEFAULT)\n \n         if self.required and self.value_is_missing(value):\n             raise MissingParameter(ctx=ctx, param=self)\n \n+        # For bounded nargs (!= -1), validate the number of values.\n+        if (\n+            not ctx.resilient_parsing\n+            and self.nargs > 1\n+            and self.nargs != len(value)\n+            and isinstance(value, (tuple, list))\n+        ):\n+            were = \"was\" if len(value) == 1 else \"were\"\n+            ctx.fail(\n+                f\"Argument {self.name!r} takes {self.nargs} values but\"\n+                f\" {len(value)} {were} given.\"\n+            )\n+\n         return value\n \n     def resolve_envvar_value(self, ctx):\ndiff --git a/src/click/parser.py b/src/click/parser.py\nindex 158abb0..b2ed7ad 100644\n--- a/src/click/parser.py\n+++ b/src/click/parser.py\n@@ -183,6 +183,10 @@ class Argument:\n                 raise BadArgumentUsage(\n                     f\"argument {self.dest} takes {self.nargs} values\"\n                 )\n+\n+        if self.nargs == -1 and self.obj.envvar is not None:\n+            value = None\n+\n         state.opts[self.dest] = value\n         state.order.append(self.obj)\n \ndiff --git a/tests/test_arguments.py b/tests/test_arguments.py\nindex c5fee42..445b880 100644\n--- a/tests/test_arguments.py\n+++ b/tests/test_arguments.py\n@@ -18,7 +18,7 @@ def test_nargs_star(runner):\n     assert result.output.splitlines() == [\"src=foo.txt|bar.txt\", \"dst=dir\"]\n \n \n-def test_nargs_default(runner):\n+def test_argument_unbounded_nargs_cant_have_default(runner):\n     with pytest.raises(TypeError, match=\"nargs=-1\"):\n \n         @click.command()\ndiff --git a/tests/test_arguments.py b/tests/test_arguments.py\nindex c5fee42..445b880 100644\n--- a/tests/test_arguments.py\n+++ b/tests/test_arguments.py\n@@ -303,3 +308,23 @@ def test_multiple_param_decls_not_allowed(runner):\n         @click.argument(\"x\", click.Choice([\"a\", \"b\"]))\n         def copy(x):\n             click.echo(x)\n+\n+\n+@pytest.mark.parametrize(\n+    (\"value\", \"code\", \"output\"),\n+    [\n+        ((), 2, \"Argument 'arg' takes 2 values but 0 were given.\"),\n+        ((\"a\",), 2, \"Argument 'arg' takes 2 values but 1 was given.\"),\n+        ((\"a\", \"b\"), 0, \"len 2\"),\n+        ((\"a\", \"b\", \"c\"), 2, \"Argument 'arg' takes 2 values but 3 were given.\"),\n+    ],\n+)\n+def test_nargs_default(runner, value, code, output):\n+    @click.command()\n+    @click.argument(\"arg\", nargs=2, default=value)\n+    def cmd(arg):\n+        click.echo(f\"len {len(arg)}\")\n+\n+    result = runner.invoke(cmd)\n+    assert result.exit_code == code\n+    assert output in result.output\n",
+  "seconds": 2.4
+}

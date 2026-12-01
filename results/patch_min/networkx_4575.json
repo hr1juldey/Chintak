@@ -1,0 +1,13 @@
+{
+  "repo": "networkx",
+  "pr": 4575,
+  "status": "ok",
+  "kept": [
+    "networkx/algorithms/community/tests/test_kernighan_lin.py#1"
+  ],
+  "removed": [],
+  "n_hunks": 1,
+  "n_referee_calls": 2,
+  "minimized_diff": "diff --git a/networkx/algorithms/community/tests/test_kernighan_lin.py b/networkx/algorithms/community/tests/test_kernighan_lin.py\nindex d11ad864c..a452d686a 100644\n--- a/networkx/algorithms/community/tests/test_kernighan_lin.py\n+++ b/networkx/algorithms/community/tests/test_kernighan_lin.py\n@@ -62,3 +62,28 @@ def test_multigraph():\n         assert_partition_equal(\n             [A, B], [{mapping[0], mapping[1]}, {mapping[2], mapping[3]}]\n         )\n+\n+\n+def test_max_iter_argument():\n+    G = nx.Graph(\n+        [\n+            (\"A\", \"B\", {\"weight\": 1}),\n+            (\"A\", \"C\", {\"weight\": 2}),\n+            (\"A\", \"D\", {\"weight\": 3}),\n+            (\"A\", \"E\", {\"weight\": 2}),\n+            (\"A\", \"F\", {\"weight\": 4}),\n+            (\"B\", \"C\", {\"weight\": 1}),\n+            (\"B\", \"D\", {\"weight\": 4}),\n+            (\"B\", \"E\", {\"weight\": 2}),\n+            (\"B\", \"F\", {\"weight\": 1}),\n+            (\"C\", \"D\", {\"weight\": 3}),\n+            (\"C\", \"E\", {\"weight\": 2}),\n+            (\"C\", \"F\", {\"weight\": 1}),\n+            (\"D\", \"E\", {\"weight\": 4}),\n+            (\"D\", \"F\", {\"weight\": 3}),\n+            (\"E\", \"F\", {\"weight\": 2}),\n+        ]\n+    )\n+    partition = ({\"A\", \"B\", \"C\"}, {\"D\", \"E\", \"F\"})\n+    C = kernighan_lin_bisection(G, partition, max_iter=1)\n+    assert_partition_equal(C, ({\"A\", \"F\", \"C\"}, {\"D\", \"E\", \"B\"}))\n",
+  "seconds": 6.2
+}

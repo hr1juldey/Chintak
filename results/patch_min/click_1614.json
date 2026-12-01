@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1614,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_arguments.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 52f9cac..71178dc 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -508,7 +508,10 @@ class Context:\n         if self.info_name is not None:\n             rv = self.info_name\n         if self.parent is not None:\n-            rv = f\"{self.parent.command_path} {rv}\"\n+            parent_command_path = [self.parent.command_path]\n+            for param in self.parent.command.get_params(self):\n+                parent_command_path.extend(param.get_usage_pieces(self))\n+            rv = f\"{' '.join(parent_command_path)} {rv}\"\n         return rv.lstrip()\n \n     def find_root(self):\ndiff --git a/tests/test_arguments.py b/tests/test_arguments.py\nindex 445b880..ca2e406 100644\n--- a/tests/test_arguments.py\n+++ b/tests/test_arguments.py\n@@ -328,3 +328,44 @@ def test_nargs_default(runner, value, code, output):\n     result = runner.invoke(cmd)\n     assert result.exit_code == code\n     assert output in result.output\n+\n+\n+def test_subcommand_help(runner):\n+    @click.group()\n+    @click.argument(\"name\")\n+    @click.argument(\"val\")\n+    @click.option(\"--opt\")\n+    @click.pass_context\n+    def cli(ctx, name, val, opt):\n+        ctx.obj = dict(name=name, val=val)\n+\n+    @cli.command()\n+    @click.pass_obj\n+    def cmd(obj):\n+        click.echo(f\"CMD for {obj['name']} with value {obj['val']}\")\n+\n+    result = runner.invoke(cli, [\"foo\", \"bar\", \"cmd\", \"--help\"])\n+    assert not result.exception\n+    assert \"Usage: cli NAME VAL cmd [OPTIONS]\" in result.output\n+\n+\n+def test_nested_subcommand_help(runner):\n+    @click.group()\n+    @click.argument(\"arg1\")\n+    @click.option(\"--opt1\")\n+    def cli(arg1, opt1):\n+        pass\n+\n+    @cli.group()\n+    @click.argument(\"arg2\")\n+    @click.option(\"--opt2\")\n+    def cmd(arg2, opt2):\n+        pass\n+\n+    @cmd.command()\n+    def subcmd():\n+        click.echo(\"subcommand\")\n+\n+    result = runner.invoke(cli, [\"arg1\", \"cmd\", \"arg2\", \"subcmd\", \"--help\"])\n+    assert not result.exception\n+    assert \"Usage: cli ARG1 cmd ARG2 subcmd [OPTIONS]\" in result.output\n",
+  "seconds": 1.7
+}

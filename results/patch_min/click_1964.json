@@ -1,0 +1,21 @@
+{
+  "repo": "click",
+  "pr": 1964,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#5",
+    "tests/test_options.py#2"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#2",
+    "src/click/core.py#3",
+    "src/click/core.py#4",
+    "tests/test_options.py#1"
+  ],
+  "n_hunks": 8,
+  "n_referee_calls": 9,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 3d11ab5..4b96767 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2689,11 +2699,18 @@ class Option(Parameter):\n         finally:\n             ctx.resilient_parsing = resilient\n \n-        show_default_is_str = isinstance(self.show_default, str)\n+        show_default = False\n+        show_default_is_str = False\n \n-        if show_default_is_str or (\n-            default_value is not None and (self.show_default or ctx.show_default)\n-        ):\n+        if self.show_default is not None:\n+            if isinstance(self.show_default, str):\n+                show_default_is_str = show_default = True\n+            else:\n+                show_default = self.show_default\n+        elif ctx.show_default is not None:\n+            show_default = ctx.show_default\n+\n+        if show_default_is_str or (show_default and (default_value is not None)):\n             if show_default_is_str:\n                 default_string = f\"({self.show_default})\"\n             elif isinstance(default_value, (list, tuple)):\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 7367a32..ab230c4 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -795,6 +794,28 @@ def test_do_not_show_default_empty_multiple():\n     assert message == \"values\"\n \n \n+@pytest.mark.parametrize(\n+    (\"ctx_value\", \"opt_value\", \"expect\"),\n+    [\n+        (None, None, False),\n+        (None, False, False),\n+        (None, True, True),\n+        (False, None, False),\n+        (False, False, False),\n+        (False, True, True),\n+        (True, None, True),\n+        (True, False, False),\n+        (True, True, True),\n+        (False, \"one\", True),\n+    ],\n+)\n+def test_show_default_precedence(ctx_value, opt_value, expect):\n+    ctx = click.Context(click.Command(\"test\"), show_default=ctx_value)\n+    opt = click.Option(\"-a\", default=1, help=\"value\", show_default=opt_value)\n+    help = opt.get_help_record(ctx)[1]\n+    assert (\"default:\" in help) is expect\n+\n+\n @pytest.mark.parametrize(\n     (\"args\", \"expect\"),\n     [\n",
+  "seconds": 3.2
+}

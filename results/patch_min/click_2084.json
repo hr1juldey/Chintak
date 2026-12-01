@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 2084,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 5bbc90c..52b3022 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2740,7 +2740,11 @@ class Option(Parameter):\n             if default_string:\n                 extra.append(_(\"default: {default}\").format(default=default_string))\n \n-        if isinstance(self.type, types._NumberRangeBase):\n+        if (\n+            isinstance(self.type, types._NumberRangeBase)\n+            # skip count with default range type\n+            and not (self.count and self.type.min == 0 and self.type.max is None)\n+        ):\n             range_str = self.type._describe_range()\n \n             if range_str:\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 53179e8..180468b 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -314,13 +314,21 @@ def test_dynamic_default_help_text(runner):\n         (click.IntRange(max=32), \"x<=32\"),\n     ],\n )\n-def test_intrange_default_help_text(runner, type, expect):\n-    option = click.Option([\"--count\"], type=type, show_default=True, default=2)\n+def test_intrange_default_help_text(type, expect):\n+    option = click.Option([\"--num\"], type=type, show_default=True, default=2)\n     context = click.Context(click.Command(\"test\"))\n     result = option.get_help_record(context)[1]\n     assert expect in result\n \n \n+def test_count_default_type_help():\n+    \"\"\"A count option with the default type should not show >=0 in help.\"\"\"\n+    option = click.Option([\"--couunt\"], count=True, help=\"some words\")\n+    context = click.Context(click.Command(\"test\"))\n+    result = option.get_help_record(context)[1]\n+    assert result == \"some words\"\n+\n+\n def test_toupper_envvar_prefix(runner):\n     @click.command()\n     @click.option(\"--arg\")\n",
+  "seconds": 1.9
+}

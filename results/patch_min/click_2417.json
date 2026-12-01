@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 2417,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_command_decorators.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#2"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex a6fc501..b03a760 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1871,9 +1871,6 @@ class Group(MultiCommand):\n         \"\"\"\n         from .decorators import command\n \n-        if self.command_class and kwargs.get(\"cls\") is None:\n-            kwargs[\"cls\"] = self.command_class\n-\n         func: t.Optional[t.Callable[..., t.Any]] = None\n \n         if args and callable(args[0]):\ndiff --git a/tests/test_command_decorators.py b/tests/test_command_decorators.py\nindex 9d54d7b..cfdab3c 100644\n--- a/tests/test_command_decorators.py\n+++ b/tests/test_command_decorators.py\n@@ -11,6 +11,26 @@ def test_command_no_parens(runner):\n     assert result.output == \"hello\\n\"\n \n \n+def test_custom_command_no_parens(runner):\n+    class CustomCommand(click.Command):\n+        pass\n+\n+    class CustomGroup(click.Group):\n+        command_class = CustomCommand\n+\n+    @click.group(cls=CustomGroup)\n+    def grp():\n+        pass\n+\n+    @grp.command\n+    def cli():\n+        click.echo(\"hello custom command class\")\n+\n+    result = runner.invoke(cli)\n+    assert result.exception is None\n+    assert result.output == \"hello custom command class\\n\"\n+\n+\n def test_group_no_parens(runner):\n     @click.group\n     def grp():\n",
+  "seconds": 1.9
+}

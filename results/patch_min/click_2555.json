@@ -1,0 +1,20 @@
+{
+  "repo": "click",
+  "pr": 2555,
+  "status": "ok",
+  "kept": [
+    "src/click/utils.py#1",
+    "tests/test_utils.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/_compat.py#1",
+    "src/click/_termui_impl.py#1",
+    "src/click/_termui_impl.py#2",
+    "src/click/_termui_impl.py#3"
+  ],
+  "n_hunks": 7,
+  "n_referee_calls": 8,
+  "minimized_diff": "diff --git a/src/click/utils.py b/src/click/utils.py\nindex 3b5d286..d536434 100644\n--- a/src/click/utils.py\n+++ b/src/click/utils.py\n@@ -267,6 +267,11 @@ def echo(\n         else:\n             file = _default_text_stdout()\n \n+        # There are no standard streams attached to write to. For example,\n+        # pythonw on Windows.\n+        if file is None:\n+            return\n+\n     # Convert non bytes/text into the native string type.\n     if message is not None and not isinstance(message, (str, bytes, bytearray)):\n         out: t.Optional[t.Union[str, bytes]] = str(message)\ndiff --git a/tests/test_utils.py b/tests/test_utils.py\nindex 6366815..12709a1 100644\n--- a/tests/test_utils.py\n+++ b/tests/test_utils.py\n@@ -43,6 +43,15 @@ def test_echo_custom_file():\n     assert f.getvalue() == \"hello\\n\"\n \n \n+def test_echo_no_streams(monkeypatch, runner):\n+    \"\"\"echo should not fail when stdout and stderr are None with pythonw on Windows.\"\"\"\n+    with runner.isolation():\n+        sys.stdout = None\n+        sys.stderr = None\n+        click.echo(\"test\")\n+        click.echo(\"test\", err=True)\n+\n+\n @pytest.mark.parametrize(\n     (\"styles\", \"ref\"),\n     [\n",
+  "seconds": 2.7
+}

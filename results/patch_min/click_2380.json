@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 2380,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "tests/test_commands.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 9a5f88a..a6fc501 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1086,9 +1086,9 @@ class BaseCommand:\n                     # even always obvious that `rv` indicates success/failure\n                     # by its truthiness/falsiness\n                     ctx.exit()\n-            except (EOFError, KeyboardInterrupt):\n+            except (EOFError, KeyboardInterrupt) as e:\n                 echo(file=sys.stderr)\n-                raise Abort() from None\n+                raise Abort() from e\n             except ClickException as e:\n                 if not standalone_mode:\n                     raise\ndiff --git a/tests/test_commands.py b/tests/test_commands.py\nindex d72a182..ed9d96f 100644\n--- a/tests/test_commands.py\n+++ b/tests/test_commands.py\n@@ -397,3 +397,15 @@ def test_group_invoke_collects_used_option_prefixes(runner):\n \n     runner.invoke(group, [\"command1\"])\n     assert opt_prefixes == {\"-\", \"--\", \"~\", \"+\"}\n+\n+\n+@pytest.mark.parametrize(\"exc\", (EOFError, KeyboardInterrupt))\n+def test_abort_exceptions_with_disabled_standalone_mode(runner, exc):\n+    @click.command()\n+    def cli():\n+        raise exc(\"catch me!\")\n+\n+    rv = runner.invoke(cli, standalone_mode=False)\n+    assert rv.exit_code == 1\n+    assert isinstance(rv.exception.__cause__, exc)\n+    assert rv.exception.__cause__.args == (\"catch me!\",)\n",
+  "seconds": 1.8
+}

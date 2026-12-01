@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 1834,
+  "status": "ok",
+  "kept": [
+    "src/click/testing.py#2",
+    "tests/test_testing.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/testing.py#1"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/testing.py b/src/click/testing.py\nindex 557fbef..3bbdbff 100644\n--- a/src/click/testing.py\n+++ b/src/click/testing.py\n@@ -214,7 +218,11 @@ class CliRunner:\n         else:\n             bytes_error = io.BytesIO()\n             sys.stderr = _NamedTextIOWrapper(\n-                bytes_error, encoding=self.charset, name=\"<stderr>\", mode=\"w\"\n+                bytes_error,\n+                encoding=self.charset,\n+                name=\"<stderr>\",\n+                mode=\"w\",\n+                errors=\"backslashreplace\",\n             )\n \n         def visible_input(prompt=None):\ndiff --git a/tests/test_testing.py b/tests/test_testing.py\nindex 8b40596..1fe4caa 100644\n--- a/tests/test_testing.py\n+++ b/tests/test_testing.py\n@@ -334,3 +334,15 @@ def test_isolated_runner_custom_tempdir(runner, tmp_path):\n \n     assert os.path.exists(d)\n     os.rmdir(d)\n+\n+\n+def test_isolation_stderr_errors():\n+    \"\"\"Writing to stderr should escape invalid characters instead of\n+    raising a UnicodeEncodeError.\n+    \"\"\"\n+    runner = CliRunner(mix_stderr=False)\n+\n+    with runner.isolation() as (_, err):\n+        click.echo(\"\\udce2\", err=True, nl=False)\n+\n+    assert err.getvalue() == b\"\\\\udce2\"\n",
+  "seconds": 1.9
+}

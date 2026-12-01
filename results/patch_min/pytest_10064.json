@@ -1,0 +1,11 @@
+{
+  "repo": "pytest",
+  "pr": 10064,
+  "status": "broken",
+  "kept": [],
+  "removed": [],
+  "n_hunks": 2,
+  "n_referee_calls": 1,
+  "minimized_diff": "",
+  "seconds": 1.9
+}

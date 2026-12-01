@@ -1,0 +1,18 @@
+{
+  "repo": "click",
+  "pr": 1566,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#3",
+    "tests/test_context.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#2"
+  ],
+  "n_hunks": 5,
+  "n_referee_calls": 6,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex e62059e..a678bd7 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -398,6 +402,10 @@ class Context:\n         #: Controls if styling output is wanted or not.\n         self.color = color\n \n+        if show_default is None and parent is not None:\n+            show_default = parent.show_default\n+\n+        #: Show option default values when formatting help text.\n         self.show_default = show_default\n \n         self._close_callbacks = []\ndiff --git a/tests/test_context.py b/tests/test_context.py\nindex c1be8f3..bfccb85 100644\n--- a/tests/test_context.py\n+++ b/tests/test_context.py\n@@ -267,6 +267,20 @@ def test_make_pass_decorator_args(runner):\n     assert result.output == \"foocmd\\n\"\n \n \n+def test_propagate_show_default_setting(runner):\n+    \"\"\"A context's ``show_default`` setting defaults to the value from\n+    the parent context.\n+    \"\"\"\n+    group = click.Group(\n+        commands={\n+            \"sub\": click.Command(\"sub\", params=[click.Option([\"-a\"], default=\"a\")]),\n+        },\n+        context_settings={\"show_default\": True},\n+    )\n+    result = runner.invoke(group, [\"sub\", \"--help\"])\n+    assert \"[default: a]\" in result.output\n+\n+\n def test_exit_not_standalone():\n     @click.command()\n     @click.pass_context\n",
+  "seconds": 2.1
+}

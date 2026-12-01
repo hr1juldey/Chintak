@@ -1,0 +1,23 @@
+{
+  "repo": "click",
+  "pr": 1807,
+  "status": "ok",
+  "kept": [
+    "src/click/decorators.py#1",
+    "src/click/decorators.py#5",
+    "tests/test_context.py#1",
+    "tests/test_context.py#2"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "docs/api.rst#1",
+    "docs/conf.py#1",
+    "src/click/decorators.py#2",
+    "src/click/decorators.py#3",
+    "src/click/decorators.py#4"
+  ],
+  "n_hunks": 10,
+  "n_referee_calls": 11,
+  "minimized_diff": "diff --git a/src/click/decorators.py b/src/click/decorators.py\nindex 5742f05..43c8fa2 100644\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -1,4 +1,5 @@\n import inspect\n+import typing as t\n from functools import update_wrapper\n \n from .core import Argument\ndiff --git a/src/click/decorators.py b/src/click/decorators.py\nindex 5742f05..43c8fa2 100644\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -55,23 +61,59 @@ def make_pass_decorator(object_type, ensure=False):\n                    remembered on the context if it's not there yet.\n     \"\"\"\n \n-    def decorator(f):\n+    def decorator(f: \"F\") -> \"F\":\n         def new_func(*args, **kwargs):\n             ctx = get_current_context()\n+\n             if ensure:\n                 obj = ctx.ensure_object(object_type)\n             else:\n                 obj = ctx.find_object(object_type)\n+\n             if obj is None:\n                 raise RuntimeError(\n                     \"Managed to invoke callback without a context\"\n                     f\" object of type {object_type.__name__!r}\"\n                     \" existing.\"\n                 )\n+\n             return ctx.invoke(f, obj, *args, **kwargs)\n \n-        return update_wrapper(new_func, f)\n+        return update_wrapper(t.cast(\"F\", new_func), f)\n+\n+    return decorator\n+\n+\n+def pass_meta_key(\n+    key: str, *, doc_description: t.Optional[str] = None\n+) -> \"t.Callable[[F], F]\":\n+    \"\"\"Create a decorator that passes a key from\n+    :attr:`click.Context.meta` as the first argument to the decorated\n+    function.\n+\n+    :param key: Key in ``Context.meta`` to pass.\n+    :param doc_description: Description of the object being passed,\n+        inserted into the decorator's docstring. Defaults to \"the 'key'\n+        key from Context.meta\".\n \n+    .. versionadded:: 8.0\n+    \"\"\"\n+\n+    def decorator(f: \"F\") -> \"F\":\n+        def new_func(*args, **kwargs):\n+            ctx = get_current_context()\n+            obj = ctx.meta[key]\n+            return ctx.invoke(f, obj, *args, **kwargs)\n+\n+        return update_wrapper(t.cast(\"F\", new_func), f)\n+\n+    if doc_description is None:\n+        doc_description = f\"the {key!r} key from :attr:`click.Context.meta`\"\n+\n+    decorator.__doc__ = (\n+        f\"Decorator that passes {doc_description} as the first argument\"\n+        \" to the decorated function.\"\n+    )\n     return decorator\n \n \ndiff --git a/tests/test_context.py b/tests/test_context.py\nindex c6aee3c..98f0835 100644\n--- a/tests/test_context.py\n+++ b/tests/test_context.py\n@@ -4,6 +4,7 @@ import pytest\n \n import click\n from click.core import ParameterSource\n+from click.decorators import pass_meta_key\n \n \n def test_ensure_context_objects(runner):\ndiff --git a/tests/test_context.py b/tests/test_context.py\nindex c6aee3c..98f0835 100644\n--- a/tests/test_context.py\n+++ b/tests/test_context.py\n@@ -151,6 +152,28 @@ def test_context_meta(runner):\n     runner.invoke(cli, [], catch_exceptions=False)\n \n \n+def test_make_pass_meta_decorator(runner):\n+    @click.group()\n+    @click.pass_context\n+    def cli(ctx):\n+        ctx.meta[\"value\"] = \"good\"\n+\n+    @cli.command()\n+    @pass_meta_key(\"value\")\n+    def show(value):\n+        return value\n+\n+    result = runner.invoke(cli, [\"show\"], standalone_mode=False)\n+    assert result.return_value == \"good\"\n+\n+\n+def test_make_pass_meta_decorator_doc():\n+    pass_value = pass_meta_key(\"value\")\n+    assert \"the 'value' key from :attr:`click.Context.meta`\" in pass_value.__doc__\n+    pass_value = pass_meta_key(\"value\", doc_description=\"the test value\")\n+    assert \"passes the test value\" in pass_value.__doc__\n+\n+\n def test_context_pushing():\n     rv = []\n \n",
+  "seconds": 3.1
+}

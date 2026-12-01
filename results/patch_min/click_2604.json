@@ -1,0 +1,20 @@
+{
+  "repo": "click",
+  "pr": 2604,
+  "status": "ok",
+  "kept": [
+    "src/click/decorators.py#3",
+    "tests/test_command_decorators.py#1",
+    "tests/test_command_decorators.py#2"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/decorators.py#1",
+    "src/click/decorators.py#2",
+    "tests/test_commands.py#1"
+  ],
+  "n_hunks": 7,
+  "n_referee_calls": 8,
+  "minimized_diff": "diff --git a/src/click/decorators.py b/src/click/decorators.py\nindex fe6ae6a..892d807 100644\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -236,12 +240,16 @@ def command(\n             assert cls is not None\n             assert not callable(name)\n \n-        cmd = cls(\n-            name=name or f.__name__.lower().replace(\"_\", \"-\"),\n-            callback=f,\n-            params=params,\n-            **attrs,\n-        )\n+        if name is not None:\n+            cmd_name = name\n+        else:\n+            cmd_name = f.__name__.lower().replace(\"_\", \"-\")\n+            cmd_left, sep, suffix = cmd_name.rpartition(\"-\")\n+\n+            if sep and suffix in {\"command\", \"cmd\", \"group\", \"grp\"}:\n+                cmd_name = cmd_left\n+\n+        cmd = cls(name=cmd_name, callback=f, params=params, **attrs)\n         cmd.__doc__ = f.__doc__\n         return cmd\n \ndiff --git a/tests/test_command_decorators.py b/tests/test_command_decorators.py\nindex cfdab3c..5bd268c 100644\n--- a/tests/test_command_decorators.py\n+++ b/tests/test_command_decorators.py\n@@ -1,3 +1,5 @@\n+import pytest\n+\n import click\n \n \ndiff --git a/tests/test_command_decorators.py b/tests/test_command_decorators.py\nindex cfdab3c..5bd268c 100644\n--- a/tests/test_command_decorators.py\n+++ b/tests/test_command_decorators.py\n@@ -69,3 +71,22 @@ def test_params_argument(runner):\n     assert cli.params[1].name == \"b\"\n     result = runner.invoke(cli, [\"1\", \"2\"])\n     assert result.output == \"1 2\\n\"\n+\n+\n+@pytest.mark.parametrize(\n+    \"name\",\n+    [\n+        \"init_data\",\n+        \"init_data_command\",\n+        \"init_data_cmd\",\n+        \"init_data_group\",\n+        \"init_data_grp\",\n+    ],\n+)\n+def test_generate_name(name: str) -> None:\n+    def f():\n+        pass\n+\n+    f.__name__ = name\n+    f = click.command(f)\n+    assert f.name == \"init-data\"\n",
+  "seconds": 2.2
+}

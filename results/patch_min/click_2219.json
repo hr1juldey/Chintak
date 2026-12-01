@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 2219,
+  "status": "ok",
+  "kept": [
+    "src/click/types.py#1",
+    "tests/test_info_dict.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "docs/shell-completion.rst#1"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/types.py b/src/click/types.py\nindex aab0656..3a78a3a 100644\n--- a/src/click/types.py\n+++ b/src/click/types.py\n@@ -63,7 +63,14 @@ class ParamType:\n         # The class name without the \"ParamType\" suffix.\n         param_type = type(self).__name__.partition(\"ParamType\")[0]\n         param_type = param_type.partition(\"ParameterType\")[0]\n-        return {\"param_type\": param_type, \"name\": self.name}\n+\n+        # Custom subclasses might not remember to set a name.\n+        if hasattr(self, \"name\"):\n+            name = self.name\n+        else:\n+            name = param_type\n+\n+        return {\"param_type\": param_type, \"name\": name}\n \n     def __call__(\n         self,\ndiff --git a/tests/test_info_dict.py b/tests/test_info_dict.py\nindex b58ad6e..79d39ee 100644\n--- a/tests/test_info_dict.py\n+++ b/tests/test_info_dict.py\n@@ -266,3 +266,10 @@ def test_context():\n         \"ignore_unknown_options\": False,\n         \"auto_envvar_prefix\": None,\n     }\n+\n+\n+def test_paramtype_no_name():\n+    class TestType(click.ParamType):\n+        pass\n+\n+    assert TestType().to_info_dict()[\"name\"] == \"TestType\"\n",
+  "seconds": 2.0
+}

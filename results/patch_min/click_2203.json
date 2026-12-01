@@ -1,0 +1,18 @@
+{
+  "repo": "click",
+  "pr": 2203,
+  "status": "ok",
+  "kept": [
+    "src/click/decorators.py#3",
+    "tests/test_command_decorators.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/decorators.py#1",
+    "src/click/decorators.py#2"
+  ],
+  "n_hunks": 5,
+  "n_referee_calls": 6,
+  "minimized_diff": "diff --git a/src/click/decorators.py b/src/click/decorators.py\nindex ca86094..d7b1724 100644\n--- a/src/click/decorators.py\n+++ b/src/click/decorators.py\n@@ -179,13 +185,16 @@ def command(\n         if isinstance(f, Command):\n             raise TypeError(\"Attempted to convert a callback into a command twice.\")\n \n+        attr_params = attrs.pop(\"params\", None)\n+        params = attr_params if attr_params is not None else []\n+\n         try:\n-            params = f.__click_params__  # type: ignore\n+            decorator_params = f.__click_params__  # type: ignore\n         except AttributeError:\n-            params = []\n+            pass\n         else:\n-            params.reverse()\n             del f.__click_params__  # type: ignore\n+            params.extend(reversed(decorator_params))\n \n         if attrs.get(\"help\") is None:\n             attrs[\"help\"] = f.__doc__\ndiff --git a/tests/test_command_decorators.py b/tests/test_command_decorators.py\nindex 8d07531..9d54d7b 100644\n--- a/tests/test_command_decorators.py\n+++ b/tests/test_command_decorators.py\n@@ -35,3 +35,17 @@ def test_group_no_parens(runner):\n     result = runner.invoke(grp, [\"grp2\", \"cmd2\"])\n     assert result.exception is None\n     assert result.output == \"grp1\\ngrp2\\ncmd2\\n\"\n+\n+\n+def test_params_argument(runner):\n+    opt = click.Argument([\"a\"])\n+\n+    @click.command(params=[opt])\n+    @click.argument(\"b\")\n+    def cli(a, b):\n+        click.echo(f\"{a} {b}\")\n+\n+    assert cli.params[0].name == \"a\"\n+    assert cli.params[1].name == \"b\"\n+    result = runner.invoke(cli, [\"1\", \"2\"])\n+    assert result.output == \"1 2\\n\"\n",
+  "seconds": 2.1
+}

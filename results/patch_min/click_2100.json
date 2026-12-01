@@ -1,0 +1,17 @@
+{
+  "repo": "click",
+  "pr": 2100,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#1",
+    "src/click/core.py#2",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 4,
+  "n_referee_calls": 5,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 09d9c21..6d8cace 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -1,5 +1,6 @@\n import enum\n import errno\n+import inspect\n import os\n import sys\n import typing as t\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 09d9c21..6d8cace 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2719,7 +2720,7 @@ class Option(Parameter):\n                 default_string = f\"({self.show_default})\"\n             elif isinstance(default_value, (list, tuple)):\n                 default_string = \", \".join(str(d) for d in default_value)\n-            elif callable(default_value):\n+            elif inspect.isfunction(default_value):\n                 default_string = _(\"(dynamic)\")\n             elif self.is_bool_flag and self.secondary_opts:\n                 # For boolean flags that have distinct True/False opts,\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 2e34337..90616b7 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -305,6 +305,19 @@ def test_dynamic_default_help_text(runner):\n     assert \"(current user)\" in result.output\n \n \n+def test_dynamic_default_help_special_method(runner):\n+    class Value:\n+        def __call__(self):\n+            return 42\n+\n+        def __str__(self):\n+            return \"special value\"\n+\n+    opt = click.Option([\"-a\"], default=Value(), show_default=True)\n+    ctx = click.Context(click.Command(\"cli\"))\n+    assert \"special value\" in opt.get_help_record(ctx)[1]\n+\n+\n @pytest.mark.parametrize(\n     (\"type\", \"expect\"),\n     [\n",
+  "seconds": 2.2
+}

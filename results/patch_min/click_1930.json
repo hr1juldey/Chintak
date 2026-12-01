@@ -1,0 +1,16 @@
+{
+  "repo": "click",
+  "pr": 1930,
+  "status": "ok",
+  "kept": [
+    "src/click/shell_completion.py#1",
+    "tests/test_shell_completion.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1"
+  ],
+  "n_hunks": 3,
+  "n_referee_calls": 4,
+  "minimized_diff": "diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py\nindex b444bae..cad080d 100644\n--- a/src/click/shell_completion.py\n+++ b/src/click/shell_completion.py\n@@ -450,7 +450,12 @@ def _is_incomplete_argument(ctx: Context, param: Parameter) -> bool:\n \n def _start_of_option(value: str) -> bool:\n     \"\"\"Check if the value looks like the start of an option.\"\"\"\n-    return not value[0].isalnum() if value else False\n+    if not value:\n+        return False\n+\n+    c = value[0]\n+    # Allow \"/\" since that starts a path.\n+    return not c.isalnum() and c != \"/\"\n \n \n def _is_incomplete_option(args: t.List[str], param: Parameter) -> bool:\ndiff --git a/tests/test_shell_completion.py b/tests/test_shell_completion.py\nindex ac34ef9..46143c0 100644\n--- a/tests/test_shell_completion.py\n+++ b/tests/test_shell_completion.py\n@@ -125,6 +125,14 @@ def test_path_types(type, expect):\n     assert c.type == expect\n \n \n+def test_absolute_path():\n+    cli = Command(\"cli\", params=[Option([\"-f\"], type=Path())])\n+    out = _get_completions(cli, [\"-f\"], \"/ab\")\n+    assert len(out) == 1\n+    c = out[0]\n+    assert c.value == \"/ab\"\n+\n+\n def test_option_flag():\n     cli = Command(\n         \"cli\",\n",
+  "seconds": 1.9
+}

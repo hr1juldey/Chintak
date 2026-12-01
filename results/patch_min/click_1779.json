@@ -1,0 +1,13 @@
+{
+  "repo": "click",
+  "pr": 1779,
+  "status": "ok",
+  "kept": [
+    "tests/test_options.py#1"
+  ],
+  "removed": [],
+  "n_hunks": 1,
+  "n_referee_calls": 2,
+  "minimized_diff": "diff --git a/tests/test_options.py b/tests/test_options.py\nindex e9801b1..611ba38 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -668,6 +668,14 @@ def test_show_default_string(runner):\n     assert \"[default: (unlimited)]\" in message\n \n \n+def test_do_not_show_no_default(runner):\n+    \"\"\"When show_default is True and no default is set do not show None.\"\"\"\n+    opt = click.Option([\"--limit\"], show_default=True)\n+    ctx = click.Context(click.Command(\"cli\"))\n+    message = opt.get_help_record(ctx)[1]\n+    assert \"[default: None]\" not in message\n+\n+\n @pytest.mark.parametrize(\n     (\"args\", \"expect\"),\n     [\n",
+  "seconds": 1.3
+}

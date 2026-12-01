@@ -1,0 +1,18 @@
+{
+  "repo": "click",
+  "pr": 1840,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#2",
+    "tests/test_commands.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "src/click/core.py#1",
+    "src/click/core.py#3"
+  ],
+  "n_hunks": 5,
+  "n_referee_calls": 6,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex a5e7a79..2a170c9 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -700,6 +704,10 @@ class Context:\n                 if param.name not in kwargs and param.expose_value:\n                     kwargs[param.name] = param.get_default(ctx)\n \n+            # Track all kwargs as params, so that forward() will pass\n+            # them on in subsequent calls.\n+            ctx.params.update(kwargs)\n+\n         args = args[2:]\n         with augment_usage_errors(self):\n             with ctx:\ndiff --git a/tests/test_commands.py b/tests/test_commands.py\nindex 205e0f8..79f87fa 100644\n--- a/tests/test_commands.py\n+++ b/tests/test_commands.py\n@@ -39,6 +39,28 @@ def test_other_command_forward(runner):\n     assert result.output == \"Count: 1\\nCount: 42\\n\"\n \n \n+def test_forwarded_params_consistency(runner):\n+    cli = click.Group()\n+\n+    @cli.command()\n+    @click.option(\"-a\")\n+    @click.pass_context\n+    def first(ctx, **kwargs):\n+        click.echo(f\"{ctx.params}\")\n+\n+    @cli.command()\n+    @click.option(\"-a\")\n+    @click.option(\"-b\")\n+    @click.pass_context\n+    def second(ctx, **kwargs):\n+        click.echo(f\"{ctx.params}\")\n+        ctx.forward(first)\n+\n+    result = runner.invoke(cli, [\"second\", \"-a\", \"foo\", \"-b\", \"bar\"])\n+    assert not result.exception\n+    assert result.output == \"{'a': 'foo', 'b': 'bar'}\\n{'a': 'foo', 'b': 'bar'}\\n\"\n+\n+\n def test_auto_shorthelp(runner):\n     @click.group()\n     def cli():\n",
+  "seconds": 2.1
+}

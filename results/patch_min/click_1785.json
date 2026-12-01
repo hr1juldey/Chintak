@@ -1,0 +1,25 @@
+{
+  "repo": "click",
+  "pr": 1785,
+  "status": "ok",
+  "kept": [
+    "src/click/core.py#4",
+    "src/click/core.py#5",
+    "src/click/core.py#6",
+    "tests/test_options.py#1"
+  ],
+  "removed": [
+    "CHANGES.rst#1",
+    "docs/options.rst#1",
+    "docs/options.rst#2",
+    "src/click/core.py#1",
+    "src/click/core.py#2",
+    "src/click/core.py#3",
+    "tests/test_arguments.py#1",
+    "tests/test_options.py#2"
+  ],
+  "n_hunks": 12,
+  "n_referee_calls": 13,
+  "minimized_diff": "diff --git a/src/click/core.py b/src/click/core.py\nindex 7e78b57..5570124 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2026,8 +2022,9 @@ class Parameter:\n             return True\n         return False\n \n-    def full_process_value(self, ctx, value):\n-        value = self.process_value(ctx, value)\n+    def process_value(self, ctx, value):\n+        if value is not None:\n+            value = self.type_cast_value(ctx, value)\n \n         if self.required and self.value_is_missing(value):\n             raise MissingParameter(ctx=ctx, param=self)\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 7e78b57..5570124 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2049,6 +2046,9 @@ class Parameter:\n                 f\" {len(value)} {were} given.\"\n             )\n \n+        if self.callback is not None:\n+            value = self.callback(ctx, self, value)\n+\n         return value\n \n     def resolve_envvar_value(self, ctx):\ndiff --git a/src/click/core.py b/src/click/core.py\nindex 7e78b57..5570124 100644\n--- a/src/click/core.py\n+++ b/src/click/core.py\n@@ -2081,10 +2081,7 @@ class Parameter:\n             ctx.set_parameter_source(self.name, source)\n \n             try:\n-                value = self.full_process_value(ctx, value)\n-\n-                if self.callback is not None:\n-                    value = self.callback(ctx, self, value)\n+                value = self.process_value(ctx, value)\n             except Exception:\n                 if not ctx.resilient_parsing:\n                     raise\ndiff --git a/tests/test_options.py b/tests/test_options.py\nindex 611ba38..128b860 100644\n--- a/tests/test_options.py\n+++ b/tests/test_options.py\n@@ -376,6 +376,22 @@ def test_custom_validation(runner):\n     assert result.output == \"42\\n\"\n \n \n+def test_callback_validates_prompt(runner, monkeypatch):\n+    def validate(ctx, param, value):\n+        if value < 0:\n+            raise click.BadParameter(\"should be positive\")\n+\n+        return value\n+\n+    @click.command()\n+    @click.option(\"-a\", type=int, callback=validate, prompt=True)\n+    def cli(a):\n+        click.echo(a)\n+\n+    result = runner.invoke(cli, input=\"-12\\n60\\n\")\n+    assert result.output == \"A: -12\\nError: should be positive\\nA: 60\\n60\\n\"\n+\n+\n def test_winstyle_options(runner):\n     @click.command()\n     @click.option(\"/debug;/no-debug\", help=\"Enables or disables debug mode.\")\n",
+  "seconds": 3.9
+}
