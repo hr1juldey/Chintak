@@ -103,8 +103,8 @@ def main():
                                   task.unsqueeze(0).to("cuda"))
         p_codes = pred[0][:n].tolist()
         g_codes = tgt[:n].tolist()
-        p_text = codes_to_text(ds.codec, tok, p_codes)
-        g_text = codes_to_text(ds.codec, tok, g_codes)
+        p_text = codes_to_text(ds.model, tok, p_codes)
+        g_text = codes_to_text(ds.model, tok, g_codes)
         fe = e.get("first_error")
         out += [f"## Episode {i}  (n_codes {n}, "
                 f"first_error {fe}, survival {e.get('survival_frac')})",
