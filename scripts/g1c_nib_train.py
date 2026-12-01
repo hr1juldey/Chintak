@@ -149,7 +149,7 @@ def main():
 
     def evaluate():
         model.eval()
-        ces, exacts, top5, top1s = [], [], [], []
+        ces, exacts, top5, top1s, firsts = [], [], [], [], []
         with torch.no_grad():
             for ctx, tgt, task, mask, meta in val_items:
                 task_in = task if (args.curriculum == "off"
@@ -164,6 +164,9 @@ def main():
                     logits[sel].float(), tgt.unsqueeze(0).to(args.device)[sel],
                     label_smoothing=args.label_smoothing)
                 pred = logits.argmax(-1)[0].cpu()
+                # first-code needle (2026-12-01): the ONE metric pl003
+                # exists to move. Baseline 10 percent. Watch it climb.
+                firsts.append(float(pred[0] == tgt[0]))
                 top1s.append(float(((pred == tgt) & mask).float().sum()
                                     / mask.float().sum()))
                 exacts.append(float(((pred == tgt) | ~mask).all()))
@@ -200,6 +203,7 @@ def main():
                 "decode_exact": sum(exacts) / len(exacts),
                 "val_top1": sum(top1s) / len(top1s),
                 "top5_acc": sum(top5) / len(top5),
+                "first_code_top1": sum(firsts) / len(firsts),
                 "free_decode_exact": probe,
                 "free_decode_top1": probe_top1}
 
