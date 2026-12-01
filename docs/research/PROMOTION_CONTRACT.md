@@ -45,3 +45,18 @@ mouth carries both, so the 64M head does all the binding).
 
 per-episode: `{episode key, rung1_pass, rung2_pass, binding_class: bool,
 n_hunks_minimal (from patch_min), best_of_k_used: bool}`
+
+## Rollout-track gate (added 2026-12-01, chronicle 006)
+
+pl001 measured the two tracks splitting: conditional val_top1 47.6 -> 62.47
+while free_decode sat at 8 percent for every eval. A model can improve
+forever at predicting-with-help while never learning to write. Therefore:
+
+- rung 2 must beat rung 1 on **free_decode_top1** (the same fixed val
+  episodes, free decode, per-code accuracy), not val_top1 alone;
+- the paired bench reports both tracks side by side, and a rung-2 delta
+  that moves only the conditional track does NOT satisfy the promotion
+  contract;
+- decode-time best-of-K is the deployed mode for BOTH rungs in the bench
+  (same K, same selection), so the comparison is policy-vs-policy, not
+  crutch-vs-policy.

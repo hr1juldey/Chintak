@@ -33,6 +33,10 @@ one lesson that cost a night or a week.
   cuts, two restarts from step zero — a supervisor that never passed
   `--resume`, and a dead MLflow run impersonating a finished leg.
   Recovery is a code path, not a reflex.
+- **006 — The Two Curves** (2026-12-01): one run, two metrics, two lives.
+  Conditional accuracy climbed 47.6 to 62.47 on 8x data; free-decode sat
+  at 8 percent for all twenty evals. The p^800 ruler, the 13-point
+  ranking gap, and the law: never promote on the crutch metric.
 
 ## Maintenance law
 
