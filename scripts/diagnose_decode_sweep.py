@@ -140,11 +140,15 @@ def main():
         p = par[k].argmax(-1).tolist()
         par_acc.append(per_code_acc(p, golds[k], n_real[k]))
     # sequential greedy on the same window for the paired comparison
-    with torch.no_grad():
-        seq = model.generate(ctx, task, max_len=200)
-    for k in range(len(items)):
-        s = seq[k].tolist()
-        seq_acc.append(per_code_acc(s, golds[k], n_real[k]))
+    # (chunked: a growing-decode batch of 64 OOMs a 12 GB card)
+    seq_acc = []
+    for s0 in range(0, len(items), 8):
+        with torch.no_grad():
+            seq = model.generate(ctx[s0:s0 + 8], task[s0:s0 + 8],
+                                 max_len=200)
+        for k in range(seq.shape[0]):
+            sq = seq[k].tolist()
+            seq_acc.append(per_code_acc(sq, golds[s0 + k], n_real[s0 + k]))
 
     # ---- Tier 2: sampled rollouts, n=16 candidates ----
     t2 = []
