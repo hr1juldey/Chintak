@@ -22,7 +22,7 @@ def fim_prompt(prefix: str, suffix: str) -> str:
 def trunk_hidden(model, tok, text: str) -> torch.Tensor:
     """The 'cut' in cut-the-head: read trunk hidden states, NOT lm_head logits.
     The AR head stays on the module — it is the control arm."""
-    ids = tok(text, return_tensors="pt").input_ids.cuda()
+    ids = tok(text, return_tensors="pt").input_ids.to(model.device)
     out = model.model(ids)
     return out.last_hidden_state
 
