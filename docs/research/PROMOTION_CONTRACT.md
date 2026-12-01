@@ -61,13 +61,21 @@ forever at predicting-with-help while never learning to write. Therefore:
   (same K, same selection), so the comparison is policy-vs-policy, not
   crutch-vs-policy.
 
-## One-writer law (user ruling, 2026-12-01 20:40)
+## One-writer law (user doctrine, 2026-12-01 20:40; literature check 20:56)
 
 In production, NO autoregressive head writes anything. The NCM head is
 the sole generator: it writes from scratch, or it edits whatever input
 arrives. If it cannot do that, the architecture has failed its purpose -
 keeping a second (autoregressive) head as a drafter in front of it is not
 an acceptable product shape, it is a crutch that hides the deficit.
+
+Status: OWNER DOCTRINE, accepted as the product thesis. Literature check
+(DiffuCoder ICLR 2026, Gemini-Diffusion, SpecRef 2606.27474) says: a
+sole non-AR writer is PROVEN at 7B/130B-token scale, often leaning on
+semi-AR decoding; AR-draft+diffusion-refine hybrids work in print but
+are REJECTED BY DESIGN here. Open question for the collaborator: sole
+non-AR writer at 64M/17k-episode scale has no published precedent
+(question list in Downloads, 2026-12-01).
 
 Consequences:
 - the oracle-latent diagnostic is a DIAGNOSTIC only: it locates where the
@@ -77,5 +85,10 @@ Consequences:
   richer conditioning (bigger frozen body, latents, codec anchors) - the
   HEAD still does all the writing;
 - any fix for the cold-start / self-continuation deficit must land IN the
-  head (scheduled sampling, RFT on own rollouts, on-policy correction RL),
-  never in a pre-drafting model.
+  head (decode-regime change, scheduled sampling, RFT on own rollouts,
+  on-policy correction RL), never in a pre-drafting model;
+- decode-regime note (from the same literature): our free-decode is
+  greedy sequential argmax; dLLM papers find nonzero temperature and
+  confidence-based remasking improve code quality - a zero-training
+  decode sweep is a first-class candidate lever (Q2 in the question
+  list).
