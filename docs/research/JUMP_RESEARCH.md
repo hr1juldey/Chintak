@@ -73,6 +73,43 @@ benchmarks; coupled sampling (sharing a random prefix noise across
 candidates) mirrors our chunk-verify loop. Consider after RFT; same RL
 gym infrastructure.
 
+## P2 - Plato's Key: rotation-aligned latent transfer across models
+
+Cheng, Liu, Yau & Ré (HazyResearch, Nov 25 2026; video walkthrough
+Jia-Bin Huang, watched 2026-12-01). Take a factual key vector from one
+LLM, apply ONE rotation + one scale (orthogonal Procrustes, closed-form
+SVD, <5k pairs, no gradient descent), paste into a different model:
+median 41% answer-flip vs 55% self-swap ceiling (random rotation: 2%).
+Cross-family transfers as well as same-family. Ridge/NN translators beat
+the rotation in only 7% of comparisons - rigid maps suffice, evidence of
+shared geometry, not translator power. Rotations CHAIN (A->B->C retains
+99% of direct A->C). A few hundred directions carry most of the
+transfer. Layer choice: transfer peaks at 25-40% depth; choosing layers
+by representation similarity (bottom 5%) gives 4.5% - similarity does
+NOT predict transferability.
+
+Relevance to Chintak:
+- RUNG-2 GRAFT ARM: before any head retraining, Procrustes-align the new
+  body's hidden states into the current body's latent space (fit on ~5k
+  episodes, closed form). If the head keeps working on aligned latents,
+  the two-arm race (Qwen3B vs LFM2-2.6B) and phase-2 bodies get an order
+  of magnitude cheaper. Cheap first experiment on graft day.
+- TERNARY MEASUREMENT (Q6): quantization drift = residual after the best
+  Procrustes fit between fp16-body and ternary-body latents on identical
+  inputs; plus downstream head accuracy on aligned vs raw latents.
+- DARK MEMORIES parallel: 56% of donor-known/recipient-missed facts are
+  present but badly keyed; a borrowed aligned key recovers 18% (vs 1%
+  baseline). Our head-vs-body question is the mirror: is the task info
+  absent from latents, or present-but-badly-read?
+- LAYER-CUT QUESTION: our trunk reads last_hidden_state; Plato's Key
+  says cross-model transfer lives at 25-40% depth. If graft alignment
+  underperforms, test mid-depth cuts for the head input.
+
+Limits: single-step fact keys, base models, <=27B params, median 41% not
+100%. Dense 16x1536 conditioning for 800-code generation is far beyond
+single-vector swaps - this is evidence of shared SHAPE, not a promise of
+interoperability. Treat as a cheap arm to measure, not a plan to rely on.
+
 ## Not now - Professor forcing
 
 GAN-style discriminator on hidden states to match teacher-forced and
