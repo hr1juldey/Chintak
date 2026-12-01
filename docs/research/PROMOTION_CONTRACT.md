@@ -75,7 +75,7 @@ sole non-AR writer is PROVEN at 7B/130B-token scale, often leaning on
 semi-AR decoding; AR-draft+diffusion-refine hybrids work in print but
 are REJECTED BY DESIGN here. Open question for the collaborator: sole
 non-AR writer at 64M/17k-episode scale has no published precedent
-(question list in Downloads, 2026-12-01).
+(question list in docs/outreach, 2026-12-01).
 
 Refinement (owner, 2026-12-01 21:00): the writer's AR head has TWO
 legitimate LAB roles and zero production roles:
