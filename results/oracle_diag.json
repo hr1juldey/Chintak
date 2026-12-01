@@ -1,0 +1,394 @@
+{
+  "ckpt": "runs/nib/best.pt",
+  "n_episodes": 64,
+  "oracle_mean_survival_frac": 9.765625e-05,
+  "real_mean_survival_frac": 0.00013671875,
+  "verdict": "HEAD-BOUND: paradigm is the wall - scheduled sampling + RFT first (ratio 0.71x)",
+  "ledger": [
+    {
+      "episode": 7,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 15,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 26,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 33,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 39,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 64,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 93,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 109,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 115,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 123,
+      "n_codes": 800,
+      "first_error": 1,
+      "survival_frac": 0.00125
+    },
+    {
+      "episode": 125,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 126,
+      "n_codes": 800,
+      "first_error": 1,
+      "survival_frac": 0.00125
+    },
+    {
+      "episode": 141,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 148,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 160,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 165,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 167,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 177,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 178,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 180,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 191,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 192,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 204,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 224,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 238,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 240,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 248,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 252,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 264,
+      "n_codes": 800,
+      "first_error": 1,
+      "survival_frac": 0.00125
+    },
+    {
+      "episode": 270,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 277,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 285,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 288,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 295,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 296,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 315,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 341,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 354,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 377,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 382,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 400,
+      "n_codes": 800,
+      "first_error": 1,
+      "survival_frac": 0.00125
+    },
+    {
+      "episode": 403,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 405,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 412,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 416,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 418,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 420,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 437,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 444,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 450,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 484,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 499,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 503,
+      "n_codes": 800,
+      "first_error": 1,
+      "survival_frac": 0.00125
+    },
+    {
+      "episode": 508,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 515,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 534,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 544,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 552,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 556,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 559,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 566,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 574,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 576,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    },
+    {
+      "episode": 591,
+      "n_codes": 800,
+      "first_error": 0,
+      "survival_frac": 0.0
+    }
+  ],
+  "seconds": 5374.9
+}
