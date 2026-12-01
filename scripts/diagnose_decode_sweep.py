@@ -112,11 +112,16 @@ def main():
     golds = [x[1][:200].tolist() for x in items]
     n_real = [min(200, int(x[4]["n_real_tgt_codes"])) for x in items]
 
-    # ---- Tier 1: first-code best-of-K x temperature (one forward) ----
-    pad = torch.zeros(len(items), 1, dtype=torch.long, device="cuda")
-    with torch.no_grad():
-        logits = model(ctx, task, pad)          # (B, 1, V)
-    first = logits[:, 0, :].float()
+    # ---- Tier 1: first-code best-of-K x temperature (chunked) ----
+    firsts = []
+    for s0 in range(0, len(items), 8):
+        ch = ctx[s0:s0 + 8]
+        pad = torch.zeros(ch.shape[0], 1, dtype=torch.long,
+                         device="cuda")
+        with torch.no_grad():
+            logits = model(ch, task[s0:s0 + 8], pad)
+        firsts.append(logits[:, 0, :].float().cpu())
+    first = torch.cat(firsts)
     greedy = [int(first[k].argmax()) for k in range(len(items))]
     t1 = {"greedy_acc": sum(g == gld[0] for g, gld in
                             zip(greedy, golds)) / len(items)}
@@ -131,14 +136,18 @@ def main():
         t1[f"any_hit_T{t}"] = hits / len(items)
 
     # ---- Tier 0: parallel first-window decode (one forward) ----
-    pad800 = torch.zeros(len(items), 200, dtype=torch.long,
-                         device="cuda")
-    with torch.no_grad():
-        par = model(ctx, task, pad800)          # (B, 200, V)
-    par_acc, seq_acc = [], []
-    for k in range(len(items)):
-        p = par[k].argmax(-1).tolist()
-        par_acc.append(per_code_acc(p, golds[k], n_real[k]))
+    # (chunked: a B=64 plain forward at 1816 positions OOMs 12 GB)
+    par_acc = []
+    for s0 in range(0, len(items), 8):
+        ch = ctx[s0:s0 + 8]
+        pad800 = torch.zeros(ch.shape[0], 200, dtype=torch.long,
+                             device="cuda")
+        with torch.no_grad():
+            par = model(ch, task[s0:s0 + 8], pad800)
+        for k in range(par.shape[0]):
+            p = par[k].argmax(-1).tolist()
+            par_acc.append(per_code_acc(p, golds[s0 + k],
+                                        n_real[s0 + k]))
     # sequential greedy on the same window for the paired comparison
     # (chunked: a growing-decode batch of 64 OOMs a 12 GB card)
     seq_acc = []
@@ -172,9 +181,8 @@ def main():
             ti = torch.zeros(K, n, dtype=torch.long, device="cuda")
             ti[:, 1:] = cands[:, :-1]
             with torch.no_grad():
-                lg = model(c.repeat(K, 1, 1), tk.repeat(K, 1, 1), ti)
-                lp = torch.log_softmax(
-                    lg.float().transpose(1, 2), dim=-1)
+                lg = model(c.repeat(K, 1), tk.repeat(K, 1, 1), ti)
+                lp = torch.log_softmax(lg.float(), dim=-1)  # over V
                 conf = lp.gather(
                     2, cands.unsqueeze(-1)).squeeze(-1).mean(-1)
             pick = int(conf.argmax())

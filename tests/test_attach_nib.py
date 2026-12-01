@@ -1,12 +1,14 @@
 """Contract: self-confidence selection picks the candidate the model
 itself assigns the highest mean log-prob (no gold)."""
+import inspect
+
 import torch
 
 
 class StubModel:
-    """forward(ctx, task, ti) -> logits favoring candidate rows that
-    repeat their own input (a self-consistent writer)."""
-    def forward(self, ctx, task, ti):
+    """__call__(ctx, task, ti) -> logits favoring rows that repeat the
+    SHIFTED input (a self-consistent writer), like a real nn.Module."""
+    def __call__(self, ctx, task, ti):
         B, n = ti.shape
         logits = torch.zeros(B, n, 4)
         for b in range(B):
@@ -28,8 +30,7 @@ def test_selfconf_pick_prefers_self_consistent_candidate():
     assert selfconf_pick(m, ctx, task, cands) == 0
 
 
-def test_selfconf_pick_no_gold_involved():
-    import inspect
+def test_selfconf_pick_takes_no_gold_arguments():
     from scripts.attach_nib import selfconf_pick
-    src = inspect.getsource(selfconf_pick)
-    assert "tgt" not in src and "gold" not in src
+    params = list(inspect.signature(selfconf_pick).parameters)
+    assert params == ["model", "ctx", "task", "cands"]

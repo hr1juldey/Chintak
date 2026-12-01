@@ -38,8 +38,8 @@ def selfconf_pick(model, ctx, task, cands):
     ti = torch.zeros(K, n, dtype=torch.long, device=cands.device)
     ti[:, 1:] = cands[:, :-1]
     with torch.no_grad():
-        lg = model(ctx.repeat(K, 1, 1), task.repeat(K, 1, 1), ti)
-        lp = torch.log_softmax(lg.float().transpose(1, 2), dim=-1)
+        lg = model(ctx.repeat(K, 1), task.repeat(K, 1, 1), ti)
+        lp = torch.log_softmax(lg.float(), dim=-1)   # over V
         conf = lp.gather(2, cands.unsqueeze(-1)).squeeze(-1).mean(-1)
     return int(conf.argmax())
 
