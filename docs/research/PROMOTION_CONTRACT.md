@@ -60,3 +60,22 @@ forever at predicting-with-help while never learning to write. Therefore:
 - decode-time best-of-K is the deployed mode for BOTH rungs in the bench
   (same K, same selection), so the comparison is policy-vs-policy, not
   crutch-vs-policy.
+
+## One-writer law (user ruling, 2026-12-01 20:40)
+
+In production, NO autoregressive head writes anything. The NCM head is
+the sole generator: it writes from scratch, or it edits whatever input
+arrives. If it cannot do that, the architecture has failed its purpose -
+keeping a second (autoregressive) head as a drafter in front of it is not
+an acceptable product shape, it is a crutch that hides the deficit.
+
+Consequences:
+- the oracle-latent diagnostic is a DIAGNOSTIC only: it locates where the
+  deficit lives (input information vs generation paradigm), it never
+  licenses an AR drafter in the writing path;
+- rung 2 conforms to this law by construction: the graft feeds the head
+  richer conditioning (bigger frozen body, latents, codec anchors) - the
+  HEAD still does all the writing;
+- any fix for the cold-start / self-continuation deficit must land IN the
+  head (scheduled sampling, RFT on own rollouts, on-policy correction RL),
+  never in a pre-drafting model.
