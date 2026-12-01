@@ -30,4 +30,4 @@ def test_perturb_zero_k_is_identity():
 
 def test_perturb_values_stay_valid():
     p = perturb(_gold(), 4, seed=1)
-    assert ((p >= 0) & (p < 8192)).all()
+    assert ((p >= 0) & (p < 4096)).all()

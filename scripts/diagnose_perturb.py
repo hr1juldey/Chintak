@@ -25,20 +25,22 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-VOCAB = 8192
+from src.nib import N_CODES   # 4096 - the code embedding table bound
+
 KS = [0, 4, 16, 64]
 
 
 def perturb(tgt: torch.Tensor, k: int, seed: int = 0) -> torch.Tensor:
     """Replace exactly k positions with a wrong-but-valid code
-    ((v+1) mod VOCAB guarantees a change), deterministic per seed."""
+    ((v+1) mod N_CODES guarantees a change within the table), deterministic
+    per seed."""
     t = tgt.clone()
     n = t.numel()
     if k == 0:
         return t
     gen = torch.Generator().manual_seed(seed)
     pos = torch.randperm(n, generator=gen)[:k]
-    t[pos] = (t[pos] + 1) % VOCAB
+    t[pos] = (t[pos] + 1) % N_CODES
     return t
 
 
@@ -70,31 +72,53 @@ def main():
     model.eval()
 
     t0 = time.time()
+    # one CLEAN forward per episode (k-independent), then per-k corrupted
+    # forwards; each arm scores the SAME position window: positions after
+    # the last corrupted one. Clean-vs-corrupted on identical positions -
+    # the delta is the recovery deficit, not the position-ramp artifact.
+    clean_logits = {}
+    for i in val_idx:
+        ctx, tgt, task, mask, _meta = ds[i]
+        n = int(mask.sum())
+        t_in = shift_right(tgt[:n]).unsqueeze(0).to("cuda")
+        with torch.no_grad():
+            clean_logits[i] = model(ctx.unsqueeze(0).to("cuda"),
+                                    task.unsqueeze(0).to("cuda"),
+                                    t_in)[0].argmax(-1)[:n].cpu()
+
     results = {}
     for k in KS:
-        accs = []
+        accs_p, accs_c = [], []
         for i in val_idx:
             ctx, tgt, task, mask, _meta = ds[i]
             n = int(mask.sum())
+            if n < 2:
+                continue
             gold = tgt[:n]
-            p = perturb(gold, min(k, max(1, n - 1)), seed=i)
-            # position 0's input is pad (shift law F17); corrupt positions
-            # j means the model must continue at j+1..n from a wrong j
+            k_eff = min(k, n - 1)
+            p = perturb(gold, k_eff, seed=i)
+            last = int((p != gold).nonzero().max()) if k_eff else -1
+            after = torch.arange(n) > last
+            if after.sum() == 0:
+                continue
             t_in = shift_right(p).unsqueeze(0).to("cuda")
             with torch.no_grad():
                 logits = model(ctx.unsqueeze(0).to("cuda"),
                                task.unsqueeze(0).to("cuda"), t_in)
-            pred = logits[0].argmax(dim=-1)[:n].cpu()
-            k_eff = int((p != gold).sum())
-            after = torch.arange(n) > (0 if k_eff == 0 else
-                                       int((p != gold).nonzero().max()))
-            accs.append(float((pred[after] == gold[after]).float().mean()))
+            pred = logits[0].argmax(-1)[:n].cpu()
+            accs_p.append(float((pred[after] == gold[after]).float().mean()))
+            accs_c.append(float((clean_logits[i][after]
+                                 == gold[after]).float().mean()))
         results[f"k={k}"] = {
-            "mean_top1_after_corruption": sum(accs) / len(accs),
-            "n": len(accs),
+            "mean_top1_corrupted": sum(accs_p) / len(accs_p),
+            "mean_top1_clean_same_window": sum(accs_c) / len(accs_c),
+            "recovery_delta": (sum(accs_c) - sum(accs_p)) / len(accs_p),
+            "n": len(accs_p),
         }
-        print(f"k={k}: acc after corruption "
-              f"{results[f'k={k}']['mean_top1_after_corruption']:.4f}",
+        print(f"k={k}: corrupted {results[f'k={k}']['mean_top1_corrupted']:.4f} "
+              f"clean-same-window "
+              f"{results[f'k={k}']['mean_top1_clean_same_window']:.4f} "
+              f"delta {results[f'k={k}']['recovery_delta']:+.4f}",
               flush=True)
 
     out = {"ckpt": args.ckpt, "ks": KS, "results": results,
