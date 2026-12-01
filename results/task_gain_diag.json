@@ -1,0 +1,43 @@
+{
+  "ckpt": "runs/nib/best.pt",
+  "ks": [
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0
+  ],
+  "results": {
+    "k=0.5": {
+      "first_code_top1": 0.0859375,
+      "first_code_top5": 0.28125,
+      "position1_top1": 0.0546875,
+      "n": 128
+    },
+    "k=1.0": {
+      "first_code_top1": 0.1015625,
+      "first_code_top5": 0.265625,
+      "position1_top1": 0.046875,
+      "n": 128
+    },
+    "k=2.0": {
+      "first_code_top1": 0.09375,
+      "first_code_top5": 0.2578125,
+      "position1_top1": 0.046875,
+      "n": 128
+    },
+    "k=4.0": {
+      "first_code_top1": 0.0859375,
+      "first_code_top5": 0.2578125,
+      "position1_top1": 0.0390625,
+      "n": 128
+    },
+    "k=8.0": {
+      "first_code_top1": 0.0859375,
+      "first_code_top5": 0.2578125,
+      "position1_top1": 0.0390625,
+      "n": 128
+    }
+  },
+  "verdict": "flat -> retrain confirmed; moves -> weight-space gain fact for rung-2"
+}
