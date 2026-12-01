@@ -27,13 +27,18 @@ sys.path.insert(0, str(ROOT))
 
 
 def pick_episodes(ledger, n_deaths: int, n_surv: int):
-    """earliest-death + longest-survival episodes from the ledger.
-    Pure function over dicts - testable without GPU."""
+    """earliest-death + longest-survival episodes from the ledger,
+    deduplicated, deaths first. Pure function over dicts - no GPU."""
     with_fe = [e for e in ledger if e.get("first_error") is not None]
     alive = [e for e in ledger if e.get("first_error") is None]
     deaths = sorted(with_fe, key=lambda e: e["first_error"])[:n_deaths]
-    surv = sorted(with_fe, key=lambda e: -e["first_error"])[:n_surv]
-    return deaths + surv + alive[: max(0, n_surv - len(surv))]
+    chosen = {e["episode"] for e in deaths}
+    survivors = [e for e in sorted(with_fe,
+                                   key=lambda e: -e["first_error"])
+                 if e["episode"] not in chosen][:n_surv]
+    chosen |= {e["episode"] for e in survivors}
+    rest = [e for e in alive if e["episode"] not in chosen]
+    return deaths + survivors + rest[: max(0, n_surv - len(survivors))]
 
 
 def codes_to_text(model, tok, codes: list[int]) -> str:
