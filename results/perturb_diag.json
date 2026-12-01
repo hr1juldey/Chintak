@@ -1,0 +1,36 @@
+{
+  "ckpt": "runs/nib/best.pt",
+  "ks": [
+    0,
+    4,
+    16,
+    64
+  ],
+  "results": {
+    "k=0": {
+      "mean_top1_corrupted": 0.5657812487334013,
+      "mean_top1_clean_same_window": 0.5657812487334013,
+      "recovery_delta": 0.0,
+      "n": 32
+    },
+    "k=4": {
+      "mean_top1_corrupted": 0.7865722477436066,
+      "mean_top1_clean_same_window": 0.7991915307939053,
+      "recovery_delta": 0.01261928305029869,
+      "n": 32
+    },
+    "k=16": {
+      "mean_top1_corrupted": 0.8012659838423133,
+      "mean_top1_clean_same_window": 0.8276050565764308,
+      "recovery_delta": 0.026339072734117508,
+      "n": 32
+    },
+    "k=64": {
+      "mean_top1_corrupted": 0.6947029896320835,
+      "mean_top1_clean_same_window": 0.8310747781107503,
+      "recovery_delta": 0.13637178847866674,
+      "n": 31
+    }
+  },
+  "seconds": 24.0
+}

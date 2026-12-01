@@ -42,6 +42,8 @@ def main():
     ap.add_argument("--n", type=int, default=64)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--ckpt", default="runs/nib/best.pt")
+    ap.add_argument("--writer-device", default="cuda",
+                    help="cpu when the GPU is occupied (e.g. ollama)")
     args = ap.parse_args()
 
     import random
@@ -62,7 +64,7 @@ def main():
 
     # oracle latents: same writer, same pooling, text = task + gold
     w, wtok = load_writer()
-    w = w.to("cuda")
+    w = w.to(args.writer_device)
     oracle_rows = []
     t_enc = time.time()
     for j, i in enumerate(val_idx):

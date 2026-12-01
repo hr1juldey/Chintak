@@ -1,0 +1,38 @@
+{
+  "n": 128,
+  "position0_argmax_correct": 13,
+  "rank_histogram": {
+    "absent": 64,
+    "rank-4": 5,
+    "rank-3": 8,
+    "rank-1": 13,
+    "top5-20": 30,
+    "rank-5": 7,
+    "rank-2": 1
+  },
+  "position1_teacher_forced_top1": 0.046875,
+  "most_common_argmax0": [
+    [
+      3381,
+      33
+    ],
+    [
+      2566,
+      15
+    ],
+    [
+      1372,
+      14
+    ],
+    [
+      1758,
+      12
+    ],
+    [
+      1491,
+      12
+    ]
+  ],
+  "distinct_gold_first_codes": 84,
+  "distinct_predicted_first_codes": 21
+}
