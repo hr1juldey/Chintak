@@ -1,0 +1,523 @@
+{
+  "n": 64,
+  "acc_content_mean": 0.04185546875,
+  "acc_content_median": 0.025,
+  "first_error_median": 0,
+  "dies_at_pos0": 61,
+  "text_exact": 0.0,
+  "rows": [
+    {
+      "episode": 7,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.1975,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 15,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.01,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 26,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.05875,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 33,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.085,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 39,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.03833333333333333,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 64,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.1725,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 93,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.023333333333333334,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 109,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.03,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 115,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.008333333333333333,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 123,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.18,
+      "first_error": 1,
+      "text_exact": false
+    },
+    {
+      "episode": 125,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.045,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 126,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.025,
+      "first_error": 1,
+      "text_exact": false
+    },
+    {
+      "episode": 141,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.055,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 148,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.018333333333333333,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 160,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.05375,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 165,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.04625,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 167,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.0025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 177,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.013333333333333334,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 178,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.0033333333333333335,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 180,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.0375,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 191,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.011666666666666667,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 192,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.165,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 204,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.035,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 224,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.01125,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 238,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.056666666666666664,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 240,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.11125,
+      "first_error": 2,
+      "text_exact": false
+    },
+    {
+      "episode": 248,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.0025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 252,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.02125,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 264,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.01,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 270,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 277,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 285,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.075,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 288,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.005,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 295,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.035,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 296,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.195,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 315,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.00125,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 341,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 354,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.04625,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 377,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.035,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 382,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.095,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 400,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.11875,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 403,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.0075,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 405,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.05125,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 412,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.0175,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 416,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.041666666666666664,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 418,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.045,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 420,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.105,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 437,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.018333333333333333,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 444,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 450,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.0075,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 484,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.006666666666666667,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 499,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.05,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 503,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.005,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 508,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.005,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 515,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.01125,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 534,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.045,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 544,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.0025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 552,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.0,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 556,
+      "n_real": 400,
+      "n_cmp": 400,
+      "acc_content": 0.0,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 559,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.0075,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 566,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.005,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 574,
+      "n_real": 200,
+      "n_cmp": 200,
+      "acc_content": 0.01,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 576,
+      "n_real": 800,
+      "n_cmp": 800,
+      "acc_content": 0.0025,
+      "first_error": 0,
+      "text_exact": false
+    },
+    {
+      "episode": 591,
+      "n_real": 600,
+      "n_cmp": 600,
+      "acc_content": 0.0,
+      "first_error": 0,
+      "text_exact": false
+    }
+  ],
+  "seconds": 144.2
+}
