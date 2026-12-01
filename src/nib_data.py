@@ -92,6 +92,7 @@ class NibDataset(torch.utils.data.Dataset):
         return len(self.keys)
 
     def __getitem__(self, i):
+        from src.train_augment import content_len
         prefix, gold, suffix = self.splits[i]
         ctx = torch.cat([
             _encode(self.model, self.tok, prefix[-384:], self.n_ctx // 2),
@@ -100,8 +101,14 @@ class NibDataset(torch.utils.data.Dataset):
         ctx = torch.cat([ctx, torch.zeros(
             self.n_ctx * N_CODES_PER_WINDOW - len(ctx), dtype=torch.long)])
         tgt = _encode(self.model, self.tok, gold, self.n_tgt)
+        # honest mask (2026-12-01): only real-content codes count.
+        # Whole EOS-window filler trained to 99.1% as constant freebies
+        # and inflated every score/loss by ~49% on short-gold episodes.
+        # Caveat: golds shorter than 48 tokens still carry intra-window
+        # EOS-pad junk inside their single content window (codec F22).
+        n_content = content_len(len(self.tok.encode(gold)), self.n_tgt)
         mask = torch.zeros(self.n_tgt * N_CODES_PER_WINDOW, dtype=torch.bool)
-        mask[:len(tgt)] = True
+        mask[:n_content] = True
         tgt = torch.cat([tgt, torch.zeros(len(mask) - len(tgt),
                                           dtype=torch.long)])
         if self.task_pool is not None:

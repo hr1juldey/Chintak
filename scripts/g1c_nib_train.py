@@ -33,6 +33,8 @@ import torch.nn.functional as F
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.train_augment import corrupt_input, position_weights
+
 DEFAULT_OUT = ROOT / "runs" / "nib"
 
 
@@ -55,6 +57,16 @@ def main():
                     help="mined corpus jsonl (training food only, D9 law)")
     ap.add_argument("--curriculum", choices=["copy", "off"], default="copy")
     ap.add_argument("--curriculum-steps", type=int, default=2000)
+    ap.add_argument("--first-code-weight", type=float, default=1.0,
+                    help="pl003: upweight the first K codes (cold-start "
+                         "deficit lives at positions 0-2; measured "
+                         "2026-12-01)")
+    ap.add_argument("--first-code-k", type=int, default=8)
+    ap.add_argument("--corrupt-rate", type=float, default=0.0,
+                    help="pl003: NCM-style input corruption rate "
+                         "(arXiv:2610.14162 F.3; flat-head adaptation: "
+                         "uniform rate, PAD position 0 never corrupted; "
+                         "sweep {0.1, 0.25, 0.5})")
     ap.add_argument("--task-source", choices=["cache", "zeros"],
                     default="cache")
     ap.add_argument("--device", default="cuda")
@@ -205,9 +217,24 @@ def main():
             if (args.curriculum == "copy" and step <= args.curriculum_steps
                     and args.task_source != "zeros"):
                 task = torch.zeros_like(task)      # phase A: penmanship
-            logits = model(ctx, task, shift_right(tgt))   # F17: AR shift
-            ce = F.cross_entropy(logits[mask].float(), tgt[mask],
-                                 label_smoothing=args.label_smoothing)
+            t_in = shift_right(tgt)          # F17: AR shift
+            if args.corrupt_rate > 0.0:
+                t_in = corrupt_input(t_in, args.corrupt_rate,
+                                     seed=step * 1009 + _)
+            logits = model(ctx, task, t_in)
+            if args.first_code_weight != 1.0:
+                wts = position_weights(tgt.shape[-1], args.first_code_k,
+                                       args.first_code_weight).to(
+                                           args.device)
+                sel_w = wts.unsqueeze(0).expand_as(tgt)[mask]
+                per = F.cross_entropy(
+                    logits.reshape(-1, logits.shape[-1]).float(),
+                    tgt.reshape(-1), label_smoothing=args.label_smoothing,
+                    reduction="none").reshape_as(tgt)[mask]
+                ce = (per * sel_w).sum() / sel_w.sum()
+            else:
+                ce = F.cross_entropy(logits[mask].float(), tgt[mask],
+                                     label_smoothing=args.label_smoothing)
             (ce / args.accum).backward()
             bexact = float((((logits.argmax(-1) == tgt) & mask)
                             .float().sum() / mask.float().sum()).item())
