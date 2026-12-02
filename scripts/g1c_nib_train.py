@@ -100,6 +100,10 @@ def main():
     ap.add_argument("--kill-gate-content", type=float, default=0.36,
                     help="min content val_top1 (forgetting guard; warm-"
                          "start baseline ~37.4 honest)")
+    ap.add_argument("--n-task-views", type=int, default=1,
+                    help="pl005: number of independent projections of the "
+                         "trunk latents (MoLT 2611.34923 Table 2 re-proj.; "
+                         "1 = the original head, bit-identical)")
     ap.add_argument("--kill-gate-first", type=float, default=0.10,
                     help="min first_code_top1 - the skill this run exists "
                          "to teach; baseline 10 percent")
@@ -112,7 +116,7 @@ def main():
     torch.manual_seed(0)
     random.seed(0)
 
-    from src.nib import Nib, shift_right
+    from src.nib import Nib, load_weights, shift_right
     from src.nib_data import (NibDataset, build_task_cache, assert_disjoint,
                               attach_task_pool)
 
@@ -141,21 +145,31 @@ def main():
     print(json.dumps({"episodes": len(ds), "train": len(items),
                       "val": len(val_items)}), flush=True)
 
-    model = Nib().to(args.device)
+    model = Nib(n_task_views=args.n_task_views).to(args.device)
     step, best, t0 = 1, {"val_top1": -1.0, "step": 0}, time.time()
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr)
     if args.resume:
         st = torch.load(args.resume, map_location=args.device)
-        model.load_state_dict(st["model"] if "model" in st else st)
+        load_weights(model, st["model"] if "model" in st else st)
         if "model" in st:
             opt.load_state_dict(st["opt"])
             step = st["step"] + 1
         print(f"RESUMED from {args.resume} at step {step}", flush=True)
     if args.init_from:
         wst = torch.load(args.init_from, map_location=args.device)
-        model.load_state_dict(wst["model"] if "model" in wst else wst)
+        res = load_weights(model, wst["model"] if "model" in wst else wst,
+                           strict=args.n_task_views == 1)
+        if args.n_task_views > 1:
+            # the only new parameters are the extra views; everything
+            # the checkpoint knows must land (verify-not-trust)
+            extras = [k for k in res.missing_keys
+                      if k.startswith("task_views_extra.")]
+            assert not res.unexpected_keys, res.unexpected_keys
+            assert len(extras) == 2 * (args.n_task_views - 1), res.missing_keys
+            assert set(res.missing_keys) - set(extras) <= {"mask"}, res.missing_keys
         print(f"WARM START from {args.init_from} (weights only, "
-              f"step 1, fresh optimizer)", flush=True)
+              f"step 1, fresh optimizer, n_task_views={args.n_task_views}, "
+              f"new params={len(res.missing_keys)})", flush=True)
 
     def lr_at(s):
         p = min(1.0, max(0.0, (s - 1) / max(1, args.updates)))
@@ -185,6 +199,7 @@ def main():
             "self_cond": bool(args.self_cond),
             "sc_ramp": args.sc_ramp, "sc_max": args.sc_max,
             "sc_temp": args.sc_temp, "sc_topk": args.sc_topk,
+            "n_task_views": args.n_task_views,
             "kill_gate_eval": args.kill_gate_eval,
             "kill_gate_content": args.kill_gate_content,
             "kill_gate_first": args.kill_gate_first,

@@ -36,25 +36,55 @@ def shift_right(tgt: torch.Tensor, pad_code: int = 0) -> torch.Tensor:
     return torch.cat([pad, tgt[..., :-1]], dim=-1)
 
 
-def block_causal_mask() -> torch.Tensor:
-    """(S, S) float mask: 0 = attend, -inf = blocked.
-    Rows: [task 16][ctx 1600][tgt 800]. Every position sees task+ctx;
-    tgt row i sees tgt cols <= i (its own block, causally)."""
-    m = torch.full((S, S), float("-inf"))
-    m[:, : TASK_LATENTS + CTX_LEN] = 0.0
-    t0 = TASK_LATENTS + CTX_LEN
+def load_weights(model: nn.Module, sd: dict, strict: bool = True):
+    """load_state_dict that tolerates a checkpoint `mask` buffer of a
+    different size: the causal mask is deterministic from n_task_views
+    (block_causal_mask), so a stale copy in the checkpoint is dropped
+    instead of raising a size mismatch. strict=False is for warm starts
+    into a wider head (extra task views); callers assert the missing
+    keys are exactly the new views."""
+    sd = dict(sd)
+    own = model.state_dict().get("mask")
+    if own is not None and "mask" in sd and tuple(sd["mask"].shape) != tuple(own.shape):
+        del sd["mask"]
+    return model.load_state_dict(sd, strict=strict)
+
+
+def block_causal_mask(n_views: int = 1) -> torch.Tensor:
+    """(S_v, S_v) float mask: 0 = attend, -inf = blocked.
+    Rows: [task 16*n_views][ctx 1600][tgt 800]. Every position sees
+    task+ctx; tgt row i sees tgt cols <= i (its own block, causally).
+    n_views > 1 is the pl005 re-projection head (MoLT arXiv:2611.34923
+    Table 2: independent projections of the encoder source beat one
+    shared projection 6/6): extra task views widen only the task block;
+    ctx/tgt positions are unchanged. n_views=1 reproduces the original
+    mask bit-exactly."""
+    T = TASK_LATENTS * int(n_views)
+    S_v = T + CTX_LEN + TGT_LEN
+    m = torch.full((S_v, S_v), float("-inf"))
+    m[:, : T + CTX_LEN] = 0.0
+    t0 = T + CTX_LEN
     for i in range(TGT_LEN):
         m[t0 + i, t0: t0 + i + 1] = 0.0
     return m
 
 
 class Nib(nn.Module):
-    def __init__(self, d=640, n_layers=12, n_heads=8, ffn=2560):
+    def __init__(self, d=640, n_layers=12, n_heads=8, ffn=2560,
+                 n_task_views: int = 1):
         super().__init__()
+        if int(n_task_views) < 1:
+            raise ValueError("n_task_views must be >= 1")
+        self.n_task_views = int(n_task_views)
         self.code_emb = nn.Embedding(N_CODES, d)
         self.pos = nn.Embedding(S, d)
         self.task_in = nn.Embedding(TASK_LATENTS, d)
-        self.task_proj = nn.Linear(TASK_DIM, d)
+        self.task_proj = nn.Linear(TASK_DIM, d)        # view 0 (trained)
+        # pl005 re-projection: independent extra views of the SAME trunk
+        # latents (MoLT 2611.34923 Table 2, re-proj. 6/6). Fresh-init;
+        # view 0 keeps the head's trained reading (graft-by-alignment).
+        self.task_views_extra = nn.ModuleList(
+            [nn.Linear(TASK_DIM, d) for _ in range(self.n_task_views - 1)])
         layer = lambda: nn.TransformerEncoderLayer(
             d, n_heads, ffn, batch_first=True, norm_first=True,
             activation="gelu")
@@ -62,7 +92,9 @@ class Nib(nn.Module):
         self.norm = nn.LayerNorm(d)
         self.head = nn.Linear(d, N_CODES)
         self.head.weight = self.code_emb.weight          # TIED
-        self.register_buffer("mask", block_causal_mask())
+        self.register_buffer("mask", block_causal_mask(self.n_task_views))
+        self.s_eff = TASK_LATENTS * self.n_task_views + CTX_LEN + TGT_LEN
+        self.t0 = TASK_LATENTS * self.n_task_views + CTX_LEN
         self._init_weights()
 
     def _init_weights(self):
@@ -76,22 +108,32 @@ class Nib(nn.Module):
         Returns logits (B,800,4096) over the target block."""
         B = ctx.shape[0]
         dev = ctx.device
-        t = self.task_proj(task) + self.task_in.weight.unsqueeze(0)
-        x = torch.cat([t, self.code_emb(ctx)], dim=1)     # (B,1616,640)
+        V = self.n_task_views
+        # Task views: [view 0 (trained)] + independent extra views of the
+        # same latents. All views share the slot embeddings and positions
+        # 0..15, so ctx/tgt positions equal the single-view model's exactly
+        # (V=1 is bit-identical to the original forward).
+        views = [self.task_proj(task)] + [proj(task)
+                                          for proj in self.task_views_extra]
+        t = torch.cat(views, dim=1) + self.task_in.weight.repeat(
+            V, 1).unsqueeze(0)
+        x = torch.cat([t, self.code_emb(ctx)], dim=1)     # (B,16V+1600,640)
         if tgt_in is not None:
             x = torch.cat([x, self.code_emb(tgt_in)], dim=1)
         else:
             x = torch.cat([x, torch.zeros(
                 B, TGT_LEN, x.shape[-1], device=dev)], dim=1)
-        pos = torch.arange(x.shape[1], device=dev)
+        pos = torch.cat([torch.arange(TASK_LATENTS, device=dev).repeat(V),
+                         torch.arange(TASK_LATENTS,
+                                      TASK_LATENTS + x.shape[1] - TASK_LATENTS * V,
+                                      device=dev)])
         x = x + self.pos.weight[pos].unsqueeze(0)
         L = x.shape[1]
-        m = self.mask if L == S else self.mask[:L, :L]
+        m = self.mask if L == self.s_eff else self.mask[:L, :L]
         for b in self.blocks:
             x = b(x, src_mask=m)
         h = self.norm(x)
-        t0 = TASK_LATENTS + CTX_LEN
-        return self.head(h[:, t0:])                       # (B,800,4096)
+        return self.head(h[:, self.t0:])                   # (B,800,4096)
 
     @torch.no_grad()
     def generate(self, ctx: torch.Tensor, task: torch.Tensor,

@@ -82,11 +82,13 @@ def main():
     ap.add_argument("--n-rollout", type=int, default=24)
     ap.add_argument("--rollout-len", type=int, default=100)
     ap.add_argument("--ckpt", default="runs/nib/best.pt")
+    ap.add_argument("--n-task-views", type=int, default=1,
+                    help="must match the checkpoint's head width (pl005=4)")
     args = ap.parse_args()
 
     import torch
 
-    from src.nib import Nib
+    from src.nib import Nib, load_weights
     from src.nib_data import NibDataset, attach_task_pool
 
     torch.manual_seed(0)
@@ -100,9 +102,9 @@ def main():
     n_val = max(2, int(len(ds) * 0.1))
     val_idx = sorted(idx[:n_val])
 
-    model = Nib().to("cuda")
+    model = Nib(n_task_views=args.n_task_views).to("cuda")
     st = torch.load(ROOT / args.ckpt, map_location="cuda")
-    model.load_state_dict(st["model"] if "model" in st else st)
+    load_weights(model, st["model"] if "model" in st else st)
     model.eval()
 
     t0 = time.time()
