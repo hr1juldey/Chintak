@@ -137,9 +137,9 @@ def test_4_canvas_fraction_survives_hostile_inputs(capsys):
         check_canvas([("", "g", "")] * 9 + [("x", "g", "")], min_frac=0.9)  # exactly 10% -> ok? no: 0.1 < 0.9
     check_canvas([("x", "g", "")] * 9 + [("", "g", "")], min_frac=0.9)     # 90% -> passes
     out = capsys.readouterr().out
-    assert "canvas present: 90.0%" in out                       # always prints
+    assert "canvas usable 90.0%" in out                  # always prints
     check_canvas([("", "g", "")], min_frac=0.9, allow_empty=True)
-    assert "canvas present: 0.0%" in capsys.readouterr().out    # prints even when allowed
+    assert "canvas usable 0.0%" in capsys.readouterr().out   # prints even when allowed
 
 
 def test_5_mutation_family_never_raises_on_real_diff_shaped_input(raw):

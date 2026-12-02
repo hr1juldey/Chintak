@@ -58,9 +58,12 @@ def check_canvas(splits, min_frac: float, allow_empty: bool = False,
                   if not ((p or "").strip() or (s or "").strip())
                   and legit is not None and i < len(legit) and legit[i])
     missing = total - usable
-    print(f"canvas present {usable / total:.1%} of {len(splits)} episodes "
-          f"| legit-empty (new file) {legit_n / total:.1%} "
-          f"| missing base file {missing / total:.1%}", flush=True)
+    present = sum(1 for p, _, s in splits
+                  if (p or "").strip() or (s or "").strip())
+    print(f"canvas usable {usable / total:.1%} of {len(splits)} episodes "
+          f"(present {present / total:.1%} + legit-empty/new-file "
+          f"{legit_n / total:.1%}) | missing base file {missing / total:.1%}",
+          flush=True)
     if usable / total < min_frac and not allow_empty:
         raise ValueError(
             f"canvas present in only {usable / total:.1%} of episodes "
