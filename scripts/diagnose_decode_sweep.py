@@ -76,6 +76,13 @@ def per_code_acc(pred: list[int], gold: list[int], n: int) -> float:
     return m / n
 
 
+def blank_ctx(ctx):
+    """Ablation (ruling 0a/F): replace the canvas codes with the zero
+    padding the blind corpus carried, keeping shape and dtype."""
+    import torch
+    return torch.zeros_like(ctx)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=64)
@@ -83,6 +90,9 @@ def main():
     ap.add_argument("--tier1-only", action="store_true",
                     help="print Tier 1 (first-code greedy + best-of-K per "
                          "temperature) and exit; skips Tiers 0 and 2")
+    ap.add_argument("--blank-canvas", action="store_true",
+                    help="ablation: zero the canvas codes before the head "
+                         "(does the head read the canvas?)")
     ap.add_argument("--rollout-len", type=int, default=100)
     ap.add_argument("--ckpt", default="runs/nib/best.pt")
     ap.add_argument("--n-task-views", type=int, default=1,
@@ -114,6 +124,9 @@ def main():
     t0 = time.time()
     items = [ds[i] for i in val_idx[:args.n]]
     ctx = torch.stack([x[0] for x in items]).to("cuda")
+    if args.blank_canvas:
+        ctx = blank_ctx(ctx)
+        print("ABLATION blank-canvas: ctx codes zeroed", flush=True)
     task = torch.stack([x[2] for x in items]).to("cuda")
     golds = [x[1][:200].tolist() for x in items]
     n_real = [min(200, int(x[4]["n_real_tgt_codes"])) for x in items]
