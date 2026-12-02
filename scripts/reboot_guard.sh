@@ -23,3 +23,6 @@ if ! curl -s -o /dev/null --max-time 5 http://localhost:5020; then
 else
   echo "$(date '+%F %T') reboot_guard: mlflow UI already up" >> "$LOG"
 fi
+# pl003 trainer: detached tmux so it survives Hermes restarts; the guard
+# brings it back after power cuts (tag-matched resume inside the script).
+bash scripts/launch_pl003_tmux.sh
