@@ -19,6 +19,17 @@
 #   C (differential < +5 pts): RECIPE=pl003 INIT=runs/nib_pl003/best.pt
 cd /home/riju279/Documents/code/Chintak || exit 1
 
+# The branch (recipe + warm start) is written here at launch time; the
+# reboot guard calls this script too, so before the first launch there is
+# nothing to guard and the script exits without launching.
+ENV_FILE=runs/nib_pl005/recipe.env
+if [ -f "$ENV_FILE" ]; then
+  . "$ENV_FILE"
+else
+  echo "$(date '+%F %T') launch_pl005: no recipe.env yet (not launched) - nothing to guard" \
+    >> runs/nib/reboot_guard.log
+  exit 0
+fi
 RECIPE="${RECIPE:-pl003}"
 INIT="${INIT:-runs/nib_pl003/best.pt}"
 
