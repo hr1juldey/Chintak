@@ -257,14 +257,18 @@ def main():
                                      seed=step * 1009 + _)
             logits = model(ctx, task, t_in)
             if args.first_code_weight != 1.0:
+                # weighted CE on the MASKED subset only - computing
+                # per-position CE over all 800 positions doubled the
+                # step time (7.7 vs 3.7 s/step, caught 250 steps into
+                # pl003 launch 2, 2026-12-02)
                 wts = position_weights(tgt.shape[-1], args.first_code_k,
                                        args.first_code_weight).to(
                                            args.device)
                 sel_w = wts.unsqueeze(0).expand_as(tgt)[mask]
                 per = F.cross_entropy(
-                    logits.reshape(-1, logits.shape[-1]).float(),
-                    tgt.reshape(-1), label_smoothing=args.label_smoothing,
-                    reduction="none").reshape_as(tgt)[mask]
+                    logits[mask].float(), tgt[mask],
+                    label_smoothing=args.label_smoothing,
+                    reduction="none")
                 ce = (per * sel_w).sum() / sel_w.sum()
             else:
                 ce = F.cross_entropy(logits[mask].float(), tgt[mask],
