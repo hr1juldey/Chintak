@@ -33,7 +33,7 @@ import torch.nn.functional as F
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.train_augment import corrupt_input, position_weights
+from src.train_augment import corrupt_input, position_weights, self_condition_input
 
 DEFAULT_OUT = ROOT / "runs" / "nib"
 
@@ -67,6 +67,19 @@ def main():
                          "(arXiv:2610.14162 F.3; flat-head adaptation: "
                          "uniform rate, PAD position 0 never corrupted; "
                          "sweep {0.1, 0.25, 0.5})")
+    ap.add_argument("--self-cond", action="store_true",
+                    help="pl004: scheduled sampling - replace a ramping "
+                         "fraction of input codes with samples from the "
+                         "model's own distribution (the rollout "
+                         "condition; oracle verdict fix order #1)")
+    ap.add_argument("--sc-ramp", type=int, default=2500,
+                    help="steps over which self-cond eps ramps 0 -> sc-max")
+    ap.add_argument("--sc-max", type=float, default=0.5,
+                    help="plateau self-replacement rate after the ramp")
+    ap.add_argument("--sc-temp", type=float, default=0.8,
+                    help="pass-1 sampling temperature (deployment-matched)")
+    ap.add_argument("--sc-topk", type=int, default=16,
+                    help="pass-1 top-k restriction (deployment-matched)")
     ap.add_argument("--task-source", choices=["cache", "zeros"],
                     default="cache")
     ap.add_argument("--device", default="cuda")
@@ -169,6 +182,9 @@ def main():
             "first_code_weight": args.first_code_weight,
             "first_code_k": args.first_code_k,
             "corrupt_rate": args.corrupt_rate,
+            "self_cond": bool(args.self_cond),
+            "sc_ramp": args.sc_ramp, "sc_max": args.sc_max,
+            "sc_temp": args.sc_temp, "sc_topk": args.sc_topk,
             "kill_gate_eval": args.kill_gate_eval,
             "kill_gate_content": args.kill_gate_content,
             "kill_gate_first": args.kill_gate_first,
@@ -242,6 +258,9 @@ def main():
             g["lr"] = lr_at(step)
         opt.zero_grad(set_to_none=True)
         bexact = 0.0
+        sc_eps = (min(args.sc_max,
+                      args.sc_max * step / max(1, args.sc_ramp))
+                  if args.self_cond else 0.0)
         for _ in range(args.accum):
             b = random.sample(items, min(args.bs, len(items)))
             ctx = torch.stack([x[0] for x in b]).to(args.device)
@@ -255,6 +274,10 @@ def main():
             if args.corrupt_rate > 0.0:
                 t_in = corrupt_input(t_in, args.corrupt_rate,
                                      seed=step * 1009 + _)
+            if sc_eps > 0.0:
+                t_in = self_condition_input(model, ctx, task, t_in, sc_eps,
+                                            args.sc_temp, args.sc_topk,
+                                            seed=step * 2011 + _)
             logits = model(ctx, task, t_in)
             if args.first_code_weight != 1.0:
                 # weighted CE on the MASKED subset only - computing
@@ -284,6 +307,7 @@ def main():
 
         if step % args.log_every == 0:
             rec = {"step": step, "ce": round(float(ce), 4),
+                   "sc_eps": round(sc_eps, 3),
                    "lr": round(lr_at(step), 7),
                    "grad_norm": round(float(gn), 4),
                    "batch_argmax_exact": round(bexact, 4),

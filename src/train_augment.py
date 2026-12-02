@@ -15,6 +15,14 @@
    corrupted.
 3. position_weights: first-k upweighting - the measured cold-start
    deficit lives at positions 0-2 (10% top-1, 4.7% at position 1).
+4. self_condition_input: pl004 scheduled sampling (Bengio et al. 2015
+   linear ramp; MoLT arXiv:2611.34923 appendix B.2 exposure-bias
+   analysis) - sample codes from the model's OWN distribution
+   (deployment-matched temp/topk) and replace a ramping fraction of
+   input positions with them. Self-sampled codes are on-manifold
+   plausible-wrong context: meaning comes from backwards sequence
+   context, so uniform random codes train recovery from nonsense,
+   not from mistakes.
 """
 from __future__ import annotations
 
@@ -57,3 +65,38 @@ def position_weights(n: int, first_k: int, w: float) -> torch.Tensor:
     k = max(0, min(first_k, n))
     wts[:k] = float(w)
     return wts
+
+
+def self_condition_input(model, ctx, task, t_in, eps, temp, topk,
+                         seed=0):
+    """pl004: replace ~eps of input code positions with codes sampled
+    from the model's own distribution given the current input, at
+    sampling temperature temp restricted to topk (the deployment
+    sampler: T=0.8, K=16 is the measured best first-code sampler).
+    Two-pass step: this is the no-grad pass-1 sampler feeding the
+    grad pass-2 loss - the scheduled-sampling move, parallel across
+    all positions (a sequential self-feeding pass would be 800x
+    slower). The model's guess for target position i becomes the
+    input code at position i+1 (F17 shift). Position 0 (PAD start)
+    is never replaced. Deterministic per seed."""
+    if eps <= 0.0:
+        return t_in
+    with torch.no_grad():
+        logits = model(ctx, task, t_in).float() / max(float(temp), 1e-6)
+        k = int(topk) if topk and 0 < int(topk) < logits.shape[-1] else 0
+        if k:
+            kth = logits.topk(k, dim=-1).values[..., -1:]
+            logits = logits.masked_fill(logits < kth, float("-inf"))
+        probs = logits.softmax(dim=-1).reshape(-1, logits.shape[-1])
+        gen = torch.Generator(device=probs.device)
+        gen.manual_seed(seed)
+        sampled = torch.multinomial(probs, 1, generator=gen)
+        sampled = sampled.reshape(t_in.shape)
+    # sampled[i] guesses target position i; input position j needs
+    # code tgt[j-1], so shift right by one (position 0 stays as-is).
+    sampled = torch.cat([t_in[..., :1], sampled[..., :-1]], dim=-1)
+    gen2 = torch.Generator()
+    gen2.manual_seed(seed + 1)
+    bern = (torch.rand(t_in.shape, generator=gen2) < eps).to(t_in.device)
+    bern[..., 0] = False
+    return torch.where(bern, sampled, t_in)
