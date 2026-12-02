@@ -44,7 +44,7 @@ The pl001 run's final teacher-forced evaluation: val top-1 62.47%, top-5 75.39%,
 
 The eval computes accuracy over every position of a fixed 800-code target. Episodes shorter than 800 codes are padded, and the pad positions are EOS-class codes. The mask I used counted them. So a model that learned "after the real content ends, keep predicting EOS" earned a percentage point for every padded window, and with a mean episode length far below the 800-code maximum, most of every batch was padding.
 
-Re-scoring content positions only: 37.4% top-1. The gap, 25.1 points, is the freebie (receipt: `docs/chronicle/007-the-mask.md`, the honest-mask re-evaluation).
+Re-scoring content positions only: 37.4% top-1. The gap, 25.1 points, is the freebie (receipt: `docs/chronicle/007-the-door.md`, the honest-mask re-evaluation).
 
 ![mask lie](figures/F2_mask_lie.png)
 
@@ -112,7 +112,7 @@ And the first-code wall is, I suspect, the general shape of the small-model diff
 Repository: `github.com/hr1juldey/Chintak`. Clone it and every number above is in `results/` as JSON with the exact values, plus `docs/chronicle/` for the campaign narrative and `src/` and `scripts/` for the training and diagnostic code. Numeric receipts, one per claim:
 
 - pl001 final eval, 62.47 / 75.39 / 3.01 / 8.0 / 1-in-1778: `results/g1c_nib_train_pl001.json`
-- honest 37.4 and the 25.1-point freebie: `docs/chronicle/007-the-mask.md`
+- honest 37.4 and the 25.1-point freebie: `docs/chronicle/007-the-door.md`
 - 58/64 first-code deaths, histogram, survival: `results/rollout_diag.json`
 - corruption costs 1.3 / 2.6 / 13.6: `results/perturb_diag.json`
 - decode modes 0.43 / 5.6 / 9.38 / 25.0: `results/decode_sweep.json`

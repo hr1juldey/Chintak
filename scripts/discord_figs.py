@@ -59,11 +59,11 @@ def save(fig, name):
 
 def fig_mask_lie():
     pl001 = load("g1c_nib_train_pl001.json")["final_eval"]
-    honest = 37.4  # receipt: docs/chronicle/007-the-mask.md (honest-mask re-eval)
+    honest = 37.4  # receipt: docs/chronicle/007-the-door.md (honest-mask re-eval)
     masked = pl001["val_top1"] * 100
     top5 = pl001["top5_acc"] * 100
     print(f"[F2] masked val_top1 = {masked:.2f}  (results/g1c_nib_train_pl001.json)")
-    print(f"[F2] honest content  = {honest}     (docs/chronicle/007-the-mask.md)")
+    print(f"[F2] honest content  = {honest}     (docs/chronicle/007-the-door.md)")
     print(f"[F2] masked top5     = {top5:.2f}")
     print(f"[F2] padding freebie = {masked - honest:.1f} points")
 
