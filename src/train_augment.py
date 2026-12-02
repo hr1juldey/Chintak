@@ -37,15 +37,17 @@ def content_len(n_ids: int, n_tgt_windows: int = 4,
 def corrupt_input(t_in: torch.Tensor, rate: float,
                   seed: int = 0) -> torch.Tensor:
     """Replace ~rate of input code positions with uniform random codes
-    from the codebook. Deterministic per seed. Position 0 (PAD start,
-    F17) is never corrupted. Targets stay clean (the model learns to
-    continue correctly from imperfect inputs)."""
+    from the codebook. Deterministic per seed (CPU RNG, moved to the
+    input's device). Position 0 (PAD start, F17) is never corrupted.
+    Targets stay clean (the model learns to continue correctly from
+    imperfect inputs)."""
     from src.nib import N_CODES
     t = t_in.clone()
     gen = torch.Generator().manual_seed(seed)
-    bern = torch.rand(t.shape, generator=gen) < rate
+    bern = (torch.rand(t.shape, generator=gen) < rate).to(t.device)
     bern[..., 0] = False
-    rand = torch.randint(0, N_CODES, t.shape, generator=gen)
+    rand = torch.randint(0, N_CODES, t.shape,
+                         generator=gen).to(t.device)
     return torch.where(bern, rand, t)
 
 
