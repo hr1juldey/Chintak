@@ -80,6 +80,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=64)
     ap.add_argument("--n-rollout", type=int, default=24)
+    ap.add_argument("--tier1-only", action="store_true",
+                    help="print Tier 1 (first-code greedy + best-of-K per "
+                         "temperature) and exit; skips Tiers 0 and 2")
     ap.add_argument("--rollout-len", type=int, default=100)
     ap.add_argument("--ckpt", default="runs/nib/best.pt")
     ap.add_argument("--n-task-views", type=int, default=1,
@@ -136,6 +139,12 @@ def main():
                                       generator=g)
             hits += int((draws == golds[k][0]).any())
         t1[f"any_hit_T{t}"] = hits / len(items)
+    # Tier 1 is the decision metric (first code under the deployment
+    # sampler); print it before the slow tiers so a Tier-1-only run can
+    # stop here. Tier 2's 24 sampled rollouts cost ~22 min each.
+    print("TIER1 " + json.dumps(t1), flush=True)
+    if args.tier1_only:
+        return
 
     # ---- Tier 0: parallel first-window decode (one forward) ----
     # (chunked: a B=64 plain forward at 1816 positions OOMs 12 GB)
