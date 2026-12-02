@@ -110,3 +110,23 @@ PROVEN vs HYPOTHESIS split:
 - transformers docs (merged 2026-11-19): https://huggingface.co/docs/transformers/model_doc/dory
 - Local verification: `uv run python -c "from transformers import DoryForCausalLM"` — OK on 5.24.1
 - Ecosystem notes: vLLM PR 60149, llama.cpp PR 30306 (both unreleased; not needed for the graft path)
+
+## Local receipt — 2026-12-02 22:58 (weights on disk, CPU-verified)
+
+- `hf download nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16` rc=0 in 10 min;
+  snapshot `ee517dd388a9b348890ae1e00dacc5eb4d0c750d`; `model.safetensors`
+  = 7,950,515,472 bytes (7.95 GB), Xet-backed (blob symlinked into
+  `hub/blobs/`, so `du` of the model dir under-reports — follow links).
+- config.json measured: hidden 2560, 72 layers = 16 input + 40 recurrent +
+  16 output, `n_recurrent_loops` 2, `recurrent_kv_cache_mode` per_loop,
+  16 heads / 4 KV heads, head_dim 256, intermediate 7168, vocab 131072,
+  bf16, max_position 262,144, **sliding_window 1024**.
+- Graft-relevant: the sliding window means latents for positions beyond
+  1024 tokens attend only to the trailing 1024 — the trunk input contract
+  (task text + context, currently ~1,050 tokens on the Qwen path) must
+  either fit inside the window or be chunked; decide at the instrumented
+  smoke by measuring latents at the graft socket with and without overflow.
+- `from transformers import DoryForCausalLM` OK on 5.24.1; tokenizer
+  (TokenizersBackend) loads in 0.5 s, vocab 131,072.
+- Still unvalidated: GPU forward on Ampere (sm86) — instrumented smoke
+  only after the pl005 run frees the card; body stays frozen (doctrine).
