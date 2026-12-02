@@ -58,7 +58,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=160)
     ap.add_argument("--model", default=str(DORY))
-    ap.add_argument("--max-new", type=int, default=64)
+    ap.add_argument("--max-new", type=int, default=96)
     ap.add_argument("--out", default="results/dory_reference.json")
     args = ap.parse_args()
 
@@ -94,9 +94,19 @@ def main():
             prompt = PROMPT.format(issue=issue, path=path,
                                    before=prefix[-pb:], after=suffix[:sa])
             msgs = [{"role": "user", "content": prompt}]
-            text = tok.apply_chat_template(msgs, tokenize=False,
-                                           add_generation_prompt=True) \
-                if tok.chat_template is not None else prompt
+            # Dory is a reasoning model: with thinking on, the first 64
+            # tokens are a visible trace ("We need answer to user
+            # request...") and the answer never arrives — the 05:05 run
+            # scored 0/160 on that harness bug alone. Turn thinking off.
+            try:
+                text = tok.apply_chat_template(
+                    msgs, tokenize=False, add_generation_prompt=True,
+                    enable_thinking=False)
+            except (TypeError, Exception) as e:  # template without the flag
+                print(f"WARN enable_thinking unsupported ({e!r}); "
+                      "reasoning trace will leak", flush=True)
+                text = tok.apply_chat_template(
+                    msgs, tokenize=False, add_generation_prompt=True)
             x = tok(text, return_tensors="pt").to("cuda")
             t0 = time.time()
             with torch.no_grad():
@@ -107,6 +117,16 @@ def main():
             gens[cond].append((gen, time.time() - t0))
         if (n + 1) % 20 == 0:
             print(f"  {n + 1}/{len(val_idx)}", flush=True)
+
+    # harness self-check: a reasoning-preamble leak means the metric is
+    # measuring the trace, not the answer. Never report a silent zero.
+    pre = re.compile(r"^(we need|the user|let'?s|i need|okay|first,|to )",
+                     re.I)
+    leak = {c: sum(1 for g, _ in v if pre.match(g.strip())) / len(v)
+            for c, v in gens.items()}
+    if max(leak.values()) > 0.20:
+        print(f"WARNING reasoning preamble leaks into {leak} of generations "
+              f"— scores below are NOT valid", flush=True)
 
     def score(texts):
         codes = [int(_encode(ds.model, ds.tok, t, 1)[0]) if t.strip() else -1
@@ -133,6 +153,8 @@ def main():
         "cond_A_same_canvas_480": score([g for g, _ in gens["A"]]),
         "cond_B_generous_canvas": score([g for g, _ in gens["B"]]),
         "mean_gen_s": round(sum(t for _, t in gens["A"]) / len(gens["A"]), 2),
+        "reasoning_preamble_leak": {c: round(v, 3) for c, v in leak.items()},
+        "valid": max(leak.values()) <= 0.20,
         "examples": [{"path": "", "gold": gl[:80], "A": ga[:80], "B": gb[:80]}
                      for gl, (ga, _), (gb, _) in list(zip(gold_lines,
                                                           gens["A"],
