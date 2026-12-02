@@ -72,6 +72,24 @@ def main():
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out-dir", default=str(DEFAULT_OUT))
     ap.add_argument("--resume", default=None)
+    ap.add_argument("--init-from", default=None,
+                    help="warm start: model WEIGHTS only (fresh optimizer, "
+                         "step 1) - the pl003 fine-tune path; resume is for "
+                         "continuing THIS run, init-from is for starting a "
+                         "new one from a checkpoint")
+    ap.add_argument("--mlflow", action="store_true",
+                    help="log to MLflow even when --out-dir is not the "
+                         "default (pl003 uses a fresh out-dir so pl001's "
+                         "artifacts stay pristine)")
+    ap.add_argument("--kill-gate-eval", type=int, default=0,
+                    help="abort after eval N if the honest gates are not "
+                         "met (0 = off). Pre-registered pl003 gate: eval 3")
+    ap.add_argument("--kill-gate-content", type=float, default=0.36,
+                    help="min content val_top1 (forgetting guard; warm-"
+                         "start baseline ~37.4 honest)")
+    ap.add_argument("--kill-gate-first", type=float, default=0.10,
+                    help="min first_code_top1 - the skill this run exists "
+                         "to teach; baseline 10 percent")
     ap.add_argument("--tag", default="leg1")
     args = ap.parse_args()
 
@@ -120,6 +138,11 @@ def main():
             opt.load_state_dict(st["opt"])
             step = st["step"] + 1
         print(f"RESUMED from {args.resume} at step {step}", flush=True)
+    if args.init_from:
+        wst = torch.load(args.init_from, map_location=args.device)
+        model.load_state_dict(wst["model"] if "model" in wst else wst)
+        print(f"WARM START from {args.init_from} (weights only, "
+              f"step 1, fresh optimizer)", flush=True)
 
     def lr_at(s):
         p = min(1.0, max(0.0, (s - 1) / max(1, args.updates)))
@@ -128,7 +151,7 @@ def main():
         ).item()
 
     mrun = None
-    if outdir == DEFAULT_OUT:
+    if outdir == DEFAULT_OUT or args.mlflow:
         from src.tracking import mlflow_run
         import mlflow as _mlf
         mrun = mlflow_run(f"g1c-nib-{time.strftime('%m%d-%H%M')}",
@@ -142,6 +165,13 @@ def main():
             "log_every": args.log_every, "probe_episodes": 4,
             "resume": args.resume or "none", "tag": args.tag,
             "mined": bool(args.mined),
+            "init_from": args.init_from or "none",
+            "first_code_weight": args.first_code_weight,
+            "first_code_k": args.first_code_k,
+            "corrupt_rate": args.corrupt_rate,
+            "kill_gate_eval": args.kill_gate_eval,
+            "kill_gate_content": args.kill_gate_content,
+            "kill_gate_first": args.kill_gate_first,
         })
 
     log_path = outdir / "train_log.jsonl"
@@ -292,6 +322,33 @@ def main():
             else:
                 stag = 0
             last_val_ce = m["val_ce"]
+            # pre-registered kill gate (resume-safe: derived from step)
+            n_evals = step // args.eval_every
+            if args.kill_gate_eval and n_evals >= args.kill_gate_eval:
+                ok_content = m["val_top1"] >= args.kill_gate_content
+                ok_first = m["first_code_top1"] > args.kill_gate_first
+                if not (ok_content and ok_first):
+                    why = (f"content {m['val_top1']:.3f} vs "
+                           f"{args.kill_gate_content} | first_code "
+                           f"{m['first_code_top1']:.3f} vs "
+                           f"{args.kill_gate_first}")
+                    print(f"KILL GATE at eval {n_evals}: {why}",
+                          flush=True)
+                    with open(log_path, "a") as f:
+                        f.write(json.dumps(
+                            {"kill_gate": {"step": step,
+                                           "eval": n_evals,
+                                           "reason": why}}) + "\n")
+                    torch.save(model.state_dict(),
+                               outdir / "killed.pt")
+                    if mrun is not None:
+                        import mlflow as _mlf
+                        _mlf.set_tag("verdict", "kill_gate")
+                        _mlf.log_metrics(
+                            {"kill_gate_eval_num": n_evals},
+                            step=step)
+                        _mlf.end_run("KILLED")   # BEFORE exit (MLflow law)
+                    sys.exit(2)
             if stag >= 3:
                 print("STAGNATION: val CE gain < 2e-3 for 3 evals",
                       flush=True)
