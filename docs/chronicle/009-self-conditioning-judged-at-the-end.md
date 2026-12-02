@@ -128,3 +128,47 @@ carries the missing information, the fix is data: clone the repos, guard
 the dataset, re-run pl003's recipe before any conclusion about the body
 rung. Filed as Ruling 0 in the bench sheet (dd130cf). Fix staged, not run;
 no training code touched while pl005 trains.
+
+## 23:21–23:46 — fixed overnight, without cloning anything
+
+The user ruled out clones ("storage will explode") and asked whether the
+GPU was burning with ROI. It was not: pl005 measured four eyes on a door
+that was blind for a bug. Killed at step ~200 (23:20:30, no checkpoint
+yet; pl003's best, its init, is intact).
+
+The fix needed one file per episode at its base commit, not 577 repos.
+Owners came from the miner's own `gh_cache` filenames (`owner__repo_prlist`):
+573 of 577 repos unique, 4 pseudo-repos (subdirectory mines) left empty.
+`scripts/fetch_base_files.py` streamed 15,526 files from
+raw.githubusercontent in 11 minutes — **569 MB on disk, no git history.**
+Of the 1,607 misses, 1,565 are new-file PRs (the canvas is empty by
+nature; `git` would return the same) and 42 are genuine 404s (0.2%).
+
+`hunk_split` now falls back to `data/base_files/<repo>/<sha>/<path>` when
+the repo is absent. The counter that nobody had: `NibDataset` prints the
+canvas fraction and refuses to train below 90% usable. Its first live
+firing refused pl006 at 87.6% — and that number taught the right lesson:
+the 12.4% were new files, not defects. The guard now separates
+legit-empty from missing and gates on the defect rate.
+
+**Adversarial testing, after the user's correction.** "Your failing tests
+are assertions that it will fail — you are not making unexpected test
+cases." True: every real bug of the night (the `or` KeyError, the `||`
+regex, the 4-vs-3 tuple) was caught by real data, never by a test. So the
+fix ships with five PROPERTY tests over the whole corpus, invariants the
+author does not choose: the fetcher picks exactly the hunk `hunk_split`
+picks on all 17,934 episodes; **14,054 cached files each contain their
+hunk's own `old_lines` at `old_start` — 0 mismatches** (owner, sha, path
+and alignment verified per download); cache canvas ≡ git canvas on all 625
+arena episodes; hostile inputs to the counter; 17k fuzzed diffs never
+raise. One of those tests first failed on its own harness (recycled
+`id()`s) — the adversarial net catching the tester.
+
+## 23:44 — pl006 launched: the canvas experiment
+
+pl003's recipe exactly, warm start pl003 best, one variable — the canvas
+is now populated (usable 96.5% of 17,784: present 87.6% + new-file 8.9%;
+missing 3.5%, to be chased by owner overrides). Same judging law: evals 1–3
+observation, gate at eval 4, bars unchanged, Tier-1 sweep vs pl003's 25.0
+at the end. The question it answers is the one every earlier run could
+not: **what does the head do when it can see the code?** ETA ≈ 05:30.
