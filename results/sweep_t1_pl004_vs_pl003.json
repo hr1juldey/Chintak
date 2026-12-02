@@ -1,0 +1,21 @@
+{
+  "what": "self-fed first-code sweep (Tier 1 of diagnose_decode_sweep.py), pl004 vs pl003 checkpoints, branch decision for pl005",
+  "when": "2026-12-02 22:31 IST",
+  "instrument": {
+    "script": "scripts/diagnose_decode_sweep.py --tier1-only",
+    "episodes": 64,
+    "held_out": true,
+    "seed": "per-episode generator 1000+k",
+    "K": 16,
+    "greedy_acc": "argmax at position 0 == gold first code",
+    "any_hit_Tt": "any of 16 multinomial draws at temperature t == gold first code"
+  },
+  "pl004": {"ckpt": "runs/nib_pl004/best.pt", "recipe": "self-conditioned (eps 0.5), warm start pl003 best", "greedy_acc": 0.03125, "any_hit_T0.2": 0.09375, "any_hit_T0.4": 0.171875, "any_hit_T0.6": 0.109375, "any_hit_T0.8": 0.171875},
+  "pl003": {"ckpt": "runs/nib_pl003/best.pt", "recipe": "honest mask, first-code weight 4, corruption 0.25", "greedy_acc": 0.0625, "any_hit_T0.2": 0.1875, "any_hit_T0.4": 0.25, "any_hit_T0.6": 0.265625, "any_hit_T0.8": 0.25},
+  "differential_pl004_minus_pl003": {"greedy": -0.03125, "T0.8_K16": -0.078125, "best_T_pl004": 0.171875, "best_T_pl003": 0.265625},
+  "rule_preregistered_2047": "B: pl004 self-fed >= pl003 self-fed + 0.05 -> selfcond ships; else C: pl003 recipe",
+  "branch_taken": "C",
+  "decision": "self-conditioning dropped from the graft recipe: lower under the deployment sampler at every temperature AND a -1.3 content bill in teacher-forced eval. pl005 warm-starts from runs/nib_pl003/best.pt with the pl003 recipe (--corrupt-rate 0.25) and --n-task-views 4.",
+  "reproducibility_note": "pl003 T0.8/K16 = 0.25 reproduces the diagnostics-night reading exactly (same episodes, same seeds).",
+  "reading": "scheduled sampling with own-sample contamination made position-0 flatter (greedy halved) and did not widen the gold's reach under sampling; on this trunk, robustness to wrong context was bought with sensitivity at the door."
+}

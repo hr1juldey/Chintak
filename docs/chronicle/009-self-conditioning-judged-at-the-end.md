@@ -39,7 +39,32 @@ Branch rule (pre-registered 20:47, before the verdict):
 - otherwise -> pl003-best recipe (self-conditioning dropped: costs content,
   buys nothing measurable); pl005 warm-starts from pl003.
 
-_(sweep results and the branch taken: appended below at ~23:00)_
+## 22:32 — the sweep, and the branch
+
+| | greedy | T0.2 | T0.4 | T0.6 | T0.8 |
+|---|---|---|---|---|---|
+| pl003 (best) | 6.25 | 18.8 | 25.0 | 26.6 | **25.0** |
+| pl004 (best) | 3.1 | 9.4 | 17.2 | 10.9 | 17.2 |
+
+(best-of-16 hit rate for the gold first code, 64 held-out episodes, same seeds)
+
+pl004 is below pl003 at every temperature. Rule B needed +5 points; it is
+-7.8 at T0.8 and -3.1 greedy. **Branch C.** Self-conditioning is dropped
+from the graft recipe: it cost 1.3 points of content in the teacher-forced
+exam AND made the door worse under the sampler it was trained for.
+
+Reading: training through 50% own-sample contamination bought robustness to
+wrong context and paid for it with sensitivity at position 0 - the greedy
+top-1 halved (6.25 -> 3.1). On this trunk, "learn to live with your
+mistakes" and "guess the first code right" pulled in opposite directions.
+A second negative result, banked: results/sweep_t1_pl004_vs_pl003.json.
+
+pl003's 25% at T0.8/K16 reproduces the diagnostics-night number exactly -
+the instrument is stable across nights and checkpoints.
+
+pl005 therefore warm-starts from pl003's best with the pl003 recipe
+(honest mask, first-code weight 4, corruption 0.25) and the only change is
+the head's eyes: `--n-task-views 4`.
 
 ## pl005 — re-projection head (pre-registered, launches ~23:15)
 
