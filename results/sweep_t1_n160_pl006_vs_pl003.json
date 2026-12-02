@@ -1,0 +1,29 @@
+{
+  "what": "Tier-1 first-code sweep at n=160 held-out (seed-42 val split, first 160), K=16 samples per temperature; the decision metric for bench ruling 0a",
+  "when": "2026-12-03 04:52",
+  "pl006": {
+    "recipe": "pl003 recipe, warm start pl003 best, POPULATED canvas (usable 96.5%)",
+    "ckpt": "runs/nib_pl006/best.pt (= eval 4, step 4000)",
+    "greedy_acc": 0.0875,
+    "any_hit_T0.2": 0.13125,
+    "any_hit_T0.4": 0.21875,
+    "any_hit_T0.6": 0.2625,
+    "any_hit_T0.8": 0.25625
+  },
+  "pl003": {
+    "recipe": "same recipe, BLIND canvas (4.3% populated)",
+    "ckpt": "runs/nib_pl003/best.pt (= eval 3, step 3750)",
+    "greedy_acc": 0.04375,
+    "any_hit_T0.2": 0.1625,
+    "any_hit_T0.4": 0.23125,
+    "any_hit_T0.6": 0.28125,
+    "any_hit_T0.8": 0.24375
+  },
+  "reading": {
+    "greedy_ratio_pl006_over_pl003": 2.0,
+    "T0.8_delta_pts": 1.25,
+    "T0.8_delta_se_pts_approx": 4.8,
+    "text": "The populated canvas DOUBLED greedy first-code (0.044 -> 0.088; val metric 0.061 -> 0.093, monotone over 4 evals) but left pass@16 unchanged (0.256 vs 0.244 at T0.8; pl003 higher at T0.6). The head became sharper at its mode; its reach did not widen. Branch rule 0a: T < 0.30 and C 0.3735 < 0.38 -> branch F."
+  },
+  "note_64_vs_160": "pl003 at n=64 was 0.25 (T0.8); at n=160 it is 0.244 -- the 64-episode number happened to sit within noise of the 160 one."
+}

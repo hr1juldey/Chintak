@@ -172,3 +172,43 @@ missing 3.5%, to be chased by owner overrides). Same judging law: evals 1–3
 observation, gate at eval 4, bars unchanged, Tier-1 sweep vs pl003's 25.0
 at the end. The question it answers is the one every earlier run could
 not: **what does the head do when it can see the code?** ETA ≈ 05:30.
+
+## 04:50 — pl006 judged: the canvas sharpened the door, it did not widen it
+
+| | eval 1 | eval 2 | eval 3 | eval 4 (verdict) |
+|---|---|---|---|---|
+| content (pl003 blind: .3635 .3664 .3696) | .3681 | .3686 | .3712 | **.3735** |
+| first-code (pl003 blind: .0624 .0726 .0607) | .0776 | .0821 | .0861 | **.0928** |
+| val_ce (pl003 blind: 4.22 4.20 4.19) | 4.233 | 4.243 | 4.228 | 4.183 |
+
+First-code rose at every eval — the first monotone 4/4 rise in any run
+(+0.5 pts per 1,000 steps; ×1.53 over pl003's final). It still missed the
+bar (0.093 vs 0.10) and the run was killed by its own gate, rc=2. Content
++0.4 pts over pl003: within noise.
+
+Tier-1 sweep, n=160 held-out (the 64-episode number was inside the noise
+band; ruling 0a moved the verdict sweep to 160):
+
+| | greedy | T0.2 | T0.4 | T0.6 | T0.8 |
+|---|---|---|---|---|---|
+| pl006 (canvas) | **0.0875** | 0.131 | 0.219 | 0.263 | 0.256 |
+| pl003 (blind) | 0.0438 | 0.163 | 0.231 | 0.281 | 0.244 |
+
+Reading: the canvas **doubled greedy first-code** (×2.0) and left
+pass@16 unchanged (Δ +1.2 pts, SE ≈ 4.8). The head became sharper at its
+mode; its reach did not widen. That is the signature of an information
+ceiling at this input budget — the 480-char canvas + issue text carry
+enough to make the best guess twice as good, not enough to put the right
+first code inside 16 samples more often. By ruling 0a this is branch F
+(T < 0.30, C < 0.38): pl007 = re-proj head A/B on the populated canvas;
+and the Dory reference test (same 160 episodes, same codec, same first-code
+metric) now decides between "canvas too small" (condition B ≫ A) and
+"target unpredictable from any model" (B ≈ A ≈ 9%) — which is the user's
+"the training objective itself was a mistake" question, put to a
+measurement instead of an opinion.
+
+Also corrected tonight, before it hardened: a hypothesis that the first
+code was an indentation token. False — the codec is hierarchical (200
+codes per 48-token window); the first code is the coarse latent of the
+first ~190 characters of the fix, a deterministic function of the text.
+The target is well-posed.
