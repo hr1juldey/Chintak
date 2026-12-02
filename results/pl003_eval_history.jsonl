@@ -1,0 +1,2 @@
+{"step": 1250, "val_ce": 4.2155, "decode_exact": 0.0, "val_top1": 0.3635, "top5_acc": 0.5873, "first_code_top1": 0.0624, "free_decode_exact": 0.0, "free_decode_top1": 0.0753}
+{"step": 2500, "val_ce": 4.2028, "decode_exact": 0.0, "val_top1": 0.3664, "top5_acc": 0.5904, "first_code_top1": 0.0726, "free_decode_exact": 0.0, "free_decode_top1": 0.0619}
