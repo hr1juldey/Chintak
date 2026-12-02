@@ -79,3 +79,12 @@ checkpoint (forward, no-target, generate, sample). Same judging law: evals
 self-fed sweep at the end. Commit 6aa3229 (code), 738156b (guard).
 
 _(pl005 evals and sweep: appended below before morning)_
+
+## 22:55 — pl005 launched
+
+CUDA smoke (2 steps, V=4, warm start pl003 best): `WARM START ... n_task_views=4,
+new params=7`; eval at step 2 = 36.91 / 6.13 / CE 4.19 against pl003 best's
+36.96 / 6.07 / 4.19 — the warm start landed whole. tmux `pl005` started
+22:55:41; recipe `pl003` + `--n-task-views 4`; 4,000 updates (~4.6 s/step),
+evals 1–3 observation only, judgment at eval 4; same bars (content ≥ 0.36,
+first-code > 0.10); Tier-1 sweep against pl003 at the end. ETA ≈ 04:30–05:10.
