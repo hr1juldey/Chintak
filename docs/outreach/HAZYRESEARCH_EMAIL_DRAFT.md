@@ -3,8 +3,22 @@
 Status: DRAFT v1 (2026-12-01, prepared while diagnostics finish).
 Numbers marked [PENDING] finalize after the Dec 3-4 bench. Send AFTER
 the bench, not before - the first email should carry final numbers.
-Recipient: NCM paper authors (Kumbong et al., and/or Cheng/Liu/Yau/Ré
-for Plato's Key - same lab, both papers are cited below).
+
+TO (verified 2026-12-02, addresses published in the paper PDF p.1:
+"Correspondence to {kumboh, iskhare}@stanford.edu"):
+  kumboh@stanford.edu (Hermann Kumbong, co-first author, NCM repo
+  maintainer - 20 commits)
+  iskhare@stanford.edu (Ishan S. Khare, co-first author, NCM repo
+  maintainer)
+The two co-first authors are the primary contacts: they built NCM AND
+maintain the code. Simran Arora / Chris Ré are escalation-level only
+(after ~2 weeks of silence, if ever). Plato's Key (Cheng/Liu/Yau/Ré,
+same lab) is cited in the email body but is NOT a recipient.
+
+Contact dossier for every author: NCM_AUTHORS_CONTACT_RESEARCH.md
+(this directory). Repo: github.com/HazyResearch/ncm (active; issue #30
+is a from-scratch 12 GB GPU replication - strong precedent that our
+setup is on-topic for them).
 
 ---
 
