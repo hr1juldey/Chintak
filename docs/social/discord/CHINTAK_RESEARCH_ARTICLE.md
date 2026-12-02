@@ -147,19 +147,20 @@ An oracle selector over the sampled candidate set achieves a survival ratio of 0
 
 The retrain (pl003) addresses the three measured defects simultaneously: the mask (content positions only), the opening distribution (4x loss weighting on the first code, 8 candidates sampled), and context robustness (0.25 corruption of input codes). It warm-starts from pl001 weights with a fresh optimizer. The termination criteria were registered before launch: content top-1 at or above 36% and first-code hit rate at or above 10% by the third evaluation, else the run terminates itself.
 
-Table 6 reports the evaluations completed at the time of writing.
+Table 6 reports the completed evaluations.
 
 ```
-Table 6: pl003 evaluations to date.
+Table 6: pl003 evaluations; the run terminated itself at evaluation 3 as registered.
 eval    step    content top-1 (%)   first-code (%)   cross-entropy
 1       1250    36.35               6.24             4.22
 2       2500    36.66               7.26             4.20
-gate    -       >= 36.0             >= 10.0 (eval 3)
+3       3750    36.96               6.07             4.19
+gate    -       >= 36.0 (met)       >= 10.0 (not met)
 ```
 
-[artifact: results/pl003_eval_history.jsonl; the file is appended as evaluations complete]
+[artifact: results/pl003_eval_history.jsonl]
 
-The content criterion is already met. The first-code criterion requires 2.74 points of improvement between evaluations 2 and 3; the observed rate is approximately 1 point per evaluation. If the linear trend holds, the run terminates at evaluation 3 on schedule. We will report the outcome either way.
+The content criterion was met with monotonic improvement (36.35, 36.66, 36.96). The first-code criterion was not: 6.24, 7.26, 6.07 shows no trend, and the spread is consistent with noise around 6.5 rather than a climb that ran out of steps. The run terminated at evaluation 3, having consumed 42% of its 9,000-update budget. The reading is direct: the three corrections move masked-loss and mid-window accuracy but not the opening position. The head improves at predicting codes given gold context; writing the first code given only context is a different skill, and the loss as constructed does not buy it. This negative result fixes the direction of the next intervention — training under self-generated context rather than further re-weighting of the current loss.
 
 Figure 5 shows both metrics against the gates.
 
@@ -175,7 +176,7 @@ On the first-code result: at 64M parameters, conditional code distributions with
 
 ## 7. Limitations
 
-The evidence is limited to one trunk (Qwen2.5-Coder-1.5B), one codec, and one corpus build; rollout and decode diagnostics use n=64 held-out episodes and the perturbation study n=32 windows per setting, so single-position counts carry binomial uncertainty of roughly +/-6 points at 95% confidence. Training results are single-run, without seed variance. The content re-score of pl001 is derived from the stored evaluation and chronicle rather than re-executed for this report. The retrain is incomplete at the time of writing and its table reports intermediate values. Nothing here extrapolates to the 7B+ scale at which the paradigm is published.
+The evidence is limited to one trunk (Qwen2.5-Coder-1.5B), one codec, and one corpus build; rollout and decode diagnostics use n=64 held-out episodes and the perturbation study n=32 windows per setting, so single-position counts carry binomial uncertainty of roughly +/-6 points at 95% confidence. Training results are single-run, without seed variance. The content re-score of pl001 is derived from the stored evaluation and chronicle rather than re-executed for this report. The retrain terminated at evaluation 3 under its registered criteria; its table reports the completed values. Nothing here extrapolates to the 7B+ scale at which the paradigm is published.
 
 ## 8. Reproducibility
 
