@@ -20,7 +20,7 @@ data/
 results/**
 !results/**/
 !results/**/*.json
-!results/pl003_eval_history.jsonl
+!results/*_eval_history.jsonl
 !results/*.md
 logs/
 mlruns/

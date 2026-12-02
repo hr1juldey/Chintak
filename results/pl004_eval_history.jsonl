@@ -1,0 +1,4 @@
+{"step": 1000, "val_ce": 4.1398, "decode_exact": 0.0, "val_top1": 0.3734, "top5_acc": 0.5972, "first_code_top1": 0.0647, "free_decode_exact": 0.0, "free_decode_top1": 0.0791}
+{"step": 2000, "val_ce": 4.1503, "decode_exact": 0.0, "val_top1": 0.3654, "top5_acc": 0.5915, "first_code_top1": 0.0675, "free_decode_exact": 0.0, "free_decode_top1": 0.0637}
+{"step": 3000, "val_ce": 4.164, "decode_exact": 0.0006, "val_top1": 0.3607, "top5_acc": 0.5873, "first_code_top1": 0.0714, "free_decode_exact": 0.0, "free_decode_top1": 0.0812}
+{"step": 4000, "val_ce": 4.1595, "decode_exact": 0.0, "val_top1": 0.3601, "top5_acc": 0.5873, "first_code_top1": 0.0652, "free_decode_exact": 0.0, "free_decode_top1": 0.065}
