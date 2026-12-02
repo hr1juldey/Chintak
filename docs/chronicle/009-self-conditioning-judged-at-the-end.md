@@ -88,3 +88,43 @@ new params=7`; eval at step 2 = 36.91 / 6.13 / CE 4.19 against pl003 best's
 22:55:41; recipe `pl003` + `--n-task-views 4`; 4,000 updates (~4.6 s/step),
 evals 1–3 observation only, judgment at eval 4; same bars (content ≥ 0.36,
 first-code > 0.10); Tier-1 sweep against pl003 at the end. ETA ≈ 04:30–05:10.
+
+## 23:20 — the canvas was empty
+
+The user asked the right question: "we don't have data, or we have a leaky
+pipeline, or our pipeline is pressing another thing away?" And then, when
+I started to answer too fast: "check your assumptions 12 times."
+
+Checked. The code canvas — the `prefix`/`suffix` the head is supposed to
+see around the edit — is built by `hunk_split` with
+`git -C data/repos/<repo> show <sha_base>:<path>`. **Six of 583 repos are
+on disk.** For the other 577 the command fails silently; `prefix` and
+`suffix` come back as empty strings; `NibDataset` encodes EOS-only windows;
+the head trains on sixteen pooled vectors of the issue text and no code.
+
+| corpus | episodes | canvas present |
+|---|---|---|
+| arena | 625 | 625 |
+| `nib_sft` | 17,309 | 151 |
+| total | 17,934 | **776 (4.3%)** |
+
+Every run from pl001 to pl005 trained and evaluated ~96% blind-canvas. The
+6.5% first-code is the number you get writing the first line of a fix from
+a bug report alone.
+
+Two things I had said earlier were wrong and are corrected here: position 0
+*does* see code (the mask gives every target row the whole canvas block),
+and code *does* reach the head — 480 characters of it, where a repo exists.
+What is true: the trunk reads only `task_text[:1000]`, and the canvas is
+empty for 96% of the corpus. Nobody caught it because the honest-mask audit
+measured the target side (filler) and the F19 guard protected the task
+pool; the canvas had no guard and no counter.
+
+What this does and does not change: pl005's verdict stands as a clean A/B
+on this corpus; what it can mean about recipes is bounded by the defect.
+The decisive measurement is queued first for the morning — score pl003's
+checkpoint on canvas-present vs canvas-empty episodes. If the canvas
+carries the missing information, the fix is data: clone the repos, guard
+the dataset, re-run pl003's recipe before any conclusion about the body
+rung. Filed as Ruling 0 in the bench sheet (dd130cf). Fix staged, not run;
+no training code touched while pl005 trains.
