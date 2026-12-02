@@ -32,25 +32,41 @@ def assert_disjoint(train_keys, eval_keys):
     assert not overlap, f"train/eval leak: {sorted(overlap)[:5]}"
 
 
-def canvas_fraction(splits) -> float:
-    """Share of episodes whose canvas (prefix or suffix) is non-empty.
+def canvas_fraction(splits, legit=None) -> float:
+    """Share of episodes whose canvas is usable: non-empty, OR legitimately
+    empty because the PR added a new file (hunk old_lines empty; there is
+    no base file by nature). `legit` is a parallel bool list.
     Ruling 0 (2026-12-02): only 6 of 583 repos were on disk, hunk_split's
     `git show` failed silently, and 95.7% of the corpus trained with an
     EMPTY canvas. Nobody measured the input side; this is the counter."""
     if not splits:
         return 0.0
-    return sum(1 for p, _, s in splits
-               if (p or "").strip() or (s or "").strip()) / len(splits)
+    n = 0
+    for i, (p, _, s) in enumerate(splits):
+        if (p or "").strip() or (s or "").strip():
+            n += 1
+        elif legit is not None and i < len(legit) and legit[i]:
+            n += 1
+    return n / len(splits)
 
 
-def check_canvas(splits, min_frac: float, allow_empty: bool = False) -> None:
-    frac = canvas_fraction(splits)
-    print(f"canvas present: {frac:.1%} of {len(splits)} episodes", flush=True)
-    if frac < min_frac and not allow_empty:
+def check_canvas(splits, min_frac: float, allow_empty: bool = False,
+                 legit=None) -> None:
+    total = max(1, len(splits))
+    usable = canvas_fraction(splits, legit) * total
+    legit_n = sum(1 for i, (p, _, s) in enumerate(splits)
+                  if not ((p or "").strip() or (s or "").strip())
+                  and legit is not None and i < len(legit) and legit[i])
+    missing = total - usable
+    print(f"canvas present {usable / total:.1%} of {len(splits)} episodes "
+          f"| legit-empty (new file) {legit_n / total:.1%} "
+          f"| missing base file {missing / total:.1%}", flush=True)
+    if usable / total < min_frac and not allow_empty:
         raise ValueError(
-            f"canvas present in only {frac:.1%} of episodes (< {min_frac:.0%}). "
-            f"Populate data/repos or data/base_files (scripts/fetch_base_files.py) "
-            f"or pass allow_empty_canvas=True deliberately (Ruling 0 / F19 law)")
+            f"canvas present in only {usable / total:.1%} of episodes "
+            f"(< {min_frac:.0%}); {missing:.0f} base files MISSING. Populate "
+            f"data/repos or data/base_files (scripts/fetch_base_files.py) or "
+            f"pass allow_empty_canvas=True deliberately (Ruling 0 / F19 law)")
 
 
 def _encode(model, tok, text: str, n_windows: int, _windows=None) -> torch.Tensor:
@@ -86,19 +102,27 @@ class NibDataset(torch.utils.data.Dataset):
             for e in load_mined(extra_mined):
                 eps[(e.repo, e.pr_number)] = e
         self.eps = eps
-        self.keys, self.splits = [], []
+        self.keys, self.splits, self.legit_empty = [], [], []
         for k, e in eps.items():
             s = hunk_split(e)
             if s is None:
                 continue
-            _, prefix, gold, suffix = s
+            path, prefix, gold, suffix = s
             if not gold.strip():
                 continue                      # pure deletion: no target codes
             self.keys.append(k)
             self.splits.append((prefix, gold, suffix))
+            # Ruling 0: an empty canvas is a DEFECT unless the PR added a
+            # new file (no base file exists by nature: every hunk of that
+            # file has empty old_lines).
+            self.legit_empty.append(
+                not (prefix.strip() or suffix.strip()) and
+                all(not any(l.strip() for l in h.old_lines)
+                    for h in e.hunks if h.path == path))
             if max_episodes and len(self.keys) >= max_episodes:
                 break
-        check_canvas(self.splits, min_canvas_frac, allow_empty_canvas)
+        check_canvas(self.splits, min_canvas_frac, allow_empty_canvas,
+                     legit=self.legit_empty)
         self.n_ctx, self.n_tgt = n_ctx_windows, n_tgt_windows
         self.task_latents = task_latents
         self.task_pool = task_pool

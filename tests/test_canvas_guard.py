@@ -43,3 +43,15 @@ def test_canvas_fraction_and_guard():
         check_canvas(splits, min_frac=0.9)
     check_canvas(splits, min_frac=0.9, allow_empty=True)   # explicit override
     assert canvas_fraction([]) == 0.0
+
+
+def test_legit_empty_canvas_is_not_a_defect(capsys):
+    # a new-file PR has no base file by nature: empty canvas is CORRECT
+    splits = [("x", "g", "y"), ("", "g", ""), ("", "g", "")]
+    legit = [False, True, False]        # 2nd: new file; 3rd: base file MISSING
+    assert canvas_fraction(splits, legit) == pytest.approx(2 / 3)
+    with pytest.raises(ValueError, match="canvas"):
+        check_canvas(splits, min_frac=0.9, legit=legit)
+    check_canvas(splits, min_frac=0.6, legit=legit)        # 0.67 >= 0.6
+    out = capsys.readouterr().out
+    assert "66.7%" in out and "legit" in out and "missing" in out

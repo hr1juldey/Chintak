@@ -23,8 +23,9 @@ if ! curl -s -o /dev/null --max-time 5 http://localhost:5020; then
 else
   echo "$(date '+%F %T') reboot_guard: mlflow UI already up" >> "$LOG"
 fi
-# pl005 trainer: detached tmux so it survives Hermes restarts; the guard
-# brings it back after power cuts (tag-matched resume inside the script;
-# the branch recipe lives in runs/nib_pl005/recipe.env). pl003 and pl004
-# completed 2026-12-02 (kill gates, rc=2; artifacts kept in their dirs).
-bash scripts/launch_pl005_tmux.sh
+# pl006 trainer: detached tmux so it survives Hermes restarts; the guard
+# brings it back after power cuts (tag-matched resume inside the script).
+# pl006 = pl003 recipe on the POPULATED canvas (Ruling 0 fix, 2026-12-02);
+# pl003/pl004 killed by their gates, pl005 killed by the agent on the
+# corpus defect (artifacts kept in their dirs).
+bash scripts/launch_pl006_tmux.sh
