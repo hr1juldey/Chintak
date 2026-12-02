@@ -55,7 +55,8 @@ def main():
     from src.nib_data import NibDataset, attach_task_pool
 
     ds = NibDataset("data/episodes/*.jsonl", ROOT / "models" / "codec_v1.pt",
-                    device="cuda", extra_mined="data/nib_sft/episodes.jsonl")
+                    device="cuda", extra_mined="data/nib_sft/episodes.jsonl",
+                    allow_empty_canvas=True)   # diagnostic: prints, never gates
     cache = ROOT / "runs" / "nib" / "task_cache_pl001.pt"
     pool = torch.load(cache).float()
     attach_task_pool(ds, pool)

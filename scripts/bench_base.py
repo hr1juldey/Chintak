@@ -14,6 +14,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+# Ruling 0 (2026-12-02): fetched base-commit files for repos that are not
+# cloned locally (scripts/fetch_base_files.py). Only 6 of 583 repos are on
+# disk; without this fallback 95.7% of training canvases were silently empty.
+BASE_FILES = ROOT / "data" / "base_files"
+
+
+def _base_file_text(ep, path: str) -> str:
+    """Text of `path` at ep.sha_base: `git show` in data/repos/<repo>, else
+    the fetched cache data/base_files/<repo>/<sha>/<path>, else ""."""
+    import subprocess
+    out = subprocess.run(
+        ["git", "-C", str(ROOT / "data" / "repos" / ep.repo), "show",
+         f"{ep.sha_base}:{path}"], capture_output=True
+    ).stdout.decode(errors="replace")
+    if out:
+        return out
+    f = BASE_FILES / ep.repo / ep.sha_base / path
+    if f.is_file():
+        return f.read_text(errors="replace")
+    return ""
+
 
 from src import arena  # noqa: E402
 from src.audit import era_venv, _pytest, WORKROOT  # noqa: E402
@@ -43,7 +64,6 @@ def hunk_split(ep) -> tuple[str, str, str, str] | None:
     """First NON-TEST hunk -> (path, prefix, middle_gold, suffix). Test-file
     canvases would let the model game the reward by writing its own tests."""
     import re as _re
-    import subprocess
     from src.miner import TEST_RE
     # prefer a hunk in a file with exactly ONE hunk (canvas holdout is clean);
     # fallback: first non-test hunk (same-file other hunks get reverted —
@@ -57,10 +77,7 @@ def hunk_split(ep) -> tuple[str, str, str, str] | None:
         h = next((h for h in ep.hunks if not TEST_RE.search(h.path)), None)
     if h is None:
         return None
-    base_file = subprocess.run(
-        ["git", "-C", str(ROOT / "data" / "repos" / ep.repo), "show",
-         f"{ep.sha_base}:{h.path}"], capture_output=True
-    ).stdout.decode(errors="replace")
+    base_file = _base_file_text(ep, h.path)
     lines = base_file.splitlines()
     start = max(0, h.old_start - 1)
     end = start + len(h.old_lines)
@@ -93,10 +110,7 @@ def prepare_workspace(ep, middle: str, wd: Path, venv: Path | None = None,
     if hunk is None:
         return None
     h = hunk
-    base_file = subprocess.run(
-        ["git", "-C", str(ROOT / "data" / "repos" / ep.repo), "show",
-         f"{ep.sha_base}:{h.path}"], capture_output=True
-    ).stdout.decode(errors="replace")
+    base_file = _base_file_text(ep, h.path)
     lines = base_file.splitlines()
     start = max(0, h.old_start - 1)
     end = start + len(h.old_lines)

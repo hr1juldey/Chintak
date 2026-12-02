@@ -104,6 +104,10 @@ def main():
                     help="pl005: number of independent projections of the "
                          "trunk latents (MoLT 2611.34923 Table 2 re-proj.; "
                          "1 = the original head, bit-identical)")
+    ap.add_argument("--allow-empty-canvas", action="store_true",
+                    help="Ruling 0: train even if the code canvas is missing "
+                         "for >10%% of episodes (the trainer refuses by "
+                         "default; the dataset prints the fraction)")
     ap.add_argument("--kill-gate-first", type=float, default=0.10,
                     help="min first_code_top1 - the skill this run exists "
                          "to teach; baseline 10 percent")
@@ -123,7 +127,8 @@ def main():
     ds = NibDataset(episodes_glob=args.episodes,
                     codec_ckpt=ROOT / "models" / "codec_v1.pt",
                     device=args.device,
-                    extra_mined=args.mined)
+                    extra_mined=args.mined,
+                    allow_empty_canvas=args.allow_empty_canvas)
     # held-out val split (leak-guarded, seeded)
     idx = list(range(len(ds)))
     random.Random(42).shuffle(idx)

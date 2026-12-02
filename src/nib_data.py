@@ -32,6 +32,27 @@ def assert_disjoint(train_keys, eval_keys):
     assert not overlap, f"train/eval leak: {sorted(overlap)[:5]}"
 
 
+def canvas_fraction(splits) -> float:
+    """Share of episodes whose canvas (prefix or suffix) is non-empty.
+    Ruling 0 (2026-12-02): only 6 of 583 repos were on disk, hunk_split's
+    `git show` failed silently, and 95.7% of the corpus trained with an
+    EMPTY canvas. Nobody measured the input side; this is the counter."""
+    if not splits:
+        return 0.0
+    return sum(1 for p, _, s in splits
+               if (p or "").strip() or (s or "").strip()) / len(splits)
+
+
+def check_canvas(splits, min_frac: float, allow_empty: bool = False) -> None:
+    frac = canvas_fraction(splits)
+    print(f"canvas present: {frac:.1%} of {len(splits)} episodes", flush=True)
+    if frac < min_frac and not allow_empty:
+        raise ValueError(
+            f"canvas present in only {frac:.1%} of episodes (< {min_frac:.0%}). "
+            f"Populate data/repos or data/base_files (scripts/fetch_base_files.py) "
+            f"or pass allow_empty_canvas=True deliberately (Ruling 0 / F19 law)")
+
+
 def _encode(model, tok, text: str, n_windows: int, _windows=None) -> torch.Tensor:
     """text -> first n_windows windows' code ids, flattened (n_windows*200,)."""
     if _windows is None:
@@ -51,7 +72,8 @@ class NibDataset(torch.utils.data.Dataset):
     def __init__(self, episodes_glob, codec_ckpt, n_ctx_windows=8,
                  n_tgt_windows=4, task_latents=16, device="cpu",
                  max_episodes=None, task_pool: torch.Tensor | None = None,
-                 extra_mined=None):
+                 extra_mined=None, min_canvas_frac=0.9,
+                 allow_empty_canvas=False):
         from src.episodes import load_episodes, load_mined
         from scripts.bench_base import hunk_split
         from scripts.codec_probe import build_model
@@ -76,6 +98,7 @@ class NibDataset(torch.utils.data.Dataset):
             self.splits.append((prefix, gold, suffix))
             if max_episodes and len(self.keys) >= max_episodes:
                 break
+        check_canvas(self.splits, min_canvas_frac, allow_empty_canvas)
         self.n_ctx, self.n_tgt = n_ctx_windows, n_tgt_windows
         self.task_latents = task_latents
         self.task_pool = task_pool
