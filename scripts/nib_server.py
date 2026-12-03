@@ -113,7 +113,7 @@ class NibHandler(Handler):
             lv = torch.tensor([lvls], device=states.device)
             with torch.no_grad():
                 h = self.nib.encode(inp, lv, states, None)[0, -1]
-                nxt = int(tied_distance_logits(h[None], self.nib.table, scale)[0].argmax())
+                nxt = int(self.nib.head(h[None])[0].argmax())
             if nxt == END_ID:
                 level += 1
                 if level > 4:
@@ -229,7 +229,7 @@ def main():
     NibHandler.mode = a.mode
     if a.mode == "nib":
         sd = torch.load(a.ckpt, map_location="cuda")
-        table = NibHandler.lm.get_input_embeddings().weight.detach().float()
+        table = NibHandler.lm.get_input_embeddings().weight.detach().float().cpu()
         nib = Nib(NibConfig(**sd["cfg"]), table).to("cuda").eval()
         nib.load_state_dict(sd["model"])
         NibHandler.nib, NibHandler.model_id = nib, "nib-s"

@@ -34,8 +34,7 @@ MAX_ACTION_TOKENS = 1024
 # alarms -> exam vs the base arm on the SAME held-out episodes -> verdict. Rounds run in order all
 # night; every stage is idempotent through its receipt in runs/nib_night/rounds/<round>/.
 ROUNDS = [
-    {"name": "nib-s.seed0", "layers": 4, "seed": 0, "steps": 2000},
-    {"name": "nib-s.seed0.long", "layers": 4, "seed": 0, "steps": 8000, "resume_from": "nib-s.seed0"},
+    {"name": "nib-s.seed0", "layers": 4, "seed": 0, "steps": 8000},
     {"name": "nib-l.seed0", "layers": 16, "seed": 0, "steps": 6000},
     {"name": "nib-s.seed1", "layers": 4, "seed": 1, "steps": 8000},
 ]

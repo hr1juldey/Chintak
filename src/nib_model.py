@@ -58,14 +58,18 @@ class Nib(nn.Module):
     def __init__(self, c: NibConfig, table: torch.Tensor):
         super().__init__()
         self.c = c
-        self.register_buffer("table", table.float().clone())                 # frozen, shared [V, d_trunk]
-        self.register_buffer("table_sq", (table.float() ** 2).sum(-1))        # ||E_i||^2 once, not per call
+        # Raw embedding table (CPU) only feeds in_proj for the action tokens; the head uses the
+        # L2-NORMALISED table: an unnormalised distance head over 151k vectors is won by the nearest
+        # random direction once ||h|| grows (measured 2026-12-04: ||h|| 45 -> 127, random CJK tokens
+        # beat END by 0.3 nats). Cosine form: logits = 2 cos(h, E_i) / exp(log_scale).
+        self.table_cpu = table.detach().float().cpu().clone()
+        self.register_buffer("table_n", torch.nn.functional.normalize(table.detach().float().cpu(), dim=-1))
         self.in_proj = nn.Linear(c.d_trunk, c.d)
         self.lvl = nn.Embedding(c.n_levels + 1, c.d)
         self.blocks = nn.ModuleList([Block(c) for _ in range(c.n_layers)])
         self.ln_f = nn.LayerNorm(c.d)
         self.head_proj = nn.Linear(c.d, c.d_trunk)
-        self.log_scale = nn.Parameter(torch.tensor(0.0))
+        self.log_scale = nn.Parameter(torch.tensor(-3.0))          # temperature 0.05: cosine margin ~10 nats
         nn.init.normal_(self.lvl.weight, std=0.02)
         for m in self.modules():
             if isinstance(m, nn.Linear):
@@ -78,7 +82,7 @@ class Nib(nn.Module):
         st = F.normalize(states.float(), dim=-1) * (states.shape[-1] ** 0.5)   # L2 read, raw width
         if state_pad is not None:
             st = st.masked_fill(state_pad[..., None], 0.0)
-        h = self.in_proj(self.table[ids]) + self.lvl(level_ids)
+        h = self.in_proj(self.table_cpu[ids.cpu()].to(ids.device)) + self.lvl(level_ids)
         T = h.shape[1]
         mask = torch.triu(torch.full((T, T), float("-inf"), device=h.device), diagonal=1)
         for b in self.blocks:
@@ -86,11 +90,10 @@ class Nib(nn.Module):
         return self.head_proj(self.ln_f(h)).float()
 
     def head(self, hc: torch.Tensor) -> torch.Tensor:
-        """Distance head with the precomputed squared table (no [V, d] transient per call)."""
-        return (2 * hc @ self.table.T - self.table_sq[None]) / torch.exp(self.log_scale)
+        """Cosine-form tied head: 2 cos(h, E_i) / temperature over the frozen, normalised table."""
+        return 2 * torch.nn.functional.normalize(hc, dim=-1) @ self.table_n.T / torch.exp(self.log_scale)
 
     def forward(self, ids: torch.Tensor, level_ids: torch.Tensor, states: torch.Tensor,
                 state_pad: torch.Tensor | None = None) -> torch.Tensor:
         """Full logits [B,T,V]. Only for tiny inputs (tests, single-position decoding)."""
-        return ((2 * self.encode(ids, level_ids, states, state_pad) @ self.table.T - self.table_sq[None])
-                / torch.exp(self.log_scale))
+        return self.head(self.encode(ids, level_ids, states, state_pad))

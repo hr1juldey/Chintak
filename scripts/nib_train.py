@@ -189,8 +189,8 @@ def evaluate(nib, data, device, max_n=400, rate=None):
                 sel = (turn == b) & (ex["lev"] == 1)
                 l1_exact.append(bool(ex["top"][sel].all()))
                 if rate is None:
-                    lg0 = tied_distance_logits(ex["h0"][b:b + 1], nib.table, scale)[0].argmax()
-                    lgz = tied_distance_logits(ex["hz0"][b:b + 1], nib.table, scale)[0].argmax()
+                    lg0 = nib.head(ex["h0"][b:b + 1])[0].argmax()
+                    lgz = nib.head(ex["hz0"][b:b + 1])[0].argmax()
                     zero_changed += int(lg0 != lgz)
     out = {k: v / math.ceil(len(idx) / 16) for k, v in agg.items()}   # mean over batches
     out["l1_exact"] = sum(l1_exact) / max(1, len(l1_exact))
@@ -210,7 +210,7 @@ def init_kl(nib, data, tok, device, max_n=200):
             batch = idx[s:s + 16]
             inp, tgt, lvl, st, sp = collate(data, batch)
             inp, lvl, st, sp = inp.to(device), lvl.to(device), st.to(device), sp.to(device)
-            lg = tied_distance_logits(nib.encode(inp, lvl, st, sp)[:, 0], nib.table, torch.exp(nib.log_scale))
+            lg = nib.head(nib.encode(inp, lvl, st, sp)[:, 0])
             trunk = torch.stack([torch.load(data.rows[i][3])["last_logits"].float() for i in batch]).to(device)
             p = torch.log_softmax(trunk, -1)
             q = torch.log_softmax(lg, -1)
