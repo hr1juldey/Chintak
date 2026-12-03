@@ -32,8 +32,24 @@ RUN = PI_DIR / "run.mjs"
 SESSIONS = PI_DIR / "sessions"
 
 
+def file_sha(p: Path) -> str | None:
+    """sha1 of a file's bytes, or None when it cannot be read (dangling build symlink, vanished file)."""
+    try:
+        return hashlib.sha1(p.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 def test_hashes(wd: Path) -> dict:
-    return {p: hashlib.sha1(p.read_bytes()).hexdigest() for p in wd.rglob("*.py") if TEST_RE.search(str(p))}
+    """Hashes of the readable, real test files. A scikit-learn build left a dangling symlink under
+    build/bdist.linux-x86_64/wheel/ matching *.py and killed a trajectory worker (2026-12-04)."""
+    out = {}
+    for p in wd.rglob("*.py"):
+        if TEST_RE.search(str(p)) and not p.is_symlink():
+            h = file_sha(p)
+            if h is not None:
+                out[p] = h
+    return out
 
 
 def run_pi(job: dict, venv_bin: Path, timeout: int) -> tuple[dict, list[dict]]:

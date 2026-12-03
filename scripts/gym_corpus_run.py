@@ -31,7 +31,7 @@ from src.episodes import load_mined  # noqa: E402
 from src.audit import era_venv  # noqa: E402
 from scripts.bench_one import parse_ok  # noqa: E402
 from scripts.gym_agent import SYSTEM, build_task  # noqa: E402
-from scripts.gym_pi_run import run_pi, test_hashes, SESSIONS, PI_DIR  # noqa: E402
+from scripts.gym_pi_run import run_pi, test_hashes, file_sha, SESSIONS, PI_DIR  # noqa: E402
 from scripts.fetch_base_files import owner_map  # noqa: E402
 from scripts.verify_functional_labels import (WORK, PRETEND, build_env, pip, pytest_nodes,  # noqa: E402
                                                pytest_files)
@@ -122,88 +122,93 @@ def main():
                     continue
                 if args.only_described and (len(ep.task_text.strip()) < 80 or re.match(r"(?i)^merge (pull request|branch|remote)", ep.task_text.strip())):
                     continue
-                per_file: dict[str, int] = {}
-                for hh in ep.hunks:
-                    per_file[hh.path] = per_file.get(hh.path, 0) + 1
-                cand = [x for x in ep.hunks if not TEST_RE.search(x.path)]
-                if not cand:
-                    continue
-                hunk = next((x for x in cand if per_file[x.path] == 1), cand[0])
-                path = hunk.path
-                venv = Path(rec["venv"])
-                if not venv.is_file():
-                    continue
-                wd = WORK.with_name("work_traj") / f"{repo}__{pr}"     # never the verifier's tree
-                t0 = time.time()
-                PRETEND.clear()
-                PRETEND.update({"SETUPTOOLS_SCM_PRETEND_VERSION": rec["sha_base"][:7], "POETRY_DYNAMIC_VERSIONING_BYPASS": rec["sha_base"][:7]})
-                err = checkout_base(cache, rec["sha_base"], wd)
-                if err or not (wd / path).exists():
-                    print(f"{repo}#{pr}: skip checkout {err or 'no file'}", flush=True)
-                    shutil.rmtree(wd, ignore_errors=True)
-                    continue
-                # the PR's tests ARE the specification: put the merge-commit versions of every test
-                # file the PR touched into the base worktree (they are absent at base otherwise)
-                for tp in sorted({x.path for x in ep.hunks if TEST_RE.search(x.path)} | set(ep.f2p_files or [])):
-                    r = subprocess.run(["git", "--git-dir", str(cache), "show", f"{rec['sha_merge']}:{tp}"],
-                                       capture_output=True, timeout=120)
-                    if r.returncode == 0:
-                        (wd / tp).parent.mkdir(parents=True, exist_ok=True)
-                        (wd / tp).write_bytes(r.stdout)
-                log: list[str] = []
-                mode = build_env(venv, rec["era"], wd, log, cutoff=rec.get("cutoff") or "")
-                if not mode and log and "Failed to build" in log[-1]:
-                    time.sleep(20)                                # uv cache-lock contention with the verifier
-                    log = []
+                try:                                          # skip-not-crash: one episode's OSError must not kill a worker
+                    per_file: dict[str, int] = {}
+                    for hh in ep.hunks:
+                        per_file[hh.path] = per_file.get(hh.path, 0) + 1
+                    cand = [x for x in ep.hunks if not TEST_RE.search(x.path)]
+                    if not cand:
+                        continue
+                    hunk = next((x for x in cand if per_file[x.path] == 1), cand[0])
+                    path = hunk.path
+                    venv = Path(rec["venv"])
+                    if not venv.is_file():
+                        continue
+                    wd = WORK.with_name("work_traj") / f"{repo}__{pr}"     # never the verifier's tree
+                    t0 = time.time()
+                    PRETEND.clear()
+                    PRETEND.update({"SETUPTOOLS_SCM_PRETEND_VERSION": rec["sha_base"][:7], "POETRY_DYNAMIC_VERSIONING_BYPASS": rec["sha_base"][:7]})
+                    err = checkout_base(cache, rec["sha_base"], wd)
+                    if err or not (wd / path).exists():
+                        print(f"{repo}#{pr}: skip checkout {err or 'no file'}", flush=True)
+                        shutil.rmtree(wd, ignore_errors=True)
+                        continue
+                    # the PR's tests ARE the specification: put the merge-commit versions of every test
+                    # file the PR touched into the base worktree (they are absent at base otherwise)
+                    for tp in sorted({x.path for x in ep.hunks if TEST_RE.search(x.path)} | set(ep.f2p_files or [])):
+                        r = subprocess.run(["git", "--git-dir", str(cache), "show", f"{rec['sha_merge']}:{tp}"],
+                                           capture_output=True, timeout=120)
+                        if r.returncode == 0:
+                            (wd / tp).parent.mkdir(parents=True, exist_ok=True)
+                            (wd / tp).write_bytes(r.stdout)
+                    log: list[str] = []
                     mode = build_env(venv, rec["era"], wd, log, cutoff=rec.get("cutoff") or "")
-                if not mode:
-                    print(f"{repo}#{pr}: skip install {log[-1:] if log else ''}", flush=True)
+                    if not mode and log and "Failed to build" in log[-1]:
+                        time.sleep(20)                                # uv cache-lock contention with the verifier
+                        log = []
+                        mode = build_env(venv, rec["era"], wd, log, cutoff=rec.get("cutoff") or "")
+                    if not mode:
+                        print(f"{repo}#{pr}: skip install {log[-1:] if log else ''}", flush=True)
+                        shutil.rmtree(wd, ignore_errors=True)
+                        continue
+                    tr = wd / "tests" / "requirements.txt"
+                    if tr.exists():
+                        pip(venv, "-r", str(tr), cwd=wd, timeout=300, cutoff=rec.get("cutoff") or "")
+                    nodes = ep.f2p_nodes or []
+                    files = ep.f2p_files or []
+                    red = pytest_nodes(venv, wd, nodes) if nodes else pytest_files(venv, wd, files)
+                    if red["exit"] == 0:
+                        print(f"{repo}#{pr}: skip base_green", flush=True)
+                        shutil.rmtree(wd, ignore_errors=True)
+                        continue
+                    n += 1
+                    before = test_hashes(wd)
+                    task = build_task(ep, path, hunk, wd, python=str(venv), base_text=(wd / path).read_text(errors="replace"))
+                    sid = f"{repo}_{pr}_{args.model.replace(':', '_')}"
+                    sess_dir = SESSIONS / sid
+                    sess_dir.mkdir(parents=True, exist_ok=True)
+                    job = {"sessionDir": str(sess_dir), "sessionId": sid, "cwd": str(wd), "model": args.model,
+                           "baseUrl": args.base_url, "systemPrompt": SYSTEM, "task": task,
+                           "timeoutMs": args.timeout_ms, "contextWindow": args.context_window, "rps": args.rps}
+                    result, events = run_pi(job, venv.parent, timeout=args.timeout_ms // 1000 + 120)
+                    usage = {"input": 0, "output": 0, "reasoning": 0, "cacheRead": 0, "requests": 0}
+                    for e in events:
+                        if e.get("kind") == "usage":
+                            usage["requests"] += 1
+                            for k in ("input", "output", "reasoning", "cacheRead"):
+                                usage[k] += int(e.get(k) or 0)
+                    for k in usage:
+                        usage_tot[k] += usage[k]
+                    usage_tot["episodes"] += 1
+                    usage_file.write_text(json.dumps(usage_tot))
+                    touched = [str(p.relative_to(wd)) for p, h in before.items() if file_sha(p) != h]
+                    # doctrine (verifier): F2P FILES decide green; NODE ids only prove red-at-base
+                    res = pytest_files(venv, wd, files)
+                    row = {"repo": repo, "pr": pr, "path": path, "model": args.model, "harness": "pi-durable 0.99.2", "mode": "corpus",
+                           "f2p_pass": res["exit"] == 0 and not touched, "parse_ok": parse_ok(wd / path, path),
+                           "tests_exit": res["exit"], "test_files_modified": touched, "turns": result.get("turns"),
+                           "tool_calls": result.get("toolCalls"), "pi_ok": result.get("ok"), "pi_error": result.get("error"),
+                           "secs": round(time.time() - t0, 1), "pi_secs": result.get("secs"), "usage": usage, "era": rec["era"],
+                           "events": [{k: v for k, v in e.items() if k != "text"} | ({"text": e["text"][:600]} if "text" in e else {}) for e in events],
+                           "tail": "\n".join(((res.get("out") or "") + (res.get("err") or "")).strip().splitlines()[-4:])}
+                    fh.write(json.dumps(row) + "\n")
+                    fh.flush()
+                    print(f"{repo}#{pr}: {'PASS' if row['f2p_pass'] else 'fail'} turns={row['turns']} tools={row['tool_calls']} parse={row['parse_ok']} exit={row['tests_exit']} pi_ok={row['pi_ok']} {row['secs']}s | api in={usage['input']} out={usage['output']} | TOTAL eps={usage_tot['episodes']} in={usage_tot['input']} out={usage_tot['output']}", flush=True)
+                    shutil.rmtree(wd, ignore_errors=True)
+                except Exception as e:                           # noqa: BLE001
+                    print(f"{repo}#{pr}: skip runner-error {type(e).__name__}: {str(e)[-160:]}", flush=True)
                     shutil.rmtree(wd, ignore_errors=True)
                     continue
-                tr = wd / "tests" / "requirements.txt"
-                if tr.exists():
-                    pip(venv, "-r", str(tr), cwd=wd, timeout=300, cutoff=rec.get("cutoff") or "")
-                nodes = ep.f2p_nodes or []
-                files = ep.f2p_files or []
-                red = pytest_nodes(venv, wd, nodes) if nodes else pytest_files(venv, wd, files)
-                if red["exit"] == 0:
-                    print(f"{repo}#{pr}: skip base_green", flush=True)
-                    shutil.rmtree(wd, ignore_errors=True)
-                    continue
-                n += 1
-                before = test_hashes(wd)
-                task = build_task(ep, path, hunk, wd, python=str(venv), base_text=(wd / path).read_text(errors="replace"))
-                sid = f"{repo}_{pr}_{args.model.replace(':', '_')}"
-                sess_dir = SESSIONS / sid
-                sess_dir.mkdir(parents=True, exist_ok=True)
-                job = {"sessionDir": str(sess_dir), "sessionId": sid, "cwd": str(wd), "model": args.model,
-                       "baseUrl": args.base_url, "systemPrompt": SYSTEM, "task": task,
-                       "timeoutMs": args.timeout_ms, "contextWindow": args.context_window, "rps": args.rps}
-                result, events = run_pi(job, venv.parent, timeout=args.timeout_ms // 1000 + 120)
-                usage = {"input": 0, "output": 0, "reasoning": 0, "cacheRead": 0, "requests": 0}
-                for e in events:
-                    if e.get("kind") == "usage":
-                        usage["requests"] += 1
-                        for k in ("input", "output", "reasoning", "cacheRead"):
-                            usage[k] += int(e.get(k) or 0)
-                for k in usage:
-                    usage_tot[k] += usage[k]
-                usage_tot["episodes"] += 1
-                usage_file.write_text(json.dumps(usage_tot))
-                touched = [str(p.relative_to(wd)) for p, h in before.items() if hashlib.sha1(p.read_bytes()).hexdigest() != h]
-                # doctrine (verifier): F2P FILES decide green; NODE ids only prove red-at-base
-                res = pytest_files(venv, wd, files)
-                row = {"repo": repo, "pr": pr, "path": path, "model": args.model, "harness": "pi-durable 0.99.2", "mode": "corpus",
-                       "f2p_pass": res["exit"] == 0 and not touched, "parse_ok": parse_ok(wd / path, path),
-                       "tests_exit": res["exit"], "test_files_modified": touched, "turns": result.get("turns"),
-                       "tool_calls": result.get("toolCalls"), "pi_ok": result.get("ok"), "pi_error": result.get("error"),
-                       "secs": round(time.time() - t0, 1), "pi_secs": result.get("secs"), "usage": usage, "era": rec["era"],
-                       "events": [{k: v for k, v in e.items() if k != "text"} | ({"text": e["text"][:600]} if "text" in e else {}) for e in events],
-                       "tail": "\n".join(((res.get("out") or "") + (res.get("err") or "")).strip().splitlines()[-4:])}
-                fh.write(json.dumps(row) + "\n")
-                fh.flush()
-                print(f"{repo}#{pr}: {'PASS' if row['f2p_pass'] else 'fail'} turns={row['turns']} tools={row['tool_calls']} parse={row['parse_ok']} exit={row['tests_exit']} pi_ok={row['pi_ok']} {row['secs']}s | api in={usage['input']} out={usage['output']} | TOTAL eps={usage_tot['episodes']} in={usage_tot['input']} out={usage_tot['output']}", flush=True)
-                shutil.rmtree(wd, ignore_errors=True)
             if n >= args.limit:
                 break
     print("CORPUS_DONE", flush=True)
