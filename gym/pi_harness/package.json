@@ -1,0 +1,13 @@
+{
+ "name": "chintak-gym-pi-harness",
+ "private": true,
+ "type": "module",
+ "version": "0.0.1",
+ "description": "Isolated Pi (durable) harness for the Chintak gym. Local install only; nothing global.",
+ "dependencies": {
+  "@earendil-works/pi-agent-core": "^0.99.2",
+  "@earendil-works/pi-ai": "^0.99.2",
+  "@earendil-works/pi-session-backend-sqlite-node": "^0.99.2",
+  "typebox": "^1.4.7"
+ }
+}

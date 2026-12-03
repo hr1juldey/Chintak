@@ -45,10 +45,13 @@ from scripts.bench_base import hunk_split, _base_file_text, WORKROOT  # noqa: E4
 from scripts.bench_one import find_episode, parse_ok  # noqa: E402
 
 SYSTEM = (
-    "You are a coding agent working inside a Python repository. Use the tools to read code, "
-    "apply exact edits, and run the tests. Rules: never edit test files; every edit's oldText must "
-    "be copied exactly from the file and be unique; after editing, run the tests; stop when the "
-    "tests pass or you have nothing left to try, then reply DONE."
+    "You are a coding agent inside a Python repository. Procedure, in order: "
+    "(1) run the tests with bash to see which test fails and how; "
+    "(2) read the failing test; (3) read the source region named in the task; "
+    "(4) edit the source with exact oldText -> newText (oldText copied verbatim from `read`, unique); "
+    "(5) run the tests again; if still failing, change the edit based on the new failure and repeat. "
+    "Rules: never edit test files; read in ranges of at most 120 lines; one edit at a time. "
+    "Stop when the tests pass or nothing is left to try, then reply DONE."
 )
 
 TOOLS = [
@@ -153,9 +156,11 @@ class Workspace:
     def read(self, a: dict) -> str:
         p = self.resolve(a["path"])
         lines = p.read_text(errors="replace").splitlines()
-        s, e = a.get("start") or 1, min(a.get("end") or len(lines), len(lines))
+        s, e = a.get("start") or 1, min(a.get("end") or (s0 := (a.get("start") or 1) + 119), len(lines))
         s = max(1, s)
-        out = [f"{i:5d} {l}" for i, l in enumerate(lines, 1) if s <= i <= e][:400]
+        if e - s > 199:                                           # hard cap: 200 lines per read
+            e = s + 199
+        out = [f"{i:5d} {l}" for i, l in enumerate(lines, 1) if s <= i <= e]
         return "\n".join(out) or "(empty)"
 
     def write(self, a: dict) -> str:
@@ -210,7 +215,7 @@ class Workspace:
 
 
 # ---------------------------------------------------------------- the loop (Pi's runLoop)
-def run_episode(prov, ws: Workspace, task: str, max_turns: int = 10, log=None) -> dict:
+def run_episode(prov, ws: Workspace, task: str, max_turns: int = 16, log=None) -> dict:
     messages: list[dict] = [{"role": "user", "content": task}]
     transcript: list[dict] = []
     turns = 0
@@ -237,7 +242,13 @@ def run_episode(prov, ws: Workspace, task: str, max_turns: int = 10, log=None) -
                     cargs = {}
                 out = ws.run(c["name"], cargs)
                 results.append({"role": "tool", "content": out})
+                shown = cargs
+                if c["name"] == "edit" and isinstance(cargs.get("edits"), list):
+                    shown = {"edits": [{"oldText": e.get("oldText", "")[:160], "newText": e.get("newText", "")[:160]} for e in cargs["edits"]][:4]}
+                elif c["name"] == "write":
+                    shown = {"path": cargs.get("path"), "content": str(cargs.get("content", ""))[:160]}
                 transcript[-1].setdefault("results", []).append(f"{c['name']}: {out[:200]}")
+                transcript[-1].setdefault("args", []).append(shown)
         messages.extend(results)
     return {"turns": turns, "transcript": transcript, "messages": messages}
 
@@ -275,7 +286,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="gemma4:31b")
     ap.add_argument("--limit", type=int, default=5)
-    ap.add_argument("--max-turns", type=int, default=10)
+    ap.add_argument("--max-turns", type=int, default=16)
     ap.add_argument("--num-ctx", type=int, default=0, help="0 = Ollama default (Ollama decides the GPU/CPU split)")
     ap.add_argument("--load-bearing", default="results/load_bearing.json")
     ap.add_argument("--only-described", action="store_true", help="episodes with a real problem statement")

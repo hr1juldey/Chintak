@@ -50,3 +50,4 @@ build/
 *.egg-info/
 .cache/
 *.log
+node_modules
