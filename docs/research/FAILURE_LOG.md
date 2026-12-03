@@ -559,6 +559,67 @@ serving.
 the input that is learned is the one that is explicit. Make position
 explicit too.
 
+**Resolution (03:35, the third and real cause):** with both fixes above
+the spike still returned: l1_exact 0.69 at step 800, 0.37 at 1,000 and
+1,200. The END logit at slot 1 was 18.2 against bash 5.1 - END WAS
+learned - and one token, `\tTokenNameIdentifier`, sat 0.1 nats above it
+every time. Measured on the trunk's own table (`nib_end_iso.py`):
+`<|im_end|>` has cosine **1.000** with thousands of other rows (the
+chat specials and untrained Thai tokens are identical in the BASE
+model), and 89,409 of 151,936 tokens have a neighbour above 0.5. A tied
+head cannot rank a token first among its duplicates: the argmax lands on
+an arbitrary twin and exact accuracy flips while CE falls. Fix
+(4afbeb2): the nib's marker is `<|fim_middle|>` (nearest other token
+0.434; neighbours are unused specials, not spaces). Result at step 200:
+tool top-1 0.87, level-1 exact 0.87, level-1 CE 0.64 (4.3 before).
+F24's hub and this entry's two fixes were real but secondary.
+
+**Lesson:** before training ANY head tied to a frozen vocabulary, print
+the target tokens' nearest neighbours. "Learned then lost" with CE still
+falling is a tie, not forgetting.
+
+## F29 — Teacher-forced accuracy is not generation (2026-12-04)
+
+**Cost:** the whole night's metric ladder (top1, exact, CE) said 0.82-0.88
+on level 1; the first free-running exam episode produced a garbage first
+command (`grep -n "def/mail/mail/look.py django`), then edit/bash
+alternation with wrong content for 12 turns, 1,024 tokens per action.
+
+**Root cause:** every metric conditions on the gold prefix of the level
+with corruption 0. In the harness the nib conditions on its OWN prefix.
+One wrong token puts it off distribution; END stops firing and the action
+runs to the cap (exposure bias). The structure it did learn is real: the
+tool sequence, the alternation, the clean stop.
+
+**Consequence:** at this rung the judge pass count is 0 on both arms and
+says nothing; the verdict now reports paired behaviour (explore before
+edit, verify after edit, clean stop, parse rate, turns) and the
+teacher-forced numbers are labelled for what they are. Content quality
+is a size-and-data question (nib-L/XL, ~1,000-pass pool), and a
+free-running metric (per-level exact match under own-prefix decoding)
+is owed before the next rung is believed.
+
+**Lesson:** a head that must generate needs one measured number produced
+by generating. Add it the day the head is written, not the night it fails.
+
+## F30 — A passphrase prompt froze a worker in state T (2026-12-04)
+
+**Cost:** one teacher worker dead 55 minutes, twice (02:55, 03:47),
+~10 episodes; found only because its usage file stopped moving.
+
+**Root cause:** an episode setup tool printed `Enter PEM pass phrase:`
+(OpenSSL reads /dev/tty directly, so `< /dev/null` does not help). Inside
+a tmux pane the read raised SIGTTIN and the runner sat in state `T`
+(wchan `do_signal_stop`) with a defunct harness child.
+
+**Fix (4e98c8f):** each worker is a generated script run under
+`setsid -w`, own session, no controlling terminal; the prompt fails and
+the episode errors out.
+
+**Lesson:** `ps -o stat` showing `T` on a worker is a tty signal, not a
+hang; a worker whose usage file has not moved for 10 min while its
+peers' have is stuck, not busy.
+
 ## F26 — Night-chain supervisor bugs found only when the stages ran (2026-12-04)
 
 **Cost:** a garbage alarms receipt (CE 12.26 on a fresh random model)
