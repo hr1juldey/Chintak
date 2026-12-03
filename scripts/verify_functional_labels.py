@@ -28,6 +28,7 @@ import argparse
 import glob
 import json
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -40,7 +41,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src import arena                                   # noqa: E402
-from src.audit import era_venv, era_from_spec, _pytest, _pytest_nodes  # noqa: E402
+from src.audit import era_venv, era_from_spec, ERA_PYTEST  # noqa: E402
 from src.probe import python_requires                   # noqa: E402
 from scripts.fetch_base_files import owner_map          # noqa: E402
 
@@ -52,7 +53,7 @@ MIN_FREE_GB = 80.0
 # Bump when the protocol or environment building changes: receipts written
 # by an older verifier are re-run (a pass stays a pass; an exclusion does
 # not — the pilot's 15 "gold fails" predate the git-apply fix).
-VERSION = 4
+VERSION = 6
 
 # Era tooling. The arena only ever needed click/pytest (no dependencies);
 # the corpus at large needs build-time imports, dev requirements and test
@@ -62,15 +63,24 @@ VERSION = 4
 # the era's pytest so uv never upgrades the pytest pin.
 ERA_TOOLS = {
     "3.8": ["setuptools==57.5.0", "wheel", "pytest-mock==3.6.1", "pytest-asyncio==0.16.0",
-            "hypothesis==4.59.3", "freezegun==1.2.2", "six", "mock"],
+            "hypothesis==4.59.3", "freezegun==1.2.2", "six", "mock", "pytest-cov==3.0.0",
+            "pytest-xdist==2.5.0", "pytest-rerunfailures==10.2"],
     "3.9": ["setuptools==62.6.0", "wheel", "pytest-mock==3.11.1", "pytest-asyncio==0.21.1",
-            "hypothesis==6.82.6", "freezegun==1.4.0", "six", "mock"],
+            "hypothesis==6.82.6", "freezegun==1.4.0", "six", "mock", "pytest-cov==4.1.0",
+            "pytest-xdist==3.3.1", "pytest-rerunfailures==11.1.2"],
     "3.10": ["setuptools==68.2.2", "wheel", "pytest-mock==3.12.0", "pytest-asyncio==0.21.1",
-             "hypothesis==6.98.9", "freezegun==1.4.0", "six", "mock"],
+             "hypothesis==6.98.9", "freezegun==1.4.0", "six", "mock", "pytest-cov==4.1.0",
+             "pytest-xdist==3.3.1", "pytest-rerunfailures==11.1.2"],
     "3.11": ["setuptools==69.5.1", "wheel", "pytest-mock==3.14.0", "pytest-asyncio==0.21.1",
-             "hypothesis==6.100.1", "freezegun==1.4.0", "six", "mock"],
+             "hypothesis==6.100.1", "freezegun==1.4.0", "six", "mock", "pytest-cov==5.0.0",
+             "pytest-xdist==3.5.0", "pytest-rerunfailures==12.0.0"],
 }
+# pytest-cov: 35 of the first 49 "gold fails" were `unrecognized arguments:
+# --cov=...` from the repo's own setup.cfg addopts (httpx, poetry, 10:50).
+# pytest-rerunfailures: urllib3's suite imports it in conftest.
 BUILD_HELPERS = ["setuptools", "wheel", "Cython", "numpy", "pkg_resources"]
+OLD_PYTEST = {"3.8": ["pytest==4.6.11", "pytest-timeout==1.3.4", "pytest-cov==2.12.1"],
+              "3.9": ["pytest==4.6.11", "pytest-timeout==1.3.4", "pytest-cov==2.12.1"]}
 # Multi-gigabyte dependency trees (torch alone is ~2 GB per venv, and the
 # GPU is not theirs to test on). vllm#1059 and litgpt#843 were both still
 # installing at 10:42 under the first pilot. Policy: skip, counted, unless
@@ -191,6 +201,31 @@ def build_env(venv: Path, era: str, wd: Path, log: list[str], cutoff: str = "") 
     return ""
 
 
+def plugin_names_for(venv: Path, module: str) -> list[str]:
+    """pytest11 entry points whose module is `module` (the plugin's registered
+    NAME differs from its module: pytest_memray registers as 'memray')."""
+    code = ("import importlib.metadata as m; eps = m.entry_points(); "
+            "eps = eps.get('pytest11', []) if isinstance(eps, dict) else eps.select(group='pytest11'); "
+            "print(' '.join(ep.name for ep in eps if ep.value.split(':')[0].split('.')[0] == %r))" % module)
+    try:
+        r = sh([str(venv), "-c", code], timeout=60)
+        return r.stdout.split()
+    except Exception:                                  # noqa: BLE001
+        return []
+
+
+def pytest_files(venv: Path, wd: Path, files: list[str], extra: tuple = ()) -> dict:
+    cmd = [str(venv), "-m", "pytest", "-x", "-q", "--timeout=60",
+           "-p", "no:cacheprovider", *extra, *files]
+    return arena.run(cmd, cwd=wd, timeout=300)
+
+
+def pytest_nodes(venv: Path, wd: Path, nodes: list[str], extra: tuple = ()) -> dict:
+    cmd = [str(venv), "-m", "pytest", "-q", "--timeout=60",
+           "-p", "no:cacheprovider", *extra, *nodes]
+    return arena.run(cmd, cwd=wd, timeout=300)
+
+
 def missing_module(res: dict) -> str | None:
     import re
     m = re.search(r"No module named '([A-Za-z0-9_\.]+)'", (res.get("out") or "") + (res.get("err") or ""))
@@ -263,6 +298,16 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             raise RuntimeError(f"disk low: {free_gb:.0f} GB free < {MIN_FREE_GB}")
         spec = python_requires(wd)
         out["spec"] = spec
+        # Resolve as of the MERGE date: the PR's own CI ran with packages
+        # available then. The base commit can predate the dev era by months
+        # (starlette#1908: trio 0.22 landed 2 days after base; anyio needed it).
+        cutoff = (ep.get("merged_at") or "")[:10]
+        if not cutoff:
+            cd = sh(["git", "--git-dir", str(cache), "log", "-1", "--format=%cs",
+                     ep["sha_merge"] or ep["sha_base"]]).stdout.strip()
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", cd):
+                cutoff = cd
+        out["cutoff"] = cutoff
         candidates = []
         for era in [era_from_spec(spec), "3.8", "3.9", "3.10", "3.11"]:
             if era not in candidates:
@@ -272,11 +317,23 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             t0 = time.time()
             try:
                 venv = era_venv(repo, era)
+                gen = venv.parent.parent / f".gen_{VERSION}"
+                if not gen.exists():
+                    # Environments built by an older verifier are polluted by
+                    # design (starlette_3.8 held anyio 4.0.0 from the cutoff-
+                    # less first pilot; uv never downgrades what is installed).
+                    # A builder change rebuilds every venv once.
+                    from src import audit as _audit
+                    _audit._venv_cache.pop(f"{repo}_{era}", None)
+                    shutil.rmtree(venv.parent.parent, ignore_errors=True)
+                    venv = era_venv(repo, era)
+                    gen.touch()
+                    out["venv_rebuilt"] = True
             except Exception as e:                      # venv build failed for this era
                 out.setdefault("venv_fail", []).append(f"{era}:{type(e).__name__}")
                 continue
             log: list[str] = []
-            mode = build_env(venv, era, wd, log, cutoff=(ep.get("merged_at") or "")[:10])
+            mode = build_env(venv, era, wd, log, cutoff=cutoff)
             if mode:
                 installed = (era, venv, mode)
                 t["install"] = round(time.time() - t0, 1)
@@ -291,8 +348,10 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         out["era"], out["venv"], out["install_mode"] = era, str(venv), mode
         tr = wd / "tests" / "requirements.txt"
         if tr.exists():
-            arena.run(["uv", "pip", "install", "--python", str(venv), "-r", str(tr)],
-                      cwd=wd, timeout=300)
+            pip(venv, "-r", str(tr), cwd=wd, timeout=300, cutoff=cutoff)
+        # the repo's own requirements may have moved pytest; the era pin stays
+        for tool in ERA_PYTEST[era]:
+            pip(venv, tool, cwd=wd, timeout=300)
         files = ep.get("f2p_files") or []
         nodes = ep.get("f2p_nodes") or []
         if not files:
@@ -302,9 +361,9 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         # RED at base on the NODE ids: a PR that adds tests to an existing
         # file leaves the old file green at base (rich#3180, 10:36) — the
         # new tests are simply absent (exit 4 "not found"), which is red.
-        base = _pytest_nodes(venv, wd, nodes) if nodes else _pytest(venv, wd, files)
+        base = pytest_nodes(venv, wd, nodes) if nodes else pytest_files(venv, wd, files)
         out["base_exit"] = base["exit"]
-        base_files_exit = _pytest(venv, wd, files)["exit"]
+        base_files_exit = pytest_files(venv, wd, files)["exit"]
         out["base_files_exit"] = base_files_exit
         if base["exit"] == 0 and base_files_exit != 0:
             base = {"exit": base_files_exit}       # file red, nodes green: still red
@@ -322,33 +381,61 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             raise StopIteration
         if mode == "noneditable":
             # the installed copy is the BASE code; rebuild it from the gold tree
-            ri = pip(venv, str(wd), "--no-build-isolation", cwd=wd,
-                     cutoff=(ep.get("merged_at") or "")[:10])
+            ri = pip(venv, str(wd), "--no-build-isolation", cwd=wd, cutoff=cutoff)
             if ri["exit"] != 0:
                 verdict = ("gold_reinstall", (ri["err"] or ri["out"])[-300:])
                 raise StopIteration
-        # GREEN at gold on the whole FILE (the judge's protocol; robust to
-        # mined node names that don't exist as collected ids)
-        # install-what-the-tests-import: a missing third-party module is an
-        # environment gap, not a label defect. Never for the repo's OWN
-        # module (a failed -e install must stay a failure). Max 3 rounds.
+        # GREEN at gold: the whole FILE (robust to mined node names), or —
+        # when the mined nodes are real and pass at gold — the nodes alone
+        # (SWE-bench protocol). An unrelated flaky test in the file must not
+        # veto the PR's own tests (anyio#597: 140 passed, 1 failed, 10:50).
         out.setdefault("auto_installed", [])
+        extra: tuple = ()
         gold = {"exit": -1, "out": "", "err": "not run"}
-        for _attempt in range(3):
-            gold = _pytest(venv, wd, files)
+        gold_nodes = {"exit": None, "out": ""}
+        protocol = "files"
+        for _attempt in range(6):
+            gold = pytest_files(venv, wd, files, extra)
+            gold_nodes = pytest_nodes(venv, wd, nodes, extra) if nodes else {"exit": None, "out": ""}
             if gold["exit"] == 0:
                 break
+            if nodes and gold_nodes["exit"] == 0 and "passed" in (gold_nodes["out"] or ""):
+                protocol = "nodes"
+                break
+            o = (gold["out"] or "") + (gold["err"] or "")
+            if "unrecognized arguments" in o and "-o" not in extra:
+                extra = (*extra, "-o", "addopts=")  # repo addopts want plugins we lack
+                out["gold_retry"] = "addopts-reset"
+                continue
             mm = missing_module(gold)
-            if not mm or (wd / mm).exists() or (wd / (mm.replace("_", "-"))).exists():
-                break
-            r = pip(venv, mm, cwd=wd, timeout=300, cutoff=(ep.get("merged_at") or "")[:10])
-            out["auto_installed"].append(f"{mm}{'' if r['exit'] == 0 else ' (FAILED)'}")
-            if r["exit"] != 0:
-                break
-        gold_nodes = _pytest_nodes(venv, wd, nodes) if nodes else {"exit": None}
-        out["gold_exit"], out["gold_nodes_exit"] = gold["exit"], gold_nodes["exit"]
+            if mm and not (wd / mm).exists() and not (wd / (mm.replace("_", "-"))).exists():
+                r = pip(venv, mm, cwd=wd, timeout=300, cutoff=cutoff)
+                out["auto_installed"].append(f"{mm}{'' if r['exit'] == 0 else ' (FAILED)'}")
+                if r["exit"] != 0:
+                    break
+                continue
+            # a PLUGIN the repo's requirements pulled in cannot load under
+            # the era pytest (urllib3: pytest_memray imports CallInfo) —
+            # disable that plugin, never the repo's own conftest
+            m3 = re.search(r"site-packages/([A-Za-z0-9_]+)/[^\n]*\.py\", line \d+, in <module>", o)
+            names = plugin_names_for(venv, m3.group(1)) if m3 else []
+            names = [n for n in names if f"no:{n}" not in extra]
+            if names:
+                for n in names:
+                    extra = (*extra, "-p", f"no:{n}")
+                out.setdefault("plugins_disabled", []).extend(names)
+                continue
+            m2 = re.search(r"cannot import name '(\w+)' from 'pytest", o)
+            if m2 and era in OLD_PYTEST and "old_pytest" not in out:
+                pip(venv, *OLD_PYTEST[era], cwd=wd, timeout=300)   # pre-6 pytest API in conftest
+                out["old_pytest"] = m2.group(1)
+                continue
+            break
+        out["gold_exit"] = gold["exit"]
+        out["gold_nodes_exit"] = gold_nodes["exit"]
+        out["gold_protocol"] = protocol
         t["tests"] = round(time.time() - t0, 1)
-        if gold["exit"] != 0:
+        if protocol == "files" and gold["exit"] != 0:
             lines = ((gold["out"] or "") + (gold["err"] or "")).strip().splitlines()
             key = [l for l in lines if ("Error" in l or "error" in l or "No module" in l
                                         or l.startswith(("FAILED", "ERROR", "E ")))][-8:]
@@ -358,7 +445,7 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             raise StopIteration
         # informational only: P2P at gold (never excludes here)
         p2p = ep.get("p2p_files") or []
-        out["p2p_exit"] = _pytest(venv, wd, p2p[:3])["exit"] if p2p else None
+        out["p2p_exit"] = pytest_files(venv, wd, p2p[:3])["exit"] if p2p else None
         out["g1v_status"] = "pass"
         verdict = ("pass", None)
     except StopIteration:
