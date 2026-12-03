@@ -38,6 +38,8 @@ from src.nib_model import Nib, NibConfig, tied_distance_logits  # noqa: E402
 
 R = ROOT / "runs" / "nib_night"
 CHUNK = 384                                   # 384 x 151936 x 4 B = 0.23 GB per tensor; backward keeps ~5
+END_W = 0.2                                    # loss weight of END targets at levels >= 2 (see forward_loss)
+TAU_MIN = -3.5                                 # log_scale floor (tau >= 0.030): no runaway sharpening
 
 
 def trunk_dir() -> str:
@@ -129,11 +131,17 @@ def forward_loss(nib: Nib, inp, tgt, lvl, st, sp, chunk: int = CHUNK, need_metri
             ents.append(-(lse.exp() * lse).sum(-1))
     loss_vec = torch.cat(losses)
     lev = flat_l[pos]
+    # END targets at levels >= 2 sit on boundary inputs that corruption replaces with random tokens
+    # (r ~ U(0,1)), so they are high-entropy noise during training; at full weight they were ~60% of
+    # the loss mass and dragged a position-independent bias back and forth (l1_exact 0.27 -> 0.00
+    # within 200 steps, 2026-12-04). Level-1 END has a clean input and keeps full weight.
+    w = torch.ones_like(loss_vec)
+    w[(lev >= 2) & (flat_t[pos] == END_ID)] = END_W
     per_level = {}
     for k in (1, 2, 3, 4):
         m = lev == k
         if m.any():
-            per_level[k] = loss_vec[m].mean()
+            per_level[k] = (loss_vec[m] * w[m]).sum() / w[m].sum()
     loss = torch.stack(list(per_level.values())).mean()
     metrics, extras = {}, {"pos": pos, "lev": lev, "T": T, "top": None, "h0": h[:, 0], "hz0": None}
     if need_metrics:
@@ -347,6 +355,7 @@ def main() -> int:
             loss.backward()
             gn = float(torch.nn.utils.clip_grad_norm_(nib.parameters(), a.clip))
             opt.step(); opt.zero_grad(set_to_none=True)
+            nib.log_scale.data.clamp_(min=TAU_MIN, max=0.0)
             step += 1
             hist.append(float(loss.detach()))
             if step % 50 == 0:
