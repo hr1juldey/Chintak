@@ -70,12 +70,18 @@ PROMPT_FULL = (
 
 
 def strip_fences(s: str) -> str:
-    s = s.strip()
-    if s.startswith("```"):
+    # NEVER strip LEADING whitespace: the first code line's indentation is part
+    # of the answer. Dec 3 15:40: `.strip()` here deleted the 4 spaces Dory had
+    # correctly emitted on `    try:` (raw output regenerated and inspected) and
+    # turned 94% of its outputs into unspliceable text. Only trailing whitespace
+    # and a surrounding code fence are removed.
+    s = s.lstrip("\n")
+    if s.lstrip().startswith("```"):
+        s = s[s.find("```"):]
         s = s.split("\n", 1)[1] if "\n" in s else ""
         if "```" in s:
             s = s.rsplit("```", 1)[0]
-    return s.strip("\n")
+    return s.rstrip()
 
 
 def main():
