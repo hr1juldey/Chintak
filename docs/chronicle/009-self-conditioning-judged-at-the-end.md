@@ -324,3 +324,87 @@ question the day set out to answer — can the head's edit be a
 *functional* copy — has a calibrated judge now and no number yet.
 Nothing on this page is a result about the model; it is the instrument
 being made honest.
+
+## 10:30–13:35 — the environment factory: 17,309 episodes, no clones
+
+The user asked for every episode to have a working test environment,
+not 160. The verifier (`scripts/verify_functional_labels.py`) builds one
+per episode from two commits: a bare object cache per repo, a history-
+free worktree, a python-era venv, every dependency resolved as of the
+PR's merge date, then the contract — tests red at base, green at gold.
+It ran at full-corpus scope from 10:52 and the first 1,324 receipts
+taught more than the pilot did: 319 passed, and every dominant failure
+class was OURS, not the data's. Ten versions in three hours, each one
+earned by a measured histogram, never by a guess:
+
+- v6: pytest-cov/xdist in the era tooling (35 of the first 49 "gold
+  fails" were the repo's own `--cov` addopts); node-level gold acceptance
+  (an unrelated flaky test must not veto the PR's own tests, anyio#597);
+  plugins disabled by ENTRY POINT name (pytest_memray registers as
+  `memray`); venvs rebuilt when the builder changes (starlette's venv
+  held anyio 4.0.0 from the cutoff-less pilot — uv never downgrades).
+- v7: Django's own `tests/runtests.py` runner (145 episodes in the first
+  1,324); a `--basetemp` per episode (parallel pytest processes raced on
+  `/tmp/pytest-of-user/`, pip's "Directory not empty"); newest-era-first
+  for 2023+ repos (their python_requires is a floor, not the dev era).
+- v8: build backends installed ONE BY ONE — a single resolution failed
+  wholesale on `pkg-resources` (absent at old cutoffs), so hatchling,
+  poetry-core and flit_core never landed and every no-isolation build
+  died; the repo's own pytest choice kept (pydantic and scikit-learn
+  need pytest 7 on a 3.8 era); legacy `setup.py develop` instead of a
+  copied install (pip's conftest inspects its own source tree).
+- v9: a pretend version for VCS-versioned builds in a history-free tree
+  (black via hatch-vcs: "unable to detect version"); materialization by
+  `read-tree` + `checkout-index` because `git archive` honours
+  export-ignore and silently drops files tests need (pip's common
+  wheels); a sibling-module PYTHONPATH for tests that import a neighbour.
+- v10: that PYTHONPATH guarded against stdlib shadowing (pip's
+  `_internal/utils` holds `virtualenv.py` AND `typing.py`; putting it on
+  the path broke `from typing import Any`).
+
+What stays excluded, honestly: torch-class trees (policy skip, counted),
+pip's functional tests (the repo expects a prep script that downloads
+wheels — we do not run repo scripts), black's test-data files that the
+miner labelled as tests (14 episodes, a label defect, not an environment
+one), aiohttp's C extensions (its build needs a Cython prebuild step).
+At 13:35 the run relaunched under v10 with 79 of its first 93 passing;
+the corpus number lands overnight.
+
+## 13:15 — the judgeable set was not load-bearing
+
+Dory's whole-file run finished: 6 of 72 (8.3%). Before quoting it I
+checked WHERE it passed. Five of the six were on canvases that cannot
+influence the tests: click#1591's canvas is the Windows-only
+`_winconsole` module (the real fix was in another file), click#1807's
+is `docs/conf.py`, pytest#9441's tests simply *skip* when the fix is
+absent. Verified directly: with the canvas reverted to base, click#1591
+passes 56/56. Any text passes those episodes, including Dory's output
+truncated mid-line. The same five inflate the fragment number.
+
+Root cause, the same species as the morning's vacuous audit passes: the
+judgeable 72 were calibrated by "gold passes" and never by "removing
+the canvas change makes the tests fail", and the arena's own
+load-bearing check had counted pytest's exit 4 ("node not found") as a
+failure. The missing calibration now exists
+(`scripts/load_bearing_calib.py`: full gold applied, canvas reverted,
+the F2P FILE tests must fail for real — exit 1; exit 4/5 means nothing
+ran and is never a fail). Result on the 72: **49 load-bearing** in both
+protocols, 23 that any candidate passes. The judge excludes those 23
+and counts them (`excluded_not_load_bearing`); every condition is being
+re-judged against the 49.
+
+Two lessons, both already laws and both earned again: a gate must be
+shown to FAIL before its passes count (the gold control proves the
+judge can pass; the load-bearing calibration proves it can fail); and
+read a number's *rows*, not its rate, the first time a condition runs.
+
+## 13:40 — where this stands
+
+pl006 sampled 4 tries on the 7 held-out: one of 28 parsed and passed
+(pytest#10081, try 2); 26 of 28 do not parse as code. Whether #10081 is
+load-bearing is in the calibration file, and the honest pass@1/pass@4
+on the 49 comes out of the re-judgment now running, together with Dory
+whole-file and fragment. pl007 stays HELD until those numbers exist.
+The environment factory runs through the night; the arena's 625
+episodes follow it under the same verifier, so the judgeable set of the
+future is calibrated by construction, not by today's repair.
