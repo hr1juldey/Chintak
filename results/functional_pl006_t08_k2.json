@@ -1,0 +1,109 @@
+{
+  "gens": "/home/riju279/Documents/code/Chintak/results/pl006_gens_t08.jsonl",
+  "cond": "T0.8",
+  "k": 2,
+  "calibrated_with": "results/functional_gold_control.json",
+  "excluded_gold_fail": 0,
+  "excluded_not_load_bearing": 0,
+  "load_bearing": null,
+  "modes": null,
+  "candidates": 7,
+  "judged": 7,
+  "skipped": {},
+  "errors": 0,
+  "parse_ok_rate": 0.0,
+  "f2p_pass_rate": 0.0,
+  "f2p_pass_rate_parse_ok_only": 0.0,
+  "per_repo": {
+    "click": "0/2",
+    "pytest": "0/5"
+  },
+  "wall_clock_s": 25.1,
+  "results": [
+    {
+      "repo": "click",
+      "pr": 2369,
+      "path": "src/click/core.py",
+      "source": "file:T0.8:k2",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 429,
+      "gold_chars": 534,
+      "seconds": 2.0
+    },
+    {
+      "repo": "click",
+      "pr": 1934,
+      "path": "src/click/core.py",
+      "source": "file:T0.8:k2",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 286,
+      "gold_chars": 245,
+      "seconds": 2.0
+    },
+    {
+      "repo": "pytest",
+      "pr": 11353,
+      "path": "src/_pytest/logging.py",
+      "source": "file:T0.8:k2",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 74,
+      "gold_chars": 427,
+      "seconds": 2.4
+    },
+    {
+      "repo": "pytest",
+      "pr": 11308,
+      "path": "src/_pytest/assertion/util.py",
+      "source": "file:T0.8:k2",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 411,
+      "gold_chars": 102,
+      "seconds": 2.9
+    },
+    {
+      "repo": "pytest",
+      "pr": 8428,
+      "path": "src/_pytest/deprecated.py",
+      "source": "file:T0.8:k2",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 323,
+      "gold_chars": 354,
+      "seconds": 2.1
+    },
+    {
+      "repo": "pytest",
+      "pr": 10081,
+      "path": "src/_pytest/unittest.py",
+      "source": "file:T0.8:k2",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 24,
+      "gold_chars": 647,
+      "seconds": 2.2
+    },
+    {
+      "repo": "pytest",
+      "pr": 9441,
+      "path": "src/_pytest/python.py",
+      "source": "file:T0.8:k2",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 216,
+      "gold_chars": 843,
+      "seconds": 2.1
+    }
+  ],
+  "JUDGE_VALID": true
+}
