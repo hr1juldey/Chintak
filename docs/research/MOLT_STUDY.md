@@ -213,8 +213,10 @@ Ranked by directness:
   of trunk latents in the head (multiple independent views), ablation A/B
   against the single shared task_proj. Evidence: Table 2 triplets 21-26.
 - Rung-3 note: loop forcing + MoL decoding are the reference recipe for any
-  looped brain; u_molt.py is the reference implementation (MIT-license
-  unstated, check repo license before lifting code).
+  looped brain; u_molt.py is the reference implementation. Licence: there is
+  NO licence file in the repository (verified 2026-12-03, see
+  lit/molt_code_read.md); code cannot be lifted, only the paper's equations
+  reimplemented.
 - No code changes to Chintak from this study yet; nothing here unblocks the
   current pl003 run.
 
