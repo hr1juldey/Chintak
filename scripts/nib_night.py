@@ -154,7 +154,7 @@ def stage_exam() -> int:
     if not (R / "nib_s" / "ckpt.pt").exists():
         print("no nib checkpoint; exam skipped", flush=True)
         return 2
-    common = ("--only-described --rps 4 --only-list runs/nib_night/exam_episodes.jsonl "
+    common = ("--only-described --rps 4 --limit 100 --only-list runs/nib_night/exam_episodes.jsonl "
               "--timeout-ms 600000")
     cmds = [
         ("nib_srv", f"{PY} scripts/nib_server.py --mode nib --ckpt runs/nib_night/nib_s/ckpt.pt --port 8766",

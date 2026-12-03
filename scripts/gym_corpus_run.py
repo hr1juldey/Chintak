@@ -80,6 +80,7 @@ def main():
     ap.add_argument("--context-window", type=int, default=32768)
     ap.add_argument("--usage-file", default="runs/api_usage_corpus.json")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--only-list", default=None, help="jsonl of {repo, pr}: run ONLY these episodes (held-out exam)")
     args = ap.parse_args()
     si, sn = (int(x) for x in args.slice.split("/"))
     usage_file = ROOT / args.usage_file
@@ -96,10 +97,13 @@ def main():
     my_repos = sorted(by_repo)[si::sn]
     out_path = ROOT / args.out
     done = {(json.loads(l)["repo"], json.loads(l)["pr"]) for l in out_path.read_text().splitlines() if l.strip()} if out_path.exists() else set()
+    only = {(json.loads(l)["repo"], int(json.loads(l)["pr"])) for l in (ROOT / args.only_list).read_text().splitlines() if l.strip()} if args.only_list else None
     n = 0
-    print(f"eligible receipts {len(recs)} | repos {len(by_repo)} | mine {len(my_repos)}", flush=True)
+    print(f"eligible receipts {len(recs)} | repos {len(by_repo)} | mine {len(my_repos)}" + (f" | only-list {len(only)}" if only else ""), flush=True)
     with out_path.open("a") as fh:
         for repo in my_repos:
+            if only is not None and not any(r == repo for r, _ in only):
+                continue
             ow = owners.get(repo, set())
             if len(ow) != 1:
                 continue
@@ -111,7 +115,7 @@ def main():
                 if n >= args.limit:
                     break
                 pr = int(rec["pr"])
-                if (repo, pr) in done:
+                if (repo, pr) in done or (only is not None and (repo, pr) not in only):
                     continue
                 ep = eps.get((repo, pr))
                 if ep is None:

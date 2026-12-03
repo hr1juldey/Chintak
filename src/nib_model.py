@@ -71,8 +71,9 @@ class Nib(nn.Module):
                 nn.init.xavier_uniform_(m.weight)
                 nn.init.zeros_(m.bias)
 
-    def forward(self, ids: torch.Tensor, level_ids: torch.Tensor, states: torch.Tensor,
-                state_pad: torch.Tensor | None = None) -> torch.Tensor:
+    def encode(self, ids: torch.Tensor, level_ids: torch.Tensor, states: torch.Tensor,
+               state_pad: torch.Tensor | None = None) -> torch.Tensor:
+        """Everything but the head: [B,T,d_trunk] states ready for tied_distance_logits."""
         st = F.normalize(states.float(), dim=-1) * (states.shape[-1] ** 0.5)   # L2 read, raw width
         if state_pad is not None:
             st = st.masked_fill(state_pad[..., None], 0.0)
@@ -81,5 +82,10 @@ class Nib(nn.Module):
         mask = torch.triu(torch.full((T, T), float("-inf"), device=h.device), diagonal=1)
         for b in self.blocks:
             h = b(h, st, mask, state_pad)
-        h = self.head_proj(self.ln_f(h)).float()
-        return tied_distance_logits(h, self.table, torch.exp(self.log_scale))
+        return self.head_proj(self.ln_f(h)).float()
+
+    def forward(self, ids: torch.Tensor, level_ids: torch.Tensor, states: torch.Tensor,
+                state_pad: torch.Tensor | None = None) -> torch.Tensor:
+        """Full logits [B,T,V]. Only for tiny inputs (tests, single-position decoding)."""
+        return tied_distance_logits(self.encode(ids, level_ids, states, state_pad), self.table,
+                                    torch.exp(self.log_scale))
