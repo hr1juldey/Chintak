@@ -116,11 +116,40 @@ pre{{background:#161a21;padding:8px;border-radius:6px;white-space:pre-wrap}} .gp
 <div>load {html.escape(sh('cut -d" " -f1-3 /proc/loadavg'))} · {time.strftime('%H:%M:%S')} · MLflow <a href="http://localhost:5020">localhost:5020</a></div>"""
 
 
+def live_run() -> None:
+    """Once a minute: a `live.<date>` run in chintak.nib-night with the night's progress as metrics."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import mlflow
+    from src.tracking import study_run
+    states = R / "states"
+    n_states = len(list(states.glob("*.pt"))) if states.exists() else 0
+    total = (receipt("split") or {}).get("train_turns", 0) or 1
+    gpu = sh("nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits").split(",")
+    stage = next((f"{rd}.{s}" for rd in ROUNDS for s in ROUND_STAGES if not receipt(s, f"rounds/{rd}")), "complete")
+    with study_run("night", f"live.{time.strftime('%Y-%m-%d')}", stage="live") as run:
+        for k, v in {"states_cached": n_states, "cache_frac": n_states / total, "gpu_mem_mb": int(gpu[0] or 0),
+                     "gpu_util": int(gpu[1] or 0), "stage_index": [f"{rd}.{s}" for rd in ROUNDS for s in ROUND_STAGES].index(stage) if stage != "complete" else 99}.items():
+            mlflow.log_metric(k, v, step=int(time.time() // 60))
+        mlflow.set_tag("current_stage", stage)
+        mlflow.set_tag("teacher", teacher())
+        mlflow.set_tag("updated", time.strftime("%H:%M:%S"))
+
+
+_last_live = {"t": 0.0}
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *a):  # noqa: D401
         return
 
     def do_GET(self):
+        if time.time() - _last_live["t"] > 60:
+            _last_live["t"] = time.time()
+            try:
+                live_run()
+            except Exception as e:  # noqa: BLE001  (the page must never die on tracking)
+                print(f"live_run failed: {e}", flush=True)
         body = page().encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")

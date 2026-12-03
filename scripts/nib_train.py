@@ -273,7 +273,7 @@ def main() -> int:
         (R / "receipts").mkdir(exist_ok=True)
         (Path(a.receipt) if a.receipt else R / "receipts" / "alarms.json").parent.mkdir(parents=True, exist_ok=True)
         (Path(a.receipt) if a.receipt else R / "receipts" / "alarms.json").write_text(json.dumps(rec))
-        with study_run("alarms", f"alarms.{'nib-s' if a.layers <= 4 else 'nib-l'}.seed{a.seed}", stage="alarms",
+        with study_run("smoke" if a.experiment.endswith("smoke") else "alarms", f"alarms.{'nib-s' if a.layers <= 4 else 'nib-l'}.seed{a.seed}", stage="alarms",
                        nib="nib-s" if a.layers <= 4 else "nib-l") as run:
             import mlflow
             mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
