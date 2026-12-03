@@ -267,6 +267,7 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         # environment gap, not a label defect. Never for the repo's OWN
         # module (a failed -e install must stay a failure). Max 3 rounds.
         out.setdefault("auto_installed", [])
+        gold = {"exit": -1, "out": "", "err": "not run"}
         for _attempt in range(3):
             gold = _pytest(venv, wd, files)
             if gold["exit"] == 0:
