@@ -254,12 +254,12 @@ def run_episode(prov, ws: Workspace, task: str, max_turns: int = 16, log=None) -
 
 
 # ---------------------------------------------------------------- gym glue
-def build_task(ep, path: str, hunk, wd: Path) -> str:
+def build_task(ep, path: str, hunk, wd: Path, python: str = "python", base_text: str | None = None) -> str:
     issue = ep.task_text.strip()
     lines = [f"Fix this issue in the repository.", "", "Issue:", issue if len(issue) > 80 or not re.match(
         r"(?i)^merge (pull request|branch|remote)", issue) else f"(no description was given beyond the title: {issue})", "",
         f"The code to fix is in `{path}`, around lines {hunk.old_start}-{hunk.old_start + len(hunk.old_lines) - 1}:", "",
-        "```", *_base_file_text(ep, path).splitlines()[hunk.old_start - 1:hunk.old_start - 1 + len(hunk.old_lines)], "```", ""]
+        "```", *((base_text if base_text is not None else _base_file_text(ep, path)).splitlines()[hunk.old_start - 1:hunk.old_start - 1 + len(hunk.old_lines)]), "```", ""]
     # the failing tests ARE the specification: show their source (they are in the workspace at gold)
     shown = 0
     for tf in ep.f2p_files or []:
@@ -269,7 +269,7 @@ def build_task(ep, path: str, hunk, wd: Path) -> str:
             lines += [f"Tests that must pass (`{tf}`), current source:", "```", *src[:120], "```", ""]
             shown += len(src[:120])
     test_cmd = " ".join(ep.f2p_files or [])
-    lines += [f"Run the tests with: python -m pytest {test_cmd} -x -q",
+    lines += [f"Run the tests with: {python} -m pytest {test_cmd} -x -q",
               "Use `edit` (exact oldText -> newText) on the source file. Never edit tests. Reply DONE when finished."]
     return "\n".join(lines)
 

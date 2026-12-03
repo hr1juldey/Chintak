@@ -60,12 +60,15 @@ def main():
     ap.add_argument("--timeout-ms", type=int, default=900_000)
     ap.add_argument("--context-window", type=int, default=32768)
     ap.add_argument("--rps", type=float, default=4.0, help="max model requests per second (harness-wide)")
+    ap.add_argument("--slice", default="0/1", help="i/n: this worker takes every n-th episode starting at i (parallel writers)")
+    ap.add_argument("--usage-file", default="runs/api_usage.json", help="per-worker credit ledger (avoid concurrent writes)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    usage_file = ROOT / "runs" / "api_usage.json"
+    si, sn = (int(x) for x in args.slice.split("/"))
+    usage_file = ROOT / args.usage_file
     usage_tot = json.loads(usage_file.read_text()) if usage_file.exists() else {"input": 0, "output": 0, "reasoning": 0, "cacheRead": 0, "requests": 0, "episodes": 0}
     lb = json.loads((ROOT / args.load_bearing).read_text())
-    keys = [(r["repo"], int(r["pr"]), r["path"]) for r in lb["results"] if r["whole"]]
+    keys = [(r["repo"], int(r["pr"]), r["path"]) for r in lb["results"] if r["whole"]][si::sn]
     out_path = ROOT / args.out
     done = {(json.loads(l)["repo"], json.loads(l)["pr"]) for l in out_path.read_text().splitlines() if l.strip()} if out_path.exists() else set()
     n = 0
@@ -100,7 +103,7 @@ def main():
             if prepare_workspace(ep, base_mid, wd, venv, whole=False) is None:
                 continue
             before = test_hashes(wd)
-            task = build_task(ep, path, hunk, wd)
+            task = build_task(ep, path, hunk, wd, python=str(venv))
             sid = f"{repo}_{pr}_{args.model.replace(':', '_')}"
             sess_dir = SESSIONS / sid
             sess_dir.mkdir(parents=True, exist_ok=True)
