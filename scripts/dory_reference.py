@@ -60,6 +60,9 @@ def main():
     ap.add_argument("--model", default=str(DORY))
     ap.add_argument("--max-new", type=int, default=96)
     ap.add_argument("--out", default="results/dory_reference.json")
+    ap.add_argument("--save-gens", default="results/dory_gens.jsonl",
+                    help="full generations, one JSON line per (episode, cond) "
+                         "— the input to the functional judge (arena tests)")
     args = ap.parse_args()
 
     import torch
@@ -127,6 +130,27 @@ def main():
     if max(leak.values()) > 0.20:
         print(f"WARNING reasoning preamble leaks into {leak} of generations "
               f"— scores below are NOT valid", flush=True)
+
+    def strip_fences(s: str) -> str:
+        """'```python\\nCODE\\n```' -> CODE. No closing fence -> keep the rest.
+        Not a fence -> unchanged. The judge splices raw code only."""
+        s = s.strip()
+        if s.startswith("```"):
+            body = s.split("\n", 1)[1] if "\n" in s else ""
+            if "```" in body:
+                body = body.split("```", 1)[0]
+            s = body
+        return s.strip("\n")
+
+    with open(ROOT / args.save_gens, "w") as f:
+        for n, i in enumerate(val_idx):
+            repo, pr = ds.keys[i]
+            for cond in ("A", "B"):
+                raw = gens[cond][n][0]
+                f.write(json.dumps({"repo": repo, "pr": pr, "cond": cond,
+                                    "text": strip_fences(raw), "raw": raw,
+                                    "gold_first_line": gold_lines[n]}) + "\n")
+    print(f"generations saved: {ROOT / args.save_gens}", flush=True)
 
     def score(texts):
         codes = [int(_encode(ds.model, ds.tok, t, 1)[0]) if t.strip() else -1

@@ -1,0 +1,119 @@
+"""Functional judge: apply a candidate edit to the real base file and run
+the episode's F2P tests (ruling 0b; user 09:05: "functional copy has to be
+possible" — exact line matching is a copy-paste test, not a fix test).
+
+One subprocess per episode (crash containment), N in parallel. Reports
+parse_ok (the spliced file still parses), f2p_pass (the tests the gold
+fix made pass now pass), error/skip counts, per-repo breakdown.
+
+POSITIVE CONTROL: `--gens results/gold_gens.jsonl --cond gold` must pass
+~100%; if it does not, the judge is invalid and every other number from
+it is void. Run it first on any new corpus.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import time
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def candidates(gens: Path, cond: str, k: int) -> list[tuple[str, int]]:
+    seen = []
+    for line in gens.read_text().splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        if r.get("cond") == cond and int(r.get("k", 0)) == k:
+            key = (r["repo"], int(r["pr"]))
+            if key not in seen:
+                seen.append(key)
+    return seen
+
+
+def judge_one(key, gens: Path, cond: str, k: int, timeout: int) -> dict:
+    repo, pr = key
+    audit = ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json"
+    if not audit.exists():
+        return {"repo": repo, "pr": pr, "skipped": "no_venv"}
+    try:
+        r = subprocess.run(
+            ["/home/riju279/.local/bin/uv", "run", "python", "scripts/bench_one.py",
+             repo, str(pr), str(gens), cond, str(k)],
+            cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"repo": repo, "pr": pr, "error": "timeout"}
+    lines = (r.stdout or "").strip().splitlines()
+    try:
+        return json.loads(lines[-1])
+    except Exception:
+        return {"repo": repo, "pr": pr,
+                "error": f"rc={r.returncode}: {(r.stderr or '')[-300:]}"}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gens", required=True)
+    ap.add_argument("--cond", required=True)
+    ap.add_argument("--k", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+    gens = (ROOT / args.gens) if not Path(args.gens).is_absolute() else Path(args.gens)
+    keys = candidates(gens, args.cond, args.k)
+    if args.limit:
+        keys = keys[:args.limit]
+    print(f"judging {len(keys)} candidates ({args.cond} k={args.k}) with "
+          f"{args.workers} workers", flush=True)
+    t0 = time.time()
+    results = []
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        for res in ex.map(lambda kk: judge_one(kk, gens, args.cond, args.k, args.timeout), keys):
+            results.append(res)
+            tag = ("PASS" if res.get("f2p_pass") else
+                   "parse_fail" if res.get("parse_ok") is False else
+                   "skip" if "skipped" in res else
+                   "ERR" if "error" in res else "fail")
+            print(f"  {res['repo']}#{res['pr']}: {tag} {res.get('seconds', '')}", flush=True)
+    judged = [r for r in results if "f2p_pass" in r]
+    n = max(1, len(judged))
+    per_repo = defaultdict(lambda: [0, 0])
+    for r in judged:
+        per_repo[r["repo"]][1] += 1
+        per_repo[r["repo"]][0] += int(r["f2p_pass"])
+    payload = {
+        "gens": str(gens), "cond": args.cond, "k": args.k,
+        "candidates": len(keys), "judged": len(judged),
+        "skipped": dict(Counter(r.get("skipped") for r in results if "skipped" in r)),
+        "errors": sum(1 for r in results if "error" in r),
+        "parse_ok_rate": round(sum(1 for r in judged if r.get("parse_ok") is not False) / n, 4),
+        "f2p_pass_rate": round(sum(1 for r in judged if r["f2p_pass"]) / n, 4),
+        "f2p_pass_rate_parse_ok_only": round(
+            sum(1 for r in judged if r["f2p_pass"]) /
+            max(1, sum(1 for r in judged if r.get("parse_ok") is not False)), 4),
+        "per_repo": {k: f"{v[0]}/{v[1]}" for k, v in per_repo.items()},
+        "wall_clock_s": round(time.time() - t0, 1),
+        "results": results,
+    }
+    if args.cond == "gold" and payload["f2p_pass_rate"] < 0.95:
+        payload["JUDGE_VALID"] = False
+        print("JUDGE INVALID: gold control did not pass >= 95%", flush=True)
+    else:
+        payload["JUDGE_VALID"] = True
+    out = ROOT / args.out
+    out.write_text(json.dumps(payload, indent=2))
+    print(json.dumps({k: v for k, v in payload.items() if k != "results"}, indent=2))
+    print("FUNCTIONAL_JUDGE_DONE", flush=True)
+
+
+if __name__ == "__main__":
+    main()

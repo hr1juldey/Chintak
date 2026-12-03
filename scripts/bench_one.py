@@ -28,8 +28,41 @@ def find_episode(repo: str, pr: int):
     raise SystemExit(f"episode not found: {repo} {pr}")
 
 
+def pick_gen(path, repo: str, pr: int, cond: str, k: int) -> str | None:
+    """Candidate edit text from a generations JSONL (rollout_gens.py /
+    dory_reference.py --save-gens). Missing -> None; duplicate -> error."""
+    hits = []
+    for line in Path(path).read_text().splitlines():
+        if not line.strip():
+            continue
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if (r.get("repo") == repo and r.get("pr") == pr
+                and r.get("cond") == cond and int(r.get("k", 0)) == int(k)):
+            hits.append(r.get("text", ""))
+    if len(hits) > 1:
+        raise ValueError(f"duplicate candidate for {repo}#{pr} {cond} k={k}")
+    return hits[0] if hits else None
+
+
+def parse_ok(file: Path, path: str) -> bool | None:
+    """Does the spliced canvas file still parse? None = not Python."""
+    if not path.endswith(".py"):
+        return None
+    import ast
+    try:
+        ast.parse(file.read_text())
+        return True
+    except (SyntaxError, ValueError, UnicodeDecodeError):
+        return False
+
+
 def main():
     repo, pr = sys.argv[1], int(sys.argv[2])
+    gens, cond, k = (sys.argv[3], sys.argv[4], int(sys.argv[5])) if len(sys.argv) > 5 \
+        else (None, None, 0)
     rec = json.loads((ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json").read_text())
     ep = find_episode(repo, pr)
     venv = Path(rec.get("venv") or "")
@@ -40,8 +73,18 @@ def main():
         print(json.dumps({"repo": repo, "pr": pr, "skipped": "test_only"}))
         return
     path, prefix, gold, suffix = split
-    model, tok = load_writer()
-    gen = generate_middle(model, tok, prefix[-1500:], suffix[:1500])
+    if gens is not None:
+        # functional judge: the candidate comes from a generations file
+        # (Dory / NCM head rollouts), not from the FIM writer.
+        gen = pick_gen(gens, repo, pr, cond, k)
+        if gen is None:
+            print(json.dumps({"repo": repo, "pr": pr, "skipped": "no_candidate"}))
+            return
+        source = f"file:{cond}:k{k}"
+    else:
+        model, tok = load_writer()
+        gen = generate_middle(model, tok, prefix[-1500:], suffix[:1500])
+        source = "fim"
     wd = WORKROOT / f"bench_{repo}_{pr}"
     try:
         arena.cleanup(ROOT / "data" / "repos" / repo, wd)
@@ -55,8 +98,10 @@ def main():
         print(json.dumps({"repo": repo, "pr": pr, "skipped": "workspace prep failed"}))
         return
     targets = ep.f2p_nodes or ep.f2p_files
+    parses = parse_ok(wd / path, path)
     res = _pytest(venv, wd, targets) if venv else {"exit": -1, "err": "no venv"}
     print(json.dumps({"repo": repo, "pr": pr, "path": path,
+                      "source": source, "parse_ok": parses,
                       "f2p_pass": res["exit"] == 0, "gen_chars": len(gen),
                       "gold_chars": len(gold),
                       "seconds": round(time.time() - t0, 1)}))
