@@ -11,6 +11,10 @@
 set -u
 N="${1:-4}"; LIMIT="${2:-100000}"; MODEL="${3:-glm-5.3-flash}"; T="${4:-1000000}"
 cd ~/Documents/code/Chintak || exit 1
+for j in $(seq 0 $((N - 1))); do                # setsid'd workers outlive their session: kill them by their slice
+  for p in $(pgrep -f -- "--slice $j/$N "); do kill "$p" 2>/dev/null; done
+done
+sleep 2
 tmux kill-session -t corpus_traj 2>/dev/null
 for i in $(seq 0 $((N-1))); do
   cat > "runs/corpus_worker_c$i.sh" <<EOF

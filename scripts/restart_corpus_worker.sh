@@ -13,6 +13,7 @@ timeout $T /home/riju279/.local/bin/uv run python scripts/gym_corpus_run.py --mo
 echo "C${i}_DONE \$(date +%H:%M:%S)"
 EOF
 chmod +x "runs/corpus_worker_c$i.sh"
+for p in $(pgrep -f -- "--slice $i/$N "); do kill "$p" 2>/dev/null; done   # setsid'd workers outlive their window
 tmux kill-window -t "corpus_traj:c$i" 2>/dev/null
 sleep 2
 if tmux has-session -t corpus_traj 2>/dev/null; then
