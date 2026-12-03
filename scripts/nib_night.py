@@ -250,7 +250,52 @@ def stage_verdict() -> int:
     tr = receipt("train") or {}
     al = receipt("alarms") or {}
     ex = receipt("exam") or {}
-    lines += ["", "## Reading", "",
+    def behaviour(path, eps):
+        """One arm's exam ledger on the paired episodes. Pass counts alone are 0 vs 0 at this rung; the
+        behaviour columns (explore before edit, verify after edit, clean stop, parse rate) are the measurement."""
+        rows = {}
+        if path.exists():
+            for ln in path.read_text().splitlines():
+                if ln.strip():
+                    r = json.loads(ln)
+                    if r.get("f2p_pass") is not None:
+                        rows[(r.get("repo"), r.get("pr"))] = r          # last row per episode
+        rows = [r for k, r in rows.items() if k in eps]
+        n = len(rows)
+        if n == 0:
+            return {"n": 0}
+        share = lambda f, den=None: (round(sum(1 for r in rows if (den is None or den(r)) and f(r))        # noqa: E731
+                                         / max(1, sum(1 for r in rows if den is None or den(r))), 3))
+        def first(r, names):
+            return next((i for i, t in enumerate(r.get("tool_calls") or []) if t in names), None)
+        edits = lambda r: [i for i, t in enumerate(r.get("tool_calls") or []) if t == "edit"]               # noqa: E731
+        turns = sorted(r.get("turns") or 0 for r in rows)
+        return {"n": n,
+                "pass": sum(1 for r in rows if r.get("f2p_pass") is True),
+                "parse_ok": share(lambda r: r.get("parse_ok") is True),
+                "clean_stop": share(lambda r: r.get("pi_ok") is True and not r.get("pi_error")),
+                "explore_before_edit": share(lambda r: not edits(r) or (
+                    first(r, ("read", "bash")) is not None and first(r, ("read", "bash")) < edits(r)[0])),
+                "verify_after_edit": share(lambda r: any(i > max(edits(r)) for i, t in enumerate(r.get("tool_calls") or []) if t == "bash"),
+                                           den=lambda r: bool(edits(r))),
+                "median_turns": turns[n // 2]}
+
+    def episode_set(path):
+        return {(json.loads(l)["repo"], json.loads(l)["pr"]) for l in path.read_text().splitlines() if l.strip()} if path.exists() else set()
+
+    nib_ledger = ROOT / "results" / f"{name}_exam.jsonl"
+    base_ledger = ROOT / "results" / "trunk_base_exam.jsonl"
+    paired = episode_set(nib_ledger) & episode_set(base_ledger)
+    beh = {"nib": behaviour(nib_ledger, paired), "base": behaviour(base_ledger, paired)}
+    keys = ["n", "pass", "parse_ok", "clean_stop", "explore_before_edit", "verify_after_edit", "median_turns"]
+    beh_lines = ["", "## Paired behaviour on the exam (episodes both arms finished)", "",
+                 "| column | nib `" + name + "` | trunk base |", "|---|---|---|"]
+    beh_lines += [f"| {k} | {beh['nib'].get(k)} | {beh['base'].get(k)} |" for k in keys]
+    beh_lines += ["", "Pass counts are the judge's; at this rung they are expected to be 0 on both sides, and the",
+                  "remaining columns are the measurement: a nib that explores before editing, verifies after",
+                  "editing and stops cleanly is doing the teacher's behaviour even when its edits are wrong.", ""]
+    lines += beh_lines
+    lines += ["## Reading", "",
               f"- nib `{name}`: {tr.get('layers')} layers, {tr.get('params_m')}M params, {tr.get('steps_run')} steps, "
               f"trained on {tr.get('train_turns')} turns.",
               f"- Level-1 (tool) teacher-forced top-1 = {tr.get('top1_l1')}; the majority class (bash) is ~76% of turns, so this",
@@ -268,7 +313,9 @@ def stage_verdict() -> int:
     if notes.exists():                         # the night's running log (failures, bad news) goes FIRST
         lines = ["# Nib night: notes", "", notes.read_text().rstrip(), "", "-" * 40, ""] + lines
     (R / "MORNING.md").write_text("\n".join(lines) + "\n")
-    write_receipt("verdict", {"status": "done", "path": str(R / "MORNING.md")})
+    beh_flat = {f"beh_{arm}_{k}": v for arm, m in beh.items() for k, v in m.items()
+                if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    write_receipt("verdict", {"status": "done", "path": str(R / "MORNING.md"), "paired_episodes": len(paired), **beh_flat})
     study_of = {"train": ("train", f"train.{name}"), "alarms": ("alarms", f"alarms.{name}"),
                 "exam": ("exam", f"exam.{name}.paired")}
     relogged = {n: relog_receipt(*study_of[n], receipt(n), round=name) for n in round_names
@@ -278,6 +325,8 @@ def stage_verdict() -> int:
             p = (ROUND / f"{n}.json") if n in round_names else (REC / f"{n}.json")
             r = json.loads(p.read_text()) if p.exists() else {}
             mlflow.log_metric(f"{n}_status_code", {"done": 1.0, "blocked": 0.0}.get(r.get("status"), -1.0) if r else -1.0)
+        for k, v in beh_flat.items():
+            mlflow.log_metric(k, v)
         mlflow.log_artifact(str(R / "MORNING.md"))
     print("MORNING.md written; relogged", json.dumps(relogged), flush=True)
     return 0
