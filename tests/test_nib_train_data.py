@@ -9,7 +9,7 @@ def test_f17_shift_no_target_token_at_its_own_input_position():
     from pathlib import Path
     d = next(p for p in (Path.home() / ".cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-1.5B/snapshots").iterdir() if p.is_dir())
     tok = AutoTokenizer.from_pretrained(str(d))
-    assert tok.convert_tokens_to_ids(END) == END_ID
+    assert tok.convert_tokens_to_ids("<|fim_middle|>") == END_ID      # isolated marker, see nib_action.END_ID
     call = {"name": "edit", "arguments": {"path": "a/b.py", "edits": [{"oldText": "x = 1", "newText": "x = 2"}]}}
     tgt, lvl = encode_action(action_to_levels(call), tok)
     assert tgt.shape == lvl.shape and tgt.dim() == 1 and lvl.min() >= 1 and lvl.max() <= 4

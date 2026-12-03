@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.dory_server import Handler, coerce_args, parse_tool_calls  # noqa: E402
 from src.nib_levels import TOOLS, action_to_levels, levels_to_tool_call, render_context  # noqa: E402
-from src.nib_action import END_ID, MAX_ACTION                                    # noqa: E402
+from src.nib_action import END_ID, CHAT_END_ID, MAX_ACTION                      # noqa: E402
 from src.nib_model import Nib, NibConfig, tied_distance_logits                  # noqa: E402
 from scripts.gym_agent import SYSTEM                                              # noqa: E402
 
@@ -163,7 +163,7 @@ class NibHandler(Handler):
                 x = self.tok(context, add_special_tokens=False, return_tensors="pt").to(self.lm.device)
                 x = x.input_ids[:, -MAX_CTX_TOKENS:]
                 o = self.lm.generate(x, max_new_tokens=int(req.get("max_tokens") or 512), do_sample=False,
-                                     eos_token_id=[END_ID], pad_token_id=END_ID)
+                                     eos_token_id=[END_ID, CHAT_END_ID], pad_token_id=CHAT_END_ID)
                 gen = o[0, x.shape[1]:]
                 raw = self.tok.decode(gen, skip_special_tokens=True)
                 cut = raw.find("</tool_call>")

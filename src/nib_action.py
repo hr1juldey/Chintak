@@ -10,7 +10,11 @@ import torch
 
 from src.nib_levels import action_to_levels, corrupt_plan
 
-END_ID = 151645            # <|im_end|> in the Qwen2.5 vocabulary (asserted by the tokenizer in tests)
+END_ID = 151660            # <|fim_middle|>: the nib's own end-of-level marker. NOT <|im_end|> (151645): in the
+                           # BASE trunk's table <|im_end|> has cosine 1.000 with thousands of untrained tokens
+                           # (chat specials, Thai), so a tied head can never rank it first uniquely. Measured
+                           # 2026-12-04: max cosine of <|fim_middle|> to any other token = 0.434.
+CHAT_END_ID = 151645       # <|im_end|>: the trunk's chat terminator (context rendering, control arm only)
 MAX_ACTION = 1024
 
 
