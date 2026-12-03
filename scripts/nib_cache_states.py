@@ -21,7 +21,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.tracking import mlflow_run                      # noqa: E402
+from src.tracking import study_run                            # noqa: E402
 
 R = ROOT / "runs" / "nib_night"
 K = 1024
@@ -85,7 +85,7 @@ def main() -> int:
            "norm_p99": round(sorted(norms)[int(0.99 * (len(norms) - 1))], 2) if norms else None,
            "secs": round(time.time() - t0, 1)}
     (R / "receipts" / "cache.json").write_text(json.dumps(rec))
-    with mlflow_run("stage-cache", "nib-night", stage="cache") as run:
+    with study_run("cache", "cache.states", stage="cache") as run:
         import mlflow
         mlflow.log_params({"K": K, "max_ctx_tokens": MAX_CTX_TOKENS, "layer": "last post-norm", "dtype": "fp16"})
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})

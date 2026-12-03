@@ -31,7 +31,7 @@ from torch.utils.checkpoint import checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.tracking import mlflow_run                          # noqa: E402
+from src.tracking import study_run                            # noqa: E402
 from src.nib_levels import action_to_levels                  # noqa: E402
 from src.nib_action import encode_action, make_inputs, END_ID  # noqa: E402
 from src.nib_model import Nib, NibConfig, tied_distance_logits  # noqa: E402
@@ -271,7 +271,7 @@ def main() -> int:
         rec = {"status": "done", "alarm_plan_reliance": alarm, **{f"{k}_{kk}": vv for k, v in res.items() for kk, vv in v.items()}}
         (R / "receipts").mkdir(exist_ok=True)
         (R / "receipts" / "alarms.json").write_text(json.dumps(rec))
-        with mlflow_run("stage-alarms", a.experiment, stage="alarms") as run:
+        with study_run("alarms", f"alarms.nib-s.seed{a.seed}", stage="alarms", nib="nib-s") as run:
             import mlflow
             mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
             mlflow.log_param("alarm_plan_reliance", alarm)
@@ -279,7 +279,8 @@ def main() -> int:
         return 0
 
     hist = []
-    with mlflow_run("stage-train-nib-s", a.experiment, stage="train_nib_s", layers=str(a.layers)) as run:
+    study = "smoke" if a.experiment.endswith("smoke") else "train"
+    with study_run(study, f"train.nib-s.seed{a.seed}", stage="train", nib=f"{a.layers}L", layers=str(a.layers), seed=str(a.seed), train_turns=str(len(data.tr))) as run:
         import mlflow
         mlflow.log_params({"layers": a.layers, "params_m": round(n_params / 1e6, 2), "steps": a.steps, "lr": a.lr,
                            "lr_floor": a.lr_floor, "warmup": a.warmup, "wd": a.wd, "clip": a.clip, "tokens": a.tokens,

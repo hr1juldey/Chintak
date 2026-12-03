@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.tracking import mlflow_run                      # noqa: E402
+from src.tracking import study_run, relog_receipt          # noqa: E402
 
 R = ROOT / "runs" / "nib_night"
 REC = R / "receipts"
@@ -118,7 +118,7 @@ def stage_parse_yield() -> int:
            "ok": ok, "not_roundtrip_tool": bad_tool, "tokenizer_roundtrip_fail": bad_rt,
            "too_long": too_long, "bad_per_tool": per_tool_bad}
     write_receipt("parse_yield", rec)
-    with mlflow_run("stage-parse-yield", "nib-night", stage="parse_yield") as run:
+    with study_run("data", "data.parse_yield", stage="parse_yield") as run:
         import mlflow
         mlflow.log_param("max_action_tokens", MAX_ACTION_TOKENS)
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
@@ -141,7 +141,7 @@ def stage_split() -> int:
     rec = {"status": "done", "episodes_total": len(eps), "exam_episodes": k, "train_turns": n_tr,
            "exam_turns": len(turns) - n_tr, "leakage_note": "split by episode, not by repo (plumbing proof only)"}
     write_receipt("split", rec)
-    with mlflow_run("stage-split", "nib-night", stage="split") as run:
+    with study_run("data", "data.split", stage="split") as run:
         import mlflow
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
         mlflow.log_dict(rec, "receipt.json")
@@ -183,20 +183,33 @@ def stage_exam() -> int:
                          "turns_mean": (sum((r.get("turns") or 0) for r in rows) / len(rows)) if rows else 0}
     rec = {"status": "done", **summary}
     write_receipt("exam", rec)
-    with mlflow_run("stage-exam", "nib-night", stage="exam") as run:
-        import mlflow
-        for arm, s in summary.items():
+    import mlflow
+    exam_set = hashlib.sha1((R / "exam_episodes.jsonl").read_bytes()).hexdigest()[:8]
+    for arm, s in summary.items():
+        nib_name = "nib-s" if arm == "nib_srv" else "trunk-base"
+        with study_run("exam", f"exam.{nib_name}.heldout{len(exam_list())}", stage="exam", arm=arm,
+                       nib=nib_name, exam_set=exam_set, episodes=str(len(exam_list()))) as run:
             for k, v in s.items():
-                mlflow.log_metric(f"{arm}_{k}", v)
-        mlflow.log_dict(rec, "receipt.json")
+                mlflow.log_metric(k, v)
+            mlflow.log_dict(rec, "receipt.json")
     print(json.dumps(rec), flush=True)
     return 0
 
 
+def exam_list() -> list[dict]:
+    return [json.loads(l) for l in open(R / "exam_episodes.jsonl") if l.strip()]
+
+
 def stage_verdict() -> int:
+    import mlflow
     names = ["extract", "parse_yield", "split", "cache", "train_nib_s", "alarms", "exam"]
     lines = ["# Nib night: morning verdict", "", f"Written {time.strftime('%F %H:%M')}. Numbers from receipts only.", "",
              "| stage | status | key numbers |", "|---|---|---|"]
+    study_of = {"extract": ("data", "data.extract"), "parse_yield": ("data", "data.parse_yield"),
+                "split": ("data", "data.split"), "cache": ("cache", "cache.states"),
+                "train_nib_s": ("train", "train.nib-s.seed0"), "alarms": ("alarms", "alarms.nib-s.seed0"),
+                "exam": ("exam", "exam.paired.heldout")}
+    relogged = {}
     for n in names:
         r = receipt(n)
         if not r:
@@ -205,18 +218,25 @@ def stage_verdict() -> int:
         st = r.get("status")
         keys = {k: v for k, v in r.items() if isinstance(v, (int, float)) and k not in ("secs",)}
         lines.append(f"| {n} | {st} | {json.dumps(keys)[:300]} |")
+        if st == "done":                       # idempotent import into the study experiments
+            study, name = study_of[n]
+            relogged[n] = relog_receipt(study, name, r, stage=n)
     lines += ["", "## Reading", "",
-              "- nib-S is the plumbing proof (4 layers, 40M). Pass = per-level top-1 well above chance on all four levels,",
+              "- nib-S is the plumbing proof (4 layers, ~43M). Pass = per-level top-1 well above the majority class on all four levels,",
               "  F17 shift test and F19 zero-task test pass, and at least one judge-accepted edit in the exam.",
               "- The base arm is the same frozen trunk answering through its own LM head on the same held-out episodes.",
               "- If nib-S fails any criterion the graft or the data is wrong, not the size; nib-L (16 layers) waits.",
               "", "## Teacher behaviour note", "",
               "Most teacher turns are bash exploration; the nib imitates that distribution and cannot exceed the",
-              "teacher's judge pass rate by SFT alone."]
+              "teacher's judge pass rate by SFT alone.", "",
+              "## MLflow", "", "Experiments: chintak.nib-data / nib-cache / nib-train / nib-alarms / nib-exam / nib-night.",
+              "Relogged receipt runs: " + json.dumps(relogged)]
     (R / "MORNING.md").write_text("\n".join(lines) + "\n")
     write_receipt("verdict", {"status": "done", "path": str(R / "MORNING.md")})
-    with mlflow_run("stage-verdict", "nib-night", stage="verdict") as run:
-        import mlflow
+    with study_run("night", f"night.{time.strftime('%Y-%m-%d')}", stage="verdict") as run:
+        for n in names:
+            r = receipt(n)
+            mlflow.log_metric(f"{n}_status_code", {"done": 1.0, "blocked": 0.0}.get(r.get("status"), -1.0) if r else -1.0)
         mlflow.log_artifact(str(R / "MORNING.md"))
     print("MORNING.md written", flush=True)
     return 0

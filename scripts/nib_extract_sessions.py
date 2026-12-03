@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.tracking import mlflow_run                      # noqa: E402
+from src.tracking import study_run                            # noqa: E402
 from src.nib_levels import render_context, action_to_levels  # noqa: E402
 from scripts.gym_agent import SYSTEM                     # noqa: E402
 
@@ -129,7 +129,7 @@ def main() -> int:
            "skipped_multi": skipped, "sessions_missing": missing, "per_tool": dict(per_tool),
            "secs": round(time.time() - t0, 1)}
     (R / "receipts" / "extract.json").write_text(json.dumps(rec))
-    with mlflow_run("stage-extract", "nib-night", stage="extract") as run:
+    with study_run("data", "data.extract", stage="extract") as run:
         import mlflow
         mlflow.log_params({"max_chars": MAX_CHARS, "max_out_chars": MAX_OUT, "source": "pi sessions sqlite"})
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
