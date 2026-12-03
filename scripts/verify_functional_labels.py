@@ -95,8 +95,15 @@ def fetch_sha(cache: Path, sha: str) -> dict:
             "bytes": dir_bytes(cache) - before}
 
 
-def pip(venv: Path, *args: str, cwd: Path, timeout: int = 600) -> dict:
-    return arena.run(["uv", "pip", "install", "--python", str(venv), *args], cwd=cwd, timeout=timeout)
+def pip(venv: Path, *args: str, cwd: Path, timeout: int = 600, cutoff: str = "") -> dict:
+    # --exclude-newer <merge date>: resolve only distributions that existed
+    # when the PR merged. Dependency drift (graphene#1036 got a graphql-core
+    # that no longer exports INVALID, 10:45) is an environment fault, not a
+    # label defect; the episode's merged_at is the era's own timestamp.
+    cmd = ["uv", "pip", "install", "--python", str(venv)]
+    if cutoff and "--exclude-newer" not in args:
+        cmd += ["--exclude-newer", cutoff]
+    return arena.run([*cmd, *args], cwd=cwd, timeout=timeout)
 
 
 def ensure_tools(venv: Path, era: str) -> None:
@@ -125,23 +132,23 @@ def req_files(wd: Path) -> list[Path]:
     return seen
 
 
-def build_env(venv: Path, era: str, wd: Path, log: list[str]) -> bool:
+def build_env(venv: Path, era: str, wd: Path, log: list[str], cutoff: str = "") -> bool:
     ensure_tools(venv, era)
     for r in req_files(wd):
-        pip(venv, "-r", str(r), cwd=wd, timeout=600)          # best effort
-    inst = pip(venv, "-e", str(wd), cwd=wd)
+        pip(venv, "-r", str(r), cwd=wd, timeout=600, cutoff=cutoff)   # best effort
+    inst = pip(venv, "-e", str(wd), cwd=wd, cutoff=cutoff)
     if inst["exit"] == 0:
         return True
     log.append(f"-e: {(inst['err'] or inst['out']).strip()[-200:]}")
     # build isolation lacks build-time imports (numpy, pkg_resources, Cython)
-    pip(venv, *BUILD_HELPERS, cwd=wd, timeout=600)
-    inst = pip(venv, "-e", str(wd), "--no-build-isolation", cwd=wd)
+    pip(venv, *BUILD_HELPERS, cwd=wd, timeout=600, cutoff=cutoff)
+    inst = pip(venv, "-e", str(wd), "--no-build-isolation", cwd=wd, cutoff=cutoff)
     if inst["exit"] == 0:
         log.append("installed with --no-build-isolation")
         return True
     log.append(f"-e nbi: {(inst['err'] or inst['out']).strip()[-200:]}")
     for extra in ("test", "dev", "testing", "tests"):
-        r = pip(venv, "-e", f"{wd}[{extra}]", cwd=wd)
+        r = pip(venv, "-e", f"{wd}[{extra}]", cwd=wd, cutoff=cutoff)
         if r["exit"] == 0:
             log.append(f"installed via extras[{extra}]")
             return True
@@ -218,7 +225,7 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
                 out.setdefault("venv_fail", []).append(f"{era}:{type(e).__name__}")
                 continue
             log: list[str] = []
-            if build_env(venv, era, wd, log):
+            if build_env(venv, era, wd, log, cutoff=(ep.get("merged_at") or "")[:10]):
                 installed = (era, venv)
                 t["install"] = round(time.time() - t0, 1)
                 if log:
@@ -275,7 +282,7 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             mm = missing_module(gold)
             if not mm or (wd / mm).exists() or (wd / (mm.replace("_", "-"))).exists():
                 break
-            r = pip(venv, mm, cwd=wd, timeout=300)
+            r = pip(venv, mm, cwd=wd, timeout=300, cutoff=(ep.get("merged_at") or "")[:10])
             out["auto_installed"].append(f"{mm}{'' if r['exit'] == 0 else ' (FAILED)'}")
             if r["exit"] != 0:
                 break
@@ -283,7 +290,10 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         out["gold_exit"], out["gold_nodes_exit"] = gold["exit"], gold_nodes["exit"]
         t["tests"] = round(time.time() - t0, 1)
         if gold["exit"] != 0:
-            tail = ((gold["out"] or "") + (gold["err"] or "")).strip().splitlines()[-12:]
+            lines = ((gold["out"] or "") + (gold["err"] or "")).strip().splitlines()
+            key = [l for l in lines if ("Error" in l or "error" in l or "No module" in l
+                                        or l.startswith(("FAILED", "ERROR", "E ")))][-8:]
+            tail = key + lines[-4:]
             out["gold_fail_kind"] = fail_kind(gold)
             verdict = ("gold_fails_f2p", tail)
             raise StopIteration
