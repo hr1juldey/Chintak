@@ -69,8 +69,17 @@ def run(cmd: list[str], cwd: Path, timeout: int = 180,
 
 
 def apply_diff(workdir: Path, diff: str) -> dict:
+    # 10:45 Dec 3: inside a directory nested in OUR repo (not itself a
+    # worktree), git apply silently SKIPS every hunk ("Skipped patch ...")
+    # and exits 0 — patches are resolved against the enclosing repo's
+    # top level, outside the cwd prefix. Stop repo discovery at the
+    # workdir's parent so a plain directory behaves like "no repo".
+    import os
+    env = {"GIT_CEILING_DIRECTORIES": str(workdir.parent.resolve())}
     p = subprocess.run(["git", "apply", "-"], input=diff, cwd=workdir,
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env={**os.environ, **env})
+    if p.returncode == 0 and "Skipped patch" in p.stderr:
+        return {"exit": 1, "err": "git apply skipped all hunks: " + p.stderr[-2000:]}
     return {"exit": p.returncode, "err": p.stderr[-2000:]}
 
 
