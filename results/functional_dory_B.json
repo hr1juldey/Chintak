@@ -1,0 +1,859 @@
+{
+  "gens": "/home/riju279/Documents/code/Chintak/results/dory_gens.jsonl",
+  "cond": "B",
+  "k": 0,
+  "calibrated_with": "results/functional_gold_control.json",
+  "excluded_gold_fail": 3,
+  "candidates": 157,
+  "judged": 7,
+  "skipped": {
+    "no_venv": 147,
+    "workspace prep failed": 3
+  },
+  "errors": 0,
+  "parse_ok_rate": 0.0,
+  "f2p_pass_rate": 0.0,
+  "f2p_pass_rate_parse_ok_only": 0.0,
+  "per_repo": {
+    "click": "0/2",
+    "pytest": "0/5"
+  },
+  "wall_clock_s": 76.8,
+  "results": [
+    {
+      "repo": "click",
+      "pr": 2369,
+      "path": "src/click/core.py",
+      "source": "file:B:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 55,
+      "gold_chars": 534,
+      "seconds": 1.7
+    },
+    {
+      "repo": "click",
+      "pr": 2215,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "click",
+      "pr": 2095,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "click",
+      "pr": 2046,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "click",
+      "pr": 1934,
+      "path": "src/click/core.py",
+      "source": "file:B:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 292,
+      "gold_chars": 245,
+      "seconds": 1.8
+    },
+    {
+      "repo": "click",
+      "pr": 1793,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "click",
+      "pr": 1621,
+      "skipped": "workspace prep failed"
+    },
+    {
+      "repo": "flask",
+      "pr": 5053,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "flask",
+      "pr": 4722,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "flask",
+      "pr": 4647,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "flask",
+      "pr": 4621,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "flask",
+      "pr": 4610,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "flask",
+      "pr": 4160,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "flask",
+      "pr": 4036,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 11353,
+      "path": "src/_pytest/logging.py",
+      "source": "file:B:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 284,
+      "gold_chars": 427,
+      "seconds": 2.2
+    },
+    {
+      "repo": "pytest",
+      "pr": 11308,
+      "path": "src/_pytest/assertion/util.py",
+      "source": "file:B:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 313,
+      "gold_chars": 102,
+      "seconds": 2.1
+    },
+    {
+      "repo": "pytest",
+      "pr": 10937,
+      "skipped": "workspace prep failed"
+    },
+    {
+      "repo": "pytest",
+      "pr": 8428,
+      "path": "src/_pytest/deprecated.py",
+      "source": "file:B:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 256,
+      "gold_chars": 354,
+      "seconds": 2.0
+    },
+    {
+      "repo": "pytest",
+      "pr": 10893,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 10680,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 10081,
+      "path": "src/_pytest/unittest.py",
+      "source": "file:B:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 1166,
+      "gold_chars": 647,
+      "seconds": 1.9
+    },
+    {
+      "repo": "pytest",
+      "pr": 9441,
+      "path": "src/_pytest/python.py",
+      "source": "file:B:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 1281,
+      "gold_chars": 843,
+      "seconds": 1.9
+    },
+    {
+      "repo": "pytest",
+      "pr": 9133,
+      "skipped": "workspace prep failed"
+    },
+    {
+      "repo": "pytest",
+      "pr": 8677,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 8463,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 8194,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7208,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7956,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7841,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7833,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7699,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7671,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7490,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7227,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 7020,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6910,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6625,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6442,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6447,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6411,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6164,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6219,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6174,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6237,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6041,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pytest",
+      "pr": 6010,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "requests",
+      "pr": 6356,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "httpx",
+      "pr": 3001,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "httpx",
+      "pr": 1828,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "httpx",
+      "pr": 857,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "httpx",
+      "pr": 369,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "httpx",
+      "pr": 294,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "httpx",
+      "pr": 685,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "uvicorn",
+      "pr": 1825,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "uvicorn",
+      "pr": 1278,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "uvicorn",
+      "pr": 1075,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "typer",
+      "pr": 93,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "anyio",
+      "pr": 597,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "anyio",
+      "pr": 288,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "anyio",
+      "pr": 116,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "twisted",
+      "pr": 12045,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "twisted",
+      "pr": 1678,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "twisted",
+      "pr": 1513,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "msgspec",
+      "pr": 274,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 8365,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 8145,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 7677,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 868,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 748,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 672,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 575,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 2567,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 2384,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 2176,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pydantic",
+      "pr": 4225,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "black",
+      "pr": 3902,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "black",
+      "pr": 2384,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "black",
+      "pr": 1046,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "tox",
+      "pr": 3090,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "tox",
+      "pr": 2644,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "tox",
+      "pr": 2351,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "tox",
+      "pr": 1585,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 11510,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 11582,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 11575,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 10717,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 6834,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 6750,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 8242,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 8020,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 8014,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 7066,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sphinx",
+      "pr": 8729,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 8447,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 8041,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 5904,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 5837,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 1285,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 2664,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 4192,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 3121,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "poetry",
+      "pr": 5567,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 25936,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 25425,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 25160,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 25433,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 25212,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 25063,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 24993,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 23853,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 23992,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 18013,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 17099,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 17145,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 20450,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 20442,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 19932,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 19916,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 19007,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "sympy",
+      "pr": 18472,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "scikit-learn",
+      "pr": 27943,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "scikit-learn",
+      "pr": 26276,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "scikit-learn",
+      "pr": 26481,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "scikit-learn",
+      "pr": 26474,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "scikit-learn",
+      "pr": 26387,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "django",
+      "pr": 17530,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "django",
+      "pr": 17114,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pip",
+      "pr": 11987,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pip",
+      "pr": 10077,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "marshmallow",
+      "pr": 1322,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "marshmallow",
+      "pr": 1338,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "marshmallow",
+      "pr": 1246,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "urllib3",
+      "pr": 2657,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "urllib3",
+      "pr": 1867,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "fastapi",
+      "pr": 5187,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "fastapi",
+      "pr": 748,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "fastapi",
+      "pr": 792,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "fastapi",
+      "pr": 756,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "fastapi",
+      "pr": 1812,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "aiohttp",
+      "pr": 7651,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "aiohttp",
+      "pr": 7557,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "aiohttp",
+      "pr": 5959,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 27693,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 27001,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 26285,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 8286,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 14779,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 14352,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 13900,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 13675,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "transformers",
+      "pr": 19799,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "celery",
+      "pr": 6917,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pandas",
+      "pr": 30373,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pandas",
+      "pr": 29420,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pandas",
+      "pr": 29245,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pandas",
+      "pr": 37522,
+      "skipped": "no_venv"
+    },
+    {
+      "repo": "pandas",
+      "pr": 49607,
+      "skipped": "no_venv"
+    }
+  ],
+  "JUDGE_VALID": true
+}
