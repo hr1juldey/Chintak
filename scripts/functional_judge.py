@@ -67,9 +67,26 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--calibrate", default="",
+                    help="gold-control JSON; episodes whose GOLD failed under "
+                         "this judge are excluded (counted as "
+                         "excluded_gold_fail), never silently dropped")
     args = ap.parse_args()
     gens = (ROOT / args.gens) if not Path(args.gens).is_absolute() else Path(args.gens)
     keys = candidates(gens, args.cond, args.k)
+    excluded = {}
+    if args.calibrate and args.cond != "gold":
+        cal = json.loads((ROOT / args.calibrate).read_text())
+        for r in cal["results"]:
+            if r.get("f2p_pass") is False:
+                excluded[(r["repo"], r["pr"])] = "gold_fails_harness"
+        before = len(keys)
+        keys = [k for k in keys if k not in excluded]
+        n_excluded = before - len(keys)
+        print(f"calibration: excluded {n_excluded} episodes whose gold "
+              f"fails this judge (env-flaky F2P file / invalid node ids)", flush=True)
+    else:
+        n_excluded = 0
     if args.limit:
         keys = keys[:args.limit]
     print(f"judging {len(keys)} candidates ({args.cond} k={args.k}) with "
@@ -106,6 +123,8 @@ def main():
         per_repo[r["repo"]][0] += int(r["f2p_pass"])
     payload = {
         "gens": str(gens), "cond": args.cond, "k": args.k,
+        "calibrated_with": args.calibrate or None,
+        "excluded_gold_fail": n_excluded,
         "candidates": len(keys), "judged": len(judged),
         "skipped": dict(Counter(r.get("skipped") for r in results if "skipped" in r)),
         "errors": sum(1 for r in results if "error" in r),
