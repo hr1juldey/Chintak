@@ -76,14 +76,28 @@ def main():
           f"{args.workers} workers", flush=True)
     t0 = time.time()
     results = []
-    with ThreadPoolExecutor(max_workers=args.workers) as ex:
-        for res in ex.map(lambda kk: judge_one(kk, gens, args.cond, args.k, args.timeout), keys):
-            results.append(res)
-            tag = ("PASS" if res.get("f2p_pass") else
-                   "parse_fail" if res.get("parse_ok") is False else
-                   "skip" if "skipped" in res else
-                   "ERR" if "error" in res else "fail")
-            print(f"  {res['repo']}#{res['pr']}: {tag} {res.get('seconds', '')}", flush=True)
+    # PARALLEL ACROSS REPOS, SERIAL WITHIN A REPO. Every episode does
+    # `pip install -e <its worktree>` into the SHARED per-repo venv; two
+    # same-repo episodes in flight at once overwrite each other's package
+    # location and the tests import a neighbour's worktree. 09:40 control:
+    # pytest gold 26/45 under 6 mixed workers, passing serially.
+    by_repo = {}
+    for kk in keys:
+        by_repo.setdefault(kk[0], []).append(kk)
+
+    def run_repo(kks):
+        return [judge_one(kk, gens, args.cond, args.k, args.timeout) for kk in kks]
+
+    with ThreadPoolExecutor(max_workers=max(1, min(args.workers, len(by_repo)))) as ex:
+        for batch in ex.map(run_repo, list(by_repo.values())):
+            for res in batch:
+                results.append(res)
+                tag = ("PASS" if res.get("f2p_pass") else
+                       "parse_fail" if res.get("parse_ok") is False else
+                       "skip" if "skipped" in res else
+                       "ERR" if "error" in res else "fail")
+                print(f"  {res['repo']}#{res['pr']}: {tag} {res.get('seconds', '')}",
+                      flush=True)
     judged = [r for r in results if "f2p_pass" in r]
     n = max(1, len(judged))
     per_repo = defaultdict(lambda: [0, 0])
