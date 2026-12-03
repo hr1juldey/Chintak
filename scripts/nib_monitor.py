@@ -20,8 +20,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 R = ROOT / "runs" / "nib_night"
 STAGES = ["extract", "parse_yield", "split", "cache"]
-ROUNDS = ["nib-s.seed0", "nib-s.seed1", "nib-l.seed0", "nib-l.seed1"]
 ROUND_STAGES = ["train", "alarms", "exam", "verdict"]
+
+
+def round_names() -> list[str]:
+    d = R / "rounds"
+    return sorted(p.name for p in d.iterdir() if p.is_dir()) if d.exists() else []
 _cache = {"t": 0.0, "teacher": "?"}
 
 
@@ -89,7 +93,7 @@ def page() -> str:
         keys = {k: v for k, v in r.items() if isinstance(v, (int, float)) and k != "secs"}
         rows.append(f"<tr class={cls}><td>{s}</td><td>{html.escape(str(r.get('status')))}</td>"
                     f"<td>{html.escape(json.dumps(keys)[:260])}</td></tr>")
-    for rd in ROUNDS:
+    for rd in round_names():
         for s in ROUND_STAGES:
             r = receipt(s, f"rounds/{rd}")
             if not r:
@@ -100,7 +104,7 @@ def page() -> str:
             if s == "exam":
                 keys = {arm: v.get("pass") for arm, v in r.items() if isinstance(v, dict)}
             if s == "train":
-                keys = {k: r.get(k) for k in ("layers", "params_m", "steps_run", "top1_l1", "top1_l2", "top1_l3", "top1_l4", "l1_exact", "zero_task_delta")}
+                keys = {k: r.get(k) for k in ("layers", "params_m", "steps_run", "top1_l1", "top1_l2", "top1_l3", "top1_l4", "l1_exact", "zero_task_delta", "zero_top1_change", "zero_kl")}
             rows.append(f"<tr class={cls}><td>{rd}.{s}</td><td>{html.escape(str(r.get('status')))}</td>"
                         f"<td>{html.escape(json.dumps(keys)[:260])}</td></tr>")
     return f"""<!doctype html><meta http-equiv="refresh" content="5"><title>nib chain</title>

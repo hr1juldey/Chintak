@@ -149,6 +149,19 @@ def forward_loss(nib: Nib, inp, tgt, lvl, st, sp, chunk: int = CHUNK, need_metri
         metrics["ce"] = float(sum(per_level[k].detach() for k in per_level) / len(per_level))
         hz = nib.encode(inp, lvl, torch.zeros_like(st), sp)
         extras["hz0"] = hz[:, 0]
+        # all-position zero-task measures (F19): does the nib read the trunk states anywhere?
+        with torch.no_grad():
+            top_z, kl = [], []
+            for s in range(0, pos.numel(), chunk):
+                sel = pos[s:s + chunk]
+                lg_s = nib.head(flat_h[sel].detach())
+                lg_z = nib.head(hz.reshape(-1, hz.shape[-1])[sel])
+                top_z.append(lg_z.argmax(-1) == flat_t[sel])
+                kl.append(torch.nn.functional.kl_div(torch.log_softmax(lg_z, -1), torch.log_softmax(lg_s, -1), log_target=True, reduction="none").sum(-1))
+            tz = torch.cat(top_z)
+            metrics["zero_top1_change"] = float((tv != tz).float().mean())
+            metrics["zero_kl"] = float(torch.cat(kl).mean())
+            metrics["zero_top1_l1_change"] = float((tv[lev == 1] != tz[lev == 1]).float().mean())
     return loss, metrics, extras
 
 
@@ -227,6 +240,7 @@ def main() -> int:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--experiment", default="nib-night")
     ap.add_argument("--receipt", default=None, help="receipt json path (default runs/nib_night/receipts/<train_nib_s|alarms>.json)")
+    ap.add_argument("--run-name", default=None, help="MLflow run name (default train.<nib>.seed<k>)")
     ap.add_argument("--data-dir", default=None, help="override runs/nib_night (smoke tests): turns.jsonl, exam_episodes.jsonl, states/")
     a = ap.parse_args()
     if a.data_dir:
@@ -284,7 +298,7 @@ def main() -> int:
     hist = []
     study = "smoke" if a.experiment.endswith("smoke") else "train"
     nib_name = "nib-s" if a.layers <= 4 else "nib-l"
-    with study_run(study, f"train.{nib_name}.seed{a.seed}", stage="train", nib=nib_name, layers=str(a.layers), seed=str(a.seed), train_turns=str(len(data.tr))) as run:
+    with study_run(study, a.run_name or f"train.{nib_name}.seed{a.seed}", stage="train", nib=nib_name, layers=str(a.layers), seed=str(a.seed), train_turns=str(len(data.tr)), steps=str(a.steps)) as run:
         import mlflow
         mlflow.log_params({"layers": a.layers, "params_m": round(n_params / 1e6, 2), "steps": a.steps, "lr": a.lr,
                            "lr_floor": a.lr_floor, "warmup": a.warmup, "wd": a.wd, "clip": a.clip, "tokens": a.tokens,

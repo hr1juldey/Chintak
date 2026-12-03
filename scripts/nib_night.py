@@ -35,9 +35,9 @@ MAX_ACTION_TOKENS = 1024
 # night; every stage is idempotent through its receipt in runs/nib_night/rounds/<round>/.
 ROUNDS = [
     {"name": "nib-s.seed0", "layers": 4, "seed": 0, "steps": 2000},
-    {"name": "nib-s.seed1", "layers": 4, "seed": 1, "steps": 2000},
-    {"name": "nib-l.seed0", "layers": 16, "seed": 0, "steps": 2000},
-    {"name": "nib-l.seed1", "layers": 16, "seed": 1, "steps": 2000},
+    {"name": "nib-s.seed0.long", "layers": 4, "seed": 0, "steps": 8000, "resume_from": "nib-s.seed0"},
+    {"name": "nib-l.seed0", "layers": 16, "seed": 0, "steps": 6000},
+    {"name": "nib-s.seed1", "layers": 4, "seed": 1, "steps": 8000},
 ]
 ROUND: Path | None = None                      # set by --stage <exam|verdict> --name <round>
 ROUND_STAGES = {"train", "alarms", "exam", "verdict"}
@@ -283,11 +283,17 @@ def data_stages() -> list[tuple[str, str]]:
 def round_stages(rd: dict) -> list[tuple[str, str]]:
     name = rd["name"]
     d = R / name
+    src = R / rd.get("resume_from", name)          # continue a previous round's checkpoint, or own
+    d.mkdir(parents=True, exist_ok=True)
+    if rd.get("resume_from") and not (d / "ckpt.pt").exists() and (src / "ckpt.pt").exists():
+        import shutil
+        shutil.copy(src / "ckpt.pt", d / "ckpt.pt")  # start from the earlier round's weights
     return [
         ("train", f"{PY} scripts/nib_train.py --layers {rd['layers']} --steps {rd['steps']} "
-                  f"--seed {rd['seed']} --out {d} --resume {d}/ckpt.pt --receipt {R / 'rounds' / name / 'train.json'}"),
+                  f"--seed {rd['seed']} --out {d} --resume {d}/ckpt.pt --run-name train.{name} "
+                  f"--receipt {R / 'rounds' / name / 'train.json'}"),
         ("alarms", f"{PY} scripts/nib_train.py --eval-only --seed {rd['seed']} --out {d} "
-                   f"--receipt {R / 'rounds' / name / 'alarms.json'}"),
+                   f"--run-name alarms.{name} --receipt {R / 'rounds' / name / 'alarms.json'}"),
         ("exam", f"{PY} scripts/nib_night.py --stage exam --name {name}"),
         ("verdict", f"{PY} scripts/nib_night.py --stage verdict --name {name}"),
     ]
