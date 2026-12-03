@@ -138,8 +138,20 @@ def main():
                     print(f"{repo}#{pr}: skip checkout {err or 'no file'}", flush=True)
                     shutil.rmtree(wd, ignore_errors=True)
                     continue
+                # the PR's tests ARE the specification: put the merge-commit versions of every test
+                # file the PR touched into the base worktree (they are absent at base otherwise)
+                for tp in sorted({x.path for x in ep.hunks if TEST_RE.search(x.path)} | set(ep.f2p_files or [])):
+                    r = subprocess.run(["git", "--git-dir", str(cache), "show", f"{rec['sha_merge']}:{tp}"],
+                                       capture_output=True, timeout=120)
+                    if r.returncode == 0:
+                        (wd / tp).parent.mkdir(parents=True, exist_ok=True)
+                        (wd / tp).write_bytes(r.stdout)
                 log: list[str] = []
                 mode = build_env(venv, rec["era"], wd, log, cutoff=rec.get("cutoff") or "")
+                if not mode and log and "Failed to build" in log[-1]:
+                    time.sleep(20)                                # uv cache-lock contention with the verifier
+                    log = []
+                    mode = build_env(venv, rec["era"], wd, log, cutoff=rec.get("cutoff") or "")
                 if not mode:
                     print(f"{repo}#{pr}: skip install {log[-1:] if log else ''}", flush=True)
                     shutil.rmtree(wd, ignore_errors=True)
@@ -175,7 +187,8 @@ def main():
                 usage_tot["episodes"] += 1
                 usage_file.write_text(json.dumps(usage_tot))
                 touched = [str(p.relative_to(wd)) for p, h in before.items() if hashlib.sha1(p.read_bytes()).hexdigest() != h]
-                res = pytest_nodes(venv, wd, nodes) if nodes else pytest_files(venv, wd, files)
+                # doctrine (verifier): F2P FILES decide green; NODE ids only prove red-at-base
+                res = pytest_files(venv, wd, files)
                 row = {"repo": repo, "pr": pr, "path": path, "model": args.model, "harness": "pi-durable 0.99.2", "mode": "corpus",
                        "f2p_pass": res["exit"] == 0 and not touched, "parse_ok": parse_ok(wd / path, path),
                        "tests_exit": res["exit"], "test_files_modified": touched, "turns": result.get("turns"),
