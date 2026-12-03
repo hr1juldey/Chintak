@@ -6,6 +6,7 @@ error, parent records and continues.
 """
 from __future__ import annotations
 import json
+import os
 import subprocess
 import sys
 import time
@@ -66,10 +67,13 @@ def main():
     rec = json.loads((ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json").read_text())
     ep = find_episode(repo, pr)
     venv = Path(rec.get("venv") or "")
-    if not (venv / "bin" / "python").exists():
-        # some audit records carry "." or a dead path: never let that reach
-        # `uv pip install --python .` (3 subprocess deaths in the 09:12
-        # gold control). A candidate without a venv is a skip, not a crash.
+    # rec["venv"] is the venv PYTHON PATH (…/venvs/<repo>_<era>/bin/python),
+    # not the venv dir. Some excluded records carry "" or "." — never let
+    # those reach `uv pip install --python .` (3 subprocess deaths in the
+    # 09:00 control). A candidate without an interpreter is a skip, not a
+    # crash. (My 09:03 guard appended bin/python to this path and skipped
+    # all 479 — the full control came back JUDGE INVALID on that alone.)
+    if not (venv.is_file() and os.access(venv, os.X_OK)):
         print(json.dumps({"repo": repo, "pr": pr, "skipped": "no_venv"}))
         return
     t0 = time.time()
