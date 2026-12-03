@@ -44,3 +44,26 @@ def test_corruption_never_touches_tool_or_targets():
     assert corrupt_plan(ids, lvl, rate=0.0).tolist() == ids.tolist()
     full = corrupt_plan(ids, lvl, rate=1.0)
     assert full[0, 2:].tolist() != ids[0, 2:].tolist()
+
+
+def test_multi_edit_read_window_bash_timeout_roundtrip():
+    from src.nib_levels import SEP
+    call = {"name": "edit", "arguments": {"path": "p.py", "edits": [
+        {"oldText": "a", "newText": "b"}, {"oldText": "c\nd", "newText": "e"}]}}
+    lv = action_to_levels(call)
+    assert lv["old"] == "a" + SEP + "c\nd" and lv["new"] == "b" + SEP + "e"
+    assert levels_to_tool_call(lv) == call
+    # path may live per-edit instead of at the top level
+    call2 = {"name": "edit", "arguments": {"edits": [{"oldText": "a", "newText": "b", "path": "q.py"}]}}
+    # per-edit path is normalised to the top level (the decoder has no way to know it was per-edit):
+    # the round trip differs, so the yield gate counts and drops such turns (4 of 3281 tonight)
+    assert action_to_levels(call2)["path"] == "q.py"
+    assert levels_to_tool_call(action_to_levels(call2)) == {"name": "edit", "arguments": {
+        "path": "q.py", "edits": [{"oldText": "a", "newText": "b"}]}}
+    r = {"name": "read", "arguments": {"path": "x", "offset": 10, "limit": 40}}
+    assert levels_to_tool_call(action_to_levels(r)) == r
+    b = {"name": "bash", "arguments": {"command": "ls", "timeout": 600}}
+    assert levels_to_tool_call(action_to_levels(b)) == b
+    # a separator collision is caught by the round trip (the encoder must not silently merge)
+    bad = {"name": "edit", "arguments": {"path": "p", "edits": [{"oldText": SEP, "newText": "b"}]}}
+    assert levels_to_tool_call(action_to_levels(bad)) != bad

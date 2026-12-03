@@ -370,8 +370,10 @@ def main() -> int:
             if rc != 0 or not done(name):
                 print(f"[{rd['name']}] {name} failed rc={rc}; see runs/nib_night/logs/{rd['name']}.{name}.log", flush=True)
                 return 2
-            subprocess.call(f"git add runs/nib_night/rounds results/*_exam.jsonl && git commit -q -m 'nib-night: {rd['name']} {name} done'",
-                            shell=True, cwd=ROOT)
+            files = [p for p in R.glob("rounds/*/*.json") if p.is_file()] + list(ROOT.glob("results/*_exam.jsonl"))
+            if files:                                   # receipts + exam ledgers into git; ignore nothing silently
+                subprocess.call(["git", "add", "--", *[str(p.relative_to(ROOT)) for p in files]], cwd=ROOT)
+                subprocess.call(["git", "commit", "-q", "-m", f"nib-night: {rd['name']} {name} done"], cwd=ROOT)
         print(f"[{rd['name']}] round complete", flush=True)
     print("all rounds complete", flush=True)
     return 0
