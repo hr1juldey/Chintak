@@ -24,16 +24,56 @@ sys.path.insert(0, str(ROOT))
 EOS = 50256
 
 
-def codes_to_text(codec, tok, codes: list[int]) -> str:
-    """(800,) codes -> 4 windows x 200 -> tokens -> text, cut at first EOS."""
+def codes_to_text(codec, tok, codes: list[int]):
+    """(800,) codes -> n windows x 200 -> 48 tokens each -> text, reassembled
+    under the windowing law the TARGETS were built with (codec_retention
+    ._windows, F16): non-overlapping 48-token windows; a final leftover
+    r>0 backs the last window up to the final 48 tokens, so its first
+    48-r tokens duplicate the previous window's tail. Decoding windows
+    whole duplicates that chunk (gold-decode similarity 0.40-0.64, 10:20).
+
+    END OF THE MIDDLE: the codec never decodes EOS (p(EOS) ~1e-4 on pad
+    positions). Where the target had EOS padding it emits INVENTED code,
+    and its argmax confidence collapses: real positions median 1.00 (p05
+    0.96), pad positions median 0.05 (p95 0.33). Rule D = first position
+    with confidence < 0.3 and at most one confident position in the next
+    five: exact length on 52/58 real short golds, misses are 1-3 tokens
+    LATE (never truncates real code), 0 false cuts on 315 full windows.
+    tok=None -> token ids (tests)."""
     import torch
     n_win = len(codes) // 200
-    idx = torch.tensor([codes[:n_win * 200]], dtype=torch.long,
-                       device=next(codec.parameters()).device)
-    toks = codec.decode(idx).argmax(-1)[0].tolist()      # n_win*48 tokens
-    if EOS in toks:
-        toks = toks[:toks.index(EOS)]
-    return tok.decode(toks)
+    if n_win == 0:
+        return [] if tok is None else ""
+    idx = torch.tensor([codes[i * 200:(i + 1) * 200] for i in range(n_win)],
+                       dtype=torch.long, device=next(codec.parameters()).device)
+    logits = codec.decode(idx)                                  # (n_win,48,V) or (1,n_win*48,V)
+    logits = logits.reshape(n_win, 48, -1)
+    toks = logits.argmax(-1).tolist()
+    conf = logits.float().softmax(-1).max(-1).values.tolist()
+    out: list[int] = []
+    for j, w in enumerate(toks):
+        c = conf[j]
+        if EOS in w:
+            out.extend(w[:w.index(EOS)])
+            break
+        cut = next((t for t in range(48)
+                    if c[t] < 0.3 and sum(1 for u in c[t + 1:t + 6] if u > 0.5) <= 1), 48)
+        if cut == 0:
+            break                                   # empty / filler window
+        w = w[:cut]
+        o = 0
+        if j > 0 and out:
+            # backed-up final window: largest overlap c in [4, 47] with
+            # <=10% token mismatches (codec decode is slightly lossy)
+            for ov in range(min(47, len(w) - 1, len(out)), 3, -1):
+                mism = sum(1 for a, b in zip(w[:ov], out[-ov:]) if a != b)
+                if mism <= max(1, ov // 10):
+                    o = ov
+                    break
+        out.extend(w[o:])
+        if cut < 48:
+            break
+    return out if tok is None else tok.decode(out)
 
 
 def main():
@@ -45,6 +85,9 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--arena-only", action="store_true")
+    ap.add_argument("--judgeable", default="",
+                    help="gold-control JSON; keep only episodes whose gold "
+                         "PASSES the functional judge (the honest denominator)")
     ap.add_argument("--out", default="results/pl006_gens.jsonl")
     ap.add_argument("--selftest", action="store_true",
                     help="decode the GOLD codes of the first batch and print "
@@ -65,6 +108,10 @@ def main():
     if args.arena_only:
         on_disk = {p.name for p in (ROOT / "data" / "repos").iterdir()}
         val_idx = [i for i in val_idx if ds.keys[i][0] in on_disk]
+    if args.judgeable:
+        cal = json.loads((ROOT / args.judgeable).read_text())
+        ok = {(r["repo"], r["pr"]) for r in cal["results"] if r.get("f2p_pass")}
+        val_idx = [i for i in val_idx if ds.keys[i] in ok]
     print(f"episodes: {len(val_idx)}", flush=True)
 
     model = Nib(n_task_views=args.n_task_views).to("cuda")
@@ -84,7 +131,7 @@ def main():
             with torch.no_grad():
                 if args.k == 0:
                     codes = model.generate(ctx, task, max_len=800)      # (B,800)
-                    cands = [codes]
+                    cands = [codes[b:b + 1] for b in range(len(ix))]
                 else:
                     torch.manual_seed(3000 + s0)
                     codes = model.sample(ctx, task, n=args.k,
