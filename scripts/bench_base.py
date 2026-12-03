@@ -88,7 +88,7 @@ def hunk_split(ep) -> tuple[str, str, str, str] | None:
 
 
 def prepare_workspace(ep, middle: str, wd: Path, venv: Path | None = None,
-                      hunk=None) -> str | None:
+                      hunk=None, whole: bool = False) -> str | None:
     """Canvas-holdout workspace: apply the FULL gold diff, then restore the
     canvas file to its BASE content and splice ONLY the middle in.
 
@@ -98,6 +98,10 @@ def prepare_workspace(ep, middle: str, wd: Path, venv: Path | None = None,
     every bench import fails. Reinstall editable from THIS workspace.
     Canvas must be a non-test hunk in a file with exactly ONE hunk; episodes
     without one are not benchable under this protocol (counted, skipped).
+
+    whole=True (functional judge, 2026-12-03): `middle` is the ENTIRE canvas
+    file as written by the candidate (the protocol a language model is
+    naturally good at), not a fragment to splice.
     """
     import subprocess
     from src.miner import TEST_RE
@@ -120,7 +124,11 @@ def prepare_workspace(ep, middle: str, wd: Path, venv: Path | None = None,
     if arena.apply_diff(wd, ep.gold_diff)["exit"] != 0:
         return None
     (wd / h.path).parent.mkdir(parents=True, exist_ok=True)
-    (wd / h.path).write_text(prefix + "\n" + middle.strip("\n") + "\n" + suffix)
+    if whole:
+        # The candidate IS the file. Nothing of the base canvas survives.
+        (wd / h.path).write_text(middle if middle.endswith("\n") else middle + "\n")
+    else:
+        (wd / h.path).write_text(prefix + "\n" + middle.strip("\n") + "\n" + suffix)
     if venv is not None:
         arena.run(["uv", "pip", "install", "--python", str(venv), "-e", str(wd)],
                   cwd=wd, timeout=240)

@@ -86,7 +86,7 @@ def main():
     repo, pr = sys.argv[1], int(sys.argv[2])
     gens, cond, k = (sys.argv[3], sys.argv[4], int(sys.argv[5])) if len(sys.argv) > 5 \
         else (None, None, 0)
-    normalize = len(sys.argv) > 6 and sys.argv[6] == "normalize"
+    modes = set(sys.argv[6].split(",")) if len(sys.argv) > 6 else set()
     rec = json.loads((ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json").read_text())
     ep = find_episode(repo, pr)
     venv = Path(rec.get("venv") or "")
@@ -106,6 +106,8 @@ def main():
         print(json.dumps({"repo": repo, "pr": pr, "skipped": "test_only"}))
         return
     path, prefix, gold, suffix = split
+    whole = "whole" in modes
+    normalize = "normalize" in modes
     if gens is not None:
         # functional judge: the candidate comes from a generations file
         # (Dory / NCM head rollouts), not from the FIM writer.
@@ -113,9 +115,9 @@ def main():
         if gen is None:
             print(json.dumps({"repo": repo, "pr": pr, "skipped": "no_candidate"}))
             return
-        if normalize:
+        if normalize and not whole:
             gen = normalize_middle(gen, prefix, suffix)
-        source = f"file:{cond}:k{k}" + (":normalized" if normalize else "")
+        source = f"file:{cond}:k{k}" + (":" + "+".join(sorted(modes)) if modes else "")
     else:
         model, tok = load_writer()
         gen = generate_middle(model, tok, prefix[-1500:], suffix[:1500])
@@ -128,7 +130,7 @@ def main():
     # canvas-holdout protocol: full gold applied, canvas reverted to base,
     # model's middle spliced; venv reinstalled editable from THIS workspace
     from scripts.bench_base import prepare_workspace
-    p = prepare_workspace(ep, gen, wd, venv if venv.exists() else None)
+    p = prepare_workspace(ep, gen, wd, venv if venv.exists() else None, whole=whole)
     if p is None:
         print(json.dumps({"repo": repo, "pr": pr, "skipped": "workspace prep failed"}))
         return

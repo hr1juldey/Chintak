@@ -39,13 +39,13 @@ def candidates(gens: Path, cond: str, k: int) -> list[tuple[str, int]]:
 
 
 def judge_one(key, gens: Path, cond: str, k: int, timeout: int,
-              normalize: bool = False) -> dict:
+              modes: str = "") -> dict:
     repo, pr = key
     audit = ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json"
     if not audit.exists():
         return {"repo": repo, "pr": pr, "skipped": "no_venv"}
     cmd = ["/home/riju279/.local/bin/uv", "run", "python", "scripts/bench_one.py",
-           repo, str(pr), str(gens), cond, str(k)] + (["normalize"] if normalize else [])
+           repo, str(pr), str(gens), cond, str(k)] + ([modes] if modes else [])
     try:
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
                            timeout=timeout)
@@ -75,7 +75,11 @@ def main():
     ap.add_argument("--normalize", action="store_true",
                     help="drop candidate lines that duplicate the boundary "
                          "context (LM shape normalization; see bench_one)")
+    ap.add_argument("--whole", action="store_true",
+                    help="candidate is the ENTIRE canvas file (LM full-file "
+                         "protocol), not a fragment to splice")
     args = ap.parse_args()
+    modes = ",".join(m for m, on in (("normalize", args.normalize), ("whole", args.whole)) if on)
     gens = (ROOT / args.gens) if not Path(args.gens).is_absolute() else Path(args.gens)
     keys = candidates(gens, args.cond, args.k)
     excluded = {}
@@ -107,7 +111,7 @@ def main():
         by_repo.setdefault(kk[0], []).append(kk)
 
     def run_repo(kks):
-        return [judge_one(kk, gens, args.cond, args.k, args.timeout, args.normalize)
+        return [judge_one(kk, gens, args.cond, args.k, args.timeout, modes)
                 for kk in kks]
 
     with ThreadPoolExecutor(max_workers=max(1, min(args.workers, len(by_repo)))) as ex:
@@ -130,6 +134,7 @@ def main():
         "gens": str(gens), "cond": args.cond, "k": args.k,
         "calibrated_with": args.calibrate or None,
         "excluded_gold_fail": n_excluded,
+        "modes": modes or None,
         "candidates": len(keys), "judged": len(judged),
         "skipped": dict(Counter(r.get("skipped") for r in results if "skipped" in r)),
         "errors": sum(1 for r in results if "error" in r),
