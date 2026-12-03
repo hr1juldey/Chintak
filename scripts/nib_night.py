@@ -284,8 +284,7 @@ def round_stages(rd: dict) -> list[tuple[str, str]]:
     name = rd["name"]
     d = R / name
     return [
-        ("train", f"{PY} scripts/nib_train.py --turns runs/nib_night/turns.jsonl --states runs/nib_night/states "
-                  f"--exam runs/nib_night/exam_episodes.jsonl --layers {rd['layers']} --steps {rd['steps']} "
+        ("train", f"{PY} scripts/nib_train.py --layers {rd['layers']} --steps {rd['steps']} "
                   f"--seed {rd['seed']} --out {d} --resume {d}/ckpt.pt --receipt {R / 'rounds' / name / 'train.json'}"),
         ("alarms", f"{PY} scripts/nib_train.py --eval-only --seed {rd['seed']} --out {d} "
                    f"--receipt {R / 'rounds' / name / 'alarms.json'}"),
