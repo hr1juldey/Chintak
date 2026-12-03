@@ -132,27 +132,37 @@ def req_files(wd: Path) -> list[Path]:
     return seen
 
 
-def build_env(venv: Path, era: str, wd: Path, log: list[str], cutoff: str = "") -> bool:
+def build_env(venv: Path, era: str, wd: Path, log: list[str], cutoff: str = "") -> str:
+    """Returns the install mode ('' = failed). 'noneditable' means the
+    package was COPIED into site-packages (setuptools <64 has no PEP 660
+    build_editable): the caller must re-install after applying the diff or
+    the gold tests would run against the base copy (false failures)."""
     ensure_tools(venv, era)
     for r in req_files(wd):
         pip(venv, "-r", str(r), cwd=wd, timeout=600, cutoff=cutoff)   # best effort
     inst = pip(venv, "-e", str(wd), cwd=wd, cutoff=cutoff)
     if inst["exit"] == 0:
-        return True
+        return "editable"
     log.append(f"-e: {(inst['err'] or inst['out']).strip()[-200:]}")
     # build isolation lacks build-time imports (numpy, pkg_resources, Cython)
     pip(venv, *BUILD_HELPERS, cwd=wd, timeout=600, cutoff=cutoff)
     inst = pip(venv, "-e", str(wd), "--no-build-isolation", cwd=wd, cutoff=cutoff)
     if inst["exit"] == 0:
         log.append("installed with --no-build-isolation")
-        return True
+        return "no-build-isolation"
     log.append(f"-e nbi: {(inst['err'] or inst['out']).strip()[-200:]}")
+    if "build_editable" in (inst["err"] or "") + (inst["out"] or ""):
+        inst = pip(venv, str(wd), "--no-build-isolation", cwd=wd, cutoff=cutoff)
+        if inst["exit"] == 0:
+            log.append("installed NON-EDITABLE (legacy setuptools): re-install after apply")
+            return "noneditable"
+        log.append(f"noneditable: {(inst['err'] or inst['out']).strip()[-200:]}")
     for extra in ("test", "dev", "testing", "tests"):
         r = pip(venv, "-e", f"{wd}[{extra}]", cwd=wd, cutoff=cutoff)
         if r["exit"] == 0:
             log.append(f"installed via extras[{extra}]")
-            return True
-    return False
+            return "editable"
+    return ""
 
 
 def missing_module(res: dict) -> str | None:
@@ -225,8 +235,9 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
                 out.setdefault("venv_fail", []).append(f"{era}:{type(e).__name__}")
                 continue
             log: list[str] = []
-            if build_env(venv, era, wd, log, cutoff=(ep.get("merged_at") or "")[:10]):
-                installed = (era, venv)
+            mode = build_env(venv, era, wd, log, cutoff=(ep.get("merged_at") or "")[:10])
+            if mode:
+                installed = (era, venv, mode)
                 t["install"] = round(time.time() - t0, 1)
                 if log:
                     out["install_log"] = log
@@ -235,8 +246,8 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         if installed is None:
             verdict = ("install", (out.get("install_fail") or out.get("venv_fail") or ["?"])[-1:])
             raise StopIteration
-        era, venv = installed
-        out["era"], out["venv"] = era, str(venv)
+        era, venv, mode = installed
+        out["era"], out["venv"], out["install_mode"] = era, str(venv), mode
         tr = wd / "tests" / "requirements.txt"
         if tr.exists():
             arena.run(["uv", "pip", "install", "--python", str(venv), "-r", str(tr)],
@@ -268,6 +279,13 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         if applied["exit"] != 0:
             verdict = ("gold_apply", applied["err"][-300:])
             raise StopIteration
+        if mode == "noneditable":
+            # the installed copy is the BASE code; rebuild it from the gold tree
+            ri = pip(venv, str(wd), "--no-build-isolation", cwd=wd,
+                     cutoff=(ep.get("merged_at") or "")[:10])
+            if ri["exit"] != 0:
+                verdict = ("gold_reinstall", (ri["err"] or ri["out"])[-300:])
+                raise StopIteration
         # GREEN at gold on the whole FILE (the judge's protocol; robust to
         # mined node names that don't exist as collected ids)
         # install-what-the-tests-import: a missing third-party module is an
