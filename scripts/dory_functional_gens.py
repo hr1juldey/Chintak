@@ -29,8 +29,8 @@ PROMPT_FRAG = (
     "You are fixing a GitHub issue in a repository.\n\n"
     "Issue:\n{issue}\n\n"
     "File: {path}\n\n"
-    "Code before the edit (last {pb} characters):\n{before}\n\n"
-    "Code after the edit (first {sa} characters):\n{after}\n\n"
+    "Code before the edit (last 384 characters):\n{before}\n\n"
+    "Code after the edit (first 96 characters):\n{after}\n\n"
     "Write ONLY the code that replaces the marked region between the two "
     "snippets, at the same indentation. No explanation."
 )
