@@ -25,6 +25,7 @@ Receipt per episode: runs/func/verify/<repo>_<pr>.json (atomic, resumable).
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import random
 import shutil
@@ -206,8 +207,12 @@ def fail_kind(res: dict) -> str:
     return "other"
 
 
+def pr_of(ep: dict) -> int:
+    return int(ep.get("pr") or ep.get("pr_number"))
+
+
 def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
-    repo, pr = ep["repo"], int(ep["pr"])
+    repo, pr = ep["repo"], pr_of(ep)
     dst = OUT / f"{repo}_{pr}.json"
     if dst.exists() and not force:
         return json.loads(dst.read_text())
@@ -393,14 +398,18 @@ def main():
     global ALLOW_HEAVY, MIN_FREE_GB
     ALLOW_HEAVY, MIN_FREE_GB = args.allow_heavy, args.min_free_gb
 
-    eps = [json.loads(l) for l in open(ROOT / args.episodes) if l.strip()]
+    eps = []
+    files = sorted(glob.glob(str(ROOT / args.episodes))) if any(c in args.episodes for c in "*?[") \
+        else [str(ROOT / args.episodes)]
+    for f in files:
+        eps += [json.loads(l) for l in open(f) if l.strip()]
     owners = owner_map(ROOT / "data" / "gh_cache")
     if args.repos:
         keep = set(args.repos.split(","))
         eps = [e for e in eps if e["repo"] in keep]
     if args.prs:
         keep = {tuple(x.split(":")) for x in args.prs.split(",")}
-        eps = [e for e in eps if (e["repo"], str(e["pr"])) in keep]
+        eps = [e for e in eps if (e["repo"], str(e.get("pr") or e.get("pr_number"))) in keep]
     if args.sample:
         rng = random.Random(0)
         if args.one_per_repo:
@@ -422,10 +431,10 @@ def main():
     for e in eps:
         ow = owners.get(e["repo"], set())
         if len(ow) != 1:
-            rec = {"repo": e["repo"], "pr": int(e["pr"]), "g1v_status": "excluded",
+            rec = {"repo": e["repo"], "pr": pr_of(e), "g1v_status": "excluded",
                    "reason": "owner_ambiguous" if len(ow) > 1 else "no_owner",
                    "owners": sorted(ow), "seconds": 0}
-            dst = OUT / f"{e['repo']}_{int(e['pr'])}.json"
+            dst = OUT / f"{e['repo']}_{int(e.get('pr') or e.get('pr_number'))}.json"
             if not dst.exists():
                 dst.write_text(json.dumps(rec))
             no_owner.append(rec)
@@ -444,7 +453,7 @@ def main():
             r = verify_episode(owner, e, args.force)
             res.append(r)
             done[0] += 1
-            print(f"  [{done[0]}/{len(eps)}] {repo}#{e['pr']}: {r['g1v_status']}"
+            print(f"  [{done[0]}/{len(eps)}] {repo}#{pr_of(e)}: {r['g1v_status']}"
                   f"{'' if r['g1v_status']=='pass' else ' (' + str(r.get('reason')) + ')'}"
                   f" {r.get('seconds', 0)}s era={r.get('era', '-')}", flush=True)
         return res
