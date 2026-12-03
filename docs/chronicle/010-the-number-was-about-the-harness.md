@@ -99,13 +99,24 @@ the judge supplies the reward. In that order:
 
 ## Checklist (exit condition on each line)
 
-- [ ] Dory × Pi Durable on the 5 described episodes (same runner as bonsai).
+- [x] Dory × Pi Durable on the 5 described episodes (same runner as bonsai).
+- [ ] Dory × Pi Durable on all 49 load-bearing (running; the reference number).
 - [ ] Dory text-mode rerun with real problem statements + the strip fix.
 - [ ] Problem statements for the title-only episodes (corpus + arena).
 - [ ] Gold diffs: diagnose the 1,304 empties; re-run as the cache grows.
 - [ ] Canvas gap: classify the 2,884 missing (owner, 404, path).
-- [ ] Teacher trajectories: bonsai over all described episodes; keep PASS.
+- [ ] Teacher trajectories: Dory over all described episodes; keep PASS.
 - [ ] pl007-A: SFT on search/replace blocks + trajectories, Qwen tool-call format.
 - [ ] Serve pl007-A through Ollama or the adapter; verify tool calls parse.
 - [ ] Evaluate pl007-A in the harness on the 5, then the 49, then the 160 paired.
 - [ ] Decision memo: ladder rung 1 verdict.
+
+## 17:58 — ruling: Dory is the reference
+
+User ruling: keep to Dory; drop bonsai, it is ternary. Dory's click#1551
+PASS (6 turns, 175 s, one read, one correct edit, 16 tests green) is the
+number the head is measured against, and Dory's passing trajectories
+are the teacher set. bonsai's 1/5 stays in the record as the first
+honest harness number; it is no longer a reference. Inkling is out of
+reach on this card (19 GB against 12 GB; the serving layout kept 24 of
+49 layers on CPU).
