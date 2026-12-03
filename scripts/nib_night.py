@@ -34,9 +34,9 @@ MAX_ACTION_TOKENS = 1024
 # alarms -> exam vs the base arm on the SAME held-out episodes -> verdict. Rounds run in order all
 # night; every stage is idempotent through its receipt in runs/nib_night/rounds/<round>/.
 ROUNDS = [
-    {"name": "nib-s.seed0", "layers": 4, "seed": 0, "steps": 8000},
-    {"name": "nib-l.seed0", "layers": 16, "seed": 0, "steps": 6000},
-    {"name": "nib-s.seed1", "layers": 4, "seed": 1, "steps": 8000},
+    {"name": "nib-s.seed0", "layers": 4, "seed": 0, "steps": 8000, "pad": 4096},
+    {"name": "nib-l.seed0", "layers": 16, "seed": 0, "steps": 6000, "pad": 2048},
+    {"name": "nib-s.seed1", "layers": 4, "seed": 1, "steps": 8000, "pad": 4096},
 ]
 ROUND: Path | None = None                      # set by --stage <exam|verdict> --name <round>
 ROUND_STAGES = {"train", "alarms", "exam", "verdict"}
@@ -105,14 +105,14 @@ def exam_list() -> list[dict]:
 def stage_parse_yield() -> int:
     """V6: fraction of teacher actions representable in the four levels without loss."""
     from transformers import AutoTokenizer
-    from src.nib_levels import action_to_levels, levels_to_tool_call
+    from src.nib_levels import action_to_levels, levels_to_tool_call, calls_equivalent
     tok = AutoTokenizer.from_pretrained(trunk_dir())
     turns = load_turns()
     ok, bad_tool, too_long, bad_rt = 0, 0, 0, 0
     per_tool_bad: dict[str, int] = {}
     for t in turns:
         lv = action_to_levels(t["call"])
-        if levels_to_tool_call(lv) != t["call"]:
+        if not calls_equivalent(t["call"], levels_to_tool_call(lv)):
             bad_tool += 1
             per_tool_bad[lv["tool"]] = per_tool_bad.get(lv["tool"], 0) + 1
             continue
@@ -289,7 +289,7 @@ def round_stages(rd: dict) -> list[tuple[str, str]]:
         shutil.copy(src / "ckpt.pt", d / "ckpt.pt")  # start from the earlier round's weights
     return [
         ("train", f"{PY} scripts/nib_train.py --layers {rd['layers']} --steps {rd['steps']} "
-                  f"--seed {rd['seed']} --out {d} --resume {d}/ckpt.pt --run-name train.{name} "
+                  f"--seed {rd['seed']} --pad {rd.get('pad', 4096)} --out {d} --resume {d}/ckpt.pt --run-name train.{name} "
                   f"--receipt {R / 'rounds' / name / 'train.json'}"),
         ("alarms", f"{PY} scripts/nib_train.py --eval-only --seed {rd['seed']} --out {d} "
                    f"--run-name alarms.{name} --receipt {R / 'rounds' / name / 'alarms.json'}"),
@@ -315,12 +315,16 @@ def run_data_stages(refresh: bool) -> bool:
             continue
         if gpu_stage := (name == "cache"):
             wait_for_gpu()
-        rc = run(cmd, f"{name}.log")
-        if rc != 0 or not done(name):
-            print(f"{name} failed rc={rc}; see runs/nib_night/logs/{name}.log", flush=True)
-            return False
-        if blocked(name):
-            print(f"{name} blocked ({receipt(name)}); stopping", flush=True)
+        for attempt in (1, 2):                      # data stages get one retry: a gate that fails
+            rc = run(cmd, f"{name}.log")            # transiently must not stop the whole night
+            if rc == 0 and done(name) and not blocked(name):
+                break
+            print(f"{name} attempt {attempt} failed rc={rc}; see runs/nib_night/logs/{name}.log", flush=True)
+            if attempt == 1 and name != "extract":
+                time.sleep(30)
+        else:
+            if blocked(name):
+                print(f"{name} blocked ({receipt(name)}); stopping", flush=True)
             return False
     return True
 

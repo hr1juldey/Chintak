@@ -15,6 +15,7 @@ import torch
 
 TOOLS = ["read", "write", "edit", "bash", "stop"]   # level-1 classes; stop = no tool call
 END = "<|im_end|>"                                    # end-of-level marker
+SEP = "\n<<<<<<< NIB >>>>>>>\n"                        # joins multiple edits inside one level string
 
 
 def action_to_levels(call: dict | None) -> dict:
@@ -23,15 +24,18 @@ def action_to_levels(call: dict | None) -> dict:
     name, a = call.get("name"), call.get("arguments") or {}
     if name == "edit":
         edits = a.get("edits") or []
-        e = edits[0] if edits else {}
-        return {"tool": "edit", "path": str(a.get("path", "")),
-                "old": str(e.get("oldText", "")), "new": str(e.get("newText", ""))}
+        path = str(a.get("path") or (edits[0].get("path", "") if edits else ""))
+        return {"tool": "edit", "path": path,
+                "old": SEP.join(str(e.get("oldText", "")) for e in edits),
+                "new": SEP.join(str(e.get("newText", "")) for e in edits)}
     if name == "write":
         return {"tool": "write", "path": str(a.get("path", "")), "old": "", "new": str(a.get("content", ""))}
     if name == "bash":
-        return {"tool": "bash", "path": "", "old": "", "new": str(a.get("command", ""))}
+        t = a.get("timeout")
+        return {"tool": "bash", "path": "", "old": str(t) if t is not None else "", "new": str(a.get("command", ""))}
     if name == "read":
-        return {"tool": "read", "path": str(a.get("path", "")), "old": "", "new": ""}
+        opts = ";".join(f"{k}={a[k]}" for k in ("offset", "limit") if k in a)
+        return {"tool": "read", "path": str(a.get("path", "")), "old": "", "new": opts}
     return {"tool": "stop", "path": "", "old": "", "new": ""}
 
 
@@ -39,13 +43,42 @@ def levels_to_tool_call(lv: dict) -> dict | None:
     if lv["tool"] == "stop":
         return None
     if lv["tool"] == "edit":
-        return {"name": "edit", "arguments": {"path": lv["path"],
-                "edits": [{"oldText": lv["old"], "newText": lv["new"]}]}}
+        olds, news = lv["old"].split(SEP), lv["new"].split(SEP)
+        edits = [{"oldText": o, "newText": n} for o, n in zip(olds, news)] or [{"oldText": "", "newText": ""}]
+        return {"name": "edit", "arguments": {"path": lv["path"], "edits": edits}}
     if lv["tool"] == "write":
         return {"name": "write", "arguments": {"path": lv["path"], "content": lv["new"]}}
     if lv["tool"] == "bash":
-        return {"name": "bash", "arguments": {"command": lv["new"]}}
-    return {"name": "read", "arguments": {"path": lv["path"]}}
+        args = {"command": lv["new"]}
+        if lv["old"]:
+            args["timeout"] = int(float(lv["old"]))
+        return {"name": "bash", "arguments": args}
+    args = {"path": lv["path"]}
+    for kv in filter(None, lv["new"].split(";")):
+        k, v = kv.split("=", 1)
+        args[k] = int(float(v))
+    return {"name": "read", "arguments": args}
+
+
+def calls_equivalent(orig: dict | None, back: dict | None) -> bool:
+    """Semantic equality for the parse gate. The grammar canonicalises on purpose (per-edit paths
+    move to the top level; a null top-level path is dropped), so literal dict equality would
+    reject actions the four levels carry without loss."""
+    if orig == back:
+        return True
+    if not isinstance(orig, dict) or not isinstance(back, dict) or orig.get("name") != back.get("name"):
+        return False
+    oa, ba = orig.get("arguments") or {}, back.get("arguments") or {}
+    if orig.get("name") != "edit":
+        return oa == ba
+    oe, be = oa.get("edits") or [], ba.get("edits") or []
+    if len(oe) != len(be):
+        return False
+    paths = {e.get("path") for e in oe if e.get("path")}
+    top = oa.get("path") or (paths.pop() if len(paths) == 1 else None)
+    if not top or top != ba.get("path") or (oa.get("path") and paths and paths != {oa["path"]}):
+        return False
+    return all(e.get("oldText") == b.get("oldText") and e.get("newText") == b.get("newText") for e, b in zip(oe, be))
 
 
 def _call_text(call: dict) -> str:
