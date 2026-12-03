@@ -495,3 +495,120 @@ that marks filler as content launders the headline. And the
 interpretability probe the owner insisted on (decode and LOOK at the
 text) was the only thing that could have caught it: no scalar on the
 dashboard ever showed the split between 37% skill and 49% free points.
+
+## F23 — Nib head lost to the nearest random direction (2026-12-04)
+
+**Cost:** ~2.5 h of GPU and three training restarts on nib night; every
+eval line read "tool top-1 0.37" (always bash, never END) and was first
+misread as "needs more steps".
+
+**Root cause:** the tied head was an UNNORMALISED distance over 151,936
+embeddings: logits = (2hE - ||E||^2)/scale. The trunk's states are
+trained to align with its table; the nib's are not. Measured at step
+400 of the first run: ||h|| = 45 at the tool position and 127 one
+position later; random CJK tokens won at 17.55 nats against END at
+17.27. The nearest random direction in a 151k set grows with ||h||.
+
+**Fix (a1db959):** cosine form, both sides L2-normalised, learnable
+temperature starting at 0.05. Raw table kept on CPU for the input
+projection only.
+
+**Lesson:** a tied head over a frozen table inherits the table's
+geometry, not the trunk's alignment. Normalise, and read the top-5
+tokens at the failing position before touching the step budget.
+
+## F24 — Embedding hub: END was 0.94 along the mean direction (2026-12-04)
+
+**Cost:** one more training run (3,600 steps, early-stopped) with the
+cosine head still flat at 0.36-0.39; the budget explanation was wrong
+again (3.1M tokens at step 1,200 vs 0.56M for the first run's 1,000).
+
+**Root cause:** the Qwen table is anisotropic (norm of the mean of the
+normalised rows = 0.415). Any constant output direction scores highest
+against hub tokens ('.py', '0', '/'), so the gradient toward a target
+is diluted by hundreds of near-equal competitors. Overfit test, 16
+fixed turns, 120 steps at lr 1e-3: END at position 1 reached 0.00
+uncentred, 0.81-1.00 centred; input/output scale changes alone (gain 8,
+GPT-2 scaled init) did nothing (0.00) or were erratic.
+
+**Fix (319493a):** subtract the table mean before normalising
+(`NibConfig.center=True`). Gain knobs kept, default off.
+
+**Lesson:** a budget diagnosis needs an overfit test first. If one
+batch will not fit, the step count is not the variable.
+
+## F25 — END learned, then lost every 200 steps (2026-12-04)
+
+**Cost:** two runs (l1_exact 0.27 -> 0.00; then 0.0 -> 0.105 -> 0.0025
+with END targets at levels >= 2 down-weighted to 0.2).
+
+**Root cause (two parts):** (1) ~60% of the loss mass was "predict
+END", most of it at level 2-3 boundaries whose INPUT tokens corruption
+replaces with random tokens (r ~ U(0,1)) - high-entropy noise dragging a
+position-independent bias back and forth. (2) The nib had NO positional
+encoding: level-1 slot 0 (tool) and slot 1 (END) differed only through
+the token embedding, norm 0.67 against random block outputs of norm ~28
+each - a 0.5% signal in the residual stream.
+
+**Fix (ce327df, 6aededc):** END targets at levels >= 2 weighted 0.2;
+temperature clamped at >= 0.030; position-in-level embedding (16 slots)
+added next to the level embedding, same function in training and
+serving.
+
+**Lesson:** "the level embedding is learned but the token is not" means
+the input that is learned is the one that is explicit. Make position
+explicit too.
+
+## F26 — Night-chain supervisor bugs found only when the stages ran (2026-12-04)
+
+**Cost:** a garbage alarms receipt (CE 12.26 on a fresh random model)
+and a crashed exam stage; a nib server left holding the GPU.
+
+**Root cause:** the alarms command never passed `--resume`, so it
+evaluated an untrained model; in `stage_exam` the MLflow handle was
+named `run`, shadowing `run(cmd, log)` -> UnboundLocalError before the
+first episode; the server kill sat after the crashing line with no
+finally.
+
+**Fix (319493a):** alarms load the round's ckpt; handle renamed; exam
+body in try/finally; the base arm's ledger is reused across rounds
+(same locked episodes). Exam path smoke-tested end to end on GPU (2
+episodes, rows, judge, exit 0).
+
+**Lesson:** a stage that has never executed is untested code. Smoke
+every stage on the real device with limit 2 before an unattended night.
+
+## F27 — The teacher died silently; one worker killed by a work-dir race (2026-12-04)
+
+**Cost:** the data engine was off from 22:48 (c0), 00:19 (c1), 00:20
+(c3) and 01:07 (c2) until 02:41 - about 2.5 h of the 12-h window, ~200
+episodes short of the ~880 projection.
+
+**Root cause:** worker c3 hit `FileExistsError` in `checkout_base`
+(rmtree then mkdir) on `runs/func/work/pip__6635`: the verifier shares
+that tree. The other three windows' deaths are not logged at all - the
+pipe-pane captured one window.
+
+**Fix (84c0f12):** trajectory runner gets its own tree
+(`runs/func/work_traj`) and `exist_ok`; launcher takes a timeout
+(ceiling 07:40) and pipes every window to its own log. Relaunch at
+02:41 with 4 workers.
+
+**Lesson:** per-process logs or a death is invisible; two writers on
+one directory is a race even when the window is milliseconds.
+
+## F28 — A fuzzy patch doubled the key-export escaping (2026-12-04)
+
+**Cost:** one teacher launch (02:40) ran with a malformed `GYM_API_KEY`
+export; killed within a minute. A `pane_start_command` inspection
+printed a fragment of the key into the agent transcript (reported to
+the owner for rotation).
+
+**Root cause:** a block-anchor fuzzy patch re-escaped backslashes in a
+line that is itself escaping-heavy (`\\\"\\$(` became `\\\\\\\"\\\\$(`).
+
+**Fix (ec9a22e):** restored the line byte-for-byte from git and applied
+only literal single-token sed edits.
+
+**Lesson:** never fuzzy-patch a line whose content is escapes; and never
+print a process start command for a process that exports a secret.
