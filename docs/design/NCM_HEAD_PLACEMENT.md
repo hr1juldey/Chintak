@@ -177,6 +177,14 @@ works; H: quality unknown].
 - Init: nib GPT-2 style (c_proj std 0.02/sqrt(2 n_layer)) [C :308-310];
   tied head with projection W = identity and learned scale [C :9-35]; L2
   normalization at the state read on Qwen [M]; none needed on Dory [M].
+- Nib size (user ruling 2026-12-03, "use a bigger head 120M NIB"): 12 layers
+  x 768, 12 heads, ffn 2048, cross-attention to the 1536-d trunk states in
+  every layer = 115.6M trainable (113.2M blocks + 1.2M state projection +
+  1.2M head projection); the 233M embedding table is frozen and shared. This
+  is NCM's largest generator class (12 x 768, 88-120M). Config-truth law:
+  record these numbers in the run params before launch; 13 layers = 125M is
+  the step up if v1 underfits (per-level train CE still falling at the last
+  epoch).
 - Inference: soft decisions on levels 1-3 (temperature 1.0, XSum's value;
   Sudoku needed 3.75-4.0) [C configs]; greedy tokens on level 4; no
   repetition penalty (it would corrupt repeated code) [M: XSum/LM1B use it].
