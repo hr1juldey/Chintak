@@ -177,14 +177,14 @@ works; H: quality unknown].
 - Init: nib GPT-2 style (c_proj std 0.02/sqrt(2 n_layer)) [C :308-310];
   tied head with projection W = identity and learned scale [C :9-35]; L2
   normalization at the state read on Qwen [M]; none needed on Dory [M].
-- Nib size (user ruling 2026-12-03, "use a bigger head 120M NIB"): 12 layers
-  x 768, 12 heads, ffn 2048, cross-attention to the 1536-d trunk states in
-  every layer = 115.6M trainable (113.2M blocks + 1.2M state projection +
-  1.2M head projection); the 233M embedding table is frozen and shared. This
-  is NCM's largest generator class (12 x 768, 88-120M). Config-truth law:
-  record these numbers in the run params before launch; 13 layers = 125M is
-  the step up if v1 underfits (per-level train CE still falling at the last
-  epoch).
+- Nib size (user rulings 2026-12-03: "use a bigger head 120M NIB", then
+  "use 16 layers to 25 layers"): width 768, 12 heads, ffn 2048, cross-
+  attention to the 1536-d trunk states in every layer. nib-L = 16 layers =
+  153.4M trainable (v1 default); nib-XL = 25 layers = 238.3M (the scale
+  step). The 233M embedding table is frozen and shared. Depth is in NCM's
+  released range (LM1B-large generator: 36 x 1280). Config-truth law: record
+  these numbers in the run params before launch. nib-S (4 layers, 40M)
+  remains the plumbing proof only.
 - Inference: soft decisions on levels 1-3 (temperature 1.0, XSum's value;
   Sudoku needed 3.75-4.0) [C configs]; greedy tokens on level 4; no
   repetition penalty (it would corrupt repeated code) [M: XSum/LM1B use it].
@@ -231,10 +231,12 @@ fast"; NCM precedent: its hardest task was solved by a 25M generator):
   zero-task test pass, at least one judge-accepted edit in the harness. A
   nib-S that cannot do this means the graft or the data is wrong, not the
   size; fix that before any scale-up.
-- nib-L, 12 layers x 768, 116M (section 6): v1 proper, same data, same
-  recipe, 3 seeds, the 160-episode paired exam against the base.
-- Scale fast only after nib-L beats the base: more workers and verified
-  episodes (the 17k), then the looped body (section 4), then RL after SFT.
+- nib-L, 16 layers x 768, 153M (section 6): v1 proper, same data, same
+  recipe, 3 seeds, the 160-episode paired exam against the base. nib-XL,
+  25 layers x 768, 238M, is the scale step after that.
+- Scale fast only after nib-L beats the base: nib-XL, more workers and
+  verified episodes (the 17k), then the looped body (section 4), then RL
+  after SFT.
 
 1. V6 (CPU, 1 h). 2. Cache Qwen states for the passed trajectories at the
 action positions, last and middle layer (GPU after the Dory reference run
