@@ -60,10 +60,33 @@ def parse_ok(file: Path, path: str) -> bool | None:
         return False
 
 
+def normalize_middle(cand: str, prefix: str, suffix: str) -> str:
+    """Drop candidate lines that duplicate the boundary context (prefix
+    tail / suffix head), compared on stripped text. Shape only: a wrong
+    fix still fails the tests. Dory re-emits the `def` it completes and
+    the line it flows into; 6 of 7 held-out candidates failed ast.parse
+    on exactly that (09:50)."""
+    if not cand.strip():
+        return ""
+    lines = cand.strip("\n").splitlines()
+    pre = [l.strip() for l in prefix.splitlines() if l.strip()]
+    suf = [l.strip() for l in suffix.splitlines() if l.strip()]
+    for k in range(min(len(lines), len(pre), 4), 0, -1):
+        if [l.strip() for l in lines[:k]] == pre[-k:]:
+            lines = lines[k:]
+            break
+    for k in range(min(len(lines), len(suf), 4), 0, -1):
+        if [l.strip() for l in lines[-k:]] == suf[:k]:
+            lines = lines[:-k]
+            break
+    return "\n".join(lines).strip("\n")
+
+
 def main():
     repo, pr = sys.argv[1], int(sys.argv[2])
     gens, cond, k = (sys.argv[3], sys.argv[4], int(sys.argv[5])) if len(sys.argv) > 5 \
         else (None, None, 0)
+    normalize = len(sys.argv) > 6 and sys.argv[6] == "normalize"
     rec = json.loads((ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json").read_text())
     ep = find_episode(repo, pr)
     venv = Path(rec.get("venv") or "")
@@ -90,7 +113,9 @@ def main():
         if gen is None:
             print(json.dumps({"repo": repo, "pr": pr, "skipped": "no_candidate"}))
             return
-        source = f"file:{cond}:k{k}"
+        if normalize:
+            gen = normalize_middle(gen, prefix, suffix)
+        source = f"file:{cond}:k{k}" + (":normalized" if normalize else "")
     else:
         model, tok = load_writer()
         gen = generate_middle(model, tok, prefix[-1500:], suffix[:1500])

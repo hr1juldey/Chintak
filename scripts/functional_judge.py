@@ -38,16 +38,17 @@ def candidates(gens: Path, cond: str, k: int) -> list[tuple[str, int]]:
     return seen
 
 
-def judge_one(key, gens: Path, cond: str, k: int, timeout: int) -> dict:
+def judge_one(key, gens: Path, cond: str, k: int, timeout: int,
+              normalize: bool = False) -> dict:
     repo, pr = key
     audit = ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json"
     if not audit.exists():
         return {"repo": repo, "pr": pr, "skipped": "no_venv"}
+    cmd = ["/home/riju279/.local/bin/uv", "run", "python", "scripts/bench_one.py",
+           repo, str(pr), str(gens), cond, str(k)] + (["normalize"] if normalize else [])
     try:
-        r = subprocess.run(
-            ["/home/riju279/.local/bin/uv", "run", "python", "scripts/bench_one.py",
-             repo, str(pr), str(gens), cond, str(k)],
-            cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                           timeout=timeout)
     except subprocess.TimeoutExpired:
         return {"repo": repo, "pr": pr, "error": "timeout"}
     lines = (r.stdout or "").strip().splitlines()
@@ -71,6 +72,9 @@ def main():
                     help="gold-control JSON; episodes whose GOLD failed under "
                          "this judge are excluded (counted as "
                          "excluded_gold_fail), never silently dropped")
+    ap.add_argument("--normalize", action="store_true",
+                    help="drop candidate lines that duplicate the boundary "
+                         "context (LM shape normalization; see bench_one)")
     args = ap.parse_args()
     gens = (ROOT / args.gens) if not Path(args.gens).is_absolute() else Path(args.gens)
     keys = candidates(gens, args.cond, args.k)
@@ -103,7 +107,8 @@ def main():
         by_repo.setdefault(kk[0], []).append(kk)
 
     def run_repo(kks):
-        return [judge_one(kk, gens, args.cond, args.k, args.timeout) for kk in kks]
+        return [judge_one(kk, gens, args.cond, args.k, args.timeout, args.normalize)
+                for kk in kks]
 
     with ThreadPoolExecutor(max_workers=max(1, min(args.workers, len(by_repo)))) as ex:
         for batch in ex.map(run_repo, list(by_repo.values())):
