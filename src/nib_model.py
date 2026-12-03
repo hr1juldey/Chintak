@@ -31,6 +31,9 @@ class NibConfig:
     center: bool = True            # subtract the table mean before normalising (removes the embedding hub)
     emb_gain: float = 1.0          # >1 was erratic in the 2026-12-04 overfit A/B; kept as a knob
     scaled_init: bool = False      # GPT-2 scheme; no gain over xavier in the same A/B
+    n_pos: int = 16                # position-in-level embedding slots (clamped): the nib had NO positional
+                                   # encoding, so level-1 slot 0 (tool) and slot 1 (END) differed only via
+                                   # a token signal that is ~0.5% of the residual stream
 
 
 class Block(nn.Module):
@@ -71,11 +74,13 @@ class Nib(nn.Module):
         self.register_buffer("table_n", torch.nn.functional.normalize(self.table_cpu, dim=-1))
         self.in_proj = nn.Linear(c.d_trunk, c.d)
         self.lvl = nn.Embedding(c.n_levels + 1, c.d)
+        self.pos = nn.Embedding(c.n_pos, c.d)
         self.blocks = nn.ModuleList([Block(c) for _ in range(c.n_layers)])
         self.ln_f = nn.LayerNorm(c.d)
         self.head_proj = nn.Linear(c.d, c.d_trunk)
         self.log_scale = nn.Parameter(torch.tensor(-3.0))          # temperature 0.05: cosine margin ~10 nats
         nn.init.normal_(self.lvl.weight, std=0.02)
+        nn.init.normal_(self.pos.weight, std=0.02)
         for m in self.modules():
             if isinstance(m, nn.Linear):
                 nn.init.xavier_uniform_(m.weight)
@@ -92,6 +97,15 @@ class Nib(nn.Module):
             g = c.emb_gain * ref / max(ref, 1e-6)                  # xavier default = 1 x; emb_gain x that
             self.in_proj.weight.data.mul_(g)
             self.lvl.weight.data.mul_(g * ref / float(self.lvl.weight.norm(dim=-1).mean()))
+            self.pos.weight.data.mul_(g * ref / float(self.pos.weight.norm(dim=-1).mean()))
+
+    def pos_in_level(self, level_ids: torch.Tensor) -> torch.Tensor:
+        """Slot index within the current level run, clamped to n_pos-1. Same function trains and serves."""
+        out = [torch.zeros(level_ids.shape[0], dtype=torch.long, device=level_ids.device)]
+        for t in range(1, level_ids.shape[1]):
+            out.append(torch.where(level_ids[:, t] == level_ids[:, t - 1], out[-1] + 1,
+                                   torch.zeros_like(out[-1])))
+        return torch.stack(out, 1).clamp_(max=self.c.n_pos - 1)
 
     def encode(self, ids: torch.Tensor, level_ids: torch.Tensor, states: torch.Tensor,
                state_pad: torch.Tensor | None = None) -> torch.Tensor:
@@ -99,7 +113,7 @@ class Nib(nn.Module):
         st = F.normalize(states.float(), dim=-1) * (states.shape[-1] ** 0.5)   # L2 read, raw width
         if state_pad is not None:
             st = st.masked_fill(state_pad[..., None], 0.0)
-        h = self.in_proj(self.table_cpu[ids.cpu()].to(ids.device)) + self.lvl(level_ids)
+        h = self.in_proj(self.table_cpu[ids.cpu()].to(ids.device)) + self.lvl(level_ids) + self.pos(self.pos_in_level(level_ids))
         T = h.shape[1]
         mask = torch.triu(torch.full((T, T), float("-inf"), device=h.device), diagonal=1)
         for b in self.blocks:
