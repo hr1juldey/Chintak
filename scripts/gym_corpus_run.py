@@ -43,7 +43,7 @@ CORPUS = ROOT / "data" / "nib_sft" / "episodes.jsonl"
 def checkout_base(cache: Path, sha: str, wd: Path) -> str | None:
     """Transient worktree of the base tree (same recipe as the verifier; no .git in the tree)."""
     shutil.rmtree(wd, ignore_errors=True)
-    wd.mkdir(parents=True)
+    wd.mkdir(parents=True, exist_ok=True)        # rmtree/mkdir raced with the verifier's work dir (2026-12-04)
     idx = wd / ".gitindex"
     genv = {**os.environ, "GIT_INDEX_FILE": str(idx)}
     for cmd in (["read-tree", sha], ["checkout-index", "-a", "-f"]):
@@ -133,7 +133,7 @@ def main():
                 venv = Path(rec["venv"])
                 if not venv.is_file():
                     continue
-                wd = WORK / f"{repo}__{pr}"
+                wd = WORK.with_name("work_traj") / f"{repo}__{pr}"     # never the verifier's tree
                 t0 = time.time()
                 PRETEND.clear()
                 PRETEND.update({"SETUPTOOLS_SCM_PRETEND_VERSION": rec["sha_base"][:7], "POETRY_DYNAMIC_VERSIONING_BYPASS": rec["sha_base"][:7]})
