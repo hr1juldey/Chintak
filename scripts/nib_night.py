@@ -317,8 +317,8 @@ def run_data_stages(refresh: bool) -> bool:
 
 
 def main() -> int:
+    global ROUND
     if len(sys.argv) >= 3 and sys.argv[1] == "--stage":
-        global ROUND
         if "--name" in sys.argv:
             ROUND = R / "rounds" / sys.argv[sys.argv.index("--name") + 1]
             ROUND.mkdir(parents=True, exist_ok=True)
@@ -326,7 +326,6 @@ def main() -> int:
     for rd in ROUNDS:
         rdir = R / "rounds" / rd["name"]
         rdir.mkdir(parents=True, exist_ok=True)
-        global ROUND
         ROUND = rdir
         if done("verdict"):
             continue
