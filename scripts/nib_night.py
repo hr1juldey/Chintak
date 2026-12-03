@@ -264,6 +264,9 @@ def stage_verdict() -> int:
               "Most teacher turns are bash exploration; the nib imitates that distribution and cannot exceed the",
               "teacher's judge pass rate by SFT alone.", "",
               "## MLflow", "", "chintak.nib-data / nib-cache / nib-train / nib-alarms / nib-exam / nib-night."],
+    notes = R / "NOTES.md"
+    if notes.exists():                         # the night's running log (failures, bad news) goes FIRST
+        lines = ["# Nib night: notes", "", notes.read_text().rstrip(), "", "-" * 40, ""] + lines
     (R / "MORNING.md").write_text("\n".join(lines) + "\n")
     write_receipt("verdict", {"status": "done", "path": str(R / "MORNING.md")})
     study_of = {"train": ("train", f"train.{name}"), "alarms": ("alarms", f"alarms.{name}"),
