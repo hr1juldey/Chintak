@@ -107,11 +107,17 @@ def main():
     if p is None:
         print(json.dumps({"repo": repo, "pr": pr, "skipped": "workspace prep failed"}))
         return
-    targets = ep.f2p_nodes or ep.f2p_files
+    # F2P FILES, not node ids: the audit validated gold with file-level runs.
+    # Node ids mined from the PR's test diff often don't exist as collected
+    # names (nested/renamed tests) -> pytest exits 4 "not found" and a
+    # correct edit is scored as a fail. 09:40 gold control: pytest 8/45 on
+    # nodes, all passing on files.
+    targets = ep.f2p_files or ep.f2p_nodes
     parses = parse_ok(wd / path, path)
     res = _pytest(venv, wd, targets) if venv else {"exit": -1, "err": "no venv"}
     print(json.dumps({"repo": repo, "pr": pr, "path": path,
                       "source": source, "parse_ok": parses,
+                      "targets": "files" if ep.f2p_files else "nodes",
                       "f2p_pass": res["exit"] == 0, "gen_chars": len(gen),
                       "gold_chars": len(gold),
                       "seconds": round(time.time() - t0, 1)}))
