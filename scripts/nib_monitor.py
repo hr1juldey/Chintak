@@ -19,7 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 R = ROOT / "runs" / "nib_night"
-STAGES = ["extract", "parse_yield", "split", "cache", "train_nib_s", "alarms", "exam", "verdict"]
+STAGES = ["extract", "parse_yield", "split", "cache"]
+ROUNDS = ["nib-s.seed0", "nib-s.seed1", "nib-l.seed0", "nib-l.seed1"]
+ROUND_STAGES = ["train", "alarms", "exam", "verdict"]
 _cache = {"t": 0.0, "teacher": "?"}
 
 
@@ -45,8 +47,8 @@ def teacher() -> str:
     return _cache["teacher"]
 
 
-def receipt(name: str):
-    p = R / "receipts" / f"{name}.json"
+def receipt(name: str, sub: str = ""):
+    p = (R / sub / f"{name}.json") if sub else (R / "receipts" / f"{name}.json")
     return json.loads(p.read_text()) if p.exists() else None
 
 
@@ -62,12 +64,15 @@ def progress() -> str:
         n = len(list(states.glob("*.pt")))
         total = (receipt("split") or {}).get("train_turns", 0)
         if total and not receipt("cache"):
-            log = tail(R / "logs" / "cache.log", 1)
             return f"cache: {n} / {total} states ({100 * n / total:.0f}%)"
-        if receipt("cache") and not receipt("train_nib_s"):
-            return f"train: {tail(R / 'logs' / 'train_nib_s.log', 2)}"
-        if receipt("train_nib_s") and not receipt("exam"):
-            return f"exam: {tail(R / 'logs' / 'exam_nib_srv.log', 2)} {tail(R / 'logs' / 'exam_base_srv.log', 2)}"
+        for rd in ROUNDS:
+            if receipt("cache") and not receipt("verdict", f"rounds/{rd}"):
+                tr = R / "logs" / f"{rd}.train.log"
+                ex = R / "logs" / f"{rd}.exam.log"
+                if tr.exists() and not receipt("train", f"rounds/{rd}"):
+                    return f"{rd} train: {tail(tr, 2)}"
+                if ex.exists() and not receipt("exam", f"rounds/{rd}"):
+                    return f"{rd} exam: {tail(ex, 2)}"
     return ""
 
 
@@ -84,6 +89,20 @@ def page() -> str:
         keys = {k: v for k, v in r.items() if isinstance(v, (int, float)) and k != "secs"}
         rows.append(f"<tr class={cls}><td>{s}</td><td>{html.escape(str(r.get('status')))}</td>"
                     f"<td>{html.escape(json.dumps(keys)[:260])}</td></tr>")
+    for rd in ROUNDS:
+        for s in ROUND_STAGES:
+            r = receipt(s, f"rounds/{rd}")
+            if not r:
+                rows.append(f"<tr class=pending><td>{rd}.{s}</td><td>pending</td><td></td></tr>")
+                continue
+            cls = "done" if r.get("status") == "done" else "blocked"
+            keys = {k: v for k, v in r.items() if isinstance(v, (int, float)) and k != "secs"}
+            if s == "exam":
+                keys = {arm: v.get("pass") for arm, v in r.items() if isinstance(v, dict)}
+            if s == "train":
+                keys = {k: r.get(k) for k in ("layers", "params_m", "steps_run", "top1_l1", "top1_l2", "top1_l3", "top1_l4", "l1_exact", "zero_task_delta")}
+            rows.append(f"<tr class={cls}><td>{rd}.{s}</td><td>{html.escape(str(r.get('status')))}</td>"
+                        f"<td>{html.escape(json.dumps(keys)[:260])}</td></tr>")
     return f"""<!doctype html><meta http-equiv="refresh" content="5"><title>nib chain</title>
 <style>body{{font:14px/1.35 ui-monospace,Menlo,monospace;background:#0f1115;color:#d7dce3;margin:16px}}
 h2{{font-size:15px;margin:14px 0 4px;color:#8b95a8}}table{{border-collapse:collapse}}td{{padding:2px 10px 2px 0;vertical-align:top}}

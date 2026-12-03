@@ -226,6 +226,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--experiment", default="nib-night")
+    ap.add_argument("--receipt", default=None, help="receipt json path (default runs/nib_night/receipts/<train_nib_s|alarms>.json)")
     ap.add_argument("--data-dir", default=None, help="override runs/nib_night (smoke tests): turns.jsonl, exam_episodes.jsonl, states/")
     a = ap.parse_args()
     if a.data_dir:
@@ -270,8 +271,10 @@ def main() -> int:
         alarm = res["rate1.0"].get("top1_l2", 0) < 0.5 * res["rate0.0"].get("top1_l2", 1)
         rec = {"status": "done", "alarm_plan_reliance": alarm, **{f"{k}_{kk}": vv for k, v in res.items() for kk, vv in v.items()}}
         (R / "receipts").mkdir(exist_ok=True)
-        (R / "receipts" / "alarms.json").write_text(json.dumps(rec))
-        with study_run("alarms", f"alarms.nib-s.seed{a.seed}", stage="alarms", nib="nib-s") as run:
+        (Path(a.receipt) if a.receipt else R / "receipts" / "alarms.json").parent.mkdir(parents=True, exist_ok=True)
+        (Path(a.receipt) if a.receipt else R / "receipts" / "alarms.json").write_text(json.dumps(rec))
+        with study_run("alarms", f"alarms.{'nib-s' if a.layers <= 4 else 'nib-l'}.seed{a.seed}", stage="alarms",
+                       nib="nib-s" if a.layers <= 4 else "nib-l") as run:
             import mlflow
             mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
             mlflow.log_param("alarm_plan_reliance", alarm)
@@ -280,7 +283,8 @@ def main() -> int:
 
     hist = []
     study = "smoke" if a.experiment.endswith("smoke") else "train"
-    with study_run(study, f"train.nib-s.seed{a.seed}", stage="train", nib=f"{a.layers}L", layers=str(a.layers), seed=str(a.seed), train_turns=str(len(data.tr))) as run:
+    nib_name = "nib-s" if a.layers <= 4 else "nib-l"
+    with study_run(study, f"train.{nib_name}.seed{a.seed}", stage="train", nib=nib_name, layers=str(a.layers), seed=str(a.seed), train_turns=str(len(data.tr))) as run:
         import mlflow
         mlflow.log_params({"layers": a.layers, "params_m": round(n_params / 1e6, 2), "steps": a.steps, "lr": a.lr,
                            "lr_floor": a.lr_floor, "warmup": a.warmup, "wd": a.wd, "clip": a.clip, "tokens": a.tokens,
@@ -331,7 +335,8 @@ def main() -> int:
                "init_kl": round(kl0, 4), "best_val_ce": round(best, 4), "train_turns": len(data.tr),
                "val_turns": len(data.val), "secs": round(time.time() - t0, 1), **{k: round(v, 4) for k, v in m.items()}}
         (R / "receipts").mkdir(exist_ok=True)
-        (R / "receipts" / "train_nib_s.json").write_text(json.dumps(rec))
+        (Path(a.receipt) if a.receipt else R / "receipts" / "train_nib_s.json").parent.mkdir(parents=True, exist_ok=True)
+        (Path(a.receipt) if a.receipt else R / "receipts" / "train_nib_s.json").write_text(json.dumps(rec))
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))}, step=step)
         mlflow.log_dict(rec, "receipt.json")
         mlflow.log_artifact(str(ck))

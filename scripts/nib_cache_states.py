@@ -51,7 +51,7 @@ def main() -> int:
     model.eval()
     table = model.get_input_embeddings().weight.detach().float()      # [V, d]
     t0 = time.time()
-    done = skipped = 0
+    done = skipped = oom = skipped_oom = 0
     norms, toks = [], []
     for i, t in enumerate(turns):
         out = R / "states" / f"{t['turn_id']}.pt"
@@ -62,14 +62,30 @@ def main() -> int:
         if ids.shape[0] > MAX_CTX_TOKENS:
             ids = ids[-MAX_CTX_TOKENS:]
         n = ids.shape[0]
-        with torch.no_grad():
-            hs = model(input_ids=ids[None].cuda(), use_cache=False, output_hidden_states=True).hidden_states[-1][0]
-        h = hs[-min(K, n):]
+        h, n_ctx = None, n
+        for keep in (MAX_CTX_TOKENS, 8192, 4096):          # OOM fallback: shorter context, then skip
+            try:
+                sub = ids[-keep:] if ids.shape[0] > keep else ids
+                with torch.no_grad():
+                    # base transformer only (post-norm last hidden state); the CausalLM forward would
+                    # also materialise [T, 151936] logits (4.6 GB at 15k tokens) which we do not need
+                    res = model.model(input_ids=sub[None].cuda(), use_cache=False)
+                h = res.last_hidden_state[0]
+                n_ctx = int(sub.shape[0])
+                break
+            except torch.cuda.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                oom += 1
+        if h is None:
+            skipped_oom += 1
+            print(f"OOM even at 4096 tokens: skipping {t['turn_id']}", flush=True)
+            continue
+        hs = h
         last_logits = (hs[-1].float() @ table.T).half().cpu()
         norms.append(float(hs[-1].float().norm()))
-        toks.append(n)
-        payload = {"states": h.half().cpu(), "ids": ids[-min(K, n):].cpu(), "mean": hs.float().mean(0).half().cpu(),
-                   "last_logits": last_logits, "n_ctx": n}
+        toks.append(n_ctx)
+        payload = {"states": h[-min(K, n_ctx):].half().cpu(), "ids": ids[-min(K, n_ctx):].cpu(), "mean": hs.float().mean(0).half().cpu(),
+                   "last_logits": last_logits, "n_ctx": n_ctx}
         tmp = out.with_suffix(".tmp")
         torch.save(payload, tmp)
         os.replace(tmp, out)

@@ -29,16 +29,31 @@ PY = "/home/riju279/.local/bin/uv run python"
 MAX_ACTION_TOKENS = 1024
 
 
+# ----------------------------------------------------------------------------- rounds
+# One round = refresh data (split locked after the first round) -> incremental cache -> train ->
+# alarms -> exam vs the base arm on the SAME held-out episodes -> verdict. Rounds run in order all
+# night; every stage is idempotent through its receipt in runs/nib_night/rounds/<round>/.
+ROUNDS = [
+    {"name": "nib-s.seed0", "layers": 4, "seed": 0, "steps": 2000},
+    {"name": "nib-s.seed1", "layers": 4, "seed": 1, "steps": 2000},
+    {"name": "nib-l.seed0", "layers": 16, "seed": 0, "steps": 2000},
+    {"name": "nib-l.seed1", "layers": 16, "seed": 1, "steps": 2000},
+]
+ROUND: Path | None = None                      # set by --stage <exam|verdict> --name <round>
+ROUND_STAGES = {"train", "alarms", "exam", "verdict"}
+
+
 def receipt(name: str):
-    p = REC / f"{name}.json"
+    p = (ROUND / f"{name}.json") if (ROUND and name in ROUND_STAGES) else (REC / f"{name}.json")
     return json.loads(p.read_text()) if p.exists() else None
 
 
 def write_receipt(name: str, data: dict) -> None:
-    REC.mkdir(parents=True, exist_ok=True)
-    tmp = REC / f"{name}.tmp"
+    d = ROUND if (ROUND and name in ROUND_STAGES) else REC
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = d / f"{name}.tmp"
     tmp.write_text(json.dumps(data))
-    tmp.replace(REC / f"{name}.json")
+    tmp.replace(d / f"{name}.json")
 
 
 def done(name: str) -> bool:
@@ -64,12 +79,8 @@ def gpu_used_mb() -> int:
     return int(out.split()[0])
 
 
-def dory_running() -> bool:
-    return subprocess.call("pgrep -f pi_dory_lb49", shell=True) == 0
-
-
 def wait_for_gpu() -> None:
-    while dory_running() and gpu_used_mb() > 2000:
+    while subprocess.call("pgrep -f '[p]i_dory_lb49'", shell=True) == 0 and gpu_used_mb() > 2000:
         time.sleep(60)
     subprocess.call("tmux kill-session -t dory_srv", shell=True)
     for _ in range(12):
@@ -87,11 +98,15 @@ def load_turns() -> list[dict]:
     return [json.loads(l) for l in open(R / "turns.jsonl") if l.strip()]
 
 
+def exam_list() -> list[dict]:
+    return [json.loads(l) for l in open(R / "exam_episodes.jsonl") if l.strip()]
+
+
 # ----------------------------------------------------------------------------- in-file stages
 def stage_parse_yield() -> int:
     """V6: fraction of teacher actions representable in the four levels without loss."""
     from transformers import AutoTokenizer
-    from src.nib_levels import action_to_levels, levels_to_tool_call, END
+    from src.nib_levels import action_to_levels, levels_to_tool_call
     tok = AutoTokenizer.from_pretrained(trunk_dir())
     turns = load_turns()
     ok, bad_tool, too_long, bad_rt = 0, 0, 0, 0
@@ -128,7 +143,11 @@ def stage_parse_yield() -> int:
 
 
 def stage_split() -> int:
-    """Held-out exam episodes: 10% by (repo, pr) hash, clamped to [10, 30]."""
+    """Held-out exam episodes: 10% by (repo, pr) hash, clamped to [10, 30]. Locked after the first run."""
+    lock = REC / "split.lock"
+    if lock.exists():
+        print("split locked; keeping the existing exam set", flush=True)
+        return 0
     turns = load_turns()
     eps = sorted({(t["repo"], t["pr"]) for t in turns})
     scored = sorted(eps, key=lambda e: hashlib.sha1(f"{e[0]}#{e[1]}".encode()).hexdigest())
@@ -141,6 +160,7 @@ def stage_split() -> int:
     rec = {"status": "done", "episodes_total": len(eps), "exam_episodes": k, "train_turns": n_tr,
            "exam_turns": len(turns) - n_tr, "leakage_note": "split by episode, not by repo (plumbing proof only)"}
     write_receipt("split", rec)
+    lock.write_text(time.strftime("%F %T"))
     with study_run("data", "data.split", stage="split") as run:
         import mlflow
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
@@ -150,16 +170,21 @@ def stage_split() -> int:
 
 
 def stage_exam() -> int:
-    """Both arms on the same held-out episodes: nib-S via nib_server, base trunk via its own LM head."""
-    if not (R / "nib_s" / "ckpt.pt").exists():
-        print("no nib checkpoint; exam skipped", flush=True)
+    """Both arms on the same locked held-out episodes: this round's nib, and the trunk through its own
+    LM head (shared ledger, runs once)."""
+    global ROUND
+    name = ROUND.name
+    ckpt = R / name / "ckpt.pt"
+    if not ckpt.exists():
+        print(f"no checkpoint {ckpt}; exam skipped", flush=True)
         return 2
+    nib_ledger = ROOT / "results" / f"{name}_exam.jsonl"
     common = ("--only-described --rps 4 --limit 100 --only-list runs/nib_night/exam_episodes.jsonl "
               "--timeout-ms 600000")
     cmds = [
-        ("nib_srv", f"{PY} scripts/nib_server.py --mode nib --ckpt runs/nib_night/nib_s/ckpt.pt --port 8766",
-         f"{PY} scripts/gym_corpus_run.py --model nib-s --base-url http://127.0.0.1:8766/v1 {common} "
-         f"--out results/nib_s_exam.jsonl --usage-file runs/nib_night/usage_nib_s.json"),
+        ("nib_srv", f"{PY} scripts/nib_server.py --mode nib --ckpt {ckpt} --port 8766",
+         f"{PY} scripts/gym_corpus_run.py --model {name} --base-url http://127.0.0.1:8766/v1 {common} "
+         f"--out {nib_ledger} --usage-file runs/nib_night/usage_{name}.json"),
         ("base_srv", f"{PY} scripts/nib_server.py --mode trunk-base --port 8766",
          f"{PY} scripts/gym_corpus_run.py --model trunk-base --base-url http://127.0.0.1:8766/v1 {common} "
          f"--out results/trunk_base_exam.jsonl --usage-file runs/nib_night/usage_base.json"),
@@ -168,16 +193,15 @@ def stage_exam() -> int:
     for sess, srv, runner in cmds:
         subprocess.call(f"tmux kill-session -t {sess}", shell=True)
         subprocess.call(f'tmux new-session -d -s {sess} "{srv}"', shell=True)
-        for _ in range(60):
+        for _ in range(90):
             if subprocess.call("curl -s -o /dev/null --max-time 2 http://127.0.0.1:8766/v1/models", shell=True) == 0:
                 break
             time.sleep(5)
-        rc = run(runner, f"exam_{sess}.log")
+        rc = run(runner, f"exam_{name}_{sess}.log")
         subprocess.call(f"tmux kill-session -t {sess}", shell=True)
-        rows = []
-        p = ROOT / ("results/nib_s_exam.jsonl" if sess == "nib_srv" else "results/trunk_base_exam.jsonl")
-        if p.exists():
-            rows = [json.loads(l) for l in open(p) if l.strip()]
+        time.sleep(5)
+        p = nib_ledger if sess == "nib_srv" else ROOT / "results/trunk_base_exam.jsonl"
+        rows = [json.loads(l) for l in open(p) if l.strip()] if p.exists() else []
         summary[sess] = {"rc": rc, "rows": len(rows), "pass": sum(1 for r in rows if r.get("f2p_pass")),
                          "parse_ok": sum(1 for r in rows if r.get("parse_ok")),
                          "turns_mean": (sum((r.get("turns") or 0) for r in rows) / len(rows)) if rows else 0}
@@ -186,7 +210,7 @@ def stage_exam() -> int:
     import mlflow
     exam_set = hashlib.sha1((R / "exam_episodes.jsonl").read_bytes()).hexdigest()[:8]
     for arm, s in summary.items():
-        nib_name = "nib-s" if arm == "nib_srv" else "trunk-base"
+        nib_name = name if arm == "nib_srv" else "trunk-base"
         with study_run("exam", f"exam.{nib_name}.heldout{len(exam_list())}", stage="exam", arm=arm,
                        nib=nib_name, exam_set=exam_set, episodes=str(len(exam_list()))) as run:
             for k, v in s.items():
@@ -196,103 +220,133 @@ def stage_exam() -> int:
     return 0
 
 
-def exam_list() -> list[dict]:
-    return [json.loads(l) for l in open(R / "exam_episodes.jsonl") if l.strip()]
-
-
 def stage_verdict() -> int:
+    """MORNING.md from receipts only; relog this round's receipts into the study experiments."""
+    global ROUND
     import mlflow
-    names = ["extract", "parse_yield", "split", "cache", "train_nib_s", "alarms", "exam"]
-    lines = ["# Nib night: morning verdict", "", f"Written {time.strftime('%F %H:%M')}. Numbers from receipts only.", "",
+    name = ROUND.name
+    data_names = ["extract", "parse_yield", "split", "cache"]
+    round_names = ["train", "alarms", "exam"]
+    lines = ["# Nib night: verdict", "", f"Round `{name}`, written {time.strftime('%F %H:%M')}. Numbers from receipts only.", "",
              "| stage | status | key numbers |", "|---|---|---|"]
-    study_of = {"extract": ("data", "data.extract"), "parse_yield": ("data", "data.parse_yield"),
-                "split": ("data", "data.split"), "cache": ("cache", "cache.states"),
-                "train_nib_s": ("train", "train.nib-s.seed0"), "alarms": ("alarms", "alarms.nib-s.seed0"),
-                "exam": ("exam", "exam.paired.heldout")}
-    relogged = {}
-    for n in names:
-        r = receipt(n)
+    for n in data_names + round_names:
+        r = receipt(n) if n in round_names else json.loads((REC / f"{n}.json").read_text()) if (REC / f"{n}.json").exists() else None
         if not r:
             lines.append(f"| {n} | not run | |")
             continue
-        st = r.get("status")
-        keys = {k: v for k, v in r.items() if isinstance(v, (int, float)) and k not in ("secs",)}
-        lines.append(f"| {n} | {st} | {json.dumps(keys)[:300]} |")
-        if st == "done":                       # idempotent import into the study experiments
-            study, name = study_of[n]
-            relogged[n] = relog_receipt(study, name, r, stage=n)
+        keys = {k: v for k, v in r.items() if isinstance(v, (int, float)) and k != "secs"}
+        lines.append(f"| {n} | {r.get('status')} | {json.dumps(keys)[:300]} |")
+    tr = receipt("train") or {}
+    al = receipt("alarms") or {}
+    ex = receipt("exam") or {}
     lines += ["", "## Reading", "",
-              "- nib-S is the plumbing proof (4 layers, ~43M). Pass = per-level top-1 well above the majority class on all four levels,",
-              "  F17 shift test and F19 zero-task test pass, and at least one judge-accepted edit in the exam.",
-              "- The base arm is the same frozen trunk answering through its own LM head on the same held-out episodes.",
-              "- If nib-S fails any criterion the graft or the data is wrong, not the size; nib-L (16 layers) waits.",
-              "", "## Teacher behaviour note", "",
+              f"- nib `{name}`: {tr.get('layers')} layers, {tr.get('params_m')}M params, {tr.get('steps_run')} steps, "
+              f"trained on {tr.get('train_turns')} turns.",
+              f"- Level-1 (tool) teacher-forced top-1 = {tr.get('top1_l1')}; the majority class (bash) is ~76% of turns, so this",
+              f"  number only means something above 0.76. Level-2 path {tr.get('top1_l2')}, level-3 oldText {tr.get('top1_l3')}, level-4 text {tr.get('top1_l4')}.",
+              f"- F19 zero-task delta = {tr.get('zero_task_delta')} (fraction of turns whose tool prediction changes when the trunk",
+              f"  states are zeroed; below 0.05 means the nib ignores the episode). Corruption alarm = {al.get('alarm_plan_reliance')}.",
+              f"- Exam on {len(exam_list())} held-out episodes: nib pass = {ex.get('nib_srv', {}).get('pass')}, "
+              f"base (trunk, own LM head) pass = {ex.get('base_srv', {}).get('pass')}; nib parse_ok = {ex.get('nib_srv', {}).get('parse_ok')}.",
+              "- nib-S is the plumbing proof: failing a criterion means graft or data, not size. nib-L is the scale step after it.",
+              "", "## Teacher behaviour", "",
               "Most teacher turns are bash exploration; the nib imitates that distribution and cannot exceed the",
               "teacher's judge pass rate by SFT alone.", "",
-              "## MLflow", "", "Experiments: chintak.nib-data / nib-cache / nib-train / nib-alarms / nib-exam / nib-night.",
-              "Relogged receipt runs: " + json.dumps(relogged)]
+              "## MLflow", "", "chintak.nib-data / nib-cache / nib-train / nib-alarms / nib-exam / nib-night."],
     (R / "MORNING.md").write_text("\n".join(lines) + "\n")
     write_receipt("verdict", {"status": "done", "path": str(R / "MORNING.md")})
-    with study_run("night", f"night.{time.strftime('%Y-%m-%d')}", stage="verdict") as run:
-        for n in names:
-            r = receipt(n)
+    study_of = {"train": ("train", f"train.{name}"), "alarms": ("alarms", f"alarms.{name}"),
+                "exam": ("exam", f"exam.{name}.paired")}
+    relogged = {n: relog_receipt(*study_of[n], receipt(n), round=name) for n in round_names
+                if (receipt(n) or {}).get("status") == "done"}
+    with study_run("night", f"night.{time.strftime('%Y-%m-%d')}.{name}", stage="verdict", round=name) as run:
+        for n in data_names + round_names:
+            p = (ROUND / f"{n}.json") if n in round_names else (REC / f"{n}.json")
+            r = json.loads(p.read_text()) if p.exists() else {}
             mlflow.log_metric(f"{n}_status_code", {"done": 1.0, "blocked": 0.0}.get(r.get("status"), -1.0) if r else -1.0)
         mlflow.log_artifact(str(R / "MORNING.md"))
-    print("MORNING.md written", flush=True)
+    print("MORNING.md written; relogged", json.dumps(relogged), flush=True)
     return 0
 
 
 STAGES_IN_FILE = {"parse_yield": stage_parse_yield, "split": stage_split, "exam": stage_exam,
                   "verdict": stage_verdict}
 
-PIPELINE = [  # (name, needs_gpu, command)
-    ("extract", False, f"{PY} scripts/nib_extract_sessions.py"),
-    ("parse_yield", False, f"{PY} scripts/nib_night.py --stage parse_yield"),
-    ("split", False, f"{PY} scripts/nib_night.py --stage split"),
-    ("cache", True, f"{PY} scripts/nib_cache_states.py"),
-    ("train_nib_s", True, f"{PY} scripts/nib_train.py --turns runs/nib_night/turns.jsonl "
-                          f"--states runs/nib_night/states --exam runs/nib_night/exam_episodes.jsonl "
-                          f"--layers 4 --steps 2000 --out runs/nib_night/nib_s --resume runs/nib_night/nib_s/ckpt.pt"),
-    ("alarms", True, f"{PY} scripts/nib_train.py --eval-only --out runs/nib_night/nib_s"),
-    ("exam", True, f"{PY} scripts/nib_night.py --stage exam"),
-    ("verdict", False, f"{PY} scripts/nib_night.py --stage verdict"),
-]
+
+def data_stages() -> list[tuple[str, str]]:
+    return [("extract", f"{PY} scripts/nib_extract_sessions.py"),
+            ("parse_yield", f"{PY} scripts/nib_night.py --stage parse_yield"),
+            ("split", f"{PY} scripts/nib_night.py --stage split"),
+            ("cache", f"{PY} scripts/nib_cache_states.py")]
 
 
-def refresh_data_stages() -> None:
-    """Right before the GPU phase, re-run the cheap CPU stages so the night uses the latest passes."""
-    for n in ("extract", "parse_yield", "split"):
-        p = REC / f"{n}.json"
-        if p.exists():
-            p.unlink()
+def round_stages(rd: dict) -> list[tuple[str, str]]:
+    name = rd["name"]
+    d = R / name
+    return [
+        ("train", f"{PY} scripts/nib_train.py --turns runs/nib_night/turns.jsonl --states runs/nib_night/states "
+                  f"--exam runs/nib_night/exam_episodes.jsonl --layers {rd['layers']} --steps {rd['steps']} "
+                  f"--seed {rd['seed']} --out {d} --resume {d}/ckpt.pt --receipt {R / 'rounds' / name / 'train.json'}"),
+        ("alarms", f"{PY} scripts/nib_train.py --eval-only --seed {rd['seed']} --out {d} "
+                   f"--receipt {R / 'rounds' / name / 'alarms.json'}"),
+        ("exam", f"{PY} scripts/nib_night.py --stage exam --name {name}"),
+        ("verdict", f"{PY} scripts/nib_night.py --stage verdict --name {name}"),
+    ]
+
+
+def run_data_stages(refresh: bool) -> bool:
+    """extract / parse_yield / (split, once) / cache. Receipts of the refreshable stages are cleared first."""
+    if refresh:
+        for n in ("extract", "parse_yield", "cache"):
+            p = REC / f"{n}.json"
+            if p.exists():
+                p.unlink()
+    for name, cmd in data_stages():
+        if done(name):
+            continue
+        if gpu_stage := (name == "cache"):
+            wait_for_gpu()
+        rc = run(cmd, f"{name}.log")
+        if rc != 0 or not done(name):
+            print(f"{name} failed rc={rc}; see runs/nib_night/logs/{name}.log", flush=True)
+            return False
+        if blocked(name):
+            print(f"{name} blocked ({receipt(name)}); stopping", flush=True)
+            return False
+    return True
 
 
 def main() -> int:
     if len(sys.argv) >= 3 and sys.argv[1] == "--stage":
+        global ROUND
+        if "--name" in sys.argv:
+            ROUND = R / "rounds" / sys.argv[sys.argv.index("--name") + 1]
+            ROUND.mkdir(parents=True, exist_ok=True)
         return STAGES_IN_FILE[sys.argv[2]]()
-    refreshed = False
-    for name, gpu, cmd in PIPELINE:
-        if done(name):
+    for rd in ROUNDS:
+        rdir = R / "rounds" / rd["name"]
+        rdir.mkdir(parents=True, exist_ok=True)
+        global ROUND
+        ROUND = rdir
+        if done("verdict"):
             continue
-        if blocked(name):
-            print(f"{name} blocked ({receipt(name)}); stopping the chain", flush=True)
-            break
-        if gpu and not refreshed:
-            wait_for_gpu()
-            refresh_data_stages()
-            refreshed = True
-            for n, g, c in PIPELINE[:3]:          # re-run the data stages now that the GPU wait is over
-                if run(c, f"{n}.log") != 0 or not done(n):
-                    print(f"{n} failed on refresh; stopping", flush=True)
-                    return 2
-            if blocked("parse_yield"):
-                print("parse_yield blocked on refresh; stopping", flush=True)
-                break
-        rc = run(cmd, f"{name}.log")
-        if rc != 0 or not done(name):
-            print(f"{name} failed rc={rc}; see runs/nib_night/logs/{name}.log", flush=True)
-            break
-        subprocess.call(f"git add runs/nib_night/receipts results/*exam*.jsonl && git commit -q -m 'nib-night: stage {name}'", shell=True, cwd=ROOT)
+        if not done("train"):
+            print(f"[{rd['name']}] refreshing data + incremental cache", flush=True)
+            if not run_data_stages(refresh=True):
+                return 2
+        for name, cmd in round_stages(rd):
+            if done(name):
+                continue
+            if name == "exam":
+                wait_for_gpu()
+            rc = run(cmd, f"{rd['name']}.{name}.log")
+            if rc != 0 or not done(name):
+                print(f"[{rd['name']}] {name} failed rc={rc}; see runs/nib_night/logs/{rd['name']}.{name}.log", flush=True)
+                return 2
+            subprocess.call(f"git add runs/nib_night/rounds results/*_exam.jsonl && git commit -q -m 'nib-night: {rd['name']} {name} done'",
+                            shell=True, cwd=ROOT)
+        print(f"[{rd['name']}] round complete", flush=True)
+    print("all rounds complete", flush=True)
     return 0
 
 
