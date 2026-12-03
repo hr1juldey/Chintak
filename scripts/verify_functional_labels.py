@@ -49,6 +49,10 @@ WORK = ROOT / "runs" / "func" / "work"
 OUT = ROOT / "runs" / "func" / "verify"
 ALLOW_HEAVY = False
 MIN_FREE_GB = 80.0
+# Bump when the protocol or environment building changes: receipts written
+# by an older verifier are re-run (a pass stays a pass; an exclusion does
+# not — the pilot's 15 "gold fails" predate the git-apply fix).
+VERSION = 4
 
 # Era tooling. The arena only ever needed click/pytest (no dependencies);
 # the corpus at large needs build-time imports, dev requirements and test
@@ -215,9 +219,11 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
     repo, pr = ep["repo"], pr_of(ep)
     dst = OUT / f"{repo}_{pr}.json"
     if dst.exists() and not force:
-        return json.loads(dst.read_text())
+        prev = json.loads(dst.read_text())
+        if prev.get("verifier") == VERSION or prev.get("g1v_status") == "pass":
+            return prev
     out = {"repo": repo, "pr": pr, "sha_base": ep["sha_base"], "sha_merge": ep.get("sha_merge"),
-           "f2p_files": ep.get("f2p_files"), "started": time.time()}
+           "f2p_files": ep.get("f2p_files"), "verifier": VERSION, "started": time.time()}
     t = {}
     verdict: tuple[str, object] | None = None
     wd = WORK / f"{repo}__{pr}"
