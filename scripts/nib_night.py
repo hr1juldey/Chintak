@@ -294,7 +294,12 @@ def round_stages(rd: dict) -> list[tuple[str, str]]:
 
 
 def run_data_stages(refresh: bool) -> bool:
-    """extract / parse_yield / (split, once) / cache. Receipts of the refreshable stages are cleared first."""
+    """extract / parse_yield / (split, once) / cache. Receipts of the refreshable stages are cleared first.
+    A cache younger than 30 minutes is kept (a relaunch after a crash must not re-cache the newest turns)."""
+    cp = REC / "cache.json"
+    if refresh and cp.exists() and time.time() - cp.stat().st_mtime < 1800:
+        print("cache is fresh (<30 min); keeping the current dataset for this round", flush=True)
+        refresh = False
     if refresh:
         for n in ("extract", "parse_yield", "cache"):
             p = REC / f"{n}.json"

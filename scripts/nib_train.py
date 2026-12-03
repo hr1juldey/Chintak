@@ -37,7 +37,7 @@ from src.nib_action import encode_action, make_inputs, END_ID  # noqa: E402
 from src.nib_model import Nib, NibConfig, tied_distance_logits  # noqa: E402
 
 R = ROOT / "runs" / "nib_night"
-CHUNK = 2048
+CHUNK = 384                                   # 384 x 151936 x 4 B = 0.23 GB per tensor; backward keeps ~5
 
 
 def trunk_dir() -> str:
@@ -116,7 +116,7 @@ def forward_loss(nib: Nib, inp, tgt, lvl, st, sp, chunk: int = CHUNK, need_metri
     scale = torch.exp(nib.log_scale)
 
     def head(hc):
-        return tied_distance_logits(hc, nib.table, scale)
+        return nib.head(hc)                      # uses the buffered squared table
 
     for s in range(0, pos.numel(), chunk):
         sel = pos[s:s + chunk]
@@ -213,7 +213,7 @@ def main() -> int:
     ap.add_argument("--layers", type=int, default=4)
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--bs", type=int, default=16)
-    ap.add_argument("--tokens", type=int, default=4096)
+    ap.add_argument("--tokens", type=int, default=2048)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--lr-floor", type=float, default=3e-5)
     ap.add_argument("--warmup", type=int, default=200)

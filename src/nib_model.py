@@ -59,6 +59,7 @@ class Nib(nn.Module):
         super().__init__()
         self.c = c
         self.register_buffer("table", table.float().clone())                 # frozen, shared [V, d_trunk]
+        self.register_buffer("table_sq", (table.float() ** 2).sum(-1))        # ||E_i||^2 once, not per call
         self.in_proj = nn.Linear(c.d_trunk, c.d)
         self.lvl = nn.Embedding(c.n_levels + 1, c.d)
         self.blocks = nn.ModuleList([Block(c) for _ in range(c.n_layers)])
@@ -84,8 +85,12 @@ class Nib(nn.Module):
             h = b(h, st, mask, state_pad)
         return self.head_proj(self.ln_f(h)).float()
 
+    def head(self, hc: torch.Tensor) -> torch.Tensor:
+        """Distance head with the precomputed squared table (no [V, d] transient per call)."""
+        return (2 * hc @ self.table.T - self.table_sq[None]) / torch.exp(self.log_scale)
+
     def forward(self, ids: torch.Tensor, level_ids: torch.Tensor, states: torch.Tensor,
                 state_pad: torch.Tensor | None = None) -> torch.Tensor:
         """Full logits [B,T,V]. Only for tiny inputs (tests, single-position decoding)."""
-        return tied_distance_logits(self.encode(ids, level_ids, states, state_pad), self.table,
-                                    torch.exp(self.log_scale))
+        return ((2 * self.encode(ids, level_ids, states, state_pad) @ self.table.T - self.table_sq[None])
+                / torch.exp(self.log_scale))
