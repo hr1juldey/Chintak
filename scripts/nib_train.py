@@ -226,7 +226,8 @@ def main() -> int:
     ap.add_argument("--layers", type=int, default=4)
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--bs", type=int, default=16)
-    ap.add_argument("--tokens", type=int, default=2048)
+    ap.add_argument("--tokens", type=int, default=3072)
+    ap.add_argument("--pad", type=int, default=6144, help="max padded positions (B x T) per batch")
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--lr-floor", type=float, default=3e-5)
     ap.add_argument("--warmup", type=int, default=200)
@@ -301,7 +302,7 @@ def main() -> int:
     with study_run(study, a.run_name or f"train.{nib_name}.seed{a.seed}", stage="train", nib=nib_name, layers=str(a.layers), seed=str(a.seed), train_turns=str(len(data.tr)), steps=str(a.steps)) as run:
         import mlflow
         mlflow.log_params({"layers": a.layers, "params_m": round(n_params / 1e6, 2), "steps": a.steps, "lr": a.lr,
-                           "lr_floor": a.lr_floor, "warmup": a.warmup, "wd": a.wd, "clip": a.clip, "tokens": a.tokens,
+                           "lr_floor": a.lr_floor, "warmup": a.warmup, "wd": a.wd, "clip": a.clip, "tokens": a.tokens, "pad": a.pad, "bs_max": a.bs,
                            "train_turns": len(data.tr), "val_turns": len(data.val), "seed": a.seed,
                            "corruption": "U(0,1) levels>=2", "loss": "level-wise CE, equal weight"})
         kl0 = init_kl(nib, data, tok, device)
@@ -309,15 +310,35 @@ def main() -> int:
         print(f"init_kl {kl0:.3f}", flush=True)
         nib.train()
         t0 = time.time()
+        # Length-bucketed, token-budgeted batches. Turns are sorted by action length (random
+        # tie-break) and packed consecutively, so a batch pads to nearly its own length; random
+        # draws padded every batch to the longest edit in it (~5x wasted attention/MLP work,
+        # measured 2026-12-04). Batch order is reshuffled every epoch.
+        rng = random.Random(a.seed)
+        order = sorted(data.tr, key=lambda i: (data.n_tokens(i), rng.random()))
+        batches, cur, ntok, tmax = [], [], 0, 0
+        for i in order:
+            L = data.n_tokens(i)
+            if cur and (ntok + L > a.tokens or (len(cur) + 1) * max(tmax, L) > a.pad or len(cur) >= a.bs):
+                batches.append(cur)
+                cur, ntok, tmax = [], 0, 0
+            cur.append(i)
+            ntok += L
+            tmax = max(tmax, L)
+        if cur:
+            batches.append(cur)
+        pad_frac = sum(sum(data.n_tokens(i) for i in b) / (len(b) * max(data.n_tokens(i) for i in b)) for b in batches) / len(batches)
+        print(f"{len(batches)} bucketed batches, mean filled-fraction {pad_frac:.3f}, "
+              f"{sum(sum(data.n_tokens(i) for i in b) for b in batches) / len(batches):.0f} target tokens/batch", flush=True)
+        rng.shuffle(batches)
+        bi, tok_done = 0, 0
         while step < a.steps:
-            g = torch.Generator().manual_seed(a.seed * 100003 + step)
-            picked, ntok = [], 0
-            pool = data.tr
-            while len(picked) < a.bs:
-                i = pool[int(torch.randint(0, len(pool), (1,), generator=g))]
-                if ntok + data.n_tokens(i) > a.tokens and picked:
-                    break
-                picked.append(i); ntok += data.n_tokens(i)
+            picked = batches[bi]
+            bi += 1
+            if bi == len(batches):
+                rng.shuffle(batches)
+                bi = 0
+            tok_done += sum(data.n_tokens(i) for i in picked)
             inp, tgt, lvl, st, sp = collate(data, picked)
             inp, tgt, lvl, st, sp = inp.to(device), tgt.to(device), lvl.to(device), st.to(device), sp.to(device)
             for gp in opt.param_groups:
@@ -329,7 +350,8 @@ def main() -> int:
             step += 1
             hist.append(float(loss.detach()))
             if step % 50 == 0:
-                print(f"step {step} loss {sum(hist)/len(hist):.4f} gn {gn:.2f} lr {lr_at(step):.2e} {step/(time.time()-t0):.2f} it/s", flush=True)
+                print(f"step {step} loss {sum(hist)/len(hist):.4f} gn {gn:.2f} lr {lr_at(step):.2e} {step/(time.time()-t0):.2f} it/s "
+                      f"{tok_done/(time.time()-t0):.0f} tok/s", flush=True)
                 hist = []
             if step % a.eval_every == 0 or step == a.steps:
                 m = evaluate(nib, data, device)
