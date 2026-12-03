@@ -408,3 +408,103 @@ whole-file and fragment. pl007 stays HELD until those numbers exist.
 The environment factory runs through the night; the arena's 625
 episodes follow it under the same verifier, so the judgeable set of the
 future is calibrated by construction, not by today's repair.
+
+## 13:43–15:45 — the 0/49 was three things, none of them Dory
+
+Dory under the two fragment protocols (fill the hole; search/replace
+the region), judged on the 49 load-bearing: 98 generations, **0/49 in
+both**, parse rate 0.061, judge valid. Ruling 0d (e3873d6) made
+load-bearing the definition of judgeable and retired whole-file and
+cond-A. Then the rows. 94% of the failures were "splice-shape": the
+output dedented to column 0, or whole functions where a region was
+asked for. The user asked the question that mattered: *did you tell it
+what to do?* Three counts, each a defect on our side:
+
+1. The "issue" in the prompt was the merge title, 57 characters,
+   `Merge pull request #11308 from reaganjlee/iter-reporting`. The
+   failing test was never shown. Task-text census (`probe_task_text.py`):
+   of the 49 load-bearing, 20 are merge titles and 11 PR titles: **69%
+   state no problem**. Corpus-wide, 17,309 episodes: 8,713 described
+   (50%), 7,272 title-only (42%), median 482 characters. A model that
+   returns the code unchanged is answering an unspecified request
+   correctly.
+2. Raw regenerated Dory output carried the right indentation
+   (`    try:` at four spaces). Our `strip_fences` called `.strip()` on
+   it and deleted the leading whitespace. The 94% was manufactured by
+   our glue. Fixed in 9584ef9 (leading whitespace never stripped, test
+   added).
+3. No tools, no second look. A one-shot generator cannot read the test,
+   run it, or retry. That is a harness fact, and it is where the day
+   turned.
+
+## 15:50–16:55 — the real harness, and the first honest reference
+
+User ruling, verbatim in spirit: no Hermes Agent for the gym (a
+45,000–80,000-token system prompt cannot sit under a small model); use
+Pi Durable itself, isolated, stripped, never a system-wide harness.
+Text-in baselines first: gemma4:31b produced the gold fix verbatim on
+the described click#1551 in 269 s and thought for 642 s to a cut-off
+non-answer on the undescribed pytest#11308 (34 of 60 layers on CPU,
+rejected). bonsai-2:9b: gold fix verbatim in 22 s on the described
+episode, a wrong guess in 28 s on the undescribed one. My hand-rolled
+harness: 0/5. The real Pi Durable (`@earendil-works/pi-agent-core@0.99.2`,
+SQLite sessions, four tools, `gym/pi_harness/`, 205 MB, local only):
+**1/5**, click#1551 PASS in 11 turns and 51.1 s (16 tests), where my
+look-alike had failed the same episode. Commits 9584ef9 → 2d141ee →
+fdccbdf → a69e1b0. Loop timing, measured: episode 6 / 12 / 32 / 51 /
+169 s; first turn median 4.9 s, later turns 2.0 s; workspace plus judge
+1.3–1.5 s. The hand-rolled runner is retired.
+
+Corpus at 17:11: 1,349 processed, 606 usable (45%); pace 3.9 episodes a
+minute now that the heavy repositories install for 200–400 s each, so
+two and a half to three days, not the twelve to twenty hours estimated
+this morning. Two enrichment findings, both ours to fix: 2,884 of
+17,309 episodes (16.7%) have no canvas on disk, and the fetch run added
+zero, so they are a different class (owner-ambiguous names such as
+`core`, `monkey`, `models`; 404s; path mismatches); and the first gold
+diff materialization from the bare cache produced 1,405 diffs and 1,304
+empties (c741f22).
+
+## 17:15–17:40 — Inkling: a 0/5 that measured the loader
+
+inkling-2-mini:26b-a5b (26B, 5B active, 19 GB IQ4) through the Pi
+harness: five episodes, each one turn, no tool call, no text, 30–66 s.
+Invalid. The server log shows why: Ollama loads Inkling as three things,
+the main model plus a speculative draft model (703 MB and its own 788 MB
+compute buffer) plus a vision projector (~720 MB), and the fitter
+alternates between two layouts on every request. Layout A: 44 of 49
+layers on GPU (7,683 MB), then the draft fails (`failed to create MTP
+context`, `cudaMalloc failed: out of memory`). Layout B: **25 of 49
+layers on GPU** with a 7,829 MB compute buffer; the draft fits. The
+layout that serves keeps 24 layers on the CPU, and every token walks all
+49, so the GPU idles through half of each token: 19 GB against an
+11.9 GB card. Each harness request landed inside one of the A-fails-B-
+reloads and came back empty (`done_reason: load`, the same trap as
+15:55). After enough failed fits the loads fail outright (HTTP 500)
+until the server is restarted. User ruling: Inkling is out of reach on
+this card; Dory and bonsai are the references.
+
+## 17:42 — Dory on the same ruler
+
+Dory is an HF checkpoint, not an Ollama model, so it gets the adapter
+the harness can talk to: `scripts/dory_server.py`, an OpenAI-compatible
+server around transformers that applies Dory's own chat template with
+tools (Qwen3-coder XML format), parses `<tool_call><function=…>
+<parameter=…>` into `tool_calls`, and casts the XML text values to the
+tool schema's types (the template emits `"1129"` where the tool wants an
+integer). First smoke: a read request comes back as a correct tool call
+with Dory's reasoning written as visible content before it. The
+five described episodes run under the same `gym_pi_run.py` that scored
+bonsai.
+
+## 17:45 — where this stands
+
+Two references are now on the same ruler, the one the head will be
+measured on: bonsai-2:9b, 1 of 5 described episodes in the real Pi
+Durable harness; Dory under the same runner via the adapter, result in
+the next entry. The training question for pl007 is no longer "which
+fragment protocol" but "the harness's own edit format, learned from
+gold diffs and from teacher trajectories, judged by the same tests."
+Inkling is out of reach on this card. The environment factory runs on
+(1,349 of 17,309, 45% usable); the canvas and gold-diff gaps are
+measured and queued.

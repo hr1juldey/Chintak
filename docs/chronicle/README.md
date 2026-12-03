@@ -44,6 +44,19 @@ one lesson that cost a night or a week.
   run put the answer inside the latents and the head still wrote blank
   space. VERDICT: HEAD-BOUND. The night prescribed pl003 and retired
   the lying instrument.
+- **008 — The Gate That Fired** (2026-12-02, 14:54): pl003 killed
+  itself at eval 3 exactly as registered; the first time a kill gate
+  ended a run instead of a human.
+- **009 — Self-Conditioning, Judged at the End** (2026-12-02/03):
+  the functional judge (apply the edit, run the fail-to-pass tests),
+  the load-bearing calibration that hollowed out 23 of 72 passes, the
+  clone-free environment factory over 17,309 episodes, and the day
+  the 0/49 was traced to three things that were not Dory.
+- **010 — The Number Was About the Harness** (2026-12-03, evening):
+  the real Pi Durable harness replaces the look-alike; bonsai 0/5 to
+  1/5 on identical episodes; Inkling's 0/5 was a loader; three glue
+  defects that each looked like a model failure. The law: a reference
+  model runs through the exact harness before any number is read.
 
 ## Maintenance law
 
