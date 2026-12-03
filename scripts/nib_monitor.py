@@ -69,7 +69,7 @@ def progress() -> str:
         total = (receipt("split") or {}).get("train_turns", 0)
         if total and not receipt("cache"):
             return f"cache: {n} / {total} states ({100 * n / total:.0f}%)"
-        for rd in ROUNDS:
+        for rd in round_names():
             if receipt("cache") and not receipt("verdict", f"rounds/{rd}"):
                 tr = R / "logs" / f"{rd}.train.log"
                 ex = R / "logs" / f"{rd}.exam.log"
@@ -131,10 +131,10 @@ def live_run() -> None:
     total = (receipt("split") or {}).get("train_turns", 0) or 1
     gpu = sh("nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits").split(",")
     stage = ("cache" if not receipt("cache") else
-             next((f"{rd}.{s}" for rd in ROUNDS for s in ROUND_STAGES if not receipt(s, f"rounds/{rd}")), "complete"))
+             next((f"{rd}.{s}" for rd in round_names() for s in ROUND_STAGES if not receipt(s, f"rounds/{rd}")), "complete"))
     with study_run("night", f"live.{time.strftime('%Y-%m-%d')}", stage="live") as run:
         for k, v in {"states_cached": n_states, "cache_frac": n_states / total, "gpu_mem_mb": int(gpu[0] or 0),
-                     "gpu_util": int(gpu[1] or 0), "stage_index": (0 if stage == "cache" else 1 + [f"{rd}.{s}" for rd in ROUNDS for s in ROUND_STAGES].index(stage)) if stage != "complete" else 99}.items():
+                     "gpu_util": int(gpu[1] or 0), "stage_index": (0 if stage == "cache" else 1 + [f"{rd}.{s}" for rd in round_names() for s in ROUND_STAGES].index(stage)) if stage != "complete" else 99}.items():
             mlflow.log_metric(k, v, step=int(time.time() // 60))
         mlflow.set_tag("current_stage", stage)
         mlflow.set_tag("teacher", teacher())
