@@ -28,7 +28,9 @@ import argparse
 import glob
 import json
 import random
+import os
 import re
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -53,7 +55,7 @@ MIN_FREE_GB = 80.0
 # Bump when the protocol or environment building changes: receipts written
 # by an older verifier are re-run (a pass stays a pass; an exclusion does
 # not — the pilot's 15 "gold fails" predate the git-apply fix).
-VERSION = 6
+VERSION = 10
 
 # Era tooling. The arena only ever needed click/pytest (no dependencies);
 # the corpus at large needs build-time imports, dev requirements and test
@@ -62,23 +64,29 @@ VERSION = 6
 # (integration#2416, 10:40). Plugins are pinned to versions that accept
 # the era's pytest so uv never upgrades the pytest pin.
 ERA_TOOLS = {
-    "3.8": ["setuptools==57.5.0", "wheel", "pytest-mock==3.6.1", "pytest-asyncio==0.16.0",
+    "3.8": ["pytest-django==4.5.2", "pytest-xprocess", "setuptools==57.5.0", "wheel", "pytest-mock==3.6.1", "pytest-asyncio==0.16.0",
             "hypothesis==4.59.3", "freezegun==1.2.2", "six", "mock", "pytest-cov==3.0.0",
             "pytest-xdist==2.5.0", "pytest-rerunfailures==10.2"],
-    "3.9": ["setuptools==62.6.0", "wheel", "pytest-mock==3.11.1", "pytest-asyncio==0.21.1",
+    "3.9": ["pytest-django==4.5.2", "pytest-xprocess", "setuptools==62.6.0", "wheel", "pytest-mock==3.11.1", "pytest-asyncio==0.21.1",
             "hypothesis==6.82.6", "freezegun==1.4.0", "six", "mock", "pytest-cov==4.1.0",
             "pytest-xdist==3.3.1", "pytest-rerunfailures==11.1.2"],
-    "3.10": ["setuptools==68.2.2", "wheel", "pytest-mock==3.12.0", "pytest-asyncio==0.21.1",
+    "3.10": ["pytest-django==4.5.2", "pytest-xprocess", "setuptools==68.2.2", "wheel", "pytest-mock==3.12.0", "pytest-asyncio==0.21.1",
              "hypothesis==6.98.9", "freezegun==1.4.0", "six", "mock", "pytest-cov==4.1.0",
              "pytest-xdist==3.3.1", "pytest-rerunfailures==11.1.2"],
-    "3.11": ["setuptools==69.5.1", "wheel", "pytest-mock==3.14.0", "pytest-asyncio==0.21.1",
+    "3.11": ["pytest-django==4.5.2", "pytest-xprocess", "setuptools==69.5.1", "wheel", "pytest-mock==3.14.0", "pytest-asyncio==0.21.1",
              "hypothesis==6.100.1", "freezegun==1.4.0", "six", "mock", "pytest-cov==5.0.0",
              "pytest-xdist==3.5.0", "pytest-rerunfailures==12.0.0"],
 }
 # pytest-cov: 35 of the first 49 "gold fails" were `unrecognized arguments:
 # --cov=...` from the repo's own setup.cfg addopts (httpx, poetry, 10:50).
 # pytest-rerunfailures: urllib3's suite imports it in conftest.
-BUILD_HELPERS = ["setuptools", "wheel", "Cython", "numpy", "pkg_resources"]
+# Build backends the isolated build fetches but --no-build-isolation does not:
+# 13:10 histogram — hatchling 25, poetry-core 19, intreehooks 8, flit_core 5.
+BUILD_HELPERS = ["setuptools", "wheel", "Cython", "numpy",
+                 "hatchling", "hatch-vcs", "hatch-fancy-pypi-readme", "poetry-core",
+                 "flit_core", "intreehooks", "setuptools-scm", "setuptools_scm",
+                 "pdm-backend", "pdm-pep517", "maturin", "scikit-build-core", "calver",
+                 "cffi", "tomli", "importlib-metadata", "importlib_resources"]
 OLD_PYTEST = {"3.8": ["pytest==4.6.11", "pytest-timeout==1.3.4", "pytest-cov==2.12.1"],
               "3.9": ["pytest==4.6.11", "pytest-timeout==1.3.4", "pytest-cov==2.12.1"]}
 # Multi-gigabyte dependency trees (torch alone is ~2 GB per venv, and the
@@ -131,6 +139,12 @@ def fetch_sha(cache: Path, sha: str) -> dict:
             "bytes": dir_bytes(cache) - before}
 
 
+# The worktree is history-free by design, so a build that reads its version
+# from VCS metadata dies (black via hatch-vcs -> setuptools-scm: "unable to
+# detect version", 13:45). Pretend the base sha as the version for builds.
+PRETEND: dict[str, str] = {}
+
+
 def pip(venv: Path, *args: str, cwd: Path, timeout: int = 600, cutoff: str = "") -> dict:
     # --exclude-newer <merge date>: resolve only distributions that existed
     # when the PR merged. Dependency drift (graphene#1036 got a graphql-core
@@ -139,7 +153,7 @@ def pip(venv: Path, *args: str, cwd: Path, timeout: int = 600, cutoff: str = "")
     cmd = ["uv", "pip", "install", "--python", str(venv)]
     if cutoff and "--exclude-newer" not in args:
         cmd += ["--exclude-newer", cutoff]
-    return arena.run([*cmd, *args], cwd=cwd, timeout=timeout)
+    return arena.run([*cmd, *args], cwd=cwd, timeout=timeout, env_extra=PRETEND or None)
 
 
 def ensure_tools(venv: Path, era: str) -> None:
@@ -168,6 +182,13 @@ def req_files(wd: Path) -> list[Path]:
     return seen
 
 
+def err_line(res: dict) -> str:
+    """The one line that names a build's failure (cause:/fatal error:/error:)."""
+    t = (res.get("err") or "") + "\n" + (res.get("out") or "")
+    m = re.search(r"(?:cause: |fatal error: |^error: )(.{0,140})", t, re.M)
+    return (m.group(0).strip() if m else t.strip().splitlines()[-1] if t.strip() else "?")[:200]
+
+
 def build_env(venv: Path, era: str, wd: Path, log: list[str], cutoff: str = "") -> str:
     """Returns the install mode ('' = failed). 'noneditable' means the
     package was COPIED into site-packages (setuptools <64 has no PEP 660
@@ -179,25 +200,57 @@ def build_env(venv: Path, era: str, wd: Path, log: list[str], cutoff: str = "") 
     inst = pip(venv, "-e", str(wd), cwd=wd, cutoff=cutoff)
     if inst["exit"] == 0:
         return "editable"
-    log.append(f"-e: {(inst['err'] or inst['out']).strip()[-200:]}")
-    # build isolation lacks build-time imports (numpy, pkg_resources, Cython)
-    pip(venv, *BUILD_HELPERS, cwd=wd, timeout=600, cutoff=cutoff)
-    inst = pip(venv, "-e", str(wd), "--no-build-isolation", cwd=wd, cutoff=cutoff)
-    if inst["exit"] == 0:
-        log.append("installed with --no-build-isolation")
-        return "no-build-isolation"
-    log.append(f"-e nbi: {(inst['err'] or inst['out']).strip()[-200:]}")
+    log.append(f"-e: {err_line(inst)}")
+    # build isolation lacks build-time imports (numpy, Cython) and backends
+    # (hatchling, poetry-core, flit_core). ONE BY ONE: a single resolution
+    # failed wholesale on `pkg-resources` (absent at old cutoffs), so no
+    # backend ever landed and every no-isolation build died (13:35, 3 repos).
+    for h in BUILD_HELPERS:
+        if pip(venv, h, cwd=wd, timeout=300, cutoff=cutoff)["exit"] != 0:
+            pip(venv, h, cwd=wd, timeout=300)
+    for _ in range(3):
+        inst = pip(venv, "-e", str(wd), "--no-build-isolation", cwd=wd, cutoff=cutoff)
+        if inst["exit"] == 0:
+            log.append("installed with --no-build-isolation")
+            return "no-build-isolation"
+        need = re.search(r"uv pip install ([\w\-.]+)", (inst["err"] or "") + (inst["out"] or ""))
+        if not need:
+            break
+        log.append(f"backend {need.group(1)} missing: installing")
+        if pip(venv, need.group(1), cwd=wd, timeout=300, cutoff=cutoff)["exit"] != 0:
+            pip(venv, need.group(1), cwd=wd, timeout=300)
+    log.append(f"-e nbi: {err_line(inst)}")
     if "build_editable" in (inst["err"] or "") + (inst["out"] or ""):
+        # setuptools <64 has no PEP 660, but `setup.py develop` is editable:
+        # pip's own conftest asserts on the source tree (pip#9163), so a
+        # copied install is wrong for repos that inspect themselves.
+        if pip(venv, "pip", cwd=wd, timeout=300)["exit"] == 0:
+            dev = arena.run([str(venv), "-m", "pip", "install", "-e", str(wd),
+                             "--no-build-isolation"], cwd=wd, timeout=600,
+                            env_extra=PRETEND or None)
+            if dev["exit"] == 0:
+                log.append("installed LEGACY DEVELOP (setup.py develop via pip)")
+                return "develop"
+            log.append(f"develop: {err_line(dev)}")
         inst = pip(venv, str(wd), "--no-build-isolation", cwd=wd, cutoff=cutoff)
         if inst["exit"] == 0:
             log.append("installed NON-EDITABLE (legacy setuptools): re-install after apply")
             return "noneditable"
-        log.append(f"noneditable: {(inst['err'] or inst['out']).strip()[-200:]}")
+        log.append(f"noneditable: {err_line(inst)}")
     for extra in ("test", "dev", "testing", "tests"):
         r = pip(venv, "-e", f"{wd}[{extra}]", cwd=wd, cutoff=cutoff)
         if r["exit"] == 0:
             log.append(f"installed via extras[{extra}]")
             return "editable"
+        log.append(f"extras[{extra}]: {err_line(r)}")
+    # era escape: the merge date is a heuristic; a modern dependency set is a
+    # legitimate second try — if the tests then run red/green, the environment
+    # is valid; if modern deps break old code, the episode is excluded anyway.
+    inst = pip(venv, "-e", str(wd), "--no-build-isolation", cwd=wd)
+    if inst["exit"] == 0:
+        log.append("installed ERA-ESCAPE (no merge-date cutoff)")
+        return "era-escape"
+    log.append(f"era-escape: {err_line(inst)}")
     return ""
 
 
@@ -214,16 +267,48 @@ def plugin_names_for(venv: Path, module: str) -> list[str]:
         return []
 
 
+def is_django_repo(wd: Path) -> bool:
+    return (wd / "tests" / "runtests.py").exists()
+
+
+def django_labels(wd: Path, files: list[str]) -> list[str]:
+    """tests/setting_tests/tests.py -> setting_tests.tests ;
+    tests/x/tests.py::TestA::test_b[p] -> x.tests.TestA.test_b  (runtests.py labels)."""
+    out = []
+    for f in files:
+        path, _, node = f.partition("::")
+        rel = path[len("tests/"):] if path.startswith("tests/") else path
+        label = rel[:-3].replace("/", ".") if rel.endswith(".py") else rel.replace("/", ".")
+        if node:
+            label += "." + ".".join(re.sub(r"\[.*\]$", "", part) for part in node.split("::"))
+        out.append(label)
+    return out
+
+
+RUN_ENV: dict[str, str] = {}
+
+
 def pytest_files(venv: Path, wd: Path, files: list[str], extra: tuple = ()) -> dict:
+    if is_django_repo(wd):
+        # Django's own suite has no pytest.ini: tests/runtests.py <label> is the
+        # runner (145 episodes in the first 1,324, 13:10). exit 0 = OK, 1 = FAILED.
+        cmd = [str(venv), "tests/runtests.py", *django_labels(wd, files)]
+        return arena.run(cmd, cwd=wd, timeout=600)
+    # --basetemp: parallel subprocesses share /tmp/pytest-of-<user>/ and race
+    # on its numbered dirs (pip: "Directory not empty" at cleanup, 25 episodes)
     cmd = [str(venv), "-m", "pytest", "-x", "-q", "--timeout=60",
-           "-p", "no:cacheprovider", *extra, *files]
-    return arena.run(cmd, cwd=wd, timeout=300)
+           "-p", "no:cacheprovider", f"--basetemp={wd / '.pytest_tmp'}", *extra, *files]
+    return arena.run(cmd, cwd=wd, timeout=300, env_extra=RUN_ENV or None)
 
 
 def pytest_nodes(venv: Path, wd: Path, nodes: list[str], extra: tuple = ()) -> dict:
+    if is_django_repo(wd):
+        # node ids ARE labels for runtests.py (missing at base = error = red)
+        cmd = [str(venv), "tests/runtests.py", *django_labels(wd, nodes)]
+        return arena.run(cmd, cwd=wd, timeout=600)
     cmd = [str(venv), "-m", "pytest", "-q", "--timeout=60",
-           "-p", "no:cacheprovider", *extra, *nodes]
-    return arena.run(cmd, cwd=wd, timeout=300)
+           "-p", "no:cacheprovider", f"--basetemp={wd / '.pytest_tmp'}", *extra, *nodes]
+    return arena.run(cmd, cwd=wd, timeout=300, env_extra=RUN_ENV or None)
 
 
 def missing_module(res: dict) -> str | None:
@@ -259,6 +344,9 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             return prev
     out = {"repo": repo, "pr": pr, "sha_base": ep["sha_base"], "sha_merge": ep.get("sha_merge"),
            "f2p_files": ep.get("f2p_files"), "verifier": VERSION, "started": time.time()}
+    PRETEND.clear()
+    PRETEND.update({"SETUPTOOLS_SCM_PRETEND_VERSION": ep["sha_base"][:7],
+                    "POETRY_DYNAMIC_VERSIONING_BYPASS": ep["sha_base"][:7]})
     t = {}
     verdict: tuple[str, object] | None = None
     wd = WORK / f"{repo}__{pr}"
@@ -280,12 +368,22 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         # transient worktree from the base tree (no clone, no index games)
         shutil.rmtree(wd, ignore_errors=True)
         wd.mkdir(parents=True)
-        arc = subprocess.run(["git", "--git-dir", str(cache), "archive", ep["sha_base"]],
-                             capture_output=True, timeout=600)
+        # NOT `git archive`: it honours export-ignore and silently drops files
+        # tests need (pip's tests/data/common_wheels, asserted by its conftest).
+        # read-tree + checkout-index with a throwaway index, no .git in the tree.
+        idx = wd / ".gitindex"
+        genv = {**os.environ, "GIT_INDEX_FILE": str(idx)}
+        arc = subprocess.run(["git", "--git-dir", str(cache), "--work-tree", str(wd),
+                              "read-tree", ep["sha_base"]], env=genv, capture_output=True, timeout=600)
         if arc.returncode != 0:
             verdict = ("archive", arc.stderr.decode()[-200:])
             raise StopIteration
-        subprocess.run(["tar", "-x", "-C", str(wd)], input=arc.stdout, check=True, timeout=600)
+        arc = subprocess.run(["git", "--git-dir", str(cache), "--work-tree", str(wd),
+                              "checkout-index", "-a", "-f"], env=genv, capture_output=True, timeout=600)
+        idx.unlink(missing_ok=True)
+        if arc.returncode != 0:
+            verdict = ("archive", arc.stderr.decode()[-200:])
+            raise StopIteration
         out["tree_bytes"] = dir_bytes(wd)
         if not ALLOW_HEAVY:
             hv = is_heavy(wd)
@@ -309,7 +407,10 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
                 cutoff = cd
         out["cutoff"] = cutoff
         candidates = []
-        for era in [era_from_spec(spec), "3.8", "3.9", "3.10", "3.11"]:
+        # A 2023+ repo was developed on 3.11, not 3.8 (its python_requires is a
+        # floor, not the dev era): "Your version of pytest is too old" (9 eps).
+        ladder = ["3.8", "3.9", "3.10", "3.11"] if cutoff < "2023-01-01" else ["3.11", "3.10", "3.9", "3.8"]
+        for era in [era_from_spec(spec), *ladder]:
             if era not in candidates:
                 candidates.append(era)
         installed = None
@@ -349,9 +450,12 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         tr = wd / "tests" / "requirements.txt"
         if tr.exists():
             pip(venv, "-r", str(tr), cwd=wd, timeout=300, cutoff=cutoff)
-        # the repo's own requirements may have moved pytest; the era pin stays
-        for tool in ERA_PYTEST[era]:
-            pip(venv, tool, cwd=wd, timeout=300)
+        # the repo's own requirements choose pytest (pydantic/scikit-learn
+        # need >=7 on a 3.8 era); only the timeout plugin is ours
+        r = pip(venv, "pytest-timeout" + ("==1.3.4" if era in OLD_PYTEST else ""),
+                cwd=wd, timeout=300, cutoff=cutoff)
+        if r["exit"] != 0:
+            pip(venv, "pytest-timeout==2.1.0", cwd=wd, timeout=300)
         files = ep.get("f2p_files") or []
         nodes = ep.get("f2p_nodes") or []
         if not files:
@@ -390,6 +494,7 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         # (SWE-bench protocol). An unrelated flaky test in the file must not
         # veto the PR's own tests (anyio#597: 140 passed, 1 failed, 10:50).
         out.setdefault("auto_installed", [])
+        RUN_ENV.clear()
         extra: tuple = ()
         gold = {"exit": -1, "out": "", "err": "not run"}
         gold_nodes = {"exit": None, "out": ""}
@@ -408,7 +513,28 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
                 out["gold_retry"] = "addopts-reset"
                 continue
             mm = missing_module(gold)
-            if mm and not (wd / mm).exists() and not (wd / (mm.replace("_", "-"))).exists():
+            local = None
+            if mm:
+                # only under a tests/ dir, and never a dir that would shadow the
+                # stdlib (pip/_internal/utils holds virtualenv.py AND typing.py:
+                # putting it on PYTHONPATH broke `from typing import Any`)
+                cands = [q for q in wd.rglob(f"{mm.replace('.', '/')}.py")
+                         if ".pytest_tmp" not in q.parts and "site-packages" not in q.parts
+                         and any(part in ("tests", "testing", "test") for part in q.parts)]
+                cands.sort(key=lambda q: len(q.parts))
+                local = None
+                for q in cands:
+                    shadow = any((q.parent / f"{m}.py").exists() for m in sys.stdlib_module_names)
+                    if not shadow:
+                        local = q.parent
+                        break
+            if mm and local is not None and str(local) not in RUN_ENV.get("PYTHONPATH", ""):
+                # the test imports a SIBLING module (typer: using_click) that the
+                # repo's own runner puts on sys.path by cd-ing into the directory
+                RUN_ENV["PYTHONPATH"] = str(local)
+                out["local_pythonpath"] = mm
+                continue
+            if mm and local is None and not (wd / mm).exists() and not (wd / (mm.replace("_", "-"))).exists():
                 r = pip(venv, mm, cwd=wd, timeout=300, cutoff=cutoff)
                 out["auto_installed"].append(f"{mm}{'' if r['exit'] == 0 else ' (FAILED)'}")
                 if r["exit"] != 0:
@@ -425,10 +551,27 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
                     extra = (*extra, "-p", f"no:{n}")
                 out.setdefault("plugins_disabled", []).extend(names)
                 continue
-            m2 = re.search(r"cannot import name '(\w+)' from 'pytest", o)
-            if m2 and era in OLD_PYTEST and "old_pytest" not in out:
-                pip(venv, *OLD_PYTEST[era], cwd=wd, timeout=300)   # pre-6 pytest API in conftest
-                out["old_pytest"] = m2.group(1)
+            mnew = re.search(r"version of pytest is too old[^\n]*pytest >= ([\d.]+)", o)
+            if mnew and "new_pytest" not in out:
+                spec = f"pytest>={mnew.group(1)},<9"
+                if pip(venv, spec, cwd=wd, timeout=300, cutoff=cutoff)["exit"] != 0:
+                    pip(venv, spec, cwd=wd, timeout=300)
+                pip(venv, "pytest-timeout", cwd=wd, timeout=300)
+                out["new_pytest"] = mnew.group(1)
+                continue
+            m2 = (re.search(r"cannot import name '(\w+)' from 'pytest", o)
+                  or re.search(r"module 'pytest' has no attribute '(\w+)'", o))
+            if m2 and "old_pytest" not in out and "new_pytest" not in out:
+                if cutoff >= "2022-01-01":
+                    # pytest 7 API on a 3.8 era pinned to 6.2.5 (pydantic: pytest.Parser)
+                    pip(venv, "pytest>=7,<8", cwd=wd, timeout=300, cutoff=cutoff)
+                    pip(venv, "pytest-timeout", cwd=wd, timeout=300)
+                    out["new_pytest"] = "7"
+                elif era in OLD_PYTEST:                       # pre-6 pytest API in conftest
+                    pip(venv, *OLD_PYTEST[era], cwd=wd, timeout=300)
+                    out["old_pytest"] = m2.group(1)
+                else:
+                    continue
                 continue
             break
         out["gold_exit"] = gold["exit"]

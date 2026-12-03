@@ -78,6 +78,10 @@ def main():
     ap.add_argument("--whole", action="store_true",
                     help="candidate is the ENTIRE canvas file (LM full-file "
                          "protocol), not a fragment to splice")
+    ap.add_argument("--load-bearing", default="",
+                    help="results/load_bearing.json; episodes whose canvas does "
+                         "not make the tests fail when reverted are excluded "
+                         "(counted as excluded_not_load_bearing): any text passes them")
     args = ap.parse_args()
     modes = ",".join(m for m, on in (("normalize", args.normalize), ("whole", args.whole)) if on)
     gens = (ROOT / args.gens) if not Path(args.gens).is_absolute() else Path(args.gens)
@@ -95,6 +99,16 @@ def main():
               f"fails this judge (env-flaky F2P file / invalid node ids)", flush=True)
     else:
         n_excluded = 0
+    n_not_lb = 0
+    if args.load_bearing and args.cond != "gold":
+        lb = json.loads((ROOT / args.load_bearing).read_text())
+        want = "whole" if args.whole else "frag"
+        bad = {(r["repo"], int(r["pr"])) for r in lb["results"] if not r.get(want)}
+        before = len(keys)
+        keys = [k for k in keys if k not in bad]
+        n_not_lb = before - len(keys)
+        print(f"load-bearing: excluded {n_not_lb} episodes whose canvas does not "
+              f"make the F2P tests fail ({want} protocol) — any candidate passes", flush=True)
     if args.limit:
         keys = keys[:args.limit]
     print(f"judging {len(keys)} candidates ({args.cond} k={args.k}) with "
@@ -134,6 +148,8 @@ def main():
         "gens": str(gens), "cond": args.cond, "k": args.k,
         "calibrated_with": args.calibrate or None,
         "excluded_gold_fail": n_excluded,
+        "excluded_not_load_bearing": n_not_lb,
+        "load_bearing": args.load_bearing or None,
         "modes": modes or None,
         "candidates": len(keys), "judged": len(judged),
         "skipped": dict(Counter(r.get("skipped") for r in results if "skipped" in r)),

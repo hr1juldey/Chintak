@@ -82,11 +82,16 @@ def normalize_middle(cand: str, prefix: str, suffix: str) -> str:
     return "\n".join(lines).strip("\n")
 
 
+from src.miner import TEST_RE  # noqa: E402
+
+
 def main():
     repo, pr = sys.argv[1], int(sys.argv[2])
     gens, cond, k = (sys.argv[3], sys.argv[4], int(sys.argv[5])) if len(sys.argv) > 5 \
         else (None, None, 0)
     modes = set(sys.argv[6].split(",")) if len(sys.argv) > 6 else set()
+    if gens == "none":                       # load-bearing calibration: no candidate
+        gens = None
     rec = json.loads((ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json").read_text())
     ep = find_episode(repo, pr)
     venv = Path(rec.get("venv") or "")
@@ -108,6 +113,29 @@ def main():
     path, prefix, gold, suffix = split
     whole = "whole" in modes
     normalize = "normalize" in modes
+    lb_mode = next((m for m in ("lb_whole", "lb_frag") if m in modes), None)
+    if lb_mode is not None and gens is None:
+        # LOAD-BEARING CALIBRATION (2026-12-03 13:20): "gold passes" is not
+        # enough — the canvas must be what makes the tests pass. Workspace =
+        # full gold with the canvas reverted to base (whole file, or region);
+        # the F2P FILE tests must FAIL for real (pytest exit 1). Exit 4/5 is
+        # "nothing ran", never a fail: the arena's own check read exit 4 as
+        # red and let 5 non-load-bearing canvases into the judgeable 72
+        # (click#1591 canvas is a Windows-only module; any text passed).
+        from scripts.bench_base import _base_file_text
+        base = _base_file_text(ep, path)
+        if lb_mode == "lb_whole":
+            gen = base
+        else:
+            bl = base.splitlines()
+            per_file: dict[str, int] = {}
+            for hh in ep.hunks:
+                per_file[hh.path] = per_file.get(hh.path, 0) + 1
+            hh = next(x for x in ep.hunks if x.path == path and not TEST_RE.search(x.path)
+                      and per_file[x.path] == 1)
+            st = max(0, hh.old_start - 1)
+            gen = "\n".join(bl[st:st + len(hh.old_lines)])
+        whole = lb_mode == "lb_whole"
     if gens is not None:
         # functional judge: the candidate comes from a generations file
         # (Dory / NCM head rollouts), not from the FIM writer.
@@ -118,7 +146,7 @@ def main():
         if normalize and not whole:
             gen = normalize_middle(gen, prefix, suffix)
         source = f"file:{cond}:k{k}" + (":" + "+".join(sorted(modes)) if modes else "")
-    else:
+    elif lb_mode is None:
         model, tok = load_writer()
         gen = generate_middle(model, tok, prefix[-1500:], suffix[:1500])
         source = "fim"
@@ -142,6 +170,17 @@ def main():
     targets = ep.f2p_files or ep.f2p_nodes
     parses = parse_ok(wd / path, path)
     res = _pytest(venv, wd, targets) if venv else {"exit": -1, "err": "no venv"}
+    if lb_mode is not None and gens is None:
+        o = (res.get("out") or "") + (res.get("err") or "")
+        tail = [l for l in o.strip().splitlines() if l.strip()][-3:]
+        print(json.dumps({"repo": repo, "pr": pr, "path": path, "mode": lb_mode,
+                          "exit": res["exit"], "lb_fail": res["exit"] == 1 and "failed" in o,
+                          "tail": tail}))
+        try:
+            arena.cleanup(ROOT / "data" / "repos" / repo, wd)
+        except Exception:
+            pass
+        return
     print(json.dumps({"repo": repo, "pr": pr, "path": path,
                       "source": source, "parse_ok": parses,
                       "targets": "files" if ep.f2p_files else "nodes",
