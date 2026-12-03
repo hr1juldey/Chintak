@@ -47,6 +47,24 @@ CACHE = ROOT / "runs" / "func" / "cache"
 WORK = ROOT / "runs" / "func" / "work"
 OUT = ROOT / "runs" / "func" / "verify"
 
+# Era tooling. The arena only ever needed click/pytest (no dependencies);
+# the corpus at large needs build-time imports, dev requirements and test
+# plugins. setuptools is pinned BELOW 61 on old eras: auto-discovery
+# (PEP 621) rejects old flat layouts with "package discovery" errors
+# (integration#2416, 10:40). Plugins are pinned to versions that accept
+# the era's pytest so uv never upgrades the pytest pin.
+ERA_TOOLS = {
+    "3.8": ["setuptools==57.5.0", "wheel", "pytest-mock==3.6.1", "pytest-asyncio==0.16.0",
+            "hypothesis==4.59.3", "freezegun==1.2.2", "six", "mock"],
+    "3.9": ["setuptools==62.6.0", "wheel", "pytest-mock==3.11.1", "pytest-asyncio==0.21.1",
+            "hypothesis==6.82.6", "freezegun==1.4.0", "six", "mock"],
+    "3.10": ["setuptools==68.2.2", "wheel", "pytest-mock==3.12.0", "pytest-asyncio==0.21.1",
+             "hypothesis==6.98.9", "freezegun==1.4.0", "six", "mock"],
+    "3.11": ["setuptools==69.5.1", "wheel", "pytest-mock==3.14.0", "pytest-asyncio==0.21.1",
+             "hypothesis==6.100.1", "freezegun==1.4.0", "six", "mock"],
+}
+BUILD_HELPERS = ["setuptools", "wheel", "Cython", "numpy", "pkg_resources"]
+
 
 def sh(cmd: list[str], cwd: Path | None = None, timeout: int = 600,
        stdin: str | None = None) -> subprocess.CompletedProcess:
@@ -75,6 +93,79 @@ def fetch_sha(cache: Path, sha: str) -> dict:
             "origin", sha], timeout=900)
     return {"exit": p.returncode, "err": p.stderr[-400:], "secs": round(time.time() - t0, 1),
             "bytes": dir_bytes(cache) - before}
+
+
+def pip(venv: Path, *args: str, cwd: Path, timeout: int = 600) -> dict:
+    return arena.run(["uv", "pip", "install", "--python", str(venv), *args], cwd=cwd, timeout=timeout)
+
+
+def ensure_tools(venv: Path, era: str) -> None:
+    """Era tooling once per venv (setuptools pin, test plugins)."""
+    marker = venv.parent.parent / f".tools_{era}"
+    if marker.exists():
+        return
+    for tool in ERA_TOOLS[era]:
+        pip(venv, tool, cwd=venv.parent.parent, timeout=300)   # best effort, one by one
+    marker.touch()
+
+
+def req_files(wd: Path) -> list[Path]:
+    """Root/tests requirement files, dev/test first, docs/bench skipped."""
+    seen: list[Path] = []
+    for d in (wd, wd / "tests"):
+        for pat in ("requirements*.txt", "*requirements*.txt", "requirements*.pip",
+                    "test-requirements*.txt", "dev-requirements*.txt"):
+            for p in d.glob(pat):
+                n = p.name.lower()
+                if any(b in n for b in ("doc", "bench", "example")):
+                    continue
+                if p not in seen:
+                    seen.append(p)
+    seen.sort(key=lambda p: (0 if any(k in p.name.lower() for k in ("test", "dev")) else 1, len(p.name)))
+    return seen
+
+
+def build_env(venv: Path, era: str, wd: Path, log: list[str]) -> bool:
+    ensure_tools(venv, era)
+    for r in req_files(wd):
+        pip(venv, "-r", str(r), cwd=wd, timeout=600)          # best effort
+    inst = pip(venv, "-e", str(wd), cwd=wd)
+    if inst["exit"] == 0:
+        return True
+    log.append(f"-e: {(inst['err'] or inst['out']).strip()[-200:]}")
+    # build isolation lacks build-time imports (numpy, pkg_resources, Cython)
+    pip(venv, *BUILD_HELPERS, cwd=wd, timeout=600)
+    inst = pip(venv, "-e", str(wd), "--no-build-isolation", cwd=wd)
+    if inst["exit"] == 0:
+        log.append("installed with --no-build-isolation")
+        return True
+    log.append(f"-e nbi: {(inst['err'] or inst['out']).strip()[-200:]}")
+    for extra in ("test", "dev", "testing", "tests"):
+        r = pip(venv, "-e", f"{wd}[{extra}]", cwd=wd)
+        if r["exit"] == 0:
+            log.append(f"installed via extras[{extra}]")
+            return True
+    return False
+
+
+def missing_module(res: dict) -> str | None:
+    import re
+    m = re.search(r"No module named '([A-Za-z0-9_\.]+)'", (res.get("out") or "") + (res.get("err") or ""))
+    return m.group(1).split(".")[0] if m else None
+
+
+def fail_kind(res: dict) -> str:
+    o = (res.get("out") or "") + (res.get("err") or "")
+    if "error during collection" in o or "errors during collection" in o:
+        return "collection"
+    mm = missing_module(res)
+    if mm:
+        return f"missing_module:{mm}"
+    if "Timeout" in o or "timed out" in o:
+        return "timeout"
+    if "failed" in o:
+        return "assertions"
+    return "other"
 
 
 def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
@@ -115,7 +206,7 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         spec = python_requires(wd)
         out["spec"] = spec
         candidates = []
-        for era in [era_from_spec(spec), "3.8", "3.9", "3.10", "3.11", "3.12"]:
+        for era in [era_from_spec(spec), "3.8", "3.9", "3.10", "3.11"]:
             if era not in candidates:
                 candidates.append(era)
         installed = None
@@ -126,14 +217,14 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             except Exception as e:                      # venv build failed for this era
                 out.setdefault("venv_fail", []).append(f"{era}:{type(e).__name__}")
                 continue
-            inst = arena.run(["uv", "pip", "install", "--python", str(venv), "-e", str(wd)],
-                             cwd=wd, timeout=600)
-            if inst["exit"] == 0:
+            log: list[str] = []
+            if build_env(venv, era, wd, log):
                 installed = (era, venv)
                 t["install"] = round(time.time() - t0, 1)
+                if log:
+                    out["install_log"] = log
                 break
-            out.setdefault("install_fail", []).append(
-                f"{era}: {(inst['err'] or inst['out'])[-160:]}")
+            out.setdefault("install_fail", []).append(f"{era}: {log[-1] if log else '?'}")
         if installed is None:
             verdict = ("install", (out.get("install_fail") or out.get("venv_fail") or ["?"])[-1:])
             raise StopIteration
@@ -172,12 +263,27 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             raise StopIteration
         # GREEN at gold on the whole FILE (the judge's protocol; robust to
         # mined node names that don't exist as collected ids)
-        gold = _pytest(venv, wd, files)
+        # install-what-the-tests-import: a missing third-party module is an
+        # environment gap, not a label defect. Never for the repo's OWN
+        # module (a failed -e install must stay a failure). Max 3 rounds.
+        out.setdefault("auto_installed", [])
+        for _attempt in range(3):
+            gold = _pytest(venv, wd, files)
+            if gold["exit"] == 0:
+                break
+            mm = missing_module(gold)
+            if not mm or (wd / mm).exists() or (wd / (mm.replace("_", "-"))).exists():
+                break
+            r = pip(venv, mm, cwd=wd, timeout=300)
+            out["auto_installed"].append(f"{mm}{'' if r['exit'] == 0 else ' (FAILED)'}")
+            if r["exit"] != 0:
+                break
         gold_nodes = _pytest_nodes(venv, wd, nodes) if nodes else {"exit": None}
         out["gold_exit"], out["gold_nodes_exit"] = gold["exit"], gold_nodes["exit"]
         t["tests"] = round(time.time() - t0, 1)
         if gold["exit"] != 0:
-            tail = ((gold["out"] or "") + (gold["err"] or "")).strip().splitlines()[-3:]
+            tail = ((gold["out"] or "") + (gold["err"] or "")).strip().splitlines()[-12:]
+            out["gold_fail_kind"] = fail_kind(gold)
             verdict = ("gold_fails_f2p", tail)
             raise StopIteration
         # informational only: P2P at gold (never excludes here)
@@ -214,6 +320,7 @@ def main():
     ap.add_argument("--one-per-repo", action="store_true",
                     help="with --sample: spread across distinct repos (breadth pilot)")
     ap.add_argument("--repos", default="", help="comma list to restrict")
+    ap.add_argument("--prs", default="", help="comma list repo:pr to restrict (debug)")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4, help="parallel REPOS (never episodes)")
     ap.add_argument("--force", action="store_true")
@@ -224,6 +331,9 @@ def main():
     if args.repos:
         keep = set(args.repos.split(","))
         eps = [e for e in eps if e["repo"] in keep]
+    if args.prs:
+        keep = {tuple(x.split(":")) for x in args.prs.split(",")}
+        eps = [e for e in eps if (e["repo"], str(e["pr"])) in keep]
     if args.sample:
         rng = random.Random(0)
         if args.one_per_repo:
@@ -279,13 +389,15 @@ def main():
     wall = time.time() - t0
     st = Counter(r["g1v_status"] for r in results)
     reasons = Counter(r.get("reason") for r in results if r["g1v_status"] != "pass")
+    kinds = Counter(r.get("gold_fail_kind", "?").split(":")[0] for r in results
+                    if r.get("reason") == "gold_fails_f2p")
     passes = [r for r in results if r["g1v_status"] == "pass"]
     eras = Counter(r.get("era") for r in passes)
     secs = sorted(r.get("seconds", 0) for r in results if r.get("seconds"))
     q = lambda p: secs[min(len(secs) - 1, int(p * (len(secs) - 1)))] if secs else 0
     summary = {
         "episodes": len(results), "repos": len({r["repo"] for r in results}),
-        "status": dict(st), "reasons": dict(reasons),
+        "status": dict(st), "reasons": dict(reasons), "gold_fail_kinds": dict(kinds),
         "pass_by_repo": dict(Counter(r["repo"] for r in passes)),
         "eras_of_pass": dict(eras),
         "per_episode_seconds": {"median": q(0.5), "p90": q(0.9), "max": secs[-1] if secs else 0},
