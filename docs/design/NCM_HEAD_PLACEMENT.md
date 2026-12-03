@@ -223,6 +223,19 @@ alarms: level-1 entropy and per-level top-1 under corruption rate 0, 0.5, 1.
 
 ## 9. Order of work
 
+Nib ladder (user ruling 2026-12-03, "we test on small nib and then scale
+fast"; NCM precedent: its hardest task was solved by a 25M generator):
+- nib-S, 4 layers x 768, 40M: the plumbing proof. Cached states -> train ->
+  harness, end to end, in one night. Pass criteria: per-level teacher-forced
+  top-1 well above chance on all four levels, F17 shift test and F19
+  zero-task test pass, at least one judge-accepted edit in the harness. A
+  nib-S that cannot do this means the graft or the data is wrong, not the
+  size; fix that before any scale-up.
+- nib-L, 12 layers x 768, 116M (section 6): v1 proper, same data, same
+  recipe, 3 seeds, the 160-episode paired exam against the base.
+- Scale fast only after nib-L beats the base: more workers and verified
+  episodes (the 17k), then the looped body (section 4), then RL after SFT.
+
 1. V6 (CPU, 1 h). 2. Cache Qwen states for the passed trajectories at the
 action positions, last and middle layer (GPU after the Dory reference run
 frees it). 3. Nib (Placement B) v1, trained on cached states, corruption
