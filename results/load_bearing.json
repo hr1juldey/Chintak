@@ -1,0 +1,2368 @@
+{
+  "source": "results/functional_gold_control.json",
+  "episodes": 72,
+  "whole_load_bearing": 49,
+  "frag_load_bearing": 49,
+  "both": 49,
+  "wall_clock_s": 430.0,
+  "results": [
+    {
+      "repo": "click",
+      "pr": 1455,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1455,
+        "path": "src/click/parser.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_suggest_possible_options[--cat-Did you mean --count?]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 7 passed in 0.09s"
+        ]
+      },
+      "path": "src/click/parser.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1455,
+        "path": "src/click/parser.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_suggest_possible_options[--cat-Did you mean --count?]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 7 passed in 0.09s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1468,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1468,
+        "path": "click/types.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "....................                                                     [100%]",
+          "20 passed in 0.05s"
+        ]
+      },
+      "path": "click/types.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1468,
+        "path": "click/types.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "....................                                                     [100%]",
+          "20 passed in 0.05s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "click",
+      "pr": 1551,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1551,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_formatting_with_options_metavar_empty",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 15 passed in 0.07s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1551,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_formatting_with_options_metavar_empty",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 15 passed in 0.06s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1586,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1586,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_intrange_default_help_text - AssertionErro...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 14 passed in 0.09s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1586,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_intrange_default_help_text - AssertionErro...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 14 passed in 0.10s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1591,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1591,
+        "path": "src/click/_winconsole.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................                 [100%]",
+          "56 passed in 0.15s"
+        ]
+      },
+      "path": "src/click/_winconsole.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1591,
+        "path": "src/click/_winconsole.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................                 [100%]",
+          "56 passed in 0.16s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "click",
+      "pr": 1594,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1594,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_flag_duplicate_names - Failed: DID NOT RAI...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 43 passed in 0.11s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1594,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_flag_duplicate_names - Failed: DID NOT RAI...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 43 passed in 0.11s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1604,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1604,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_arguments.py::test_nargs_envvar[2--2-Argument 'arg' takes 2 values but 0 were given.]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 10 passed in 0.07s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1604,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_arguments.py::test_nargs_envvar[2--2-Argument 'arg' takes 2 values but 0 were given.]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 10 passed in 0.07s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1606,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1606,
+        "path": "src/click/types.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_trailing_blanks_boolean_envvar - assert 2 ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 13 passed in 0.09s"
+        ]
+      },
+      "path": "src/click/types.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1606,
+        "path": "src/click/types.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_trailing_blanks_boolean_envvar - assert 2 ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 13 passed in 0.09s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1609,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1609,
+        "path": "src/click/utils.py",
+        "mode": "lb_whole",
+        "exit": 4,
+        "lb_fail": false,
+        "tail": [
+          "src/click/core.py:28: in <module>",
+          "    from .utils import _detect_program_name",
+          "E   ImportError: cannot import name '_detect_program_name' from 'click.utils' (/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_click_1609/src/click/utils.py)"
+        ]
+      },
+      "path": "src/click/utils.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1609,
+        "path": "src/click/utils.py",
+        "mode": "lb_frag",
+        "exit": 4,
+        "lb_fail": false,
+        "tail": [
+          "src/click/core.py:28: in <module>",
+          "    from .utils import _detect_program_name",
+          "E   ImportError: cannot import name '_detect_program_name' from 'click.utils' (/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_click_1609/src/click/utils.py)"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "click",
+      "pr": 1614,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1614,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_arguments.py::test_subcommand_help - AssertionError: assert...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 29 passed in 0.09s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1614,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_arguments.py::test_subcommand_help - AssertionError: assert...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 29 passed in 0.09s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1615,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1615,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_commands.py::test_aliased_command_canonical_name - Assertio...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 10 passed in 0.06s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1615,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_commands.py::test_aliased_command_canonical_name - Assertio...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 10 passed in 0.07s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1617,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1617,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_show_default_boolean_flag_name[False-no-cache]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 44 passed in 0.12s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1617,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_show_default_boolean_flag_name[False-no-cache]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 44 passed in 0.13s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1693,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1693,
+        "path": "src/click/types.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_shell_completion.py::test_choice_case_sensitive[False-expect0]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 31 passed in 0.10s"
+        ]
+      },
+      "path": "src/click/types.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1693,
+        "path": "src/click/types.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_shell_completion.py::test_choice_case_sensitive[False-expect0]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 31 passed in 0.11s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1695,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1695,
+        "path": "src/click/utils.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_basic.py::test_summary_line - AssertionError: assert 'Here ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 35 passed in 0.12s"
+        ]
+      },
+      "path": "src/click/utils.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1695,
+        "path": "src/click/utils.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_basic.py::test_summary_line - AssertionError: assert 'Here ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 35 passed in 0.12s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1715,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1715,
+        "path": "src/click/testing.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_testing.py::test_isolated_runner_custom_tempdir - TypeError...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 19 passed in 0.08s"
+        ]
+      },
+      "path": "src/click/testing.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1715,
+        "path": "src/click/testing.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_testing.py::test_isolated_runner_custom_tempdir - TypeError...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 19 passed in 0.11s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1755,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1755,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_show_default_string - AssertionError: asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 57 passed in 0.15s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1755,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_show_default_string - AssertionError: asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 57 passed in 0.14s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1796,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1796,
+        "path": "src/click/utils.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_removing_multiline_marker - AssertionEr...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 12 passed in 0.07s"
+        ]
+      },
+      "path": "src/click/utils.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1796,
+        "path": "src/click/utils.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_removing_multiline_marker - AssertionEr...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 12 passed in 0.07s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1805,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1805,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_multiple_bad_default - assert 'Value for p...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.10s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1805,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_multiple_bad_default - assert 'Value for p...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.10s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1807,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1807,
+        "path": "docs/conf.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "......................                                                   [100%]",
+          "22 passed in 0.05s"
+        ]
+      },
+      "path": "docs/conf.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1807,
+        "path": "docs/conf.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "......................                                                   [100%]",
+          "22 passed in 0.05s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "click",
+      "pr": 1850,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1850,
+        "path": "src/click/utils.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_utils.py::test_make_default_short_help[-empty] - IndexError...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 71 passed in 0.26s"
+        ]
+      },
+      "path": "src/click/utils.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1850,
+        "path": "src/click/utils.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_utils.py::test_make_default_short_help[-empty] - IndexError...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 71 passed in 0.22s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1852,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1852,
+        "path": "src/click/types.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 63%]",
+          ".........................................                                [100%]",
+          "113 passed in 0.23s"
+        ]
+      },
+      "path": "src/click/types.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1852,
+        "path": "src/click/types.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 63%]",
+          ".........................................                                [100%]",
+          "113 passed in 0.22s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "click",
+      "pr": 1872,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1872,
+        "path": "src/click/formatting.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_help_formatter_write_text - AssertionEr...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 15 passed in 0.08s"
+        ]
+      },
+      "path": "src/click/formatting.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1872,
+        "path": "src/click/formatting.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_help_formatter_write_text - AssertionEr...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 15 passed in 0.07s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1910,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1910,
+        "path": "src/click/parser.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_arguments.py::test_nargs_envvar_only_if_values_empty - Asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 16 passed in 0.09s"
+        ]
+      },
+      "path": "src/click/parser.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1910,
+        "path": "src/click/parser.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_arguments.py::test_nargs_envvar_only_if_values_empty - Asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 16 passed in 0.08s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1913,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1913,
+        "path": "src/click/types.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_trailing_blanks_boolean_envvar - TypeError...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 21 passed in 0.13s"
+        ]
+      },
+      "path": "src/click/types.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1913,
+        "path": "src/click/types.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_trailing_blanks_boolean_envvar - TypeError...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 21 passed in 0.14s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1915,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1915,
+        "path": "examples/aliases/aliases.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "................                                                         [100%]",
+          "16 passed in 0.05s"
+        ]
+      },
+      "path": "examples/aliases/aliases.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1915,
+        "path": "examples/aliases/aliases.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "................                                                         [100%]",
+          "16 passed in 0.05s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "click",
+      "pr": 1930,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1930,
+        "path": "src/click/shell_completion.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_shell_completion.py::test_absolute_path - assert 0 == 1",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.08s"
+        ]
+      },
+      "path": "src/click/shell_completion.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1930,
+        "path": "src/click/shell_completion.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_shell_completion.py::test_absolute_path - assert 0 == 1",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.08s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1934,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1934,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_is_bool_flag_is_correctly_set[bool non-flag [None]]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 84 passed in 0.19s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1934,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_is_bool_flag_is_correctly_set[bool non-flag [None]]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 84 passed in 0.17s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 1990,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 1990,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_missing_required_flag - assert 0 == 2",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 46 passed in 0.13s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 1990,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_missing_required_flag - assert 0 == 2",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 46 passed in 0.14s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2004,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2004,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_multiple_option_with_optional_value - Asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 85 passed in 0.21s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2004,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_multiple_option_with_optional_value - Asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 85 passed in 0.18s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2084,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2084,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_count_default_type_help - AssertionError: ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 33 passed in 0.11s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2084,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_count_default_type_help - AssertionError: ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 33 passed in 0.12s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2094,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2094,
+        "path": "src/click/types.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_types.py::test_path_resolve_symlink - AssertionError: asser...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 33 passed in 0.07s"
+        ]
+      },
+      "path": "src/click/types.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2094,
+        "path": "src/click/types.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_types.py::test_path_resolve_symlink - AssertionError: asser...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 33 passed in 0.07s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2107,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2107,
+        "path": "src/click/_compat.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 57%]",
+          "......................................................                   [100%]",
+          "126 passed in 0.23s"
+        ]
+      },
+      "path": "src/click/_compat.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2107,
+        "path": "src/click/_compat.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 57%]",
+          "......................................................                   [100%]",
+          "126 passed in 0.23s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "click",
+      "pr": 2219,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2219,
+        "path": "src/click/types.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_info_dict.py::test_paramtype_no_name - AttributeError: 'Tes...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 21 passed in 0.06s"
+        ]
+      },
+      "path": "src/click/types.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2219,
+        "path": "src/click/types.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_info_dict.py::test_paramtype_no_name - AttributeError: 'Tes...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 21 passed in 0.07s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2248,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2248,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_invalid_flag_combinations[kwargs2-'multiple' is not valid with 'is_flag', use 'count'.]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 112 passed in 0.20s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2248,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_options.py::test_invalid_flag_combinations[kwargs2-'multiple' is not valid with 'is_flag', use 'count'.]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 112 passed in 0.21s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2369,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2369,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_truncating_docstring_no_help - Assertio...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 35 passed in 0.10s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2369,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_formatting.py::test_truncating_docstring_no_help - Assertio...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 35 passed in 0.10s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2380,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2380,
+        "path": "src/click/core.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_commands.py::test_abort_exceptions_with_disabled_standalone_mode[EOFError]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 23 passed in 0.08s"
+        ]
+      },
+      "path": "src/click/core.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2380,
+        "path": "src/click/core.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED tests/test_commands.py::test_abort_exceptions_with_disabled_standalone_mode[EOFError]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 23 passed in 0.09s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "click",
+      "pr": 2555,
+      "lb_whole": {
+        "repo": "click",
+        "pr": 2555,
+        "path": "src/click/_compat.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 75%]",
+          "........................                                                 [100%]",
+          "96 passed in 0.18s"
+        ]
+      },
+      "path": "src/click/_compat.py",
+      "lb_frag": {
+        "repo": "click",
+        "pr": 2555,
+        "path": "src/click/_compat.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 75%]",
+          "........................                                                 [100%]",
+          "96 passed in 0.18s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "networkx",
+      "pr": 4321,
+      "lb_whole": {
+        "repo": "networkx",
+        "pr": 4321,
+        "path": "networkx/convert.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")",
+          "-- Docs: https://docs.pytest.org/en/stable/warnings.html",
+          "14 passed, 1 warning in 0.06s"
+        ]
+      },
+      "path": "networkx/convert.py",
+      "lb_frag": {
+        "repo": "networkx",
+        "pr": 4321,
+        "path": "networkx/convert.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")",
+          "-- Docs: https://docs.pytest.org/en/stable/warnings.html",
+          "14 passed, 1 warning in 0.07s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 10081,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 10081,
+        "path": "src/_pytest/unittest.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "......................sssssss.................................s........s [ 98%]",
+          ".                                                                        [100%]",
+          "64 passed, 9 skipped in 2.33s"
+        ]
+      },
+      "path": "src/_pytest/unittest.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 10081,
+        "path": "src/_pytest/unittest.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "......................sssssss.................................s........s [ 98%]",
+          ".                                                                        [100%]",
+          "64 passed, 9 skipped in 2.13s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 10088,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 10088,
+        "path": "src/_pytest/doctest.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_doctest.py::TestDoctests::test_importmode - AssertionErro...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 20 passed in 0.44s"
+        ]
+      },
+      "path": "src/_pytest/doctest.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 10088,
+        "path": "src/_pytest/doctest.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_doctest.py::TestDoctests::test_importmode - AssertionErro...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 20 passed in 0.43s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 10115,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 10115,
+        "path": "src/_pytest/assertion/rewrite.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_assertrewrite.py::TestAssertionRewriteHookDetails::test_write_pyc",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 64 passed, 1 skipped in 0.71s"
+        ]
+      },
+      "path": "src/_pytest/assertion/rewrite.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 10115,
+        "path": "src/_pytest/assertion/rewrite.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_assertrewrite.py::TestAssertionRewriteHookDetails::test_write_pyc",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 64 passed, 1 skipped in 0.76s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 10343,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 10343,
+        "path": "src/_pytest/warning_types.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_warning_types.py::test_warn_explicit_for_annotates_errors_with_location",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 13 passed in 0.04s"
+        ]
+      },
+      "path": "src/_pytest/warning_types.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 10343,
+        "path": "src/_pytest/warning_types.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_warning_types.py::test_warn_explicit_for_annotates_errors_with_location",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 13 passed in 0.04s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 10901,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 10901,
+        "path": "src/_pytest/python_api.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          ".............................................................sssssssss.. [ 94%]",
+          "........                                                                 [100%]",
+          "141 passed, 11 skipped in 2.21s"
+        ]
+      },
+      "path": "src/_pytest/python_api.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 10901,
+        "path": "src/_pytest/python_api.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          ".............................................................sssssssss.. [ 94%]",
+          "........                                                                 [100%]",
+          "141 passed, 11 skipped in 2.18s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 10907,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 10907,
+        "path": "src/_pytest/nodes.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/code/test_excinfo.py::test_all_entries_hidden[long] - Failed: ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 140 passed, 11 skipped in 2.26s"
+        ]
+      },
+      "path": "src/_pytest/nodes.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 10907,
+        "path": "src/_pytest/nodes.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/code/test_excinfo.py::test_all_entries_hidden[long] - Failed: ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 140 passed, 11 skipped in 2.21s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11042,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11042,
+        "path": "src/_pytest/python.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/python/collect.py::test_package_collection_init_given_as_argument",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 90 passed, 2 skipped in 3.42s"
+        ]
+      },
+      "path": "src/_pytest/python.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11042,
+        "path": "src/_pytest/python.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/python/collect.py::test_package_collection_init_given_as_argument",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 90 passed, 2 skipped in 3.41s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11043,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11043,
+        "path": "src/_pytest/config/__init__.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_config.py::TestConfigFromdictargs::test_basic_behavior - ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.24s"
+        ]
+      },
+      "path": "src/_pytest/config/__init__.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11043,
+        "path": "src/_pytest/config/__init__.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_config.py::TestConfigFromdictargs::test_basic_behavior - ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.28s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11055,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11055,
+        "path": "src/_pytest/cacheprovider.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_cacheprovider.py::TestLastFailed::test_terminal_report_lastfailed[package]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 22 passed in 1.12s"
+        ]
+      },
+      "path": "src/_pytest/cacheprovider.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11055,
+        "path": "src/_pytest/cacheprovider.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_cacheprovider.py::TestLastFailed::test_terminal_report_lastfailed[package]",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 22 passed in 1.25s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11129,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11129,
+        "path": "src/_pytest/recwarn.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "..............................................                           [100%]",
+          "46 passed in 0.11s"
+        ]
+      },
+      "path": "src/_pytest/recwarn.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11129,
+        "path": "src/_pytest/recwarn.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "..............................................                           [100%]",
+          "46 passed in 0.12s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 11143,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11143,
+        "path": "src/_pytest/assertion/rewrite.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_assertrewrite.py::TestIssue11140::test_constant_not_picked_as_module_docstring",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 105 passed, 1 skipped in 2.01s"
+        ]
+      },
+      "path": "src/_pytest/assertion/rewrite.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11143,
+        "path": "src/_pytest/assertion/rewrite.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_assertrewrite.py::TestIssue11140::test_constant_not_picked_as_module_docstring",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 105 passed, 1 skipped in 2.04s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11155,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11155,
+        "path": "src/_pytest/mark/structures.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_mark.py::test_mark_mro - AssertionError: assert [Mark(nam...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 13 passed in 0.09s"
+        ]
+      },
+      "path": "src/_pytest/mark/structures.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11155,
+        "path": "src/_pytest/mark/structures.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_mark.py::test_mark_mro - AssertionError: assert [Mark(nam...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 13 passed in 0.10s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11160,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11160,
+        "path": "src/_pytest/recwarn.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_recwarn.py::TestSubclassWarningPop::test_pop_finds_exact_match",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 2 passed in 0.06s"
+        ]
+      },
+      "path": "src/_pytest/recwarn.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11160,
+        "path": "src/_pytest/recwarn.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_recwarn.py::TestSubclassWarningPop::test_pop_finds_exact_match",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 2 passed in 0.07s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11217,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11217,
+        "path": "src/_pytest/fixtures.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_skipping.py::test_skipped_reasons_functional - Failed: li...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 65 passed in 2.36s"
+        ]
+      },
+      "path": "src/_pytest/fixtures.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11217,
+        "path": "src/_pytest/fixtures.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_skipping.py::test_skipped_reasons_functional - Failed: li...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 65 passed in 2.17s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11308,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11308,
+        "path": "src/_pytest/assertion/util.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_assertrewrite.py::TestRewriteOnImport::test_rewrite_warning",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 111 passed, 1 skipped in 3.02s"
+        ]
+      },
+      "path": "src/_pytest/assertion/util.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11308,
+        "path": "src/_pytest/assertion/util.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_assertrewrite.py::TestAssertionRewriteHookDetails::test_resources_provider_for_loader",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 115 passed, 1 skipped in 3.91s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 11353,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11353,
+        "path": "src/_pytest/logging.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          ".........................                                                [100%]",
+          "25 passed in 0.27s"
+        ]
+      },
+      "path": "src/_pytest/logging.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11353,
+        "path": "src/_pytest/logging.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          ".........................                                                [100%]",
+          "25 passed in 0.26s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 11416,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 11416,
+        "path": "src/_pytest/python.py",
+        "mode": "lb_whole",
+        "exit": 2,
+        "lb_fail": false,
+        "tail": [
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!",
+          "1 error in 0.21s"
+        ]
+      },
+      "path": "src/_pytest/python.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 11416,
+        "path": "src/_pytest/python.py",
+        "mode": "lb_frag",
+        "exit": 2,
+        "lb_fail": false,
+        "tail": [
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!",
+          "1 error in 0.18s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 8428,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 8428,
+        "path": "src/_pytest/deprecated.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": false,
+        "tail": [
+          "  File \"/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_pytest_8428/src/_pytest/mark/structures.py\", line 31, in <module>",
+          "    from _pytest.deprecated import MARKED_FIXTURE",
+          "ImportError: cannot import name 'MARKED_FIXTURE' from '_pytest.deprecated' (/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_pytest_8428/src/_pytest/deprecated.py)"
+        ]
+      },
+      "path": "src/_pytest/deprecated.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 8428,
+        "path": "src/_pytest/deprecated.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": false,
+        "tail": [
+          "  File \"/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_pytest_8428/src/_pytest/mark/structures.py\", line 31, in <module>",
+          "    from _pytest.deprecated import MARKED_FIXTURE",
+          "ImportError: cannot import name 'MARKED_FIXTURE' from '_pytest.deprecated' (/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_pytest_8428/src/_pytest/deprecated.py)"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 8903,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 8903,
+        "path": "src/_pytest/deprecated.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "....................................s.............................x..... [ 81%]",
+          "..............................s................x..                       [100%]",
+          "261 passed, 2 skipped, 3 xfailed in 7.66s"
+        ]
+      },
+      "path": "src/_pytest/deprecated.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 8903,
+        "path": "src/_pytest/deprecated.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "....................................s.............................x..... [ 81%]",
+          "..............................s................x..                       [100%]",
+          "261 passed, 2 skipped, 3 xfailed in 7.81s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9066,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9066,
+        "path": "src/_pytest/nodes.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_nodes.py::test_node_direct_construction_deprecated - Asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.05s"
+        ]
+      },
+      "path": "src/_pytest/nodes.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9066,
+        "path": "src/_pytest/nodes.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_nodes.py::test_node_direct_construction_deprecated - Asse...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 11 passed in 0.06s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 9118,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9118,
+        "path": "extra/setup-py.test/setup.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "..................                                                       [100%]",
+          "18 passed in 0.36s"
+        ]
+      },
+      "path": "extra/setup-py.test/setup.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9118,
+        "path": "extra/setup-py.test/setup.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "..................                                                       [100%]",
+          "18 passed in 0.36s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9168,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9168,
+        "path": "src/_pytest/mark/structures.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_collection.py::TestNodeKeywords::test_duplicates_handled_correctly",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 51 passed, 1 xfailed in 1.62s"
+        ]
+      },
+      "path": "src/_pytest/mark/structures.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9168,
+        "path": "src/_pytest/mark/structures.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_collection.py::TestNodeKeywords::test_duplicates_handled_correctly",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 51 passed, 1 xfailed in 1.63s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 9183,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9183,
+        "path": "src/_pytest/pytester.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "....x................................................................... [ 78%]",
+          "..............s...........................................               [100%]",
+          "271 passed, 2 skipped, 1 xfailed in 6.46s"
+        ]
+      },
+      "path": "src/_pytest/pytester.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9183,
+        "path": "src/_pytest/pytester.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "....x................................................................... [ 78%]",
+          "..............s...........................................               [100%]",
+          "271 passed, 2 skipped, 1 xfailed in 6.28s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9184,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9184,
+        "path": "doc/en/example/nonpython/conftest.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 73%]",
+          "..........................                                               [100%]",
+          "98 passed in 3.18s"
+        ]
+      },
+      "path": "doc/en/example/nonpython/conftest.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9184,
+        "path": "doc/en/example/nonpython/conftest.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................................ [ 73%]",
+          "..........................                                               [100%]",
+          "98 passed in 3.13s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9273,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9273,
+        "path": "src/_pytest/nose.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "sssssssssssssssssssss                                                    [100%]",
+          "21 skipped in 0.02s"
+        ]
+      },
+      "path": "src/_pytest/nose.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9273,
+        "path": "src/_pytest/nose.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "sssssssssssssssssssss                                                    [100%]",
+          "21 skipped in 0.02s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9441,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9441,
+        "path": "src/_pytest/python.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "ssssssssssssssssssssss                                                   [100%]",
+          "22 skipped in 0.02s"
+        ]
+      },
+      "path": "src/_pytest/python.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9441,
+        "path": "src/_pytest/python.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "ssssssssssssssssssssss                                                   [100%]",
+          "22 skipped in 0.02s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9455,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9455,
+        "path": "src/_pytest/monkeypatch.py",
+        "mode": "lb_whole",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................s............... [ 69%]",
+          "..s.............................                                         [100%]",
+          "102 passed, 2 skipped in 1.04s"
+        ]
+      },
+      "path": "src/_pytest/monkeypatch.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9455,
+        "path": "src/_pytest/monkeypatch.py",
+        "mode": "lb_frag",
+        "exit": 0,
+        "lb_fail": false,
+        "tail": [
+          "........................................................s............... [ 69%]",
+          "..s.............................                                         [100%]",
+          "102 passed, 2 skipped in 1.05s"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9624,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9624,
+        "path": "src/_pytest/unittest.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_unittest.py::test_traceback_pruning - assert 0 == 1",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 59 passed, 8 skipped in 1.79s"
+        ]
+      },
+      "path": "src/_pytest/unittest.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9624,
+        "path": "src/_pytest/unittest.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_unittest.py::test_traceback_pruning - assert 0 == 1",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 59 passed, 8 skipped in 1.80s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 9642,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9642,
+        "path": "src/_pytest/main.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_main.py::TestResolveCollectionArgument::test_parametrized_name_with_colons",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 14 passed in 0.14s"
+        ]
+      },
+      "path": "src/_pytest/main.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9642,
+        "path": "src/_pytest/main.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_main.py::TestResolveCollectionArgument::test_parametrized_name_with_colons",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 14 passed in 0.14s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 9651,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9651,
+        "path": "src/_pytest/config/__init__.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": false,
+        "tail": [
+          "  File \"/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_pytest_9651/src/_pytest/config/__init__.py\", line 750, in import_plugin",
+          "    __import__(importspec)",
+          "ImportError: Error importing plugin \"pythonpath\": No module named '_pytest.pythonpath'"
+        ]
+      },
+      "path": "src/_pytest/config/__init__.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9651,
+        "path": "src/_pytest/config/__init__.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": false,
+        "tail": [
+          "  File \"/home/riju279/Documents/code/Chintak/runs/overnight/work/bench_pytest_9651/src/_pytest/config/__init__.py\", line 750, in import_plugin",
+          "    __import__(importspec)",
+          "ImportError: Error importing plugin \"pythonpath\": No module named '_pytest.pythonpath'"
+        ]
+      },
+      "whole": false,
+      "frag": false
+    },
+    {
+      "repo": "pytest",
+      "pr": 9681,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9681,
+        "path": "src/_pytest/pathlib.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_collection.py::TestImportModeImportlib::test_using_python_path",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 129 passed, 2 skipped, 1 xfailed in 2.54s"
+        ]
+      },
+      "path": "src/_pytest/pathlib.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9681,
+        "path": "src/_pytest/pathlib.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_collection.py::TestImportModeImportlib::test_using_python_path",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 129 passed, 2 skipped, 1 xfailed in 2.56s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 9732,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9732,
+        "path": "src/_pytest/config/findpaths.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_config.py::TestParseIni::test_toml_parse_error - Failed: ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 63 passed in 0.40s"
+        ]
+      },
+      "path": "src/_pytest/config/findpaths.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9732,
+        "path": "src/_pytest/config/findpaths.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_config.py::TestParseIni::test_toml_parse_error - Failed: ...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 63 passed in 0.42s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 9780,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9780,
+        "path": "src/_pytest/config/__init__.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_conftest.py::test_installed_conftest_is_picked_up - asser...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 21 passed in 0.23s"
+        ]
+      },
+      "path": "src/_pytest/config/__init__.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9780,
+        "path": "src/_pytest/config/__init__.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/test_conftest.py::test_installed_conftest_is_picked_up - asser...",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 21 passed in 0.24s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    },
+    {
+      "repo": "pytest",
+      "pr": 9911,
+      "lb_whole": {
+        "repo": "pytest",
+        "pr": 9911,
+        "path": "src/_pytest/python_api.py",
+        "mode": "lb_whole",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/python/raises.py::TestRaises::test_raises_does_not_allow_none",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 3 passed in 0.04s"
+        ]
+      },
+      "path": "src/_pytest/python_api.py",
+      "lb_frag": {
+        "repo": "pytest",
+        "pr": 9911,
+        "path": "src/_pytest/python_api.py",
+        "mode": "lb_frag",
+        "exit": 1,
+        "lb_fail": true,
+        "tail": [
+          "FAILED testing/python/raises.py::TestRaises::test_raises_does_not_allow_none",
+          "!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!",
+          "1 failed, 3 passed in 0.05s"
+        ]
+      },
+      "whole": true,
+      "frag": true
+    }
+  ]
+}

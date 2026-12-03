@@ -34,6 +34,31 @@ PROMPT_FRAG = (
     "Write ONLY the code that replaces the marked region between the two "
     "snippets, at the same indentation. No explanation."
 )
+# F: fill-the-middle with the SAME information the NCM head gets (prefix +
+# suffix, the old code hidden) but enough context (lines, not 384 chars) and
+# a real budget. SR: the standard LM task (SWE-bench style) — the model SEES
+# the buggy region and returns its corrected version. Dec 3 13:50: the first
+# whole-file run was a budget artifact (28 of 49 empty, 9 truncated at the
+# 2000-token cap) and cond A showed 384 characters with no buggy code.
+PROMPT_FILL = (
+    "You are fixing a GitHub issue in a repository.\n\n"
+    "Issue:\n{issue}\n\n"
+    "File: {path}\n\n"
+    "Code BEFORE the edit (last {nb} lines):\n```python\n{before}\n```\n\n"
+    "Code AFTER the edit (first {na} lines):\n```python\n{after}\n```\n\n"
+    "Write ONLY the code that goes between these two snippets, at the same "
+    "indentation. No explanation, no diff markers."
+)
+PROMPT_SR = (
+    "You are fixing a GitHub issue in a repository.\n\n"
+    "Issue:\n{issue}\n\n"
+    "File: {path}\n\n"
+    "Code BEFORE the edit (last {nb} lines):\n```python\n{before}\n```\n\n"
+    "The CURRENT (buggy) code of the region to fix:\n```python\n{old}\n```\n\n"
+    "Code AFTER the edit (first {na} lines):\n```python\n{after}\n```\n\n"
+    "Write ONLY the corrected version of the region between the two "
+    "snippets, at the same indentation. No explanation, no diff markers."
+)
 PROMPT_FULL = (
     "You are fixing a GitHub issue in the repository '{repo}'.\n\n"
     "Issue:\n{issue}\n\n"
@@ -62,6 +87,10 @@ def main():
     ap.add_argument("--max-new-frag", type=int, default=256)
     ap.add_argument("--max-file-chars", type=int, default=24000)
     ap.add_argument("--conds", default="A,full")
+    ap.add_argument("--max-new-mid", type=int, default=512)
+    ap.add_argument("--lb", default="", help="results/load_bearing.json: only load-bearing episodes")
+    ap.add_argument("--ctx-before", type=int, default=120)
+    ap.add_argument("--ctx-after", type=int, default=40)
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
 
@@ -75,6 +104,10 @@ def main():
     if args.limit:
         keys = keys[:args.limit]
     conds = args.conds.split(",")
+    if args.lb:
+        lb = json.loads((ROOT / args.lb).read_text())
+        good = {(r["repo"], int(r["pr"])) for r in lb["results"] if r.get("whole")}
+        keys = [k for k in keys if k in good]
     print(f"judgeable arena episodes: {len(keys)}; conds {conds}", flush=True)
 
     tok = AutoTokenizer.from_pretrained(args.model)
@@ -107,6 +140,26 @@ def main():
                 prompts["A"] = (PROMPT_FRAG.format(issue=issue, path=path,
                                                     before=prefix[-384:], after=suffix[:96]),
                                 args.max_new_frag)
+            if "F" in conds or "SR" in conds:
+                bl = base.splitlines()
+                per_file: dict[str, int] = {}
+                for hh in ep.hunks:
+                    per_file[hh.path] = per_file.get(hh.path, 0) + 1
+                from src.miner import TEST_RE
+                hh = next((x for x in ep.hunks if x.path == path and not TEST_RE.search(x.path)
+                           and per_file[x.path] == 1), None)
+                if hh is None:
+                    continue
+                st = max(0, hh.old_start - 1)
+                old_mid = "\n".join(bl[st:st + len(hh.old_lines)])
+                before = "\n".join(prefix.splitlines()[-args.ctx_before:])
+                after = "\n".join(suffix.splitlines()[:args.ctx_after])
+                common = dict(issue=issue, path=path, before=before, after=after,
+                              nb=len(before.splitlines()), na=len(after.splitlines()))
+                if "F" in conds:
+                    prompts["F"] = (PROMPT_FILL.format(**common), args.max_new_mid)
+                if "SR" in conds:
+                    prompts["SR"] = (PROMPT_SR.format(old=old_mid, **common), args.max_new_mid)
             if "full" in conds:
                 if len(base) > args.max_file_chars or not base.strip():
                     json.dump({"repo": repo, "pr": pr, "cond": "full",
@@ -136,6 +189,13 @@ def main():
                 new = o[0, x["input_ids"].shape[1]:]
                 gen = tok.decode(new, skip_special_tokens=True)
                 text_out = strip_fences(gen)
+                if "```" in gen and not gen.strip().startswith("```"):
+                    # prose before a fenced block: keep the block
+                    parts = gen.split("```")
+                    if len(parts) >= 3:
+                        blk = parts[1]
+                        blk = blk.split("\n", 1)[1] if blk.lstrip().startswith(("python", "py\n")) and "\n" in blk else blk
+                        text_out = strip_fences(blk)
                 leak += int(bool(pre.match(gen.strip())))
                 n_gen += 1
                 json.dump({"repo": repo, "pr": pr, "cond": cond, "text": text_out,

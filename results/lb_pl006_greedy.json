@@ -1,0 +1,61 @@
+{
+  "gens": "/home/riju279/Documents/code/Chintak/results/pl006_gens_greedy.jsonl",
+  "cond": "greedy",
+  "k": 0,
+  "calibrated_with": "results/functional_gold_control.json",
+  "excluded_gold_fail": 0,
+  "excluded_not_load_bearing": 4,
+  "load_bearing": "results/load_bearing.json",
+  "modes": null,
+  "candidates": 3,
+  "judged": 3,
+  "skipped": {},
+  "errors": 0,
+  "parse_ok_rate": 0.0,
+  "f2p_pass_rate": 0.0,
+  "f2p_pass_rate_parse_ok_only": 0.0,
+  "per_repo": {
+    "click": "0/2",
+    "pytest": "0/1"
+  },
+  "wall_clock_s": 9.0,
+  "results": [
+    {
+      "repo": "click",
+      "pr": 2369,
+      "path": "src/click/core.py",
+      "source": "file:greedy:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 118,
+      "gold_chars": 534,
+      "seconds": 2.0
+    },
+    {
+      "repo": "click",
+      "pr": 1934,
+      "path": "src/click/core.py",
+      "source": "file:greedy:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 104,
+      "gold_chars": 245,
+      "seconds": 1.8
+    },
+    {
+      "repo": "pytest",
+      "pr": 11308,
+      "path": "src/_pytest/assertion/util.py",
+      "source": "file:greedy:k0",
+      "parse_ok": false,
+      "targets": "files",
+      "f2p_pass": false,
+      "gen_chars": 76,
+      "gold_chars": 102,
+      "seconds": 2.2
+    }
+  ],
+  "JUDGE_VALID": true
+}
