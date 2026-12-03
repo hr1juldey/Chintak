@@ -46,6 +46,8 @@ from scripts.fetch_base_files import owner_map          # noqa: E402
 CACHE = ROOT / "runs" / "func" / "cache"
 WORK = ROOT / "runs" / "func" / "work"
 OUT = ROOT / "runs" / "func" / "verify"
+ALLOW_HEAVY = False
+MIN_FREE_GB = 80.0
 
 # Era tooling. The arena only ever needed click/pytest (no dependencies);
 # the corpus at large needs build-time imports, dev requirements and test
@@ -64,6 +66,25 @@ ERA_TOOLS = {
              "hypothesis==6.100.1", "freezegun==1.4.0", "six", "mock"],
 }
 BUILD_HELPERS = ["setuptools", "wheel", "Cython", "numpy", "pkg_resources"]
+# Multi-gigabyte dependency trees (torch alone is ~2 GB per venv, and the
+# GPU is not theirs to test on). vllm#1059 and litgpt#843 were both still
+# installing at 10:42 under the first pilot. Policy: skip, counted, unless
+# --allow-heavy. jax is NOT heavy (CPU jaxlib ~100 MB).
+HEAVY = ("torch", "tensorflow", "tensorboard", "cupy", "mxnet", "paddlepaddle")
+
+
+def is_heavy(wd: Path) -> str | None:
+    texts = []
+    for n in ("setup.py", "setup.cfg", "pyproject.toml", "requirements.txt",
+              "requirements-dev.txt", "requirements_dev.txt", "test-requirements.txt"):
+        p = wd / n
+        if p.exists() and p.stat().st_size < 200_000:
+            texts.append(p.read_text(errors="ignore").lower())
+    blob = "\n".join(texts)
+    for h in HEAVY:
+        if h in blob:
+            return h
+    return None
 
 
 def sh(cmd: list[str], cwd: Path | None = None, timeout: int = 600,
@@ -220,6 +241,15 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
             raise StopIteration
         subprocess.run(["tar", "-x", "-C", str(wd)], input=arc.stdout, check=True, timeout=600)
         out["tree_bytes"] = dir_bytes(wd)
+        if not ALLOW_HEAVY:
+            hv = is_heavy(wd)
+            if hv:
+                verdict = ("heavy_deps", hv)
+                raise StopIteration
+        free_gb = shutil.disk_usage(wd).free / 2**30
+        out["free_gb"] = round(free_gb, 1)
+        if free_gb < MIN_FREE_GB:
+            raise RuntimeError(f"disk low: {free_gb:.0f} GB free < {MIN_FREE_GB}")
         spec = python_requires(wd)
         out["spec"] = spec
         candidates = []
@@ -324,6 +354,8 @@ def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
         pass
     except subprocess.TimeoutExpired as e:
         verdict = ("timeout", f"{type(e).__name__}")
+    except RuntimeError:
+        raise                                            # disk low: stop the run
     except Exception as e:                              # noqa: BLE001
         verdict = ("exception", f"{type(e).__name__}: {str(e)[:200]}")
     finally:
@@ -353,7 +385,13 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4, help="parallel REPOS (never episodes)")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--allow-heavy", action="store_true",
+                    help="do not skip repos whose deps include torch/tensorflow")
+    ap.add_argument("--min-free-gb", type=float, default=80.0,
+                    help="abort the run when free disk drops below this")
     args = ap.parse_args()
+    global ALLOW_HEAVY, MIN_FREE_GB
+    ALLOW_HEAVY, MIN_FREE_GB = args.allow_heavy, args.min_free_gb
 
     eps = [json.loads(l) for l in open(ROOT / args.episodes) if l.strip()]
     owners = owner_map(ROOT / "data" / "gh_cache")
