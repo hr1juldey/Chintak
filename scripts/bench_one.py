@@ -66,6 +66,12 @@ def main():
     rec = json.loads((ROOT / "runs" / "overnight" / "audit" / f"{repo}_{pr}.json").read_text())
     ep = find_episode(repo, pr)
     venv = Path(rec.get("venv") or "")
+    if not (venv / "bin" / "python").exists():
+        # some audit records carry "." or a dead path: never let that reach
+        # `uv pip install --python .` (3 subprocess deaths in the 09:12
+        # gold control). A candidate without a venv is a skip, not a crash.
+        print(json.dumps({"repo": repo, "pr": pr, "skipped": "no_venv"}))
+        return
     t0 = time.time()
     from scripts.bench_base import hunk_split, WORKROOT
     split = hunk_split(ep)
