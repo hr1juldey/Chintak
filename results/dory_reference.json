@@ -18,7 +18,7 @@
     "first_line_loose": 0.0187,
     "empty_gens": 0
   },
-  "mean_gen_s": 5.0,
+  "mean_gen_s": 10.59,
   "reasoning_preamble_leak": {
     "A": 0.0,
     "B": 0.0
