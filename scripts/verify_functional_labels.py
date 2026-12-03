@@ -1,0 +1,304 @@
+"""Verify FUNCTIONAL labels for episodes from ANY repo, without clones.
+
+Why (2026-12-03): trustworthy fail-to-pass labels exist for 160 of 17,934
+episodes. Under token CE that never mattered; under "does the edit pass the
+tests" the environments ARE the data. The arena audit needed a full clone
+under data/repos; 581 repos are not on disk and must not be cloned whole
+(storage law). This verifier keeps a per-repo BARE OBJECT CACHE and fetches
+only the two commits an episode needs, by sha, depth 1 — no history.
+
+Protocol per episode (serial within a repo; repos in parallel — the shared
+per-repo venv + `pip install -e <worktree>` races under same-repo parallelism):
+  owner   from the miner's gh_cache owner map
+  fetch   sha_base and sha_merge into runs/func/cache/<owner>__<repo>.git
+  diff    gold_diff = git diff sha_base sha_merge (materialised here)
+  tree    git archive sha_base | tar -x  -> transient worktree
+  era     python_requires -> era python -> era venv (uv, per repo+era, cached)
+  install uv pip install -e worktree (+ tests/requirements.txt), era ladder
+  F2P     FILE level (the judge's protocol): red at base (any non-zero exit,
+          including "file not found" for newly added tests), green at gold.
+  P2P     recorded, never excluding (286 of 465 arena exclusions were P2P
+          noise; F2P is the reward, P2P is a filter to apply later).
+
+Receipt per episode: runs/func/verify/<repo>_<pr>.json (atomic, resumable).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import shutil
+import subprocess
+import sys
+import time
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src import arena                                   # noqa: E402
+from src.audit import era_venv, era_from_spec, _pytest, _pytest_nodes  # noqa: E402
+from src.probe import python_requires                   # noqa: E402
+from scripts.fetch_base_files import owner_map          # noqa: E402
+
+CACHE = ROOT / "runs" / "func" / "cache"
+WORK = ROOT / "runs" / "func" / "work"
+OUT = ROOT / "runs" / "func" / "verify"
+
+
+def sh(cmd: list[str], cwd: Path | None = None, timeout: int = 600,
+       stdin: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True,
+                          text=True, timeout=timeout)
+
+
+def dir_bytes(p: Path) -> int:
+    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.exists() else 0
+
+
+def ensure_cache(owner: str, repo: str) -> Path:
+    cache = CACHE / f"{owner}__{repo}.git"
+    if not (cache / "HEAD").exists():
+        cache.mkdir(parents=True, exist_ok=True)
+        sh(["git", "init", "--bare", "--quiet", str(cache)])
+        sh(["git", "--git-dir", str(cache), "remote", "add", "origin",
+            f"https://github.com/{owner}/{repo}.git"])
+    return cache
+
+
+def fetch_sha(cache: Path, sha: str) -> dict:
+    t0 = time.time()
+    before = dir_bytes(cache)
+    p = sh(["git", "--git-dir", str(cache), "fetch", "--depth", "1", "--quiet",
+            "origin", sha], timeout=900)
+    return {"exit": p.returncode, "err": p.stderr[-400:], "secs": round(time.time() - t0, 1),
+            "bytes": dir_bytes(cache) - before}
+
+
+def verify_episode(owner: str, ep: dict, force: bool = False) -> dict:
+    repo, pr = ep["repo"], int(ep["pr"])
+    dst = OUT / f"{repo}_{pr}.json"
+    if dst.exists() and not force:
+        return json.loads(dst.read_text())
+    out = {"repo": repo, "pr": pr, "sha_base": ep["sha_base"], "sha_merge": ep.get("sha_merge"),
+           "f2p_files": ep.get("f2p_files"), "started": time.time()}
+    t = {}
+    verdict: tuple[str, object] | None = None
+    wd = WORK / f"{repo}__{pr}"
+    try:
+        cache = ensure_cache(owner, repo)
+        f1 = fetch_sha(cache, ep["sha_base"])
+        f2 = fetch_sha(cache, ep["sha_merge"]) if ep.get("sha_merge") else {"exit": 0, "err": "", "secs": 0, "bytes": 0}
+        t["fetch"] = f1["secs"] + f2.get("secs", 0)
+        out["fetch_bytes"] = f1["bytes"] + f2.get("bytes", 0)
+        if f1["exit"] != 0 or f2["exit"] != 0:
+            verdict = ("fetch", (f1["err"] or f2.get("err", ""))[-300:])
+            raise StopIteration
+        d = sh(["git", "--git-dir", str(cache), "diff", ep["sha_base"], ep["sha_merge"]])
+        gold_diff = d.stdout
+        if d.returncode != 0 or not gold_diff.strip():
+            verdict = ("empty_diff", d.stderr[-200:])
+            raise StopIteration
+        out["gold_diff_chars"] = len(gold_diff)
+        # transient worktree from the base tree (no clone, no index games)
+        shutil.rmtree(wd, ignore_errors=True)
+        wd.mkdir(parents=True)
+        arc = subprocess.run(["git", "--git-dir", str(cache), "archive", ep["sha_base"]],
+                             capture_output=True, timeout=600)
+        if arc.returncode != 0:
+            verdict = ("archive", arc.stderr.decode()[-200:])
+            raise StopIteration
+        subprocess.run(["tar", "-x", "-C", str(wd)], input=arc.stdout, check=True, timeout=600)
+        out["tree_bytes"] = dir_bytes(wd)
+        spec = python_requires(wd)
+        out["spec"] = spec
+        candidates = []
+        for era in [era_from_spec(spec), "3.8", "3.9", "3.10", "3.11", "3.12"]:
+            if era not in candidates:
+                candidates.append(era)
+        installed = None
+        for era in candidates:
+            t0 = time.time()
+            try:
+                venv = era_venv(repo, era)
+            except Exception as e:                      # venv build failed for this era
+                out.setdefault("venv_fail", []).append(f"{era}:{type(e).__name__}")
+                continue
+            inst = arena.run(["uv", "pip", "install", "--python", str(venv), "-e", str(wd)],
+                             cwd=wd, timeout=600)
+            if inst["exit"] == 0:
+                installed = (era, venv)
+                t["install"] = round(time.time() - t0, 1)
+                break
+            out.setdefault("install_fail", []).append(
+                f"{era}: {(inst['err'] or inst['out'])[-160:]}")
+        if installed is None:
+            verdict = ("install", (out.get("install_fail") or out.get("venv_fail") or ["?"])[-1:])
+            raise StopIteration
+        era, venv = installed
+        out["era"], out["venv"] = era, str(venv)
+        tr = wd / "tests" / "requirements.txt"
+        if tr.exists():
+            arena.run(["uv", "pip", "install", "--python", str(venv), "-r", str(tr)],
+                      cwd=wd, timeout=300)
+        files = ep.get("f2p_files") or []
+        nodes = ep.get("f2p_nodes") or []
+        if not files:
+            verdict = ("no_f2p", None)
+            raise StopIteration
+        t0 = time.time()
+        # RED at base on the NODE ids: a PR that adds tests to an existing
+        # file leaves the old file green at base (rich#3180, 10:36) — the
+        # new tests are simply absent (exit 4 "not found"), which is red.
+        base = _pytest_nodes(venv, wd, nodes) if nodes else _pytest(venv, wd, files)
+        out["base_exit"] = base["exit"]
+        base_files_exit = _pytest(venv, wd, files)["exit"]
+        out["base_files_exit"] = base_files_exit
+        if base["exit"] == 0 and base_files_exit != 0:
+            base = {"exit": base_files_exit}       # file red, nodes green: still red
+        if base["exit"] == 0:
+            verdict = ("no_f2p", None)                  # already green at base
+            raise StopIteration
+        # vacuous guard: if the nodes were absent at base, the diff must be
+        # what adds them — otherwise the ids are bogus and "red" is fake
+        if base["exit"] == 4 and not any(f in gold_diff for f in files):
+            verdict = ("nodes_not_in_diff", None)
+            raise StopIteration
+        applied = arena.apply_diff(wd, gold_diff)
+        if applied["exit"] != 0:
+            verdict = ("gold_apply", applied["err"][-300:])
+            raise StopIteration
+        # GREEN at gold on the whole FILE (the judge's protocol; robust to
+        # mined node names that don't exist as collected ids)
+        gold = _pytest(venv, wd, files)
+        gold_nodes = _pytest_nodes(venv, wd, nodes) if nodes else {"exit": None}
+        out["gold_exit"], out["gold_nodes_exit"] = gold["exit"], gold_nodes["exit"]
+        t["tests"] = round(time.time() - t0, 1)
+        if gold["exit"] != 0:
+            tail = ((gold["out"] or "") + (gold["err"] or "")).strip().splitlines()[-3:]
+            verdict = ("gold_fails_f2p", tail)
+            raise StopIteration
+        # informational only: P2P at gold (never excludes here)
+        p2p = ep.get("p2p_files") or []
+        out["p2p_exit"] = _pytest(venv, wd, p2p[:3])["exit"] if p2p else None
+        out["g1v_status"] = "pass"
+        verdict = ("pass", None)
+    except StopIteration:
+        pass
+    except subprocess.TimeoutExpired as e:
+        verdict = ("timeout", f"{type(e).__name__}")
+    except Exception as e:                              # noqa: BLE001
+        verdict = ("exception", f"{type(e).__name__}: {str(e)[:200]}")
+    finally:
+        shutil.rmtree(wd, ignore_errors=True)
+    if verdict and verdict[0] != "pass":
+        reason, ev = verdict
+        out.update(g1v_status="excluded", reason=reason)
+        if ev:
+            out["err" if isinstance(ev, str) else "evidence"] = ev
+    out["timings"] = t
+    out["seconds"] = round(time.time() - out.pop("started"), 1)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out, default=str))
+    tmp.replace(dst)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--episodes", default="data/nib_sft/episodes.jsonl")
+    ap.add_argument("--sample", type=int, default=0, help="random N episodes (seed 0)")
+    ap.add_argument("--one-per-repo", action="store_true",
+                    help="with --sample: spread across distinct repos (breadth pilot)")
+    ap.add_argument("--repos", default="", help="comma list to restrict")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=4, help="parallel REPOS (never episodes)")
+    ap.add_argument("--force", action="store_true")
+    args = ap.parse_args()
+
+    eps = [json.loads(l) for l in open(ROOT / args.episodes) if l.strip()]
+    owners = owner_map(ROOT / "data" / "gh_cache")
+    if args.repos:
+        keep = set(args.repos.split(","))
+        eps = [e for e in eps if e["repo"] in keep]
+    if args.sample:
+        rng = random.Random(0)
+        if args.one_per_repo:
+            by_repo = defaultdict(list)
+            for e in eps:
+                by_repo[e["repo"]].append(e)
+            repos = sorted(by_repo)
+            rng.shuffle(repos)
+            eps = [by_repo[r][0] for r in repos[:args.sample]]
+        else:
+            eps = rng.sample(eps, min(args.sample, len(eps)))
+    if args.limit:
+        eps = eps[:args.limit]
+    OUT.mkdir(parents=True, exist_ok=True)
+    print(f"episodes: {len(eps)} across {len({e['repo'] for e in eps})} repos", flush=True)
+
+    by_repo = defaultdict(list)
+    no_owner = []
+    for e in eps:
+        ow = owners.get(e["repo"], set())
+        if len(ow) != 1:
+            rec = {"repo": e["repo"], "pr": int(e["pr"]), "g1v_status": "excluded",
+                   "reason": "owner_ambiguous" if len(ow) > 1 else "no_owner",
+                   "owners": sorted(ow), "seconds": 0}
+            dst = OUT / f"{e['repo']}_{int(e['pr'])}.json"
+            if not dst.exists():
+                dst.write_text(json.dumps(rec))
+            no_owner.append(rec)
+            continue
+        by_repo[(next(iter(ow)), e["repo"])].append(e)
+    print(f"no/ambiguous owner: {len(no_owner)}", flush=True)
+
+    results = list(no_owner)
+    t0 = time.time()
+    done = [0]
+
+    def run_repo(key):
+        owner, repo = key
+        res = []
+        for e in by_repo[key]:
+            r = verify_episode(owner, e, args.force)
+            res.append(r)
+            done[0] += 1
+            print(f"  [{done[0]}/{len(eps)}] {repo}#{e['pr']}: {r['g1v_status']}"
+                  f"{'' if r['g1v_status']=='pass' else ' (' + str(r.get('reason')) + ')'}"
+                  f" {r.get('seconds', 0)}s era={r.get('era', '-')}", flush=True)
+        return res
+
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as ex:
+        for batch in ex.map(run_repo, list(by_repo)):
+            results.extend(batch)
+
+    wall = time.time() - t0
+    st = Counter(r["g1v_status"] for r in results)
+    reasons = Counter(r.get("reason") for r in results if r["g1v_status"] != "pass")
+    passes = [r for r in results if r["g1v_status"] == "pass"]
+    eras = Counter(r.get("era") for r in passes)
+    secs = sorted(r.get("seconds", 0) for r in results if r.get("seconds"))
+    q = lambda p: secs[min(len(secs) - 1, int(p * (len(secs) - 1)))] if secs else 0
+    summary = {
+        "episodes": len(results), "repos": len({r["repo"] for r in results}),
+        "status": dict(st), "reasons": dict(reasons),
+        "pass_by_repo": dict(Counter(r["repo"] for r in passes)),
+        "eras_of_pass": dict(eras),
+        "per_episode_seconds": {"median": q(0.5), "p90": q(0.9), "max": secs[-1] if secs else 0},
+        "wall_seconds": round(wall, 1), "workers": args.workers,
+        "fetch_bytes_total": sum(r.get("fetch_bytes", 0) for r in results),
+        "tree_bytes_median": sorted(r["tree_bytes"] for r in results if "tree_bytes" in r)[len(passes) // 2] if passes else 0,
+        "cache_bytes": dir_bytes(CACHE),
+        "p2p_green_at_gold": f"{sum(1 for r in passes if r.get('p2p_exit') in (0, None))}/{len(passes)}",
+    }
+    (OUT / f"summary_{int(time.time())}.json").write_text(json.dumps(summary, indent=2))
+    print("SUMMARY " + json.dumps(summary), flush=True)
+    print("VERIFY_DONE", flush=True)
+
+
+if __name__ == "__main__":
+    main()
