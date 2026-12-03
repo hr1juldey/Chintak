@@ -132,7 +132,7 @@ def stage_parse_yield() -> int:
            "ok": ok, "not_roundtrip_tool": bad_tool, "tokenizer_roundtrip_fail": bad_rt,
            "too_long": too_long, "bad_per_tool": per_tool_bad}
     write_receipt("parse_yield", rec)
-    with study_run("data", "data.parse_yield", stage="parse_yield") as run:
+    with study_run("data", "data.parse_yield", stage="parse_yield") as mrun:
         import mlflow
         mlflow.log_param("max_action_tokens", MAX_ACTION_TOKENS)
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
@@ -160,7 +160,7 @@ def stage_split() -> int:
            "exam_turns": len(turns) - n_tr, "leakage_note": "split by episode, not by repo (plumbing proof only)"}
     write_receipt("split", rec)
     lock.write_text(time.strftime("%F %T"))
-    with study_run("data", "data.split", stage="split") as run:
+    with study_run("data", "data.split", stage="split") as mrun:
         import mlflow
         mlflow.log_metrics({k: v for k, v in rec.items() if isinstance(v, (int, float))})
         mlflow.log_dict(rec, "receipt.json")
@@ -189,17 +189,29 @@ def stage_exam() -> int:
          f"--out results/trunk_base_exam.jsonl --usage-file runs/nib_night/usage_base.json"),
     ]
     summary = {}
+    exam_eps = {(e["repo"], e["pr"]) for e in exam_list()}
     for sess, srv, runner in cmds:
-        subprocess.call(f"tmux kill-session -t {sess}", shell=True)
-        subprocess.call(f'tmux new-session -d -s {sess} "{srv}"', shell=True)
-        for _ in range(90):
-            if subprocess.call("curl -s -o /dev/null --max-time 2 http://127.0.0.1:8766/v1/models", shell=True) == 0:
-                break
-            time.sleep(5)
-        rc = run(runner, f"exam_{name}_{sess}.log")
-        subprocess.call(f"tmux kill-session -t {sess}", shell=True)
-        time.sleep(5)
         p = nib_ledger if sess == "nib_srv" else ROOT / "results/trunk_base_exam.jsonl"
+        rows = [json.loads(l) for l in open(p) if l.strip()] if p.exists() else []
+        if rows and {(r.get("repo"), r.get("pr")) for r in rows} >= exam_eps:
+            # the base arm's ledger is reused by every round (same locked episodes); a nib ledger
+            # is complete only if the round was resumed after the exam
+            summary[sess] = {"rc": 0, "rows": len(rows), "pass": sum(1 for r in rows if r.get("f2p_pass")),
+                             "parse_ok": sum(1 for r in rows if r.get("parse_ok")), "reused": True,
+                             "turns_mean": (sum((r.get("turns") or 0) for r in rows) / len(rows)) if rows else 0}
+            continue
+        rc = 1
+        try:
+            subprocess.call(f"tmux kill-session -t {sess}", shell=True)
+            subprocess.call(f'tmux new-session -d -s {sess} "{srv}"', shell=True)
+            for _ in range(90):
+                if subprocess.call("curl -s -o /dev/null --max-time 2 http://127.0.0.1:8766/v1/models", shell=True) == 0:
+                    break
+                time.sleep(5)
+            rc = run(runner, f"exam_{name}_{sess}.log")
+        finally:
+            subprocess.call(f"tmux kill-session -t {sess}", shell=True)   # never leave a server on the GPU
+            time.sleep(5)
         rows = [json.loads(l) for l in open(p) if l.strip()] if p.exists() else []
         summary[sess] = {"rc": rc, "rows": len(rows), "pass": sum(1 for r in rows if r.get("f2p_pass")),
                          "parse_ok": sum(1 for r in rows if r.get("parse_ok")),
@@ -211,7 +223,7 @@ def stage_exam() -> int:
     for arm, s in summary.items():
         nib_name = name if arm == "nib_srv" else "trunk-base"
         with study_run("exam", f"exam.{nib_name}.heldout{len(exam_list())}", stage="exam", arm=arm,
-                       nib=nib_name, exam_set=exam_set, episodes=str(len(exam_list()))) as run:
+                       nib=nib_name, exam_set=exam_set, episodes=str(len(exam_list()))) as mrun:
             for k, v in s.items():
                 mlflow.log_metric(k, v)
             mlflow.log_dict(rec, "receipt.json")
@@ -258,7 +270,7 @@ def stage_verdict() -> int:
                 "exam": ("exam", f"exam.{name}.paired")}
     relogged = {n: relog_receipt(*study_of[n], receipt(n), round=name) for n in round_names
                 if (receipt(n) or {}).get("status") == "done"}
-    with study_run("night", f"night.{time.strftime('%Y-%m-%d')}.{name}", stage="verdict", round=name) as run:
+    with study_run("night", f"night.{time.strftime('%Y-%m-%d')}.{name}", stage="verdict", round=name) as mrun:
         for n in data_names + round_names:
             p = (ROUND / f"{n}.json") if n in round_names else (REC / f"{n}.json")
             r = json.loads(p.read_text()) if p.exists() else {}
@@ -291,7 +303,7 @@ def round_stages(rd: dict) -> list[tuple[str, str]]:
         ("train", f"{PY} scripts/nib_train.py --layers {rd['layers']} --steps {rd['steps']} "
                   f"--seed {rd['seed']} --pad {rd.get('pad', 4096)} --out {d} --resume {d}/ckpt.pt --run-name train.{name} "
                   f"--receipt {R / 'rounds' / name / 'train.json'}"),
-        ("alarms", f"{PY} scripts/nib_train.py --eval-only --seed {rd['seed']} --out {d} "
+        ("alarms", f"{PY} scripts/nib_train.py --eval-only --seed {rd['seed']} --layers {rd['layers']} --out {d} --resume {d}/ckpt.pt "
                    f"--run-name alarms.{name} --receipt {R / 'rounds' / name / 'alarms.json'}"),
         ("exam", f"{PY} scripts/nib_night.py --stage exam --name {name}"),
         ("verdict", f"{PY} scripts/nib_night.py --stage verdict --name {name}"),

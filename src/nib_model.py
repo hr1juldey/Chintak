@@ -28,6 +28,9 @@ class NibConfig:
     n_levels: int = 4
     dropout: float = 0.1
     max_action: int = 1024
+    center: bool = True            # subtract the table mean before normalising (removes the embedding hub)
+    emb_gain: float = 1.0          # >1 was erratic in the 2026-12-04 overfit A/B; kept as a knob
+    scaled_init: bool = False      # GPT-2 scheme; no gain over xavier in the same A/B
 
 
 class Block(nn.Module):
@@ -63,7 +66,9 @@ class Nib(nn.Module):
         # random direction once ||h|| grows (measured 2026-12-04: ||h|| 45 -> 127, random CJK tokens
         # beat END by 0.3 nats). Cosine form: logits = 2 cos(h, E_i) / exp(log_scale).
         self.table_cpu = table.detach().float().cpu().clone()
-        self.register_buffer("table_n", torch.nn.functional.normalize(table.detach().float().cpu(), dim=-1))
+        if c.center:
+            self.table_cpu = self.table_cpu - self.table_cpu.mean(0, keepdim=True)
+        self.register_buffer("table_n", torch.nn.functional.normalize(self.table_cpu, dim=-1))
         self.in_proj = nn.Linear(c.d_trunk, c.d)
         self.lvl = nn.Embedding(c.n_levels + 1, c.d)
         self.blocks = nn.ModuleList([Block(c) for _ in range(c.n_layers)])
@@ -75,6 +80,18 @@ class Nib(nn.Module):
             if isinstance(m, nn.Linear):
                 nn.init.xavier_uniform_(m.weight)
                 nn.init.zeros_(m.bias)
+        if c.scaled_init:                                          # keep block outputs small relative to the input
+            s = (2.0 * c.n_layers) ** -0.5
+            for b in self.blocks:
+                b.attn.out_proj.weight.data.mul_(s)
+                b.cross.out_proj.weight.data.mul_(s)
+                b.mlp[2].weight.data.mul_(s)
+        # Input scale: the token + level signal must not be buried under random block outputs.
+        with torch.no_grad():
+            ref = float(self.in_proj(self.table_cpu[:512]).norm(dim=-1).mean())
+            g = c.emb_gain * ref / max(ref, 1e-6)                  # xavier default = 1 x; emb_gain x that
+            self.in_proj.weight.data.mul_(g)
+            self.lvl.weight.data.mul_(g * ref / float(self.lvl.weight.norm(dim=-1).mean()))
 
     def encode(self, ids: torch.Tensor, level_ids: torch.Tensor, states: torch.Tensor,
                state_pad: torch.Tensor | None = None) -> torch.Tensor:
