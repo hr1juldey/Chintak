@@ -18,6 +18,15 @@
 set -u
 cd /home/riju279/Documents/code/Chintak || exit 1
 
+# HOLD latch (2026-12-03 08:20): a power cut at 08:15 let reboot_guard
+# launch pl007 before the evidence it was gated on existed. With this file
+# present the guard logs and exits; remove it to re-arm.
+if [ -f runs/nib_pl007/HOLD ]; then
+  echo "$(date '+%F %T') launch_pl007: HELD ($(cat runs/nib_pl007/HOLD))" \
+    >> runs/nib/reboot_guard.log
+  exit 0
+fi
+
 RESUME_ARGS=()
 if [ -f runs/nib_pl007/state.pt ]; then
   echo "$(date '+%F %T') launch_pl007: resuming from state.pt" >> runs/nib/reboot_guard.log
