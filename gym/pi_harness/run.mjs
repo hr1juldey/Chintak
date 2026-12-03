@@ -21,14 +21,25 @@ const emit = (o) => process.stdout.write(JSON.stringify(o) + "\n");
 
 const apiFactory = openAICompletionsApi;
 
+// ---- rate limit: at most job.rps model requests per second (serial here; turns are sequential anyway)
+const RPS = Number(job.rps ?? 4);
+let lastCall = 0;
+const rateGate = async () => { const wait = lastCall + 1000 / RPS - Date.now(); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); lastCall = Date.now(); };
+const rawApi = apiFactory();
+const api = new Proxy(rawApi, { get(t, p) {
+  const v = t[p];
+  if (p === "stream" || p === "streamSimple") return async (...a) => { await rateGate(); return v.apply(t, a); };
+  return typeof v === "function" ? v.bind(t) : v;
+} });
+
 // ---- model: Ollama's OpenAI-compatible endpoint
 const modelId = job.model;
 const provider = createProvider({
   id: "ollama",
   name: "Ollama (local)",
   baseUrl: job.baseUrl ?? "http://127.0.0.1:11434/v1",
-  auth: { apiKey: { name: "Ollama local", resolve: async () => ({ auth: { apiKey: "ollama" }, source: "gym" }) } },
-  api: apiFactory(),
+  auth: { apiKey: { name: "gym", resolve: async () => ({ auth: { apiKey: process.env.GYM_API_KEY ?? "ollama" }, source: "gym" }) } },
+  api: api,
   models: [{
     id: modelId, name: modelId, api: "openai-completions", provider: "ollama",
     baseUrl: job.baseUrl ?? "http://127.0.0.1:11434/v1",
@@ -78,7 +89,12 @@ let turns = 0, toolCalls = [];
 harness.events.on("turn_end", (e) => { turns++; emit({ type: "event", t: Date.now() - t0, kind: "turn_end", toolResults: e.toolResults?.map((r) => ({ name: r.toolName, isError: !!r.isError })) }); });
 harness.events.on("tool_start", (e) => { toolCalls.push(e.toolName); emit({ type: "event", t: Date.now() - t0, kind: "tool_start", tool: e.toolName, args: JSON.parse(JSON.stringify(e.args ?? {})) }); });
 harness.events.on("tool_end", (e) => { const text = (e.result?.content ?? []).map((c) => c.text ?? "").join("\n"); emit({ type: "event", t: Date.now() - t0, kind: "tool_end", tool: e.toolName, isError: !!e.isError, text: text.slice(-1500) }); });
-harness.events.on("message_end", (e) => { if (e.message?.role === "assistant" && !e.message.toolCalls?.length) emit({ type: "event", t: Date.now() - t0, kind: "assistant_text", text: (e.message.content ?? []).map((c) => c.text ?? "").join("") }); });
+harness.events.on("message_end", (e) => {
+  if (e.message?.role !== "assistant") return;
+  const u = e.message.usage ?? {};
+  emit({ type: "event", t: Date.now() - t0, kind: "usage", input: u.input ?? 0, output: u.output ?? 0, reasoning: u.reasoning ?? 0, cacheRead: u.cacheRead ?? 0, cacheWrite: u.cacheWrite ?? 0, total: u.totalTokens ?? 0, cost: u.cost ?? null });
+  if (!e.message.toolCalls?.length) emit({ type: "event", t: Date.now() - t0, kind: "assistant_text", text: (e.message.content ?? []).map((c) => c.text ?? "").join("") });
+});
 harness.events.on("fault", (e) => emit({ type: "event", t: Date.now() - t0, kind: "fault", code: e.code, message: e.message }));
 harness.events.on("handler_error", (e) => emit({ type: "event", t: Date.now() - t0, kind: "handler_error", error: e.error }));
 

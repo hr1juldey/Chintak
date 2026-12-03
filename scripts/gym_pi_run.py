@@ -59,8 +59,11 @@ def main():
     ap.add_argument("--load-bearing", default="results/load_bearing.json")
     ap.add_argument("--timeout-ms", type=int, default=900_000)
     ap.add_argument("--context-window", type=int, default=32768)
+    ap.add_argument("--rps", type=float, default=4.0, help="max model requests per second (harness-wide)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+    usage_file = ROOT / "runs" / "api_usage.json"
+    usage_tot = json.loads(usage_file.read_text()) if usage_file.exists() else {"input": 0, "output": 0, "reasoning": 0, "cacheRead": 0, "requests": 0, "episodes": 0}
     lb = json.loads((ROOT / args.load_bearing).read_text())
     keys = [(r["repo"], int(r["pr"]), r["path"]) for r in lb["results"] if r["whole"]]
     out_path = ROOT / args.out
@@ -103,20 +106,30 @@ def main():
             sess_dir.mkdir(parents=True, exist_ok=True)
             job = {"sessionDir": str(sess_dir), "sessionId": sid, "cwd": str(wd), "model": args.model,
                    "baseUrl": args.base_url, "systemPrompt": SYSTEM, "task": task,
-                   "timeoutMs": args.timeout_ms, "contextWindow": args.context_window}
+                   "timeoutMs": args.timeout_ms, "contextWindow": args.context_window, "rps": args.rps}
             result, events = run_pi(job, venv.parent, timeout=args.timeout_ms // 1000 + 120)
+            usage = {"input": 0, "output": 0, "reasoning": 0, "cacheRead": 0, "requests": 0}
+            for e in events:
+                if e.get("kind") == "usage":
+                    usage["requests"] += 1
+                    for k in ("input", "output", "reasoning", "cacheRead"):
+                        usage[k] += int(e.get(k) or 0)
+            for k in usage:
+                usage_tot[k] += usage[k]
+            usage_tot["episodes"] += 1
+            usage_file.write_text(json.dumps(usage_tot))
             touched = [str(p.relative_to(wd)) for p, h in before.items() if hashlib.sha1(p.read_bytes()).hexdigest() != h]
             res = _pytest(venv, wd, ep.f2p_files)
             row = {"repo": repo, "pr": pr, "path": path, "model": args.model, "harness": "pi-durable 0.99.2",
                    "f2p_pass": res["exit"] == 0 and not touched, "parse_ok": parse_ok(wd / path, path),
                    "tests_exit": res["exit"], "test_files_modified": touched, "turns": result.get("turns"),
                    "tool_calls": result.get("toolCalls"), "pi_ok": result.get("ok"), "pi_error": result.get("error"),
-                   "secs": round(time.time() - t0, 1), "pi_secs": result.get("secs"),
+                   "secs": round(time.time() - t0, 1), "pi_secs": result.get("secs"), "usage": usage,
                    "events": [{k: v for k, v in e.items() if k != "text"} | ({"text": e["text"][:600]} if "text" in e else {}) for e in events],
                    "tail": "\n".join(((res.get("out") or "") + (res.get("err") or "")).strip().splitlines()[-4:])}
             fh.write(json.dumps(row) + "\n")
             fh.flush()
-            print(f"{repo}#{pr}: {'PASS' if row['f2p_pass'] else 'fail'} turns={row['turns']} tools={row['tool_calls']} parse={row['parse_ok']} exit={row['tests_exit']} pi_ok={row['pi_ok']} {row['secs']}s", flush=True)
+            print(f"{repo}#{pr}: {'PASS' if row['f2p_pass'] else 'fail'} turns={row['turns']} tools={row['tool_calls']} parse={row['parse_ok']} exit={row['tests_exit']} pi_ok={row['pi_ok']} {row['secs']}s | api in={usage['input']} out={usage['output']} req={usage['requests']} | TOTAL eps={usage_tot['episodes']} in={usage_tot['input']} out={usage_tot['output']}", flush=True)
             try:
                 arena.cleanup(ROOT / "data" / "repos" / repo, wd)
             except Exception:                                      # noqa: BLE001

@@ -124,12 +124,15 @@ class Handler(BaseHTTPRequestHandler):
             o = self.lm.generate(**x, max_new_tokens=max_new, do_sample=temp > 0, temperature=max(temp, 1e-5),
                                  top_p=0.95, pad_token_id=self.tok.eos_token_id)
         gen_ids = o[0, x["input_ids"].shape[1]:]
+        prompt_len = int(x["input_ids"].shape[1])
+        del o, x
+        torch.cuda.empty_cache()                             # the card is 11.6 GB: give the KV back between requests
         raw = self.tok.decode(gen_ids, skip_special_tokens=True)
         content, calls = parse_tool_calls(raw)
         content = content.replace("</think>", "").strip()      # Dory closes its reasoning with a literal tag
         calls = coerce_args(calls, tools)          # XML parameters are text; tools want int/bool
-        usage = {"prompt_tokens": int(x["input_ids"].shape[1]), "completion_tokens": int(gen_ids.shape[0]),
-                 "total_tokens": int(x["input_ids"].shape[1] + gen_ids.shape[0])}
+        usage = {"prompt_tokens": prompt_len, "completion_tokens": int(gen_ids.shape[0]),
+                 "total_tokens": prompt_len + int(gen_ids.shape[0])}
         finish = "tool_calls" if calls else ("length" if gen_ids.shape[0] >= max_new else "stop")
         cid = f"chatcmpl-{uuid.uuid4().hex[:24]}"
         created = int(time.time())
