@@ -246,3 +246,81 @@ prior. Not steps (pl001), not canvas size (Dory B), not views (same
 metric). The lever is the objective — sequence-level reward: does the
 edit apply and pass the tests. pl007 HELD; ruling 0b written; the next
 GPU work is the first end-to-end, sequence-level measurement of pl006.
+
+## 09:05 — the correction: judge the fix, not the copy
+
+User: "Dodi is not an idiot… it is not a copy paste so did you check
+that are we trying to become copy paste machines… exact copy might not
+be possible but functional copy has to be possible." Correct, and the
+three measurements above are all copy-paste tests. A judge was built
+that does what the user asked: splice the candidate edit into the real
+base file, parse it, run the episode's fail-to-pass tests in the era
+venv. Law attached before the first number: the GOLD edit must pass
+this judge at ≥95% or every number from it is void. That law earned
+its keep five times before it passed.
+
+## 09:11–10:40 — five defects between us and a true number, all ours
+
+1. **Venv guard mis-read its own record** (the field is the interpreter
+   path; I appended `bin/python`) → all 479 skipped, "judged 0". Fixed.
+2. **Node ids are not a protocol.** The F2P node ids mined from the PR
+   test diff do not exist as collected names on pytest (`ERROR: not
+   found`, exit 4): gold 8/45. Worse: the audit had stamped those
+   episodes **pass vacuously** — base and gold both exited 4, and the
+   `ERROR: not found` line never matched its `FAILED `/`ERROR ` filters.
+   The judge runs F2P FILES (the audit's file-level branch).
+3. **Shared venv races.** Every episode `pip install -e`s its worktree
+   into the per-repo venv; six same-repo episodes in flight overwrite
+   each other's package location — gold 26/45 in parallel, passing
+   serially. Parallel across repos, serial within.
+4. **Eleven pytest episodes fail their own gold** at file level (a
+   terminal-color test, a namespace-package test — environment, not
+   the edit). Excluded by per-episode calibration, counted, never
+   dropped silently. **Judgeable arena set: 72** (click 37, networkx 1,
+   pytest 34). Of the 160 held-out episodes, 7 are judgeable (+3
+   excluded) — the honest functional denominator for pl006 is small.
+5. **The decoder was corrupting every candidate.** The gold self-test
+   came back at 0.40–0.64 similarity — for GOLD codes. Measured on the
+   real codec: 99.7–100% token accuracy on every real position, but it
+   **never decodes EOS** (p(EOS) ≈ 1e-4; EOS rank ~4,861) — where a
+   target window had EOS padding it emits invented, plausible code
+   (gold: 4 import lines; decoded: 6) — and a backed-up final window
+   repeats the previous tail by construction (F16). Decoder now
+   reassembles under the windowing law and ends the middle where the
+   decoder starts guessing (argmax confidence < 0.3 with no confident
+   continuation: real positions median 1.00, pad positions median 0.05;
+   exact length 52/58 short golds, misses 1–3 tokens late, never early;
+   0 false cuts on 315 full windows). Gold round-trip over all 479:
+   **exact text 228/479, median similarity 0.995.** Anything that read
+   NCM output as text before today was reading codec hallucination;
+   the door metrics compared codes and were not touched.
+
+Plus three small ones the same morning: a `{pb}`/`{sa}` placeholder
+that crashed Dory's whole-file run before a token was generated; the
+greedy sampler indexed as one row; k=4 sampling OOMs at batch 8×4 on
+the 3060 (batch 4).
+
+## Dory under the fragment protocol: 1 pass, 2 real fails, 4 shape fails
+
+On the 7 judgeable held-out episodes, fragment protocol, boundary
+duplicates dropped: **one functional pass** (pytest#11308 — once the
+`def` line Dory re-emitted was removed, its edit passed the tests), two
+genuine failures (parse, tests fail), and four failures that are the
+protocol's shape, not the model's logic: two indentation mismatches,
+one canvas cut mid-expression (the gold begins with `)`), one cut
+**inside a string literal**. An LM cannot know it is inside a string;
+the NCM head can only because it was trained on this exact canvas.
+That is the user's point, measured. Ruling: fragment judging is the
+head's native format and fair for it; the Dory reference is the
+**whole-file protocol** (whole base file + issue → whole corrected
+file), whose gold control passes **72/72**.
+
+## 10:45 — where this stands
+
+GPU chain: pl006 greedy on the judgeable held-out, then k=4 at T=0.8
+(pass@4 is the precondition for sequence-level reward: no variance, no
+gradient). Dory whole-file on the 72 runs next. pl007 stays HELD. The
+question the day set out to answer — can the head's edit be a
+*functional* copy — has a calibrated judge now and no number yet.
+Nothing on this page is a result about the model; it is the instrument
+being made honest.
