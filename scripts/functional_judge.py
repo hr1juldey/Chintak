@@ -147,7 +147,7 @@ def main():
         "wall_clock_s": round(time.time() - t0, 1),
         "results": results,
     }
-    if args.cond == "gold" and payload["f2p_pass_rate"] < 0.95:
+    if args.cond.startswith("gold") and payload["f2p_pass_rate"] < 0.95:
         payload["JUDGE_VALID"] = False
         print("JUDGE INVALID: gold control did not pass >= 95%", flush=True)
     else:
