@@ -1,0 +1,13 @@
+{
+  "n_val": 160,
+  "n_train": 4000,
+  "k": 16,
+  "knn_any_hit": 0.25,
+  "knn_vote_top1": 0.0563,
+  "random_k_any_hit": 0.1625,
+  "majority_floor_train": 0.0462,
+  "head_pl006_same_episodes": {
+    "greedy": 0.0875,
+    "any16_T0.8": 0.256
+  }
+}

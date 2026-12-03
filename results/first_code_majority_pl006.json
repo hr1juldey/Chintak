@@ -1,0 +1,46 @@
+{
+  "ckpt": "runs/nib_pl006/best.pt",
+  "n": 160,
+  "majority_code": 3381,
+  "majority_share": 0.0688,
+  "greedy_acc_all": 0.0875,
+  "greedy_hits": 14,
+  "greedy_hits_that_are_majority": 4,
+  "greedy_pred_majority_rate": 0.05,
+  "greedy_acc_non_majority": 0.06711409395973154,
+  "any16_T0.8_all": 0.25625,
+  "any16_T0.8_non_majority": 0.21476510067114093,
+  "n_non_majority": 149,
+  "top5_first_codes": [
+    {
+      "code": 3381,
+      "n": 11,
+      "share": 0.0688,
+      "decodes_to": "import importlib.util\nimport os\nimport pathlib\nimport pkgutil\nimport sys\nimport typing as t Hum Michaelardo MichaelUN Mi"
+    },
+    {
+      "code": 4087,
+      "n": 7,
+      "share": 0.0437,
+      "decodes_to": "import click\nfrom flask import current_app\nfrom flask import g\n\n\ndef get_db(): Proto Bal 308 MichaelUN 265 MichaelUN Mar"
+    },
+    {
+      "code": 2566,
+      "n": 7,
+      "share": 0.0437,
+      "decodes_to": "from typing import Iterator\nfrom typing import List\nfrom typing import Mapping\nfrom typing import MutableMapping\nfrom ty"
+    },
+    {
+      "code": 2366,
+      "n": 6,
+      "share": 0.0375,
+      "decodes_to": "import uuid\nimport warnings\nfrom enum import Enum\nfrom errno import HORADF\nfrom errno import ELOOP\nfrom errno import ENO"
+    },
+    {
+      "code": 1491,
+      "n": 6,
+      "share": 0.0375,
+      "decodes_to": "from itertools import chain_from pathlib import Path\nfrom threading import RLock\nfrom typing import TYPE_CHECKING, Any, "
+    }
+  ]
+}

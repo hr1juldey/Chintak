@@ -212,3 +212,37 @@ code was an indentation token. False — the codec is hierarchical (200
 codes per 48-token window); the first code is the coarse latent of the
 first ~190 characters of the fix, a deterministic function of the text.
 The target is well-posed.
+
+## 08:53 — the door metric is a prior: three measurements, one conclusion
+
+Power died 05:38:01, back 08:15:46 (journal). Lost: the Dory rerun at
+100/160 and ~2 h 38 min of darkness. Kept: every commit before 05:18.
+The reboot guard auto-launched pl007 at 08:15:55 before the evidence it
+was gated on existed; killed at four minutes old, HOLD latch added
+(6d0b1b1). The chain re-ran 08:21–08:52.
+
+**Dory 4B, same 160 episodes, same codec and metric** (thinking off,
+harness self-check clean): exact first code **5.0%** with the head's
+480-char canvas, **5.6%** with three times more code; exact first
+**line** 1.25%. A 4B code model writing plausible fixes at the right
+place cannot guess the exact first line either. Bigger canvas is not
+the lever.
+
+**Majority breakdown of pl006's hits:** the most common first codes
+decode to import blocks ("import importlib.util / import os / import
+pathlib…"). 11 of 160 held-out episodes share one code; 4 of the head's
+14 greedy hits are that code. On the 149 non-majority episodes the head's
+greedy is 6.7%, pass@16 21.5%.
+
+**k-NN on the trunk latents, no head at all:** the 16 nearest training
+episodes by latent cosine contain the gold first code **25.0%** of the
+time — the head's pass@16 is 25.6%. Sixteen *random* episodes already
+contain it 16.3%. The head extracts no more first-code information from
+its inputs than a lookup does.
+
+Conclusion (user, 00:55: "the training objective itself was a mistake"):
+confirmed. Per-token CE toward an exact-code target optimizes a corpus
+prior. Not steps (pl001), not canvas size (Dory B), not views (same
+metric). The lever is the objective — sequence-level reward: does the
+edit apply and pass the tests. pl007 HELD; ruling 0b written; the next
+GPU work is the first end-to-end, sequence-level measurement of pl006.

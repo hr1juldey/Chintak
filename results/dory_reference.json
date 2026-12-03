@@ -1,0 +1,65 @@
+{
+  "n": 160,
+  "model": "Dory1.0-4B-BF16 (greedy, 64 new tokens)",
+  "head_pl006_same_episodes": {
+    "first_code_greedy": 0.0875,
+    "first_code_any16_T0.8": 0.256
+  },
+  "majority_code_floor": 0.0688,
+  "cond_A_same_canvas_480": {
+    "first_code_exact": 0.05,
+    "first_line_exact": 0.0125,
+    "first_line_loose": 0.0187,
+    "empty_gens": 0
+  },
+  "cond_B_generous_canvas": {
+    "first_code_exact": 0.0563,
+    "first_line_exact": 0.0125,
+    "first_line_loose": 0.0187,
+    "empty_gens": 0
+  },
+  "mean_gen_s": 5.0,
+  "reasoning_preamble_leak": {
+    "A": 0.0,
+    "B": 0.0
+  },
+  "valid": true,
+  "examples": [
+    {
+      "path": "",
+      "gold": "    def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:",
+      "A": "                if text:\n                    formatter.write_text(text)",
+      "B": "                if text:\n                    formatter.write_text(text)"
+    },
+    {
+      "path": "",
+      "gold": "def _detect_program_name(",
+      "A": "    returned. If ``python -m`` was used to execute a module or package,\n    ``py",
+      "B": "    if sys.platform == \"win32\":\n        return os.path.join(os.environ.get(\"APPD"
+    },
+    {
+      "path": "",
+      "gold": "            for param in other_cmd.params:",
+      "A": "```python\n            ctx.params.update(kwargs)\n        else:\n            ctx = ",
+      "B": "            ctx.params.update(kwargs)\n            for param_name, param_value in"
+    },
+    {
+      "path": "",
+      "gold": "                if os.path.islink(rv):",
+      "A": "                # Resolve a symlink. realpath on Windows Python < 3.9\n          ",
+      "B": "            except OSError:\n                if not self.exists:\n                "
+    },
+    {
+      "path": "",
+      "gold": "            self.type = types.convert_type(None, flag_value)",
+      "A": "        self.count = count\n        if count:\n            if type is None:\n      ",
+      "B": "        self.count = count\n        if count:\n            if type is None:\n      "
+    },
+    {
+      "path": "",
+      "gold": "def _is_jupyter_kernel_output(stream):",
+      "A": "    return stream.__class__.__module__.startswith(\"ipykernel.\") and sys.platform",
+      "B": "    return stream.__class__.__module__.startswith(\"ipykernel.\") and not os.name "
+    }
+  ]
+}
