@@ -1,0 +1,42 @@
+{
+ "status": "done",
+ "layers": 2,
+ "params_m": 42.53,
+ "steps_run": 2,
+ "best_val_ce": 9.0799,
+ "train_turns": 39,
+ "val_turns": 1,
+ "secs": 20.6,
+ "top1_l1": 0.0,
+ "ce_l1": 11.3823,
+ "top1_l2": 0.0,
+ "ce_l2": 10.4942,
+ "top1_l3": 0.0,
+ "ce_l3": 4.0595,
+ "top1_l4": 0.0,
+ "ce_l4": 10.4898,
+ "code_top1_new": 0.0,
+ "header_top1_new": 0.0,
+ "coarse_top1_new": 0.0,
+ "fine_top1_new": 0.0,
+ "ce": 9.0799,
+ "history": [
+  {
+   "step": 2,
+   "top1_l1": 0.0,
+   "ce_l1": 11.3823,
+   "top1_l2": 0.0,
+   "ce_l2": 10.4942,
+   "top1_l3": 0.0,
+   "ce_l3": 4.0595,
+   "top1_l4": 0.0,
+   "ce_l4": 10.4898,
+   "code_top1_new": 0.0,
+   "header_top1_new": 0.0,
+   "coarse_top1_new": 0.0,
+   "fine_top1_new": 0.0,
+   "ce": 9.0799
+  }
+ ],
+ "peak_mem_gb": 0.0
+}

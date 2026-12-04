@@ -1,0 +1,48 @@
+{
+ "status": "done",
+ "params_m": 18.46,
+ "lora_modules": 196,
+ "turns": 200,
+ "train": 186,
+ "n_val": 14,
+ "truncated_frac": 0.615,
+ "ctx_tokens_mean": 3504.525,
+ "tgt_tokens": 19164,
+ "tgt_tokens_train": 17785,
+ "r": 16,
+ "alpha": 32,
+ "lr": 0.0001,
+ "accum": 8,
+ "max_ctx": 4096,
+ "seed": 0,
+ "steps_planned": 4,
+ "device": "cuda",
+ "steps": 4,
+ "best_val_ce": 0.783997556194663,
+ "final": {
+  "step": 4,
+  "val_ce": 0.783997556194663,
+  "val_ce_n": 8,
+  "gen_parse": 0.0,
+  "gen_tool": 0.0,
+  "gen_exact": 0.0,
+  "gen_end": 0.0,
+  "gen_tok_mean": 128.0
+ },
+ "history": [
+  {
+   "step": 4,
+   "val_ce": 0.783997556194663,
+   "val_ce_n": 8,
+   "gen_parse": 0.0,
+   "gen_tool": 0.0,
+   "gen_exact": 0.0,
+   "gen_end": 0.0,
+   "gen_tok_mean": 128.0
+  }
+ ],
+ "oom_retried": 0,
+ "oom_skipped": 0,
+ "minutes": 1.8,
+ "peak_mem_gb": 4.7
+}

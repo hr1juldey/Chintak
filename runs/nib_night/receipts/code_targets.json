@@ -1,0 +1,20 @@
+{
+ "status": "done",
+ "turns": 9323,
+ "texts": 10191,
+ "windows": 25020,
+ "symbols_mean": 592.1,
+ "symbols_median": 407,
+ "symbols_p90": 1216,
+ "symbols_max": 6449,
+ "texts_clipped_at_16_windows": 134,
+ "codec_roundtrip_identical": {
+  "old": 0.4706,
+  "new": 0.4578
+ },
+ "codec_roundtrip_n": {
+  "old": 102,
+  "new": 498
+ },
+ "secs": 255.7
+}

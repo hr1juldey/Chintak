@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chintak codebook head: architecture</title>
+<style>
+  :root {
+    --bg: #0f1319; --panel: #151a22; --line: #2a3240; --text: #e7ebf2; --dim: #9aa4b8;
+    --frozen: #6aa9e8; --trained: #f0964b; --good: #5cc38a; --bad: #e5655e; --data: #c3cbdb;
+    --sans: "Fira Sans", sans-serif; --mono: "Fira Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: auto; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--sans); }
+  ::selection { background: #2c4a6b; color: #fff; }
+  :focus-visible { outline: 2px solid var(--frozen); outline-offset: 3px; }
+  .wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; max-width: 1240px; margin: 0 auto; padding: 40px 28px 80px; }
+  nav { position: sticky; top: 40px; align-self: start; font: 14px/1.4 var(--mono); }
+  nav a { display: block; color: var(--dim); text-decoration: none; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  nav a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+  nav a span { color: var(--frozen); margin-right: 10px; font-variant-numeric: tabular-nums; }
+  h1 { font-size: 2.1rem; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; max-width: 22ch; text-wrap: balance; }
+  .sub { color: var(--dim); margin: 0 0 40px; max-width: 62ch; }
+  section { margin: 0 0 64px; }
+  h2 { font-size: 1.45rem; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 16px; text-wrap: balance; max-width: 30ch; }
+  p { max-width: 68ch; margin: 0 0 14px; }
+  .fig { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px 14px 12px; overflow-x: auto; }
+  .fig svg { display: block; width: 100%; height: auto; min-width: 720px; font-family: var(--mono); }
+  .caption { color: var(--dim); font-size: 15px; max-width: 70ch; margin: 12px 0 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font: 13px/1.3 var(--mono); color: var(--dim); margin: 12px 0 0; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--data); }
+  .legend .f i { border-color: var(--frozen); } .legend .t i { border-color: var(--trained); }
+  .legend .g i { border-color: var(--good); } .legend .b i { border-color: var(--bad); }
+  .legend .e i { border-style: dashed; }
+  .callout { border: 1px solid var(--trained); border-radius: 6px; padding: 14px 18px; margin: 18px 0 0; max-width: 70ch; }
+  .callout strong { color: var(--trained); }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font: 13px/1.3 var(--mono); font-weight: 500; }
+  td.n { font-family: var(--mono); white-space: nowrap; }
+  .bar { display: flex; height: 26px; border-radius: 4px; overflow: hidden; margin: 18px 0 6px; font: 12px/26px var(--mono); color: #0f1319; }
+  .bar span { padding-left: 10px; white-space: nowrap; overflow: hidden; }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 14px/1.3 var(--mono); margin: 6px 0 14px; }
+  .chain .box { border: 2px solid var(--trained); border-radius: 6px; padding: 10px 12px; min-width: 150px; }
+  .chain .box small { display: block; color: var(--dim); font-size: 12px; }
+  .chain .box.est { border-style: dashed; }
+  .chain .x { color: var(--dim); font-size: 18px; }
+  .squares { display: flex; gap: 6px; margin: 8px 0 14px; }
+  .squares i { width: 26px; height: 26px; border-radius: 3px; background: var(--bad); }
+  .squares i.ok { background: var(--good); }
+  pre { font: 13.5px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; max-width: 84ch; }
+  pre .ok { color: var(--good); }
+  pre .bad { color: #ff9a94; text-decoration: underline wavy var(--bad) 1.5px; text-underline-offset: 3px; }
+  pre .dim { color: var(--dim); }
+  .pill { display: inline-block; white-space: nowrap; font: 12px/1.5 var(--mono); border-radius: 10px; padding: 0 8px; border: 1px solid var(--dim); color: var(--dim); }
+  .pill.est { border-style: dashed; }
+  .pill.bad { border-color: var(--bad); color: #ff9a94; } .pill.good { border-color: var(--good); color: var(--good); }
+  footer { color: var(--dim); font: 13px/1.6 var(--mono); border-top: 1px solid var(--line); padding-top: 16px; max-width: 90ch; }
+  footer code { color: var(--text); }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; gap: 16px; } nav { position: static; display: flex; flex-wrap: wrap; gap: 0 18px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Sections">
+  <a href="#idea"><span>1</span>The idea</a>
+  <a href="#parts"><span>2</span>The parts</a>
+  <a href="#training"><span>3</span>Training</a>
+  <a href="#numbers"><span>4</span>The numbers</a>
+  <a href="#now"><span>5</span>Right now</a>
+</nav>
+<main>
+<h1>How the codebook head works</h1>
+<p class="sub">The model we are examining today, 4 December 2026. Three views: when it answers a task, when it learns, and how to read its scores. Every number on this page was measured; the file it comes from is named at the bottom. As of 15:30.</p>
+
+<section id="idea">
+<h2>One body, two heads, one move at a time</h2>
+<p>This is the model in use: in an exam, and the same way it would run in production. It gets a task inside a copy of a real repository. Again and again it makes one move: read a file, edit a file, or run a shell command. The repository's own tests decide at the end whether the task is solved.</p>
+<div class="fig">
+<svg viewBox="0 0 960 300" role="img" aria-label="Inference loop: everything so far goes into the frozen body, head A picks the tool and file, head B writes the text as codebook codes, the codebook turns codes into words, the action runs and its result goes back in">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa4b8"/></marker>
+  </defs>
+  <text x="944" y="26" text-anchor="end" font-size="13" fill="#9aa4b8">one move = 3.9 s measured · up to 200 moves per task</text>
+  <!-- boxes -->
+  <g font-size="13">
+    <rect x="16" y="60" width="172" height="90" rx="6" fill="#1b2130" stroke="#c3cbdb" stroke-width="2"/>
+    <text x="102" y="86" text-anchor="middle" fill="#e7ebf2">EVERYTHING SO FAR</text>
+    <text x="102" y="108" text-anchor="middle" fill="#9aa4b8">the task</text>
+    <text x="102" y="126" text-anchor="middle" fill="#9aa4b8">files read, results</text>
+
+    <rect x="224" y="60" width="150" height="90" rx="6" fill="#1b2130" stroke="#6aa9e8" stroke-width="2"/>
+    <text x="299" y="86" text-anchor="middle" fill="#e7ebf2">BODY</text>
+    <text x="299" y="108" text-anchor="middle" fill="#6aa9e8">1.5B · frozen</text>
+    <text x="299" y="126" text-anchor="middle" fill="#9aa4b8">reads it all</text>
+
+    <rect x="410" y="60" width="176" height="90" rx="6" fill="#1b2130" stroke="#f0964b" stroke-width="2"/>
+    <text x="498" y="86" text-anchor="middle" fill="#e7ebf2">HEAD A</text>
+    <text x="498" y="108" text-anchor="middle" fill="#f0964b">166M · trained</text>
+    <text x="498" y="124" text-anchor="middle" fill="#9aa4b8">which tool,</text>
+    <text x="498" y="138" text-anchor="middle" fill="#9aa4b8">which file</text>
+
+    <rect x="622" y="60" width="166" height="90" rx="6" fill="#1b2130" stroke="#f0964b" stroke-width="2"/>
+    <text x="705" y="86" text-anchor="middle" fill="#e7ebf2">HEAD B</text>
+    <text x="705" y="108" text-anchor="middle" fill="#f0964b">81M · trained</text>
+    <text x="705" y="124" text-anchor="middle" fill="#9aa4b8">the text,</text>
+    <text x="705" y="138" text-anchor="middle" fill="#9aa4b8">as codes</text>
+
+    <rect x="824" y="60" width="120" height="90" rx="6" fill="#1b2130" stroke="#6aa9e8" stroke-width="2"/>
+    <text x="884" y="86" text-anchor="middle" fill="#e7ebf2">CODEBOOK</text>
+    <text x="884" y="108" text-anchor="middle" fill="#6aa9e8">61M · frozen</text>
+    <text x="884" y="126" text-anchor="middle" fill="#9aa4b8">codes → words</text>
+  </g>
+  <!-- arrows row -->
+  <g stroke="#9aa4b8" stroke-width="2" fill="none" marker-end="url(#a)">
+    <line x1="188" y1="105" x2="222" y2="105"/><line x1="374" y1="105" x2="408" y2="105"/>
+    <line x1="586" y1="105" x2="620" y2="105"/><line x1="788" y1="105" x2="822" y2="105"/>
+  </g>
+  <!-- scores -->
+  <g font-size="12" text-anchor="middle">
+    <rect x="400" y="165" width="196" height="30" rx="15" fill="none" stroke="#f0964b"/>
+    <text x="498" y="185" fill="#f0964b">tool 84/100 · file 83/100</text>
+    <rect x="612" y="165" width="186" height="30" rx="15" fill="none" stroke="#f0964b"/>
+    <text x="705" y="185" fill="#f0964b">text right 20/100</text>
+  </g>
+  <!-- action -->
+  <rect x="622" y="218" width="322" height="60" rx="6" fill="#1b2130" stroke="#c3cbdb" stroke-width="2"/>
+  <text x="783" y="243" text-anchor="middle" font-size="13" fill="#e7ebf2">THE ACTION · read · edit · bash</text>
+  <text x="783" y="263" text-anchor="middle" font-size="13" fill="#9aa4b8">runs in the repository copy</text>
+  <g stroke="#9aa4b8" stroke-width="2" fill="none" marker-end="url(#a)">
+    <line x1="884" y1="150" x2="884" y2="216"/>
+    <polyline points="622,262 102,262 102,152"/>
+  </g>
+  <text x="362" y="252" text-anchor="middle" font-size="12" fill="#9aa4b8">the result joins "everything so far", then the next move</text>
+</svg>
+<div class="legend"><span class="f"><i></i>frozen, never trained</span><span class="t"><i></i>trained</span><span><i></i>data or action</span></div>
+</div>
+<p class="caption">It is one model. One frozen body and two small trained heads, always in this order, one move after another. Nothing runs in parallel. It is not a mixture of experts: there is no router and no choice between experts, every move goes through all four boxes.</p>
+<div class="callout">In production it is one process on the GPU (8.3 GB of 12 GB, measured). The agent harness talks to it over HTTP on localhost, the same way it talks to any chat model. The loop above is the whole of it.</div>
+</section>
+
+<section id="parts">
+<h2>The parts, with their measured sizes</h2>
+<p>Four pieces make a move. A fifth piece, the yardstick, is not part of the model. It is the honest comparison we owe the result: the same body, the same data, trained the ordinary way.</p>
+<div class="fig">
+<table>
+<tr><th>piece</th><th>size</th><th>state</th><th>what it does</th><th>measured</th></tr>
+<tr><td>Body <span class="pill">Qwen2.5-Coder-1.5B</span></td><td class="n">1.5B</td><td class="n" style="color:var(--frozen)">frozen</td><td>reads the whole conversation and gives each piece a vector</td><td>never changed</td></tr>
+<tr><td>Head A</td><td class="n">166M</td><td class="n" style="color:var(--trained)">trained</td><td>names the next tool and the file it works on</td><td class="n">tool 84/100 · file 83/100</td></tr>
+<tr><td>Head B</td><td class="n">81M</td><td class="n" style="color:var(--trained)">trained</td><td>writes the text of the move, as codebook codes</td><td class="n">20/100 entries right</td></tr>
+<tr><td>Codebook (the codec)</td><td class="n">61M</td><td class="n" style="color:var(--frozen)">frozen</td><td>text → codes → text</td><td class="n">144/200 real texts come back identical</td></tr>
+<tr><td>Yardstick <span class="pill bad">not trained yet</span></td><td class="n">18.5M add-on</td><td class="n">pending</td><td>the body itself learns from the same turns, the normal way</td><td class="n">3.4 s per turn</td></tr>
+</table>
+<div class="bar" role="img" aria-label="Of all the numbers in the model, 83 percent are the frozen body, 9 percent head A, 4 and a half percent head B, 3 and a half percent the codebook">
+  <span style="width:83%;background:#6aa9e8"></span><span style="width:9%;background:#f0964b"></span><span style="width:4.5%;background:#f0964b"></span><span style="width:3.5%;background:#3d5a78"></span>
+</div>
+<div class="legend"><span class="f"><i></i>body, frozen: 83%</span><span class="t"><i></i>heads A and B, trained: 13.5%</span><span><i style="border-color:#3d5a78"></i>codebook, frozen: 3.5%</span><span>share of all 1.8 billion numbers</span></div>
+</div>
+<p class="caption">One correction to what I said before: Head A's file is 2.7 GB, but only 166M of it is trained. The file also carries a frozen copy of the body's word list (233M numbers, used for scoring, never trained) and the optimizer's state.</p>
+</section>
+
+<section id="training">
+<h2>How each part was trained</h2>
+<p>The heads were trained one after the other, never together. The body only ever reads. Its readings were computed once and saved, so training a head did not need the body again.</p>
+<div class="fig">
+<svg viewBox="0 0 960 436" role="img" aria-label="Training: teacher episodes become turns; the body reads each turn once and the readings are saved; head A learns the next tool and file from the readings; the texts go through the codebook to codes and head B learns the codes; the yardstick learns from the same turns and is not trained yet">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa4b8"/></marker>
+  </defs>
+  <g font-size="13">
+    <rect x="16" y="20" width="256" height="72" rx="6" fill="#1b2130" stroke="#c3cbdb" stroke-width="2"/>
+    <text x="144" y="45" text-anchor="middle" fill="#e7ebf2">TEACHER EPISODES</text>
+    <text x="144" y="66" text-anchor="middle" fill="#9aa4b8">1,408 episodes · 1,165 solved</text>
+
+    <rect x="16" y="140" width="256" height="72" rx="6" fill="#1b2130" stroke="#c3cbdb" stroke-width="2"/>
+    <text x="144" y="165" text-anchor="middle" fill="#e7ebf2">TURNS · 9,323</text>
+    <text x="144" y="186" text-anchor="middle" fill="#9aa4b8">8,372 train · 951 held out</text>
+
+    <rect x="312" y="40" width="224" height="84" rx="6" fill="#1b2130" stroke="#6aa9e8" stroke-width="2"/>
+    <text x="424" y="66" text-anchor="middle" fill="#e7ebf2">BODY READS EACH TURN ONCE</text>
+    <text x="424" y="88" text-anchor="middle" fill="#9aa4b8">readings saved to disk</text>
+    <text x="424" y="108" text-anchor="middle" fill="#6aa9e8">32 GB · 3.4 MB per turn</text>
+
+    <rect x="606" y="16" width="328" height="80" rx="6" fill="#1b2130" stroke="#f0964b" stroke-width="2"/>
+    <text x="770" y="41" text-anchor="middle" fill="#e7ebf2">HEAD A · 166M · trained</text>
+    <text x="770" y="62" text-anchor="middle" fill="#9aa4b8">learns: next tool + next file</text>
+    <text x="770" y="82" text-anchor="middle" fill="#f0964b">done 10:28</text>
+
+    <rect x="312" y="196" width="224" height="64" rx="6" fill="#1b2130" stroke="#6aa9e8" stroke-width="2"/>
+    <text x="424" y="222" text-anchor="middle" fill="#e7ebf2">CODEBOOK · 61M</text>
+    <text x="424" y="243" text-anchor="middle" fill="#6aa9e8">frozen · text → codes</text>
+
+    <rect x="606" y="214" width="328" height="80" rx="6" fill="#1b2130" stroke="#f0964b" stroke-width="2"/>
+    <text x="770" y="239" text-anchor="middle" fill="#e7ebf2">HEAD B · 81M · trained</text>
+    <text x="770" y="260" text-anchor="middle" fill="#9aa4b8">learns: the codes of the text</text>
+    <text x="770" y="280" text-anchor="middle" fill="#f0964b">done 13:39 · 54 minutes</text>
+
+    <rect x="312" y="340" width="622" height="76" rx="6" fill="#1b2130" stroke="#c3cbdb" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="623" y="366" text-anchor="middle" fill="#e7ebf2">YARDSTICK · normal fine-tune · NOT TRAINED YET</text>
+    <text x="623" y="387" text-anchor="middle" fill="#9aa4b8">body + 18.5M add-on learns from the same 8,372 turns</text>
+    <text x="623" y="405" text-anchor="middle" fill="#9aa4b8">measured 3.4 s per turn → about 8 hours for one pass</text>
+  </g>
+  <g stroke="#9aa4b8" stroke-width="2" fill="none" marker-end="url(#a2)">
+    <line x1="144" y1="92" x2="144" y2="138"/>
+    <line x1="272" y1="166" x2="310" y2="98"/>
+    <line x1="272" y1="190" x2="310" y2="224"/>
+    <line x1="536" y1="76" x2="604" y2="54"/>
+    <line x1="536" y1="110" x2="604" y2="236"/>
+    <line x1="536" y1="232" x2="604" y2="276"/>
+    <polyline points="144,212 144,378 310,378"/>
+  </g>
+</svg>
+<div class="legend"><span class="f"><i></i>frozen</span><span class="t"><i></i>trained</span><span><i></i>data</span><span class="e"><i></i>not started</span></div>
+</div>
+<p class="caption">Head A learned first, overnight. Head B learned second, in 54 minutes, on the same turns. The body never changed. The teacher that produced the episodes was the paid API; it was stopped at 14:36 today, so no new episodes are being made.</p>
+</section>
+
+<section id="numbers">
+<h2>How to read 84, 83 and 20</h2>
+<p>Those are not three versions of the same score. They are the hit rates of three different decisions, each measured on held-out turns. A move needs the decisions one after another, so the rates multiply.</p>
+<div class="chain">
+  <div class="box">tool right <strong>84</strong>/100<small>Head A</small></div><span class="x">×</span>
+  <div class="box">file right <strong>83</strong>/100<small>Head A</small></div><span class="x">×</span>
+  <div class="box">old text right <strong>20</strong>/100<small>Head B</small></div><span class="x">×</span>
+  <div class="box">new text right <strong>20</strong>/100<small>Head B</small></div>
+  <div class="chain" style="flex-basis:100%; margin:0"><span class="x">=</span>
+  <div class="box est">about 3 edits in 100 fully right <small>estimate · assumes the four are independent</small></div></div>
+</div>
+<p>A task needs several correct edits in a row. That is why the per-decision scores look fine and the task result is zero. The only score that tells us where we stand is tasks solved. The per-decision scores tell us <em>where it breaks</em>.</p>
+<p><strong>What really happened in exam task 1</strong> (django 11417, 157 moves, failed). It tried 10 edits. All 10 had an empty "old text", so the harness refused every one:</p>
+<div class="squares" role="img" aria-label="10 edit attempts, all refused"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="legend"><span class="b"><i></i>refused (10 of 10)</span><span class="g"><i></i>accepted (0)</span></div>
+<p style="margin-top:18px"><strong>The same failure, seen in the raw text.</strong> Three real rows: two through the codebook alone (texts from solved episodes), one from the exam.</p>
+<pre><span class="dim">codebook · real solved edit (poetry) · comes back identical</span>
+<span class="ok">        else:
+            package = DependencyPackage(dependency, locked)</span></pre>
+<pre><span class="dim">codebook · real solved edit (rich) · 2 windows · one fragment lost</span>
+                if self.pprint:
+                    return _ipy_display_hook<span class="bad">=value</span>, console=console)</pre>
+<pre><span class="dim">exam · task 1 · move 1 · what Head B wrote as a shell command</span>
+<span class="bad">PYTHY</span> -m pytest<span class="bad">///./test/_//pytest/test&amp; -q 21 - tail - - Lane ballhaw138</span>
+<span class="dim">result: PYTHY: command not found</span></pre>
+<pre><span class="dim">exam · task 1 · edit 1</span>
+file: rich/_inspect.py
+old text: <span class="bad">''</span>            <span class="dim">empty → refused</span>
+new text: <span class="bad">'offset=alities;;alities)'</span></pre>
+<div class="callout"><strong>The two limits, separated.</strong> The codebook alone can only reproduce 144 of 200 real edit texts (measured today; long texts are worse: 21 of 44). Head B then has to pick the right codes, and gets about 20 of 100 entries right. So even a perfect Head B would fail on more than a quarter of texts, and today's Head B fails on most. The text side is where the model is broken.</div>
+</section>
+
+<section id="now">
+<h2>Where we are right now</h2>
+<div class="fig">
+<table>
+<tr><th>what</th><th>state at 15:30</th><th>next</th></tr>
+<tr><td>Exam of the codebook head</td><td>5 of 23 tasks done, <span style="color:var(--bad)">0 solved</span>. 157 to 221 moves per task, 10 minutes each</td><td>ends about 18:30</td></tr>
+<tr><td>Yardstick (normal fine-tune)</td><td><span class="pill">not started</span> waits for the exam</td><td>trains about 8 h, result about 06:30</td></tr>
+<tr><td>Teacher (paid API)</td><td>stopped 14:36. 1,165 solved episodes on disk</td><td>your decision</td></tr>
+<tr><td>Verifier</td><td>dead since 13:51. 1,091 usable tasks found; 12,404 never checked</td><td>restart only with a watcher (your word)</td></tr>
+<tr><td>Disk</td><td class="n">534 GB free. Harvested repos removed today: 58 GB</td><td></td></tr>
+</table>
+</div>
+<p class="caption">The rule we set for ourselves: a new version wins only if it beats the previous one on 160 paired tasks, with 3 seeds. No version has passed even the 23-task first test yet. The yardstick tonight is the first fair comparison we will have.</p>
+</section>
+
+<footer>
+Where each number comes from: head sizes and steps from the checkpoint files <code>runs/nib_night/nib-l.seed0/ckpt.pt</code>, <code>cd-l6.seed0/ckpt.pt</code>, <code>models/codec_v1.pt</code> · Head B scores <code>runs/nib_night/receipts/train.cd-l6.seed0.json</code> · Head A scores from its own receipt of this morning · exam rows <code>results/nib-codes.cd-l6.seed0_exam.jsonl</code> · codebook probe run today on 200 real edit texts from <code>results/corpus_traj_c*.jsonl</code> · yardstick speed from its smoke run <code>runs/nib_night/receipts/ar-sft.smoke.json</code> · disk from <code>df</code>. Estimate marked "est." is a multiplication, not a measurement.
+</footer>
+</main>
+</div>
+</body>
+</html>

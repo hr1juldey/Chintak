@@ -495,3 +495,306 @@ that marks filler as content launders the headline. And the
 interpretability probe the owner insisted on (decode and LOOK at the
 text) was the only thing that could have caught it: no scalar on the
 dashboard ever showed the split between 37% skill and 49% free points.
+
+## F23 — Nib head lost to the nearest random direction (2026-12-04)
+
+**Cost:** ~2.5 h of GPU and three training restarts on nib night; every
+eval line read "tool top-1 0.37" (always bash, never END) and was first
+misread as "needs more steps".
+
+**Root cause:** the tied head was an UNNORMALISED distance over 151,936
+embeddings: logits = (2hE - ||E||^2)/scale. The trunk's states are
+trained to align with its table; the nib's are not. Measured at step
+400 of the first run: ||h|| = 45 at the tool position and 127 one
+position later; random CJK tokens won at 17.55 nats against END at
+17.27. The nearest random direction in a 151k set grows with ||h||.
+
+**Fix (a1db959):** cosine form, both sides L2-normalised, learnable
+temperature starting at 0.05. Raw table kept on CPU for the input
+projection only.
+
+**Lesson:** a tied head over a frozen table inherits the table's
+geometry, not the trunk's alignment. Normalise, and read the top-5
+tokens at the failing position before touching the step budget.
+
+## F24 — Embedding hub: END was 0.94 along the mean direction (2026-12-04)
+
+**Cost:** one more training run (3,600 steps, early-stopped) with the
+cosine head still flat at 0.36-0.39; the budget explanation was wrong
+again (3.1M tokens at step 1,200 vs 0.56M for the first run's 1,000).
+
+**Root cause:** the Qwen table is anisotropic (norm of the mean of the
+normalised rows = 0.415). Any constant output direction scores highest
+against hub tokens ('.py', '0', '/'), so the gradient toward a target
+is diluted by hundreds of near-equal competitors. Overfit test, 16
+fixed turns, 120 steps at lr 1e-3: END at position 1 reached 0.00
+uncentred, 0.81-1.00 centred; input/output scale changes alone (gain 8,
+GPT-2 scaled init) did nothing (0.00) or were erratic.
+
+**Fix (319493a):** subtract the table mean before normalising
+(`NibConfig.center=True`). Gain knobs kept, default off.
+
+**Lesson:** a budget diagnosis needs an overfit test first. If one
+batch will not fit, the step count is not the variable.
+
+## F25 — END learned, then lost every 200 steps (2026-12-04)
+
+**Cost:** two runs (l1_exact 0.27 -> 0.00; then 0.0 -> 0.105 -> 0.0025
+with END targets at levels >= 2 down-weighted to 0.2).
+
+**Root cause (two parts):** (1) ~60% of the loss mass was "predict
+END", most of it at level 2-3 boundaries whose INPUT tokens corruption
+replaces with random tokens (r ~ U(0,1)) - high-entropy noise dragging a
+position-independent bias back and forth. (2) The nib had NO positional
+encoding: level-1 slot 0 (tool) and slot 1 (END) differed only through
+the token embedding, norm 0.67 against random block outputs of norm ~28
+each - a 0.5% signal in the residual stream.
+
+**Fix (ce327df, 6aededc):** END targets at levels >= 2 weighted 0.2;
+temperature clamped at >= 0.030; position-in-level embedding (16 slots)
+added next to the level embedding, same function in training and
+serving.
+
+**Lesson:** "the level embedding is learned but the token is not" means
+the input that is learned is the one that is explicit. Make position
+explicit too.
+
+**Resolution (03:35, the third and real cause):** with both fixes above
+the spike still returned: l1_exact 0.69 at step 800, 0.37 at 1,000 and
+1,200. The END logit at slot 1 was 18.2 against bash 5.1 - END WAS
+learned - and one token, `\tTokenNameIdentifier`, sat 0.1 nats above it
+every time. Measured on the trunk's own table (`nib_end_iso.py`):
+`<|im_end|>` has cosine **1.000** with thousands of other rows (the
+chat specials and untrained Thai tokens are identical in the BASE
+model), and 89,409 of 151,936 tokens have a neighbour above 0.5. A tied
+head cannot rank a token first among its duplicates: the argmax lands on
+an arbitrary twin and exact accuracy flips while CE falls. Fix
+(4afbeb2): the nib's marker is `<|fim_middle|>` (nearest other token
+0.434; neighbours are unused specials, not spaces). Result at step 200:
+tool top-1 0.87, level-1 exact 0.87, level-1 CE 0.64 (4.3 before).
+F24's hub and this entry's two fixes were real but secondary.
+
+**Lesson:** before training ANY head tied to a frozen vocabulary, print
+the target tokens' nearest neighbours. "Learned then lost" with CE still
+falling is a tie, not forgetting.
+
+## F26 — Night-chain supervisor bugs found only when the stages ran (2026-12-04)
+
+**Cost:** a garbage alarms receipt (CE 12.26 on a fresh random model)
+and a crashed exam stage; a nib server left holding the GPU.
+
+**Root cause:** the alarms command never passed `--resume`, so it
+evaluated an untrained model; in `stage_exam` the MLflow handle was
+named `run`, shadowing `run(cmd, log)` -> UnboundLocalError before the
+first episode; the server kill sat after the crashing line with no
+finally.
+
+**Fix (319493a):** alarms load the round's ckpt; handle renamed; exam
+body in try/finally; the base arm's ledger is reused across rounds
+(same locked episodes). Exam path smoke-tested end to end on GPU (2
+episodes, rows, judge, exit 0).
+
+**Lesson:** a stage that has never executed is untested code. Smoke
+every stage on the real device with limit 2 before an unattended night.
+
+## F27 — The teacher died silently; one worker killed by a work-dir race (2026-12-04)
+
+**Cost:** the data engine was off from 22:48 (c0), 00:19 (c1), 00:20
+(c3) and 01:07 (c2) until 02:41 - about 2.5 h of the 12-h window, ~200
+episodes short of the ~880 projection.
+
+**Root cause:** worker c3 hit `FileExistsError` in `checkout_base`
+(rmtree then mkdir) on `runs/func/work/pip__6635`: the verifier shares
+that tree. The other three windows' deaths are not logged at all - the
+pipe-pane captured one window.
+
+**Fix (84c0f12):** trajectory runner gets its own tree
+(`runs/func/work_traj`) and `exist_ok`; launcher takes a timeout
+(ceiling 07:40) and pipes every window to its own log. Relaunch at
+02:41 with 4 workers.
+
+**Lesson:** per-process logs or a death is invisible; two writers on
+one directory is a race even when the window is milliseconds.
+
+## F28 — A fuzzy patch doubled the key-export escaping (2026-12-04)
+
+**Cost:** one teacher launch (02:40) ran with a malformed `GYM_API_KEY`
+export; killed within a minute. A `pane_start_command` inspection
+printed a fragment of the key into the agent transcript (reported to
+the owner for rotation).
+
+**Root cause:** a block-anchor fuzzy patch re-escaped backslashes in a
+line that is itself escaping-heavy (`\\\"\\$(` became `\\\\\\\"\\\\$(`).
+
+**Fix (ec9a22e):** restored the line byte-for-byte from git and applied
+only literal single-token sed edits.
+
+**Lesson:** never fuzzy-patch a line whose content is escapes; and never
+print a process start command for a process that exports a secret.
+
+## F29 — Teacher-forced accuracy is not generation (2026-12-04)
+
+**Cost:** the whole night's metric ladder (top1, exact, CE) said 0.82-0.88
+on level 1; the first free-running exam episode produced a garbage first
+command (`grep -n "def/mail/mail/look.py django`), then edit/bash
+alternation with wrong content for 12 turns, 1,024 tokens per action.
+
+**Root cause:** every metric conditions on the gold prefix of the level
+with corruption 0. In the harness the nib conditions on its OWN prefix.
+One wrong token puts it off distribution; END stops firing and the action
+runs to the cap (exposure bias). The structure it did learn is real: the
+tool sequence, the alternation, the clean stop.
+
+**Consequence:** at this rung the judge pass count is 0 on both arms and
+says nothing; the verdict now reports paired behaviour (explore before
+edit, verify after edit, clean stop, parse rate, turns) and the
+teacher-forced numbers are labelled for what they are. Content quality
+is a size-and-data question (nib-L/XL, ~1,000-pass pool), and a
+free-running metric (per-level exact match under own-prefix decoding)
+is owed before the next rung is believed.
+
+**Lesson:** a head that must generate needs one measured number produced
+by generating. Add it the day the head is written, not the night it fails.
+
+## F30 — A passphrase prompt froze a worker in state T (2026-12-04)
+
+**Cost:** one teacher worker dead 55 minutes, twice (02:55, 03:47),
+~10 episodes; found only because its usage file stopped moving.
+
+**Root cause:** an episode setup tool printed `Enter PEM pass phrase:`
+(OpenSSL reads /dev/tty directly, so `< /dev/null` does not help). Inside
+a tmux pane the read raised SIGTTIN and the runner sat in state `T`
+(wchan `do_signal_stop`) with a defunct harness child.
+
+**Fix (4e98c8f):** each worker is a generated script run under
+`setsid -w`, own session, no controlling terminal; the prompt fails and
+the episode errors out.
+
+**Lesson:** `ps -o stat` showing `T` on a worker is a tty signal, not a
+hang; a worker whose usage file has not moved for 10 min while its
+peers' have is stuck, not busy.
+
+## F31 — An agent's `git stash` reached the main repository (2026-12-04)
+
+**Cost:** 13 of 23 nib-arm exam ledger rows (06:04-06:49) were written to
+an orphaned inode and lost from the file (recovered from the runner's
+stdout, without event dumps); every uncommitted edit in Chintak was one
+agent command away from being stashed or hard-reset. Demonstrated live:
+a `git stash` from a `.git`-less work tree stashed this session's own
+uncommitted patches.
+
+**Root cause:** the episode work tree (`runs/func/work_traj/<repo>__<pr>`)
+sits INSIDE the Chintak repo and has no `.git`. The nib's bash commands
+(learned from the teacher's distribution) include `git stash` /
+`git reset`; git walks up from cwd, finds Chintak's `.git`, and operates
+on the main repo: tracked files get replaced (new inode) while the
+runner's append handle keeps writing to the old one. Signature in the
+main reflog: `reset: moving to HEAD` once per episode.
+
+**Fix (9afaade):** every work tree is now its own repository
+(`git init` + base commit, 1.9 s for django) so agent git commands stay
+inside the episode and `git diff` works for the agent; plus
+`GIT_CEILING_DIRECTORIES` in the harness environment so git can never
+search above the work trees. Verified: a stash of a tracked file inside
+a work tree reverts it there and leaves the main reflog unchanged.
+
+**Lesson:** an agent's cwd is a trust boundary. Anything the agent can
+run with a "walk up to find a repo/dotfile/config" rule must find its
+OWN instance of that thing before it can find yours.
+
+## F32 — One model for tool, path and text collapsed to the marginal tool (2026-12-04)
+
+**Cost:** three training attempts in 35 minutes of GPU (12:05-12:40), and
+the "one joint model" form of the codebook head was abandoned. The joint
+trainer (`scripts/nib_train_codes.py`) is kept for the record only.
+
+**Belief:** a 16-layer head with a code head for the text levels would
+learn tool, path, old text and new text together from 8,372 turns.
+
+**Measurement:** every attempt, validation tool top-1 fell from 0.895 at
+step 200 to 0.60 at step 400 and stayed there: 0.60 is the share of the
+most frequent tool, i.e. a constant answer. Identical under lr 1e-4 and
+2e-4, tool weight 1 and 3, fine-code weight 0.5 and 0, clip 5. The
+token-only nib on the same turns reached tool 0.845 (step 4400).
+
+**Root cause:** a turn carries about 592 code positions (mean) against 2
+positions for the tool level, in one summed loss. The shared blocks are
+pushed by code noise before the tool level consolidates. The grammar-mask
+fix (raw slot) removed target masking; it did not change the imbalance.
+
+**Fix:** split form. The frozen nib-L (step 4400) supplies tool and path;
+a separate 6-layer CodeDecoder (80.9M) emits the code levels
+(`scripts/nib_train_cd.py`). Tool calling cannot be damaged by
+construction. The decoder reached next-code top-1 0.205 (new text) and
+0.197 (old text) on its best checkpoint (step 3600, early stop at 4,500).
+
+**Lesson:** when one loss sums levels of very different length, the short
+level dies first. Freeze what already works before adding a long, noisy
+objective to it. Open item: no collapsed attempt was left running as a
+control, so recovery after step 640 was never measured.
+
+## F33 — An edit with an empty anchor reported success (2026-12-04)
+
+**Cost:** none in a ledger. Found by a test 40 minutes before the first
+exam of the codebook head, whose free samples carry an empty old text in
+2 of 3 turns.
+
+**Root cause:** `Workspace.edit` appended the (oldText, newText) pair only
+when both were non-empty. An empty oldText, or an empty newText (a
+deletion), became a silent no-op answered with "replaced 0 block(s)". With
+an empty file, `count("") == 1` would have inserted the text at the top.
+
+**Fix:** an empty anchor fails with the cause named; an empty newText is
+a deletion; an empty edits list answers "no edits given". Test:
+`tests/test_tolerant_edit.py::test_edit_with_empty_oldtext_fails_and_leaves_the_file_alone`.
+
+**Lesson:** a tool answers with what it did. "Replaced 0 block(s)" is a
+success message for nothing, and a head trained against it learns that
+editing needs no anchor.
+
+## F34 — The server ran out of memory at 12k tokens: the LM head was computing logits nobody read (2026-12-04)
+
+**Cost:** the first nib-codes exam attempt died inside its smoke episode
+(104 turns, the conversation reached 11,988 tokens); no ledger row. Any
+earlier nib exam whose conversation passed about 12k tokens would have hit
+the same wall.
+
+**Root cause:** `_trunk_states` called the full `AutoModelForCausalLM`
+wrapper to obtain hidden states. In transformers 5.24 the wrapper applies
+the LM head to every position: [tokens x 151,936] logits, 6.79 GiB at the
+24,000-token cap, 3.43 GiB at 12k. The states are read from
+`.hidden_states[-1]`; the logits are never used.
+
+**Fix:** call the body (`self.lm.model(...).last_hidden_state`). Measured:
+identical states (max abs diff 0.0 at 2,000 tokens); peak 4.69 GB at the
+cap; the old path runs out of memory at the cap even with the GPU otherwise
+empty.
+
+**Lesson:** the "causal LM" wrapper is a head on top of a body. When only
+the body is read, call only the body. An out-of-memory that appears "at
+long contexts, sometimes" is a logits tensor.
+
+## F35 — The normal baseline had never run once: four defects, one of them silent (2026-12-04)
+
+**Cost:** none to a ledger; 25 minutes. Found when the baseline's first
+real launch was attempted (13:49).
+
+**Defects:** (1) `load_rows` returned the validation indices under a key
+that a count of the same name overwrote (crash: 'int' object is not
+subscriptable). (2) The loss received a [1, T] target where cross-entropy
+wants T (crash). (3) SILENT: the model was fed the context without the
+action tokens, so only the FIRST action token of every turn carried a
+training signal. A baseline trained this way would have looked far worse
+than it is, and the comparison would have been a lie. (4) Validation ran
+with gradients on (out of memory at a 4,096 context).
+
+**Fix:** indices under their own key; targets flattened; teacher forcing
+(`context + action[:-1]` predicts the action); validation under
+`no_grad`; the trainable-parameter count is now A and B only (18.46M; it
+was reported as 1,328.72M); an out-of-memory guard retries an example on
+the last 2,048 context tokens, then skips it and counts both. Smoke: 200
+turns, rc 0, peak 4.7 GB.
+
+**Lesson:** a comparison arm needs the same smoke test as the candidate
+before its number is quoted. "Written and unit-tested" (the LoRA had three
+passing tests) is not "it ran".

@@ -31,3 +31,4 @@ fi
 # pl003/pl004 killed by their gates, pl005 by the agent on the corpus
 # defect (artifacts kept in their dirs).
 bash scripts/launch_pl007_tmux.sh
+bash scripts/launch_nib_night_tmux.sh

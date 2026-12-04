@@ -21,10 +21,20 @@ results/**
 !results/**/
 !results/**/*.json
 !results/*_eval_history.jsonl
+!results/*_exam.jsonl
 !results/*.md
 logs/
 mlruns/
-runs/
+runs/*
+!runs/nib_night/
+runs/nib_night/*
+# nib night receipts: small, durable, the morning's source of truth (never .pt/.log)
+!runs/nib_night/rounds/
+runs/nib_night/rounds/*
+!runs/nib_night/rounds/*/
+!runs/nib_night/rounds/*/*.json
+!runs/nib_night/receipts/
+!runs/nib_night/*.md
 wandb/
 
 # editors / OS

@@ -1,0 +1,1 @@
+{"status": "done", "nib_srv": {"rc": 0, "rows": 10, "pass": 0, "parse_ok": 10, "turns_mean": 10.7}, "base_srv": {"rc": 0, "rows": 23, "pass": 0, "parse_ok": 23, "turns_mean": 1.0}}
