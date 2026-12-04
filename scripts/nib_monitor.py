@@ -116,6 +116,7 @@ def page() -> str:
 h2{{font-size:15px;margin:14px 0 4px;color:#8b95a8}}table{{border-collapse:collapse}}td{{padding:2px 10px 2px 0;vertical-align:top}}
 tr.done td:nth-child(2){{color:#5bd67f}} tr.blocked td:nth-child(2){{color:#e5534b}} tr.pending td:nth-child(2){{color:#8b95a8}}
 pre{{background:#161a21;padding:8px;border-radius:6px;white-space:pre-wrap}} .gpu{{font-size:22px}}</style>
+{morning}
 <h2>GPU</h2><div class=gpu>{html.escape(gpu)}</div><div>{html.escape(apps)}</div>
 <h2>chain (runs/nib_night)</h2><table>{''.join(rows)}</table><div>{html.escape(progress())}</div>
 <h2>supervisor log</h2><pre>{html.escape(tail(R / 'logs' / 'supervisor.log', 8))}</pre>
