@@ -673,3 +673,31 @@ the episode errors out.
 **Lesson:** `ps -o stat` showing `T` on a worker is a tty signal, not a
 hang; a worker whose usage file has not moved for 10 min while its
 peers' have is stuck, not busy.
+
+## F31 — An agent's `git stash` reached the main repository (2026-12-04)
+
+**Cost:** 13 of 23 nib-arm exam ledger rows (06:04-06:49) were written to
+an orphaned inode and lost from the file (recovered from the runner's
+stdout, without event dumps); every uncommitted edit in Chintak was one
+agent command away from being stashed or hard-reset. Demonstrated live:
+a `git stash` from a `.git`-less work tree stashed this session's own
+uncommitted patches.
+
+**Root cause:** the episode work tree (`runs/func/work_traj/<repo>__<pr>`)
+sits INSIDE the Chintak repo and has no `.git`. The nib's bash commands
+(learned from the teacher's distribution) include `git stash` /
+`git reset`; git walks up from cwd, finds Chintak's `.git`, and operates
+on the main repo: tracked files get replaced (new inode) while the
+runner's append handle keeps writing to the old one. Signature in the
+main reflog: `reset: moving to HEAD` once per episode.
+
+**Fix (9afaade):** every work tree is now its own repository
+(`git init` + base commit, 1.9 s for django) so agent git commands stay
+inside the episode and `git diff` works for the agent; plus
+`GIT_CEILING_DIRECTORIES` in the harness environment so git can never
+search above the work trees. Verified: a stash of a tracked file inside
+a work tree reverts it there and leaves the main reflog unchanged.
+
+**Lesson:** an agent's cwd is a trust boundary. Anything the agent can
+run with a "walk up to find a repo/dotfile/config" rule must find its
+OWN instance of that thing before it can find yours.
