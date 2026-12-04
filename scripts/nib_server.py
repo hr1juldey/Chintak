@@ -103,6 +103,7 @@ class NibHandler(Handler):
     nib = None
     table = None
     codec = None
+    decoder = None
     model_id = "nib-s"
     max_ctx = 0                                               # trunk-sft: the context length it was trained at
 
@@ -146,48 +147,13 @@ class NibHandler(Handler):
         return (levels_to_tool_call(lv) if lv["tool"] in TOOLS else None), seq[1:], len(parts[0])
 
     def _nib_decode_codes(self, states: torch.Tensor, python: str) -> tuple[dict | None, list[int], int]:
-        """nib-codes: tool + path as trunk tokens (cosine head), old/new text as codec_v1 symbols written back
-        to words by the codebook's decoder. Same loop as scripts/nib_train_codes.free_run."""
-        from src.nib_codes import CODE_LEVELS, END_C, NW0, TAIL0, symbols_to_codes, expand
-        nib = self.nib
-        seq, lvls, level = [END_ID], [1], 1
-        for _ in range(MAX_ACTION):
-            inp = torch.tensor([seq], device=states.device)
-            lv = torch.tensor([lvls], device=states.device)
-            with torch.no_grad():
-                h = nib.encode(inp, lv, states, None)[0, -1]
-                if level < CODE_LEVELS[0]:
-                    nxt = int(nib.head(h[None])[0].argmax())
-                    if nxt == END_ID:
-                        level += 1
-                        nxt = END_C if level >= CODE_LEVELS[0] else END_ID
-                else:
-                    slot = torch.tensor([sum(1 for x in lvls if x == level)], device=states.device)  # raw slot in level
-                    nxt = int(nib.code_head(h[None], slot)[0].argmax())
-                    if nxt == END_C:
-                        level += 1
-                        if level > 4:
-                            seq.append(nxt)
-                            break
-            seq.append(nxt)
-            lvls.append(level)
-        parts = {1: [], 2: [], 3: [], 4: []}
-        for s, l in zip(seq[1:], lvls[1:]):
-            parts[l].append(s)
-        lv = {"tool": self.tok.decode([x for x in parts[1] if x != END_ID]).strip(),
-              "path": self.tok.decode([x for x in parts[2] if x not in (END_ID, END_C)]).strip()}
-        for k, name in ((3, "old"), (4, "new")):
-            sym = [x for x in parts[k] if x != END_C]
-            ok = len(sym) >= 2 and NW0 <= sym[0] < TAIL0 and TAIL0 <= sym[1] < END_C
-            nw = sym[0] - NW0 + 1 if ok else 0
-            if ok and nw >= 1 and len(sym) >= 2 + 200 * nw:
-                codes, tail = symbols_to_codes(sym[:2 + 200 * nw] + [END_C])
-                lv[name] = self.codec.decode_codes(codes, tail) if nw else ""
-            else:
-                lv[name] = ""
-        if lv["tool"] == "bash":
-            lv["new"] = expand(lv["new"], python)
-        return (levels_to_tool_call(lv) if lv["tool"] in TOOLS else None), seq[1:], len(parts[1])
+        """nib-codes (split form): tool + path from the frozen token nib (levels 1-2, cosine head), then old/new
+        text as codec_v1 symbols from the trained CodeDecoder, written back to words by codec_v1's decoder.
+        Same decode loop as training (scripts/nib_train_cd.decode_action)."""
+        from scripts.nib_train_cd import decode_action, parts_to_action
+        out_tok, parts, complete, _ = decode_action(self.nib, self.decoder, states, max_tokens=64, max_symbols=MAX_ACTION)
+        call, _ = parts_to_action(self.tok, self.codec, self.nib, out_tok, parts, complete, python)
+        return call, out_tok[1] + out_tok[2] + parts[3] + parts[4], len(out_tok[1])
 
     def _do_post(self):                                          # noqa: C901  (one straight path)
         if not self.path.rstrip("/").endswith("/chat/completions"):
@@ -284,6 +250,8 @@ def main():
     ap.add_argument("--port", type=int, default=8766)
     ap.add_argument("--mode", choices=["nib", "nib-codes", "trunk-base", "trunk-sft"], default="nib")
     ap.add_argument("--ckpt", default=str(ROOT / "runs/nib_night/nib_s/ckpt.pt"))
+    ap.add_argument("--nib-ckpt", default=str(ROOT / "runs/nib_night/nib-l.seed0/ckpt.pt"),
+                    help="nib-codes: the frozen token nib that supplies tool + path")
     ap.add_argument("--adapter", default="", help="trunk-sft: LoRA adapter written by scripts/ar_sft.py (merged into the weights)")
     a = ap.parse_args()
     d = trunk_dir()
@@ -291,17 +259,28 @@ def main():
     NibHandler.lm = AutoModelForCausalLM.from_pretrained(d, dtype=torch.bfloat16, device_map="cuda").eval()
     NibHandler.mode = a.mode                                    # the request path branches on "nib*" vs anything else
     if a.mode in ("nib", "nib-codes"):
-        sd = torch.load(a.ckpt, map_location="cuda")
         table = NibHandler.lm.get_input_embeddings().weight.detach().float().cpu()
-        nib = Nib(NibConfig(**sd["cfg"]), table).to("cuda").eval()
-        nib.load_state_dict(sd["model"])
-        NibHandler.nib, NibHandler.model_id = nib, "nib-s"
-        print(f"[nib] loaded ckpt step {sd.get('step')} best {sd.get('best')}; "
-              f"{sum(p.numel() for p in nib.parameters())/1e6:.1f}M params", flush=True)
-        if a.mode == "nib-codes":
+        if a.mode == "nib-codes":                              # split form: frozen token nib + trained code decoder
+            from src.nib_model import CodeDecoder
             from src.nib_codes import Codec
+            st_ = torch.load(a.nib_ckpt, map_location="cpu", weights_only=False)
+            nib = Nib(NibConfig(**st_["cfg"]), table).to("cuda").eval()
+            nib.load_state_dict(st_["model"])
+            sd = torch.load(a.ckpt, map_location="cuda", weights_only=False)
+            dec = CodeDecoder(NibConfig(**sd["cfg"]), 1.0).to("cuda").eval()
+            dec.load_state_dict(sd["model"])
+            NibHandler.nib, NibHandler.decoder, NibHandler.model_id = nib, dec, "nib-codes"
             NibHandler.codec = Codec("cuda")
-            print(f"[nib-codes] codec_v1 on cuda: {sum(p.numel() for p in NibHandler.codec.model.parameters())/1e6:.1f}M params", flush=True)
+            print(f"[nib-codes] token nib from {a.nib_ckpt} (step {st_.get('step')}, {st_['cfg'].get('n_layers')} layers); "
+                  f"code decoder from {a.ckpt} (step {sd.get('step')}, best {sd.get('best')}, {sd['cfg'].get('code_layers')} layers, "
+                  f"{sum(p.numel() for p in dec.parameters())/1e6:.1f}M params); codec_v1 on cuda", flush=True)
+        else:
+            sd = torch.load(a.ckpt, map_location="cuda")
+            nib = Nib(NibConfig(**sd["cfg"]), table).to("cuda").eval()
+            nib.load_state_dict(sd["model"])
+            NibHandler.nib, NibHandler.model_id = nib, "nib-s"
+            print(f"[nib] loaded ckpt step {sd.get('step')} best {sd.get('best')}; "
+                  f"{sum(p.numel() for p in nib.parameters())/1e6:.1f}M params", flush=True)
     else:
         NibHandler.model_id = a.mode
         if a.mode == "trunk-sft":

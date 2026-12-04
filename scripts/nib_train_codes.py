@@ -91,7 +91,7 @@ def collate(data: Data, idx: list[int], device, corrupt_max: float | None = None
     return (inp.to(device), tgt.to(device), lvl.to(device), states.to(device), pad.to(device))
 
 
-def forward_loss(nib: Nib, inp, tgt, lvl, st, sp, need_metrics: bool = False):
+def forward_loss(nib: Nib, inp, tgt, lvl, st, sp, need_metrics: bool = False, tok_w: float = 1.0, fine_w: float = 1.0):
     """Level-group-mean CE. Token positions go through the cosine head, code positions through the code head."""
     B, T = inp.shape
     h = nib.encode(inp, lvl, st, sp)
@@ -119,11 +119,14 @@ def forward_loss(nib: Nib, inp, tgt, lvl, st, sp, need_metrics: bool = False):
     lev = flat_l[pos]
     t_pos = flat_t[pos]
     w = torch.ones(n, device=h.device)
+    w[lev <= 2] = tok_w
     is_end = (t_pos == END_ID) | (t_pos == END_C)
     w[(lev >= 2) & is_end] = END_W
     code_t = t_pos < N_CODE
     if code_t.any():                                       # coarse codes carry the text; fine ones are near-unpredictable
-        w[code_t] = CODE_W.to(h.device)[t_pos[code_t] // CODEBOOK]
+        cw = CODE_W.to(h.device).clone()
+        cw[5:] *= fine_w
+        w[code_t] = cw[t_pos[code_t] // CODEBOOK]
     per_level = {}
     for k in (1, 2, 3, 4):
         m = lev == k
@@ -174,16 +177,16 @@ def free_run(nib: Nib, states: torch.Tensor, tok, codec: Codec, max_symbols: int
     """Decode one action from the nib's own prefix; write the text levels back through the codec."""
     nib.eval()
     seq, lvls, level = [END_ID], [1], 1
+    cache = nib.new_cache(states, None)                       # KV cache: O(T) per symbol (same maths as encode)
     for _ in range(max_symbols):
-        hc = nib.encode(torch.tensor([seq], device=states.device), torch.tensor([lvls], device=states.device), states, None)[0, -1]
+        hc = nib.step(torch.tensor([[seq[-1]]], device=states.device), torch.tensor([[level]], device=states.device), cache)[0, 0]
         if level < CODE_LEVELS[0]:
             nxt = int(nib.head(hc[None])[0].argmax())
             if nxt == END_ID:
                 level += 1
                 nxt = END_C if level >= CODE_LEVELS[0] else END_ID       # input mapping (see make_inputs)
         else:
-            slot = torch.tensor([sum(1 for x in lvls if x == level)], device=states.device)   # raw slot in level
-            nxt = int(nib.code_head(hc[None], slot)[0].argmax())
+            nxt = int(nib.code_head(hc[None], cache["slot"])[0].argmax())
             if nxt == END_C:
                 level += 1
                 if level > 4:
@@ -256,6 +259,9 @@ def main() -> int:
     ap.add_argument("--patience", type=int, default=3)
     ap.add_argument("--no-corrupt", action="store_true")
     ap.add_argument("--corrupt-max", type=float, default=0.3, help="NCM conditioning corruption rate ~ U(0, corrupt_max) per sample")
+    ap.add_argument("--clip", type=float, default=1.0, help="global grad-norm clip")
+    ap.add_argument("--tok-w", type=float, default=1.0, help="loss weight multiplier for the tool/path positions")
+    ap.add_argument("--fine-w", type=float, default=1.0, help="multiplier on the loss weight of NCM levels 5-8")
     ap.add_argument("--name", default="nib-cs.seed0")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cuda")
@@ -317,9 +323,9 @@ def main() -> int:
             for g in opt.param_groups:
                 g["lr"] = lr
             inp, tgt, lvl, st, sp = collate(data, idx, dev, corrupt_max=None if a.no_corrupt else a.corrupt_max)
-            loss, m = forward_loss(nib, inp, tgt, lvl, st, sp, need_metrics=True)
+            loss, m = forward_loss(nib, inp, tgt, lvl, st, sp, need_metrics=True, tok_w=a.tok_w, fine_w=a.fine_w)
             loss.backward()
-            gn = torch.nn.utils.clip_grad_norm_(nib.parameters(), 1.0)
+            gn = torch.nn.utils.clip_grad_norm_(nib.parameters(), a.clip)
             opt.step()
             opt.zero_grad(set_to_none=True)
             step += 1
