@@ -91,10 +91,18 @@ def parse_qwen_tool_calls(text: str) -> list[dict]:
     return calls
 
 
+def python_from_task(task: str) -> str:
+    """The environment's python, as printed in the task ("Run the tests with: <python> -m pytest ..."). The
+    codebook targets say PYTHON; the server puts the real interpreter back."""
+    m = re.search(r"Run the tests with: (\S+) -m pytest", task or "")
+    return m.group(1) if m else "python"
+
+
 class NibHandler(Handler):
     mode = "nib"
     nib = None
     table = None
+    codec = None
     model_id = "nib-s"
     max_ctx = 0                                               # trunk-sft: the context length it was trained at
 
@@ -137,6 +145,50 @@ class NibHandler(Handler):
         lv["tool"] = lv["tool"].strip()
         return (levels_to_tool_call(lv) if lv["tool"] in TOOLS else None), seq[1:], len(parts[0])
 
+    def _nib_decode_codes(self, states: torch.Tensor, python: str) -> tuple[dict | None, list[int], int]:
+        """nib-codes: tool + path as trunk tokens (cosine head), old/new text as codec_v1 symbols written back
+        to words by the codebook's decoder. Same loop as scripts/nib_train_codes.free_run."""
+        from src.nib_codes import CODE_LEVELS, END_C, NW0, TAIL0, symbols_to_codes, expand
+        nib = self.nib
+        seq, lvls, level = [END_ID], [1], 1
+        for _ in range(MAX_ACTION):
+            inp = torch.tensor([seq], device=states.device)
+            lv = torch.tensor([lvls], device=states.device)
+            with torch.no_grad():
+                h = nib.encode(inp, lv, states, None)[0, -1]
+                if level < CODE_LEVELS[0]:
+                    nxt = int(nib.head(h[None])[0].argmax())
+                    if nxt == END_ID:
+                        level += 1
+                        nxt = END_C if level >= CODE_LEVELS[0] else END_ID
+                else:
+                    slot = torch.tensor([sum(1 for x in lvls if x == level)], device=states.device)  # raw slot in level
+                    nxt = int(nib.code_head(h[None], slot)[0].argmax())
+                    if nxt == END_C:
+                        level += 1
+                        if level > 4:
+                            seq.append(nxt)
+                            break
+            seq.append(nxt)
+            lvls.append(level)
+        parts = {1: [], 2: [], 3: [], 4: []}
+        for s, l in zip(seq[1:], lvls[1:]):
+            parts[l].append(s)
+        lv = {"tool": self.tok.decode([x for x in parts[1] if x != END_ID]).strip(),
+              "path": self.tok.decode([x for x in parts[2] if x not in (END_ID, END_C)]).strip()}
+        for k, name in ((3, "old"), (4, "new")):
+            sym = [x for x in parts[k] if x != END_C]
+            ok = len(sym) >= 2 and NW0 <= sym[0] < TAIL0 and TAIL0 <= sym[1] < END_C
+            nw = sym[0] - NW0 + 1 if ok else 0
+            if ok and nw >= 1 and len(sym) >= 2 + 200 * nw:
+                codes, tail = symbols_to_codes(sym[:2 + 200 * nw] + [END_C])
+                lv[name] = self.codec.decode_codes(codes, tail) if nw else ""
+            else:
+                lv[name] = ""
+        if lv["tool"] == "bash":
+            lv["new"] = expand(lv["new"], python)
+        return (levels_to_tool_call(lv) if lv["tool"] in TOOLS else None), seq[1:], len(parts[1])
+
     def _do_post(self):                                          # noqa: C901  (one straight path)
         if not self.path.rstrip("/").endswith("/chat/completions"):
             return self._json(404, {"error": {"message": "not found"}})
@@ -149,9 +201,12 @@ class NibHandler(Handler):
         t0 = time.time()
         invalid = None
         with self.lock, torch.no_grad():
-            if self.mode == "nib":
+            if self.mode in ("nib", "nib-codes"):
                 states = self._trunk_states(context)
-                call, seq, n_tool_tok = self._nib_decode(states)
+                if self.mode == "nib-codes":
+                    call, seq, n_tool_tok = self._nib_decode_codes(states, python_from_task(task))
+                else:
+                    call, seq, n_tool_tok = self._nib_decode(states)
                 prompt_len = int(min(MAX_CTX_TOKENS, len(self.tok(context, add_special_tokens=False).input_ids)))
                 content = "" if call is not None else "[nib] stop"
                 if call is None and n_tool_tok == 0:
@@ -227,15 +282,15 @@ class NibHandler(Handler):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8766)
-    ap.add_argument("--mode", choices=["nib", "trunk-base", "trunk-sft"], default="nib")
+    ap.add_argument("--mode", choices=["nib", "nib-codes", "trunk-base", "trunk-sft"], default="nib")
     ap.add_argument("--ckpt", default=str(ROOT / "runs/nib_night/nib_s/ckpt.pt"))
     ap.add_argument("--adapter", default="", help="trunk-sft: LoRA adapter written by scripts/ar_sft.py (merged into the weights)")
     a = ap.parse_args()
     d = trunk_dir()
     NibHandler.tok = AutoTokenizer.from_pretrained(d)
     NibHandler.lm = AutoModelForCausalLM.from_pretrained(d, dtype=torch.bfloat16, device_map="cuda").eval()
-    NibHandler.mode = a.mode                                    # the request path branches on "nib" vs anything else
-    if a.mode == "nib":
+    NibHandler.mode = a.mode                                    # the request path branches on "nib*" vs anything else
+    if a.mode in ("nib", "nib-codes"):
         sd = torch.load(a.ckpt, map_location="cuda")
         table = NibHandler.lm.get_input_embeddings().weight.detach().float().cpu()
         nib = Nib(NibConfig(**sd["cfg"]), table).to("cuda").eval()
@@ -243,6 +298,10 @@ def main():
         NibHandler.nib, NibHandler.model_id = nib, "nib-s"
         print(f"[nib] loaded ckpt step {sd.get('step')} best {sd.get('best')}; "
               f"{sum(p.numel() for p in nib.parameters())/1e6:.1f}M params", flush=True)
+        if a.mode == "nib-codes":
+            from src.nib_codes import Codec
+            NibHandler.codec = Codec("cuda")
+            print(f"[nib-codes] codec_v1 on cuda: {sum(p.numel() for p in NibHandler.codec.model.parameters())/1e6:.1f}M params", flush=True)
     else:
         NibHandler.model_id = a.mode
         if a.mode == "trunk-sft":

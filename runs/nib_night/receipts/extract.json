@@ -1,1 +1,1 @@
-{"status": "done", "episodes": 377, "turns": 7446, "stop_turns": 377, "skipped_multi": 128, "sessions_missing": 0, "per_tool": {"bash": 5599, "read": 224, "edit": 1212, "stop": 377, "write": 34}, "secs": 2.6}
+{"status": "done", "episodes": 469, "turns": 10292, "stop_turns": 469, "skipped_multi": 162, "sessions_missing": 0, "per_tool": {"bash": 7635, "read": 357, "edit": 1784, "stop": 469, "write": 47}, "secs": 3.5}

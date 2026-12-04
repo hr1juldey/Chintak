@@ -1,1 +1,1 @@
-{"status": "done", "turns": 6982, "cached_now": 397, "cached_before": 6585, "K": 1024, "max_ctx_tokens": 24000, "tokens_mean": 7978.3, "tokens_max": 15988, "norm_mean": 203.87, "norm_p99": 248.05, "secs": 565.3}
+{"status": "done", "turns": 9769, "cached_now": 2787, "cached_before": 6982, "K": 1024, "max_ctx_tokens": 24000, "tokens_mean": 8529.8, "tokens_max": 24000, "norm_mean": 204.38, "norm_p99": 252.61, "secs": 4127.0}

@@ -1,1 +1,1 @@
-{"status": "done", "yield": 0.9979, "turns": 7446, "ok": 7430, "not_roundtrip_tool": 3, "tokenizer_roundtrip_fail": 0, "too_long": 13, "bad_per_tool": {"edit": 15, "write": 1}}
+{"status": "done", "yield": 0.9975, "turns": 10292, "ok": 10266, "not_roundtrip_tool": 5, "tokenizer_roundtrip_fail": 0, "too_long": 21, "bad_per_tool": {"edit": 24, "write": 2}}

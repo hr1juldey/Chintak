@@ -138,6 +138,36 @@ class OllamaProvider:
 
 
 # ---------------------------------------------------------------- tools (scoped to wd)
+def resolve_old(file_text: str, old: str) -> str | None:
+    """Tolerant edit: the agent's oldText is a DESCRIPTION of the span; return the file's real text for it, or
+    None. (1) exact (returned unchanged, the caller keeps its own uniqueness check); (2) the same lines ignoring
+    indentation and trailing spaces, if the match is unique; (3) the same with empty lines trimmed at both ends
+    of oldText. Never guesses: an ambiguous block returns None and the caller reports the usual error."""
+    if old and old in file_text:
+        return old
+    tail = "\n" if old.endswith("\n") else ""                  # keep the block's own line ending
+    ol = old[:-1].split("\n") if tail else old.split("\n")
+    fl = file_text.split("\n")
+    fls = [x.strip() for x in fl]
+    for trim in (False, True):
+        o = list(ol)
+        if trim:
+            while o and not o[0].strip():
+                o = o[1:]
+            while o and not o[-1].strip():
+                o = o[:-1]
+        want = [x.strip() for x in o]
+        if not want or not any(want):
+            continue
+        hits = [i for i in range(0, len(fls) - len(want) + 1) if fls[i:i + len(want)] == want]
+        if len(hits) == 1:
+            blk = "\n".join(fl[hits[0]:hits[0] + len(want)])
+            if tail and hits[0] + len(want) - 1 < len(fl) - 1:  # a line ending follows the block in the file
+                blk += "\n"
+            return blk
+    return None
+
+
 class Workspace:
     def __init__(self, wd: Path, venv: Path):
         self.wd, self.venv = wd.resolve(), venv
@@ -181,13 +211,18 @@ class Workspace:
         if a.get("oldText") and a.get("newText"):
             edits = [*edits, {"oldText": a["oldText"], "newText": a["newText"]}]
         for i, e in enumerate(edits):
-            n = new.count(e["oldText"])
+            old = e["oldText"]
+            n = new.count(old)
+            if n == 0:                                           # tolerant edit ("copy", 2026-12-04): snap to the file
+                snap = resolve_old(new, old)
+                if snap is not None:
+                    old, n = snap, 1
             if n == 0:
                 return (f"edit {i} failed: oldText not found in {a['path']}. Copy the exact text from `read` "
                         f"(including indentation). oldText started with: {e['oldText'][:80]!r}")
             if n > 1:
                 return f"edit {i} failed: oldText matches {n} places in {a['path']}; include more surrounding lines to make it unique."
-            new = new.replace(e["oldText"], e["newText"], 1)
+            new = new.replace(old, e["newText"], 1)
         p.write_text(new)
         return f"replaced {len(edits)} block(s) in {a['path']}"
 
