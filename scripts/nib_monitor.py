@@ -107,6 +107,10 @@ def page() -> str:
                 keys = {k: r.get(k) for k in ("layers", "params_m", "steps_run", "top1_l1", "top1_l2", "top1_l3", "top1_l4", "l1_exact", "zero_task_delta", "zero_top1_change", "zero_kl")}
             rows.append(f"<tr class={cls}><td>{rd}.{s}</td><td>{html.escape(str(r.get('status')))}</td>"
                         f"<td>{html.escape(json.dumps(keys)[:260])}</td></tr>")
+    mp = R / "MORNING.md"                           # the morning report is the first thing on the page
+    morning = (f"<details open><summary><b>MORNING.md</b> (latest verdict, written "
+               f"{time.strftime('%H:%M', time.localtime(mp.stat().st_mtime))})</summary><pre>{html.escape(mp.read_text())}</pre></details>"
+               if mp.exists() else "")
     return f"""<!doctype html><meta http-equiv="refresh" content="5"><title>nib chain</title>
 <style>body{{font:14px/1.35 ui-monospace,Menlo,monospace;background:#0f1115;color:#d7dce3;margin:16px}}
 h2{{font-size:15px;margin:14px 0 4px;color:#8b95a8}}table{{border-collapse:collapse}}td{{padding:2px 10px 2px 0;vertical-align:top}}
