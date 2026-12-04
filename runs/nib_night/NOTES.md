@@ -1,3 +1,44 @@
+## Plain status, Dec 4, 13:50 (short, for a quick read)
+
+**Running now.** The exam of the codebook head, started 13:44 on the GPU: 23 held-out tasks, one test episode
+first, then all 23. Teacher and verifier are still running.
+
+**Training result (13:39).** The run stopped by itself at step 4,500 of 6,000 (the score on unseen conversations
+had not improved for three checks). Next codebook entry right, on unseen conversations: about 20 of 100 for the
+new text and about 20 of 100 for the old text (it started at 0.5 of 100). Tool and file come from last night's
+model and are unchanged (84 and 83 of 100).
+
+**What it writes on its own (real sample, step 4,500).** Tool and file right: `read`, then
+`edit 'lib/matplotlib/axes/_axes.py'`. Text: `offsetsuspoffset;;limitlimit`. The text is still junk.
+
+**Found on the way.** 1. The training's self-test drew a different random 150 conversations every time, so two
+scores of the same model differed by up to 0.67. Fixed for the next run: one fixed set, and the best weights are
+now kept in their own file (`ckpt_best.pt`). 2. An edit with an empty "old text" was answered with
+"replaced 0 block(s)", a success message for nothing. Fixed and tested before the exam.
+
+**Next.** Exam, then the comparison table with samples, then the fair normal baseline overnight.
+
+## Plain status, Dec 4, 13:05 (short, for a quick read)
+
+**Running now.** The codebook head. Training started 12:44 on the GPU (6,000 steps, about 1 h 15); step 900 at
+13:00. Teacher and verifier are running. The verifier was killed again at 11:39 (second time, cause still
+unknown) and restarted 11:59. Live curves: http://localhost:5020 (experiment "train", run "train.cd-l6.seed0").
+
+**What changed since 11:06.** L's test was stopped (your order: build first, tests later); L itself is saved.
+The text part of the head now goes through the codebook (codec_v1). Tool and path are kept exactly as last
+night's trained model produced them. The text part is a separate small model (6 layers) on top of it.
+
+**What is true now, in plain words.**
+1. One model for everything was tried three times. Each time it forgot which tool to call after 400 steps.
+   So the text part was split off. Tool calling can no longer be damaged by it.
+2. The text part is learning, slowly. At step 900 it gets about 8 of 100 codebook entries right when it has
+   to write on its own. What it writes is still junk (for example `////test////test Files Files`).
+3. The codebook itself gives back the teacher's text exactly in 3 of 4 cases for code, but only 1 of 4 for
+   shell commands. That is a ceiling no training can pass.
+
+**What next.** Training ends about 14:00. Then the exam on the 23 held-out tasks, then the comparison table
+with real samples. Then the fair normal baseline (same trunk, same data, standard fine-tune) overnight.
+
 ## Plain status, Dec 4, 10:30 (short, for a quick read)
 
 **Running now.** The bigger head (nib-L, 153M) is training: step 4,350 of 6,000, ends about 11:15. Its checkpoint

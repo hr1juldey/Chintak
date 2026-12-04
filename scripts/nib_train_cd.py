@@ -182,9 +182,12 @@ def parts_to_action(tok, codec, nib, out_tok, parts, complete, python="python"):
     return (levels_to_tool_call(lv) if lv["tool"] in TOOLS else None), lv
 
 
-def evaluate(nib, cd, data, device, tok, codec, max_n=150, free_idx=(), fine_w=1.0, free_max=1500):
+def evaluate(nib, cd, data, device, tok, codec, max_n=150, free_idx=(), fine_w=1.0, free_max=1500, idx=None):
+    """Validation metrics. `idx` from the caller = the SAME held-out turns at every eval (2026-12-04: with a fresh
+    random subset each time, two evaluations of one checkpoint differed by 0.67 CE and 0.07 top-1, and early
+    stopping chased that noise)."""
     cd.eval()
-    idx = data.val if len(data.val) <= max_n else random.sample(data.val, max_n)
+    idx = idx or (data.val if len(data.val) <= max_n else random.sample(data.val, max_n))
     agg, n = {}, 0
     with torch.no_grad():
         for s in range(0, len(idx), 4):
@@ -260,7 +263,7 @@ def main() -> int:
     cd = CodeDecoder(c, emb_ref).to(dev)
     n_params = sum(p.numel() for p in cd.parameters())
     opt = torch.optim.AdamW(cd.parameters(), lr=a.lr, weight_decay=0.1)
-    step, best, bad = 0, float("inf"), 0
+    step, best, bad, best_step, best_sd = 0, float("inf"), 0, 0, None
     if a.resume and Path(a.resume).exists():
         ck = torch.load(a.resume, map_location=dev, weights_only=False)
         cd.load_state_dict(ck["model"])
@@ -276,6 +279,7 @@ def main() -> int:
           f"{[int((data.rows[i][1][data.rows[i][2] >= 3]).shape[0]) for i in free_idx]}", flush=True)
     import mlflow
     history, t0 = [], time.time()
+    eval_idx = random.Random(12345).sample(data.val, min(a.eval_turns, len(data.val)))   # fixed validation subset
     with study_run(a.study, f"train.{a.name}", arm="nib-codes", nib=a.name, layers=str(a.layers)) as mrun:
         mlflow.log_params({"decoder_layers": a.layers, "decoder_params_m": round(n_params / 1e6, 2), "steps": a.steps, "lr": a.lr,
                            "tokens": a.tokens, "pad": a.pad, "fine_w": a.fine_w, "corrupt_max": None if a.no_corrupt else a.corrupt_max,
@@ -309,7 +313,7 @@ def main() -> int:
                       f"hdr4 {m.get('header_top1_l4', 0):.2f} gn {float(gn):.2f} {step / (time.time() - t0):.2f} it/s", flush=True)
                 run_loss, n_loss = 0.0, 0
             if step % a.eval_every == 0 or step == a.steps:
-                r = evaluate(nib, cd, data, dev, tok, codec, a.eval_turns, free_idx, a.fine_w, a.free_max)
+                r = evaluate(nib, cd, data, dev, tok, codec, a.eval_turns, free_idx, a.fine_w, a.free_max, idx=eval_idx)
                 rec = {k: round(v, 4) for k, v in r.items() if k != "free"}
                 history.append({"step": step, **rec})
                 print(f"eval step {step} {json.dumps(rec)}", flush=True)
@@ -319,17 +323,20 @@ def main() -> int:
                 mlflow.log_metrics({f"val_{k}": v for k, v in rec.items()}, step=step)
                 mlflow.log_dict(r["free"], f"free_step{step}.json")
                 if best - r["ce"] >= 2e-3:
-                    best, bad = r["ce"], 0
+                    best, bad, best_step = r["ce"], 0, step
+                    best_sd = {k: v.detach().to("cpu").clone() for k, v in cd.state_dict().items()}
                 else:
                     bad += 1
                 torch.save({"model": cd.state_dict(), "opt": opt.state_dict(), "step": step, "best": best, "cfg": asdict(c)}, out / "ckpt.pt")
+                if best_sd is not None:                   # the best weights, kept apart: ckpt.pt is only the latest
+                    torch.save({"model": best_sd, "step": best_step, "best": best, "cfg": asdict(c)}, out / "ckpt_best.pt")
                 if bad >= a.patience:
                     print("early stop: no val improvement", flush=True)
                     break
-        final = evaluate(nib, cd, data, dev, tok, codec, a.eval_turns, free_idx, a.fine_w, a.free_max)
+        final = evaluate(nib, cd, data, dev, tok, codec, a.eval_turns, free_idx, a.fine_w, a.free_max, idx=eval_idx)
         torch.save({"model": cd.state_dict(), "step": step, "best": best, "cfg": asdict(c)}, out / "ckpt_final.pt")
         rec = {"status": "done", "decoder_layers": a.layers, "params_m": round(n_params / 1e6, 2), "steps_run": step,
-               "best_val_ce": round(best, 4), "train_turns": len(data.tr), "val_turns": len(data.val),
+               "best_val_ce": round(best, 4), "best_step": best_step, "train_turns": len(data.tr), "val_turns": len(data.val),
                "nib_ckpt": a.nib_ckpt, "nib_step": sd.get("step"), "secs": round(time.time() - t0, 1),
                **{k: round(v, 4) for k, v in final.items() if k != "free"}, "history": history,
                "peak_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if dev.type == "cuda" else 0.0}

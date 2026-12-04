@@ -701,3 +701,53 @@ a work tree reverts it there and leaves the main reflog unchanged.
 **Lesson:** an agent's cwd is a trust boundary. Anything the agent can
 run with a "walk up to find a repo/dotfile/config" rule must find its
 OWN instance of that thing before it can find yours.
+
+## F32 — One model for tool, path and text collapsed to the marginal tool (2026-12-04)
+
+**Cost:** three training attempts in 35 minutes of GPU (12:05-12:40), and
+the "one joint model" form of the codebook head was abandoned. The joint
+trainer (`scripts/nib_train_codes.py`) is kept for the record only.
+
+**Belief:** a 16-layer head with a code head for the text levels would
+learn tool, path, old text and new text together from 8,372 turns.
+
+**Measurement:** every attempt, validation tool top-1 fell from 0.895 at
+step 200 to 0.60 at step 400 and stayed there: 0.60 is the share of the
+most frequent tool, i.e. a constant answer. Identical under lr 1e-4 and
+2e-4, tool weight 1 and 3, fine-code weight 0.5 and 0, clip 5. The
+token-only nib on the same turns reached tool 0.845 (step 4400).
+
+**Root cause:** a turn carries about 592 code positions (mean) against 2
+positions for the tool level, in one summed loss. The shared blocks are
+pushed by code noise before the tool level consolidates. The grammar-mask
+fix (raw slot) removed target masking; it did not change the imbalance.
+
+**Fix:** split form. The frozen nib-L (step 4400) supplies tool and path;
+a separate 6-layer CodeDecoder (80.9M) emits the code levels
+(`scripts/nib_train_cd.py`). Tool calling cannot be damaged by
+construction. The decoder reached next-code top-1 0.205 (new text) and
+0.197 (old text) on its best checkpoint (step 3600, early stop at 4,500).
+
+**Lesson:** when one loss sums levels of very different length, the short
+level dies first. Freeze what already works before adding a long, noisy
+objective to it. Open item: no collapsed attempt was left running as a
+control, so recovery after step 640 was never measured.
+
+## F33 — An edit with an empty anchor reported success (2026-12-04)
+
+**Cost:** none in a ledger. Found by a test 40 minutes before the first
+exam of the codebook head, whose free samples carry an empty old text in
+2 of 3 turns.
+
+**Root cause:** `Workspace.edit` appended the (oldText, newText) pair only
+when both were non-empty. An empty oldText, or an empty newText (a
+deletion), became a silent no-op answered with "replaced 0 block(s)". With
+an empty file, `count("") == 1` would have inserted the text at the top.
+
+**Fix:** an empty anchor fails with the cause named; an empty newText is
+a deletion; an empty edits list answers "no edits given". Test:
+`tests/test_tolerant_edit.py::test_edit_with_empty_oldtext_fails_and_leaves_the_file_alone`.
+
+**Lesson:** a tool answers with what it did. "Replaced 0 block(s)" is a
+success message for nothing, and a head trained against it learns that
+editing needs no anchor.

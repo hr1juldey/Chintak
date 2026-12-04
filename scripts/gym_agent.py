@@ -208,10 +208,15 @@ class Workspace:
         edits = a["edits"]
         if isinstance(edits, str):
             edits = json.loads(edits)
-        if a.get("oldText") and a.get("newText"):
-            edits = [*edits, {"oldText": a["oldText"], "newText": a["newText"]}]
+        if a.get("oldText") is not None or a.get("newText") is not None:
+            edits = [*edits, {"oldText": a.get("oldText") or "", "newText": a.get("newText") or ""}]
+        if not edits:
+            return "edit failed: no edits given. Pass oldText (the exact text to replace) and newText."
         for i, e in enumerate(edits):
-            old = e["oldText"]
+            old = e.get("oldText") or ""
+            if not old.strip():                                   # an empty anchor matches everywhere; never insert
+                return (f"edit {i} failed: oldText is empty. Copy the exact text to replace from `read` "
+                        f"(including indentation).")
             n = new.count(old)
             if n == 0:                                           # tolerant edit ("copy", 2026-12-04): snap to the file
                 snap = resolve_old(new, old)
