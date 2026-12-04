@@ -57,6 +57,46 @@ measured later, with the writer, on broken-to-fixed pairs judged by tests.
 - Every new best checkpoint is uploaded to Hugging Face at once.
 - A copy of each best goes to the NAS `/work/chintak/codebook-v2/` (link measured slow).
 
+## Architecture, exact (built with the reference code, 2026-12-04 22:05)
+
+| Part | What it is | Parameters |
+|---|---|---|
+| Token embedding | 50,304 tokens by 384 | 19,316,736 |
+| Position embedding | 1,024 by 384 | 393,216 |
+| Encoder transformer layers | none: lookup, dropout 0.1, GroupNorm(8, no scale), dropout 0.25 | 0 |
+| Code vectors | 32 levels x 4,096 codes x 384, updated by EMA (decay 0.99), not by gradients | 50,331,648 |
+| Phi convs | one Conv1d(384, 384, kernel 3) per level, blended half and half with its input | 14,168,064 |
+| Level-0 down and up | a cascade of 5 strided convs each, stride 4 (1,024 positions down to 1) | 5,902,080 |
+| Decoder | ONE transformer block: width 384, 6 heads, QK-norm, inner width 1,536, no positions | 1,774,592 |
+| Output layer | 384 to 50,304 logits per position | 19,316,736 |
+| Total | | 111,203,456 |
+
+Gradient-trained: 60,871,808 (54.7 percent). v1 for comparison: 60.6M with 9 levels and 48 tokens.
+
+Levels, meaning the resolution at each of the 32 passes: 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15,
+18, 23, 29, 36, 45, 56, 70, 88, 109, 137, 171, 214, 268, 335, 419, 524, 655, 819, 1024. Codes per
+1,024-token block: 5,109. The last five passes add 84, 105, 131, 164 and 205 codes.
+
+How a window is compressed. The encoder gives 1,024 vectors of 384 numbers. Each level pools what
+is still unexplained to its resolution, picks the nearest of its 4,096 code vectors at every pooled
+position, spreads the result back to 1,024 positions, smooths it with its own conv, adds it to the
+running reconstruction and subtracts it from the remainder. The decoder turns the summed vectors
+into token logits through one transformer block. During training, with probability 0.5, the decoder
+is given only the first few levels, so every prefix learns to decode on its own.
+
+## Cost, measured on the RTX 3060
+
+| Item | Value |
+|---|---|
+| Arithmetic per block | 65.4 GFLOP forward: code search 16.1, decoder block 5.2, output layer 39.6, Phi convs 4.5 |
+| One training step | 8 blocks, 1.57 TFLOP: 0.295 s in 16-bit, which is 5.3 TFLOP/s reached. The card does 21.2 on one big multiply, so one quarter is used |
+| Speed | 27,786 tokens/s in 16-bit; 20,516 with TF32; 12,720 in 32-bit |
+| Memory and power | 7.85 GB and 133 W in 16-bit; 8.89 GB and 166 W in 32-bit, of 12 GB and 170 W |
+| Throughput | 100 million tokens an hour, 2.4 billion a day. The paper's 61.7 billion budget is 26 days |
+| Data | 1.4 GB of parquet a day; a 10 GB local buffer is a week |
+| Checkpoint | 648 MB for weights plus EMA state; 1,135 MB with optimizer moments |
+| Write side, later | the writer decides 5,109 codes per block in 32 passes |
+
 ## Tests before any long run
 
 Tiny arm on CPU: the window builder gives the same windows twice; a resume round trip continues

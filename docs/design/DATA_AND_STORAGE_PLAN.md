@@ -104,11 +104,15 @@ Estimated: the language split of tokens (Python, C and Rust were not sampled sep
 Unknown: Hugging Face speed under a sustained one-hour download. NAS speed in the download
 direction. Whether the NAS box can reach Hugging Face fast.
 
-## 9. Decisions for the owner
+## 9. Decisions for the owner, and what he decided by 22:15
 
-1. Deduplicated Stack (55 GB, needs your approval click) or non-deduplicated (109 GB, works now)?
-2. Who seeds the NAS: the NAS box, your collaborator, or this machine overnight?
-3. Local cache cap: 40 GB was proposed; 10 GB is enough (section 10).
+1. Dataset: the deduplicated Stack, 55 GB. Approved by the owner on Hugging Face at about 21:55.
+2. Seeding: the NAS box fills itself, run by the owner's collaborator or his agent. Instructions
+   are in `/work/chintak/README.txt` on the NAS and in `nas_seed_kolkata.sh`. The owner does not
+   want Mumbai to seed; Tailscale is installed and logged in here, but the box is in another
+   Tailscale network and has not been shared yet.
+3. Local buffer: 10 GB, the owner's order. Mumbai downloads about 10 GB of the Stack, which is a
+   week of training data, and nothing more. Everything else stays on the NAS.
 
 ## 10. The link as it is tonight (M, 20:40)
 
