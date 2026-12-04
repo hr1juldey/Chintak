@@ -239,7 +239,9 @@ v1 run's measured range (fp32, 3.9 to 7.2 TFLOPS; bf16 assumed x2, unmeasured). 
 Geometric x1.25 (ratio 1024^(1/31) = 1.251): level 1 one code for 1,024 tokens, level 17 has 36 codes
 (28 tokens each), level 32 has 1,024. Pure doubling cannot give 32 levels: that would need a block
 of 2^31 tokens. Paper budgets for reference: 1,024-token codebook 61.7 B tokens (99.99% exact);
-48-token XSum codebook 23.6 B tokens (99.79% exact, Table 1); ours 2.0 B (99.74%).
+48-token XSum codebook 23.6 B tokens (99.79% exact, Table 1); ours 0.074 B tokens (24,001 steps x 64
+windows x 48 tokens; 99.74%). Correction 2026-12-04 20:30: the "2.0 B" used here until tonight is
+the size of the sampled corpus, not the amount v1 was trained on (section 16).
 
 ## 15. Measured training speed of the v2 shape (2026-12-04 19:41 to 19:50, `bench_codec_v2.py` in scratch)
 
@@ -275,3 +277,16 @@ CORRECTION of section 14: its cost model counts only GEMMs. Measured, D costs 1.
 09:00 with a 2-hour build: D bf16 5.9 B (10% of the paper's 61.7 B), B bf16 9.1 B (15%), D fp32
 2.7 B, B fp32 4.5 B. The remaining lever is restructuring the quantizer loop (batch the per-level
 searches, fuse the EMA updates): unmeasured, estimated up to 2x.
+
+## 16. Does more training buy accuracy? (2026-12-04 20:30, from `runs/codec/train_log.jsonl` and the paper's Table 1)
+
+v1 saw 73.7M tokens (24,001 steps x 64 windows x 48 tokens), not 2.0 B: 2.0 B is the corpus size.
+Its 13 evaluations: windows exact 86.80% at 7.7M tokens, 89.80% at 15.4M, best 90.55% at 46.1M,
+90.35% at 73.7M; tokens 99.650 / 99.720 / 99.750 / 99.740. Log-log fit of error against tokens:
+exponent 0.03 (R^2 0.00), flat after about 15M tokens; first-to-last average -0.13. Paper Table 1:
+OWT (1,024 tokens, 61.7 B) 99.99; LM1B (128, 16.4 B) 99.86; TinyStories (128, 13.1 B) 99.98; XSum
+(48, 23.6 B) 99.79; WMT14 (64) 98.79; Sudoku 100; codebook utilisation 62 to 90%. No token-budget
+curve for the tokenizer is published; the 1,024 curve will first be measured by v2. Time and
+compute are linear in tokens (27,786 tok/s for D in bf16: 1 B = 10.0 h, the paper's budget = 26
+days non-stop), memory is flat (7.85 GB). Effective batch was 64 windows in v1 against the paper's
+4,096; D6 showed batch statistics move window exactness by 19 points, so v2 needs accumulation.
