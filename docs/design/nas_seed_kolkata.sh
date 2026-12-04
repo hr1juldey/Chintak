@@ -10,12 +10,12 @@
 #   2) log in once with a READ-ONLY token of a Hugging Face account that has accepted the
 #      terms of The Stack:   hf auth login
 #   3) open the dataset page once with that account and click agree:
-#      https://huggingface.co/datasets/bigcode/the-stack
+#      https://huggingface.co/datasets/bigcode/the-stack-dedup
 set -euo pipefail
 
 WORK="${1:?usage: nas_seed_kolkata.sh /path/to/work}"
 DEST="$WORK/chintak/data/stack"
-DATASET="${DATASET:-bigcode/the-stack}"     # switch to bigcode/the-stack-dedup once approved (55 GB)
+DATASET="${DATASET:-bigcode/the-stack-dedup}"   # owner's choice 2026-12-04: 55 GB. Fallback: DATASET=bigcode/the-stack (109 GB)
 
 command -v hf >/dev/null 2>&1 || { echo "hf command missing: see step 1 at the top of this file"; exit 1; }
 hf auth whoami >/dev/null 2>&1 || { echo "not logged in to Hugging Face: run  hf auth login  (step 2)"; exit 1; }
