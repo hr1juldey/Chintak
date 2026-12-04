@@ -117,7 +117,7 @@ exact on its top-384 subspace, and copy its first 10 blocks, its token embedding
 embedding and its tied output layer that way. That variant costs a little more arithmetic per
 block than the plain one and about two hours of engineering; its benefit is unproven.
 
-## Tokenizer, owner's order of 23:20: the body's, not GPT-2's
+## Tokenizer, owner's order of about 22:55: the body's, not GPT-2's
 
 The codebook now uses the body's tokenizer, Qwen2.5-Coder: 151,665 tokens, model vocabulary
 151,936. Measured on 4,000 real Python files from the deduplicated Stack:
@@ -131,7 +131,7 @@ The codebook now uses the body's tokenizer, Qwen2.5-Coder: 151,665 tokens, model
 | Tokens for the same code | 1 | 0.554 |
 | Functions that fit in one window | 93.9 percent, measured earlier | about 97.7 percent, estimated by interpolation |
 
-Cost, measured 23:25, ten-layer readout, 16-bit, batch 8, cross-entropy in chunks sized by the
+Cost, measured 23:02, ten-layer readout, 16-bit, batch 8, cross-entropy in chunks sized by the
 vocabulary:
 
 | | GPT-2 vocabulary | Qwen vocabulary |
