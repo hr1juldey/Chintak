@@ -97,6 +97,26 @@ is given only the first few levels, so every prefix learns to decode on its own.
 | Checkpoint | 648 MB for weights plus EMA state; 1,135 MB with optimizer moments |
 | Write side, later | the writer decides 5,109 codes per block in 32 passes |
 
+## Readout depth, owner's order of 22:45, and its measured price
+
+The owner ordered ten transformer layers for the readout, not one, and asked that their weights be
+copied from a known decoder if possible. Measured 22:50, same loop as the table above:
+
+| Variant | Parameters | Ten blocks | Readout total | Speed 16-bit | Memory | Tokens in 57 hours | Paper budget |
+|---|---|---|---|---|---|---|---|
+| 1 layer, width 384 | 111,203,456 | 1,774,592 | 21,091,712 | 26,403 tokens/s | 7.85 GB | 5.42 billion | 27.0 days |
+| 10 layers, width 384 | 127,174,784 | 17,745,920 | 37,063,040 | 19,338 tokens/s | 9.64 GB | 3.97 billion | 36.9 days |
+| 10 layers, width 768 | about 291 million | 70,817,280 | about 109 million | not measured: does not fit 12 GB at batch 4 with the plain loss | over 11.6 GB | about 1.4 to 2 billion, estimated | 70 to 100 days, estimated |
+
+Gradient-trained parameters of the ten-layer, width-384 variant: 76,843,136.
+
+Copying weights. No code-trained decoder exists at width 384 with the GPT-2 vocabulary, so a
+verbatim copy means width 768, which is GPT-2 small (12 layers, 12 heads, the same 50,257 tokens
+inside our 50,304). The middle route is to reduce GPT-2 small from 768 to 384 by SVD, which is
+exact on its top-384 subspace, and copy its first 10 blocks, its token embedding, its position
+embedding and its tied output layer that way. That variant costs a little more arithmetic per
+block than the plain one and about two hours of engineering; its benefit is unproven.
+
 ## Tests before any long run
 
 Tiny arm on CPU: the window builder gives the same windows twice; a resume round trip continues
