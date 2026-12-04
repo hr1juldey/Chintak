@@ -117,6 +117,37 @@ exact on its top-384 subspace, and copy its first 10 blocks, its token embedding
 embedding and its tied output layer that way. That variant costs a little more arithmetic per
 block than the plain one and about two hours of engineering; its benefit is unproven.
 
+## Tokenizer, owner's order of 23:20: the body's, not GPT-2's
+
+The codebook now uses the body's tokenizer, Qwen2.5-Coder: 151,665 tokens, model vocabulary
+151,936. Measured on 4,000 real Python files from the deduplicated Stack:
+
+| | GPT-2 | Qwen2.5-Coder |
+|---|---|---|
+| Vocabulary | 50,257, padded to 50,304 | 151,665, padded to 151,936 |
+| Characters per token | 2.17 | 3.919 |
+| Lines of code in a 1,024-token window | 60 | 108.4 |
+| Characters in a 1,024-token window | 2,222 | 4,014 |
+| Tokens for the same code | 1 | 0.554 |
+| Functions that fit in one window | 93.9 percent, measured earlier | about 97.7 percent, estimated by interpolation |
+
+Cost, measured 23:25, ten-layer readout, 16-bit, batch 8, cross-entropy in chunks sized by the
+vocabulary:
+
+| | GPT-2 vocabulary | Qwen vocabulary |
+|---|---|---|
+| Model parameters | 127,174,784 | 205,228,160 |
+| Tokens per second | 19,338 | 10,796 |
+| Characters of code per second | 41,963 | 42,301 |
+| Memory | 9.64 GB | 7.36 GB |
+| Tokens by Monday | 3.97 billion | 2.22 billion, the same amount of code |
+| Paper-equivalent budget | 36.9 days | about 37 days |
+
+The switch is free in code coverage per second and buys one tokenizer for the whole system,
+body, codebook and writer. With the plain unchunked loss the Qwen vocabulary fits only at batch
+2 (8,402 tokens/s); the Liger fused loss was slower here (6,217 tokens/s). C and Rust were not
+measured. The v1 GPT-2 window corpus is obsolete and the evaluation set must be cut again.
+
 ## Tests before any long run
 
 Tiny arm on CPU: the window builder gives the same windows twice; a resume round trip continues
