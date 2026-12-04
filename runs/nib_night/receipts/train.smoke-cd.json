@@ -1,0 +1,32 @@
+{
+ "status": "done",
+ "decoder_layers": 2,
+ "params_m": 39.98,
+ "steps_run": 4,
+ "best_val_ce": 7.1853,
+ "train_turns": 59,
+ "val_turns": 1,
+ "nib_ckpt": "/home/riju279/Documents/code/Chintak/runs/nib_night/nib-l.seed0/ckpt.pt",
+ "nib_step": 4400,
+ "secs": 48.3,
+ "top1_l3": 0.0,
+ "top1_l4": 0.0,
+ "code_top1_l4": 0.0,
+ "header_top1_l4": 0.0,
+ "coarse_top1_l4": 0.0,
+ "fine_top1_l4": 0.0,
+ "ce": 7.1853,
+ "history": [
+  {
+   "step": 4,
+   "top1_l3": 0.0,
+   "top1_l4": 0.0,
+   "code_top1_l4": 0.0,
+   "header_top1_l4": 0.0,
+   "coarse_top1_l4": 0.0,
+   "fine_top1_l4": 0.0,
+   "ce": 7.1853
+  }
+ ],
+ "peak_mem_gb": 0.0
+}

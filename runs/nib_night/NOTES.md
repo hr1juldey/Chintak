@@ -133,3 +133,6 @@ data pass; it should buy real capacity for content.
 loss of the night was the VERIFIER: killed at 00:32 (rc=137, cause unknown, possibly one of my commands),
 restarted 09:12 from 2,588/17,309. At its own rate that is about 350-400 usable episodes never created.
 Full account: `docs/chronicle/011-the-end-marker-was-never-alone.md`.
+
+- 16:13 KILLED BY USER ORDER ("kill", "start nothing"): exam nib-codes.cd-l6.seed0 stopped at 9/23 rows, 0 solved (results file keeps the 9 rows); ar-sft chain killed while still waiting (never started training); exam server killed; GPU empty. Also removed: 34 leftover live_apps test servers from dead verifier runs, the old continuous_pipeline loop (was waiting for 21,636 episodes that will never come). Nothing restarted.
+- 16:14 also, same order: reboot guard DISARMED (cron @reboot reboot_guard.sh would have restarted continuous_pipeline, nib_night supervisor = API teacher, pl007, MLflow after the next power cut; crontab backup in ~/.hermes/cache/scratch/crontab-backup-2026-12-04-1620.txt). Hermes cron oss-contribution-daily-sweep (API) paused. Left running: mlflow5020 UI, nib_monitor page. Exam final: 9/23, 0 solved.
