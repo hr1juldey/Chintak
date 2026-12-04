@@ -174,6 +174,25 @@ slower frozen, by arithmetic at the 5.3 TFLOP/s this card reaches, and it would 
 to one body. The body's decoder stays where it is strong: as the body, and as the borrowed
 weights for the writer.
 
+## Other tokenizers on Hugging Face, measured 23:20 on the same 3,000-file samples
+
+Characters per token; higher is better.
+
+| Tokenizer | Vocabulary | Python | Rust | C | Mean | Tokens needed relative to Qwen |
+|---|---|---|---|---|---|---|
+| Qwen2.5-Coder, ours | 151,665 | 4.089 | 3.695 | 3.226 | 3.670 | 1.000 |
+| Llama 3 | 128,256 | 4.168 | 3.848 | 3.381 | 3.799 | 0.966 |
+| Phi 4 (Llama 3's tokenizer) | 100,352 | 4.164 | 3.846 | 3.378 | 3.796 | 0.967 |
+| StarCoder2 | 49,152 | 3.564 | 3.314 | 2.780 | 3.219 | 1.140 |
+| SantaCoder | 49,157 | 3.592 | 3.249 | 2.740 | 3.194 | 1.149 |
+| Gemma 2 | 256,000 | 3.387 | 3.138 | 2.740 | 3.088 | 1.188 |
+| DeepSeek-Coder-V2-Lite | 100,018 | 3.255 | 3.027 | 2.653 | 2.978 | 1.232 |
+| Mistral-Small (2409) | 32,768 | 3.090 | 2.910 | 2.495 | 2.832 | 1.296 |
+
+Not tested: Yi-Coder (needs the tiktoken package), Codestral's Tekken tokenizer (gated). Qwen's is
+the best of the code specialists and within 3.4 percent of the best measured, Llama 3's, which no
+body of ours uses. The tokenizer stays Qwen's.
+
 ## Tests before any long run
 
 Tiny arm on CPU: the window builder gives the same windows twice; a resume round trip continues
