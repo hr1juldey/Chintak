@@ -751,3 +751,50 @@ a deletion; an empty edits list answers "no edits given". Test:
 **Lesson:** a tool answers with what it did. "Replaced 0 block(s)" is a
 success message for nothing, and a head trained against it learns that
 editing needs no anchor.
+
+## F34 — The server ran out of memory at 12k tokens: the LM head was computing logits nobody read (2026-12-04)
+
+**Cost:** the first nib-codes exam attempt died inside its smoke episode
+(104 turns, the conversation reached 11,988 tokens); no ledger row. Any
+earlier nib exam whose conversation passed about 12k tokens would have hit
+the same wall.
+
+**Root cause:** `_trunk_states` called the full `AutoModelForCausalLM`
+wrapper to obtain hidden states. In transformers 5.24 the wrapper applies
+the LM head to every position: [tokens x 151,936] logits, 6.79 GiB at the
+24,000-token cap, 3.43 GiB at 12k. The states are read from
+`.hidden_states[-1]`; the logits are never used.
+
+**Fix:** call the body (`self.lm.model(...).last_hidden_state`). Measured:
+identical states (max abs diff 0.0 at 2,000 tokens); peak 4.69 GB at the
+cap; the old path runs out of memory at the cap even with the GPU otherwise
+empty.
+
+**Lesson:** the "causal LM" wrapper is a head on top of a body. When only
+the body is read, call only the body. An out-of-memory that appears "at
+long contexts, sometimes" is a logits tensor.
+
+## F35 — The normal baseline had never run once: four defects, one of them silent (2026-12-04)
+
+**Cost:** none to a ledger; 25 minutes. Found when the baseline's first
+real launch was attempted (13:49).
+
+**Defects:** (1) `load_rows` returned the validation indices under a key
+that a count of the same name overwrote (crash: 'int' object is not
+subscriptable). (2) The loss received a [1, T] target where cross-entropy
+wants T (crash). (3) SILENT: the model was fed the context without the
+action tokens, so only the FIRST action token of every turn carried a
+training signal. A baseline trained this way would have looked far worse
+than it is, and the comparison would have been a lie. (4) Validation ran
+with gradients on (out of memory at a 4,096 context).
+
+**Fix:** indices under their own key; targets flattened; teacher forcing
+(`context + action[:-1]` predicts the action); validation under
+`no_grad`; the trainable-parameter count is now A and B only (18.46M; it
+was reported as 1,328.72M); an out-of-memory guard retries an example on
+the last 2,048 context tokens, then skips it and counts both. Smoke: 200
+turns, rc 0, peak 4.7 GB.
+
+**Lesson:** a comparison arm needs the same smoke test as the candidate
+before its number is quoted. "Written and unit-tested" (the LoRA had three
+passing tests) is not "it ran".

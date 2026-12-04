@@ -113,7 +113,8 @@ class NibHandler(Handler):
             ids = ids[:, -MAX_CTX_TOKENS:]
         ids = ids.to(self.lm.device)
         with torch.no_grad():
-            hs = self.lm(input_ids=ids, use_cache=False, output_hidden_states=True).hidden_states[-1][0]
+            # the BODY only: the LM head would materialise [tokens x 151,936] logits (3.43 GiB at 12k tokens -> OOM, 2026-12-04)
+            hs = self.lm.model(input_ids=ids, use_cache=False).last_hidden_state[0]
         return hs[-min(K, hs.shape[0]):].float()[None]
 
     def _nib_decode(self, states: torch.Tensor) -> tuple[dict | None, list[int], int]:

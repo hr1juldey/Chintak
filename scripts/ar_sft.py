@@ -98,18 +98,20 @@ def load_rows(tok, max_ctx: int, head_cap: int, limit: int | None = None) -> tup
         if (i + 1) % 2000 == 0:
             print(f"  tokenized {i + 1}/{len(raw)}", flush=True)
     tr = [i for i in range(len(ex)) if i not in set(val)]
-    info = {"turns": len(ex), "train": len(tr), "val": len(val),
+    info = {"turns": len(ex), "train": len(tr), "n_val": len(val),
             "truncated_frac": sum(1 for e in ex if e["dropped"]) / max(1, len(ex)),
             "ctx_tokens_mean": sum(len(e["ids"]) for e in ex) / max(1, len(ex)),
             "tgt_tokens": sum(len(e["tgt"]) for e in ex),
             "tgt_tokens_train": sum(len(ex[i]["tgt"]) for i in tr)}
-    return ex, tr, {"val": val, **info}
+    return ex, tr, {**info, "val_idx": val}      # indices last: the count above must not shadow the list (2026-12-04 smoke crash)
 
 
 def action_ce(model, ids: torch.Tensor, tgt: torch.Tensor, chunk: int = 256) -> torch.Tensor:
     """Mean CE over the action tokens; logits are materialised only for the positions that predict them."""
     n_ctx = ids.shape[1]
-    hs = model.model(input_ids=ids, use_cache=False).last_hidden_state[0, n_ctx - 1: n_ctx - 1 + tgt.shape[0]]
+    tgt = tgt.reshape(-1)                                   # train/evaluate pass [1, T]; CE wants 1-D targets (2026-12-04 smoke)
+    inp = torch.cat([ids, tgt[None, :-1]], dim=1)           # teacher forcing: position n_ctx-1+i predicts tgt[i] (2026-12-04:
+    hs = model.model(input_ids=inp, use_cache=False).last_hidden_state[0, n_ctx - 1: n_ctx - 1 + tgt.shape[0]]   # without it only tgt[0] was trainable)
     return sum(F.cross_entropy(model.lm_head(hs[s:s + chunk]).float(), tgt[s:s + chunk], reduction="sum")
                for s in range(0, tgt.shape[0], chunk)) / tgt.shape[0]
 
@@ -127,6 +129,7 @@ def generate(model, tok, e: dict, max_ctx: int, max_new: int) -> dict:
             "n_tok": int(gen.shape[0])}
 
 
+@torch.no_grad()                                     # validation keeps no graphs (2026-12-04 smoke: evaluation OOMed at 4096 ctx without it)
 def evaluate(model, tok, ex, val, ce_idx, gen_idx, max_ctx, max_new) -> dict:
     model.eval()
     dev = next(model.parameters()).device
@@ -160,7 +163,7 @@ def train(a) -> dict:
     tok = AutoTokenizer.from_pretrained(trunk_dir())
     t0 = time.time()
     ex, tr, info = load_rows(tok, a.max_ctx, a.head_cap, a.max_turns)
-    val = info.pop("val")
+    val = info.pop("val_idx")
     print(f"{json.dumps(info)} | tokenized in {time.time() - t0:.0f}s", flush=True)
     kw = {"dtype": dtype, "device_map": "cuda"} if dev.type == "cuda" else {"dtype": dtype}
     model = AutoModelForCausalLM.from_pretrained(trunk_dir(), **kw)
@@ -168,7 +171,7 @@ def train(a) -> dict:
     for p in model.parameters():
         p.requires_grad_(False)
     loras = inject_lora(model, a.r, a.alpha, a.dropout)
-    params = [p for m in loras for p in m.parameters()]
+    params = [p for m in loras for p in m.parameters() if p.requires_grad]      # A and B only: the frozen base sits in the same modules
     n_train = sum(p.numel() for p in params)
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0, betas=(0.9, 0.95))
     if a.resume and Path(a.resume).exists():
@@ -195,20 +198,37 @@ def train(a) -> dict:
         mlflow.log_params({k: v for k, v in rec.items() if isinstance(v, (int, float, str))})
         best, run_loss, n_loss, tok_count, t1 = float("inf"), 0.0, 0, 0, time.time()
         history = []
+        oom = [0, 0]                                     # examples retried on a shorter context, examples skipped
+
+        def one_step(e: dict):
+            ids = torch.tensor([e["ids"]], device=dev)
+            tgt = torch.tensor([e["tgt"]], device=dev)
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=(dev.type == "cuda")):
+                loss = action_ce(model, ids, tgt)
+            (loss / a.accum).backward()
+            return loss, ids.shape[1]
+
         for step in range(1, steps + 1):
             for _ in range(a.accum):
                 if not order:
                     order = list(tr)
                     random.shuffle(order)
                 e = ex[order.pop()]
-                ids = torch.tensor([e["ids"]], device=dev)
-                tgt = torch.tensor([e["tgt"]], device=dev)
-                with torch.autocast("cuda", dtype=torch.bfloat16, enabled=(dev.type == "cuda")):
-                    loss = action_ce(model, ids, tgt)
-                (loss / a.accum).backward()
+                try:
+                    loss, n_tok = one_step(e)
+                except torch.OutOfMemoryError:           # longest actions on a 4096 context: retry on the last 2k tokens
+                    opt.zero_grad(set_to_none=True)      # a backward that died mid-way may have added partial grads
+                    torch.cuda.empty_cache()
+                    oom[0] += 1
+                    try:
+                        loss, n_tok = one_step({**e, "ids": e["ids"][-2048:]})
+                    except torch.OutOfMemoryError:
+                        torch.cuda.empty_cache()
+                        oom[1] += 1
+                        continue
                 run_loss += float(loss)
                 n_loss += 1
-                tok_count += ids.shape[1]
+                tok_count += n_tok
             gn = torch.nn.utils.clip_grad_norm_(params, 1.0)
             opt.step()
             opt.zero_grad(set_to_none=True)
@@ -234,7 +254,8 @@ def train(a) -> dict:
         torch.save({"sd": lora_state_dict(model), "step": steps, "val_ce": history[-1]["val_ce"],
                     "cfg": {"r": a.r, "alpha": a.alpha, "max_ctx": a.max_ctx}}, out_dir / "adapter_final.pt")
         rec.update({"status": "done", "steps": steps, "best_val_ce": best, "final": history[-1],
-                    "history": history, "minutes": round((time.time() - t1) / 60, 1),
+                    "history": history, "oom_retried": oom[0], "oom_skipped": oom[1],
+                    "minutes": round((time.time() - t1) / 60, 1),
                     "peak_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if dev.type == "cuda" else 0.0})
         mlflow.log_metrics({"best_val_ce": best, "minutes": rec["minutes"], "peak_mem_gb": rec["peak_mem_gb"]})
         mlflow.log_dict(rec, "receipt.json")
