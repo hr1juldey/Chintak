@@ -1,3 +1,28 @@
+## Plain status, Dec 4, 10:30 (short, for a quick read)
+
+**Running now.** The bigger head (nib-L, 153M) is training: step 4,350 of 6,000, ends about 11:15. Its checkpoint
+is saved (10:21). It is left alone until it finishes (user's order: "let the L get trained to a safe point").
+Then, automatic: L's exam on the 23 held-out tasks (about 2.5 h), then the verdict rewrites MORNING.md, about 13:30.
+Teacher and verifier are running: 519 episodes passed by the teacher so far; verifier at 2,914 of 17,309.
+
+**What is true today, in plain words.**
+1. The pipeline works end to end without a person: data, train, exam, verdict.
+2. The small head (S) acts like an agent (about 11 steps, well-formed calls) but the content is junk: 0 of 23 tasks solved.
+3. The "normal head" shown against it was the raw base model, never trained on this format. That comparison was
+   unfair. A fair one (same trunk, same data, standard fine-tune: `scripts/ar_sft.py`) is written, not yet run.
+4. The codebook from last week (`models/codec_v1.pt`, trained on the Stack) exists and works. Real code survives
+   the round trip 75-80% of the time, file paths 57%, the teacher's bash commands 26% (they are full of absolute
+   paths). The night's head did not use it. Using it for the text levels is the proposed fix; it waits for a go.
+
+**What Dec 5 will show.** Measured numbers for S and L, the normal-versus-NCM comparison (if the baseline runs
+tonight), real sample behaviours (`SAMPLES.md`), the codebook measurement, and the next plan. It will NOT show a
+working coding agent: nothing passes the tests yet.
+
+**What the user needs to do.** Nothing now.
+
+**GPU after L's exam (about 13:30).** Run the normal baseline overnight (estimate 5 h), then the chain's next
+round (nib-S seed 1). Stated to the user at 10:00; change it if he says so.
+
 ## Read this first (written live during the night)
 
 **Teacher (glm-5.3-flash, 4 workers, window 19:40 Dec 3 to 07:40 Dec 4).** 473 pass trajectories exist,
