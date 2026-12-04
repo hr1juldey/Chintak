@@ -156,3 +156,62 @@ NCM HEAD  nib-S 43M  |  failed  |  12 turns
           old: from django.conf import get_0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, …
           new: 
           -> ERROR Could not edit file: django/urls/simer
+
+# PART 2: same validation situation, four checkpoints of the night (own-prefix decode inside each level, gold inputs before it)
+
+loaded run 3  cosine head, END weight 1.0, no position, step 3600: step 3600 | position embedding none | missing [] unexpected []
+loaded run 4  + centred table, END weight 1.0, step 1000: step 1000 | position embedding none | missing [] unexpected []
+loaded run 6  + position embedding, END = <|im_end|>, step 1200: step 1600 | position embedding present | missing [] unexpected []
+loaded run 7  END = <|fim_middle|>, step 2200 (the kept one): step 2200 | position embedding present | missing [] unexpected []
+================================================================================================
+SITUATION: validation turn aiogram_363_2176  (gold action below; the same for every checkpoint)
+  gold L1: 'bash'
+  gold L2: ''
+  gold L3: ''
+  gold L4: '/home/riju279/Documents/code/Chintak/runs/overnight/venvs/aiogram_3.10/bin/python -m pytest tests/ -q 2>&1 | tail -3; /home/riju279/Documents/code/Chintak/runs/overnight/venvs/aiogram_3.10/bin/python '
+-- run 3  cosine head, END weight 1.0, no position, step 3600
+  L1: 'bash是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱'   [ran to cap, no END]
+  L2: '\tTokenNameIdentifier是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱'   [ran to cap, no END]
+  L3: '推�推�推�推�推�推�推�推�推�0000000000000000000000000000000'   [ran to cap, no END]
+  L4: 'read推�/home/riju279/Documents/code/Chintak/runs/overnight/venvs/aaiogram_3.8/bin/python -m pytest tests/test_decordown.py tests/test_decordown.py -q 2>&1 | tail -3; grep -n "passed|ERROR"'   [ran to cap, no END]
+-- run 4  + centred table, END weight 1.0, step 1000
+  L1: 'bash\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier'   [ran to cap, no END]
+  L2: '\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier\tTokenNameIdentifier'   [ran to cap, no END]
+  L3: '6000000000000000000000000000000000000000'   [ran to cap, no END]
+  L4: 'getANGO_SETTINGS_MODULE=tests/test_sqlite/riju279/Documents/code/Chintak/runs/overnight/venvs/runs/venvs/django_3.8/bin/python -m pytest tests/test_decor.py -q 2>&1 | tail -3 | tail -3 |'   [ran to cap, no END]
+-- run 6  + position embedding, END = <|im_end|>, step 1200
+  L1: 'bash\tTokenNameIdentifierปกคร'   [END]
+  L2: '\tTokenNameIdentifier000000paiogram.py.pyהתפתח.py.py -30000000'   [ran to cap, no END]
+  L3: '600'   [END]
+  L4: 'sed -n 100,100pai/utils/text.py; grep -n "^\\|def\\|def\\|def\\|def\\|def\\|def\\|\\|\\|\\|\\|\\|\\|\\|\\|\\|\\|\\|\\'   [ran to cap, no END]
+-- run 7  END = <|fim_middle|>, step 2200 (the kept one)
+  L1: 'edit'   [END]
+  L2: (empty, END at once)
+  L3: (empty, END at once)
+  L4: 'grep -n "def/ai" -A 20p -A 20p\' -A 2/utils/test_decor.py | head -30000000000000000000000000000000'   [ran to cap, no END]
+================================================================================================
+SITUATION: validation turn anyio_279_118  (gold action below; the same for every checkpoint)
+  gold L1: 'edit'
+  gold L2: 'src/anyio/_backends/_asyncio.py'
+  gold L3: 'async def open_process(command, *, shell: bool, stdin: int, stdout: int, stderr: int):\n    await checkpoint()\n    if shell:\n        process = await asyncio.create_subprocess_shell(command, stdin=stdin'
+  gold L4: 'async def open_process(command, *, shell: bool, stdin: int, stdout: int, stderr: int,\n                       cwd: Optional[str] = None, env: Optional[Dict[str, str]] = None):\n    await checkpoint()\n  '
+-- run 3  cosine head, END weight 1.0, no position, step 3600
+  L1: 'bash是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱是韩国娱'   [ran to cap, no END]
+  L2: 'src/anyio/_backio/_asyncio.py是韩国娱/asyncio.py是韩国娱/asyncio.py是韩国娱asyncprocess'   [ran to cap, no END]
+  L3: 'asyncprocess,asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, asyncprocess, async'   [ran to cap, no END]
+  L4: 'return None: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any: Any'   [ran to cap, no END]
+-- run 4  + centred table, END weight 1.0, step 1000
+  L1: 'bash\tTokenNameIdentifier vườ vườ vườ vườ vườ vườ'   [ran to cap, no END]
+  L2: 'srcsrc/pio/_anyio/_anyio/_anyio/_anyio.py\tTokenNameIdentifierio/_anyio/_any'   [ran to cap, no END]
+  L3: 'fromio import typing\nfrom typing import typing\nfrom typing\nfrom typing\nfrom typing import typing\nfrom typing\nfrom typing\nfrom typing\nfrom typing import typing\nfrom typing\nfrom typing'   [ran to cap, no END]
+  L4: '  # self._init._init._init._init._init._init__.    if self._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._init._'   [ran to cap, no END]
+-- run 6  + position embedding, END = <|im_end|>, step 1200
+  L1: 'bash\tTokenNameIdentifier3'   [END]
+  L2: 'srcio/io/_backio/_process.py\tTokenNameIdentifier.py\tTokenNameIdentifier.py\tTokenNameIdentifierio.py\tTokenNameIdentifierio/_backio.py\tTokenNameIdentifier'   [ran to cap, no END]
+  L3: '        return self._run, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout,'   [ran to cap, no END]
+  L4: '        return stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, stdout, s'   [ran to cap, no END]
+-- run 7  END = <|fim_middle|>, step 2200 (the kept one)
+  L1: 'edit'   [END]
+  L2: 'src/anyio/_core/_subprocesses.py'   [END]
+  L3: 'from .anyio import _process, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional,'   [ran to cap, no END]
+  L4: 'def _subprocess_processprocess: Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional, Optional'   [ran to cap, no END]
