@@ -35,6 +35,7 @@ from scripts.gym_agent import SYSTEM                                            
 
 K = 1024
 MAX_CTX_TOKENS = 24_000
+HEAD_CAP = 3072                                             # trunk-sft: most tokens the task statement may take (as trained)
 JSON_CALL_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.S)
 
 
@@ -95,6 +96,7 @@ class NibHandler(Handler):
     nib = None
     table = None
     model_id = "nib-s"
+    max_ctx = 0                                               # trunk-sft: the context length it was trained at
 
     def _trunk_states(self, context: str) -> torch.Tensor:
         ids = self.tok(context, add_special_tokens=False, return_tensors="pt").input_ids
@@ -160,8 +162,13 @@ class NibHandler(Handler):
                 gen_len = len(seq)
                 del states
             else:
-                x = self.tok(context, add_special_tokens=False, return_tensors="pt").to(self.lm.device)
-                x = x.input_ids[:, -MAX_CTX_TOKENS:]
+                if self.mode == "trunk-sft":                       # same window as in training: task statement + tail
+                    from scripts.ar_sft import context_ids
+                    ids, _ = context_ids(self.tok, context, self.max_ctx, HEAD_CAP)
+                    x = torch.tensor([ids], device=self.lm.device)
+                else:
+                    x = self.tok(context, add_special_tokens=False, return_tensors="pt").to(self.lm.device)
+                    x = x.input_ids[:, -MAX_CTX_TOKENS:]
                 o = self.lm.generate(x, max_new_tokens=int(req.get("max_tokens") or 512), do_sample=False,
                                      eos_token_id=[END_ID, CHAT_END_ID], pad_token_id=CHAT_END_ID)
                 gen = o[0, x.shape[1]:]
@@ -220,13 +227,14 @@ class NibHandler(Handler):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8766)
-    ap.add_argument("--mode", choices=["nib", "trunk-base"], default="nib")
+    ap.add_argument("--mode", choices=["nib", "trunk-base", "trunk-sft"], default="nib")
     ap.add_argument("--ckpt", default=str(ROOT / "runs/nib_night/nib_s/ckpt.pt"))
+    ap.add_argument("--adapter", default="", help="trunk-sft: LoRA adapter written by scripts/ar_sft.py (merged into the weights)")
     a = ap.parse_args()
     d = trunk_dir()
     NibHandler.tok = AutoTokenizer.from_pretrained(d)
     NibHandler.lm = AutoModelForCausalLM.from_pretrained(d, dtype=torch.bfloat16, device_map="cuda").eval()
-    NibHandler.mode = a.mode
+    NibHandler.mode = a.mode                                    # the request path branches on "nib" vs anything else
     if a.mode == "nib":
         sd = torch.load(a.ckpt, map_location="cuda")
         table = NibHandler.lm.get_input_embeddings().weight.detach().float().cpu()
@@ -236,7 +244,16 @@ def main():
         print(f"[nib] loaded ckpt step {sd.get('step')} best {sd.get('best')}; "
               f"{sum(p.numel() for p in nib.parameters())/1e6:.1f}M params", flush=True)
     else:
-        NibHandler.model_id = "trunk-base"
+        NibHandler.model_id = a.mode
+        if a.mode == "trunk-sft":
+            from src.lora import inject_lora, merge_adapter
+            ck = torch.load(a.adapter, map_location="cpu")
+            cfg = ck["cfg"]
+            inject_lora(NibHandler.lm, cfg["r"], cfg["alpha"], 0.0)
+            n = merge_adapter(NibHandler.lm, ck["sd"])
+            NibHandler.max_ctx = int(cfg.get("max_ctx") or MAX_CTX_TOKENS)      # serve at the trained context length
+            print(f"[trunk-sft] merged LoRA r={cfg['r']} from {a.adapter} (step {ck.get('step')}, val ce {ck.get('val_ce')}) "
+                  f"into {n} projections; context cap {NibHandler.max_ctx}", flush=True)
     print(f"[{a.mode}] serving on :{a.port}/v1", flush=True)
     ThreadingHTTPServer(("127.0.0.1", a.port), NibHandler).serve_forever()
 

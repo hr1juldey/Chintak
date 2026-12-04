@@ -1,0 +1,42 @@
+{
+ "bash command": {
+  "n_total": 7635,
+  "n": 200,
+  "mean_chars": 207.47,
+  "tok_identity": 1.0,
+  "identical": 0.26,
+  "identical_ws": 0.26,
+  "token_exact": 0.9764116381725192,
+  "window_exact": 0.2333506493506494
+ },
+ "edit path": {
+  "n_total": 1748,
+  "n": 200,
+  "mean_chars": 40.09,
+  "tok_identity": 1.0,
+  "identical": 0.57,
+  "identical_ws": 0.615,
+  "token_exact": 0.967629925899465,
+  "window_exact": 0.0025
+ },
+ "edit oldText": {
+  "n_total": 3032,
+  "n": 200,
+  "mean_chars": 180.8,
+  "tok_identity": 1.0,
+  "identical": 0.8,
+  "identical_ws": 0.805,
+  "token_exact": 0.9917445604895364,
+  "window_exact": 0.42041666666666666
+ },
+ "edit newText": {
+  "n_total": 3015,
+  "n": 200,
+  "mean_chars": 328.39,
+  "tok_identity": 1.0,
+  "identical": 0.75,
+  "identical_ws": 0.76,
+  "token_exact": 0.9942188581945666,
+  "window_exact": 0.5518255242564452
+ }
+}
