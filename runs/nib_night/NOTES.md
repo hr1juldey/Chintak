@@ -49,3 +49,14 @@ ignored path. All fixed. Receipts and exam ledgers are now tracked in git.
 `chintak.nib-data/cache/train/alarms/exam/night`). Receipts `runs/nib_night/rounds/<round>/`, checkpoints
 `runs/nib_night/<round>/ckpt.pt`, ledgers `results/<round>_exam.jsonl` and `results/trunk_base_exam.jsonl`.
 Next rounds queued in the supervisor: nib-L (16 layers, 153M) then nib-S seed 1.
+
+**Free-running metric (07:05, `nib_freerun.py`, 120 validation turns, each level generated from the nib's
+OWN output with gold context).** Tool level: END 1.00, exact 0.82 (teacher-forced 0.82). Path level: END 1.00,
+exact 0.88. Anchor level: END 0.87, exact 0.85 (mostly empty by construction). Action text (mean 75 tokens):
+END within cap 0.07, exact 0.04, prefix right 0.08, degeneration into repetition (`Optional, Optional, ...`).
+Short levels generate as well as they are teacher-forced; long levels do not. This is the size-and-data gap.
+
+**Data hygiene finding.** Teacher commands contain this machine's absolute work-tree paths
+(`cd /home/.../Chintak/runs/func/work/<repo>__<pr> && ...`): the data asks the nib to memorise sandbox paths
+per episode. Normalise the cwd in the rendered task and the recorded commands (e.g. `/repo`) before the next
+data pass; it should buy real capacity for content.
