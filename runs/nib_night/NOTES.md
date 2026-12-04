@@ -20,7 +20,7 @@ Of the 982 eligible verified episodes, 60% were attempted. About 4 h of worker t
    (demonstrated on this session's own patches during the test). Fixed in 9afaade: each work tree is its
    own git repo plus `GIT_CEILING_DIRECTORIES`; verified that an inner stash no longer touches Chintak.
    Worth checking `git status` / `git stash list` once for anything you had uncommitted overnight.
-4. Five nib training runs were discarded before the sixth worked. All kept: `runs/nib_night/prefix-*`
+4. Six nib training runs were discarded before the seventh worked. All kept: `runs/nib_night/prefix-*`
    and MLflow runs tagged `superseded` with the reason. `docs/research/FAILURE_LOG.md` F23-F31.
 5. The verifier (`verify_full`) ended with rc=137 (killed) at 2,588/17,309. Not yet diagnosed.
 6. The nib passes nothing. Exam: nib 0/23, trunk base 0/23. The nib's behaviour is right and its content
@@ -35,7 +35,7 @@ Of the 982 eligible verified episodes, 60% were attempted. About 4 h of worker t
   trunk's table, so a tied head can never rank it first; exact accuracy flipped 0.0 -> 0.69 -> 0.0 every
   200 steps. Fixed: the nib's own marker `<|fim_middle|>` (nearest other token 0.434), 4afbeb2.
 
-**Sixth run (nib-S, 4 layers, 43M).** Early-stopped at step 2,200 (best validation CE 2.738 at 1,600;
+**Seventh run (nib-S, 4 layers, 43M).** Early-stopped at step 2,200 (best validation CE 2.738 at 1,600;
 train loss 1.79; about 5 passes over 6,277 actions = 0.58M target tokens, 92% of them free-text edit levels; validation CE
 then rose for three checks while training loss kept falling). Teacher-forced: tool top-1 0.82-0.88,
 level-1 exact 0.82-0.88, path 0.84, anchor 0.22, text 0.35. These numbers condition on the gold prefix;
@@ -61,3 +61,9 @@ Short levels generate as well as they are teacher-forced; long levels do not. Th
 (`cd /home/.../Chintak/runs/func/work/<repo>__<pr> && ...`): the data asks the nib to memorise sandbox paths
 per episode. Normalise the cwd in the rendered task and the recorded commands (e.g. `/repo`) before the next
 data pass; it should buy real capacity for content.
+
+**09:12, after the user asked why the farming had stopped.** The teacher's 07:40 stop was the user's own
+12-hour rule. It is running again (4 workers, loop until 21:12, picks up newly verified episodes). The real
+loss of the night was the VERIFIER: killed at 00:32 (rc=137, cause unknown, possibly one of my commands),
+restarted 09:12 from 2,588/17,309. At its own rate that is about 350-400 usable episodes never created.
+Full account: `docs/chronicle/011-the-end-marker-was-never-alone.md`.

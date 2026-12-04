@@ -8,7 +8,7 @@ on a single RTX 3060.
 numbers that measured it and the commit that fixed it. Failures get the
 most words, because failures are where the pipeline matured. Nothing here
 is retconned — the ledger it cross-references
-([`docs/research/FAILURE_LOG.md`](../research/FAILURE_LOG.md), F1–F21) was
+([`docs/research/FAILURE_LOG.md`](../research/FAILURE_LOG.md), F1–F31) was
 written at fix time, not in hindsight.
 
 **How to read it.** Plain words first: `PLAIN_WORDS.md` defines every term.
@@ -57,6 +57,14 @@ one lesson that cost a night or a week.
   1/5 on identical episodes; Inkling's 0/5 was a loader; three glue
   defects that each looked like a model failure. The law: a reference
   model runs through the exact harness before any number is read.
+- **011 — The End Marker Was Never Alone** (2026-12-03/04, night): the
+  nib chain runs end to end; six training runs discarded, the seventh
+  learns the behaviour and not the content. The cause of all six was a
+  token: in the base vocabulary `<|im_end|>` shares its embedding with
+  thousands of untrained rows. Paired exam 0 vs 0 with median turns 11
+  vs 1; a free-running metric that says 0.04 on the long level; the
+  teacher dead four ways; the verifier SIGKILLed for eight and a half
+  hours; and the night an agent's `git stash` reached the main repo.
 
 ## Maintenance law
 
