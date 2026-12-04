@@ -56,7 +56,11 @@ def run_pi(job: dict, venv_bin: Path, timeout: int) -> tuple[dict, list[dict]]:
     job_path = PI_DIR / "jobs" / f"{job['sessionId']}.json"
     job_path.parent.mkdir(exist_ok=True)
     job_path.write_text(json.dumps(job))
-    env = {**os.environ, "PATH": f"{venv_bin}:{os.environ['PATH']}", "PI_OFFLINE": "1", "PI_TELEMETRY": "0"}
+    # GIT_CEILING_DIRECTORIES: git never searches above the work tree's parent for a repository. The work
+    # tree has its own .git now; if that ever fails, an agent's `git stash` must not reach the Chintak repo.
+    ceil = os.path.dirname(str(job.get("cwd") or ""))
+    env = {**os.environ, "PATH": f"{venv_bin}:{os.environ['PATH']}", "PI_OFFLINE": "1", "PI_TELEMETRY": "0",
+           **({"GIT_CEILING_DIRECTORIES": ceil} if ceil else {})}
     p = subprocess.run(["node", str(RUN), str(job_path)], capture_output=True, text=True, timeout=timeout,
                        cwd=str(PI_DIR), env=env)
     events = [json.loads(l) for l in p.stdout.splitlines() if l.strip().startswith("{")]

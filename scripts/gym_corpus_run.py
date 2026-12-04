@@ -53,6 +53,15 @@ def checkout_base(cache: Path, sha: str, wd: Path) -> str | None:
             idx.unlink(missing_ok=True)
             return r.stderr.decode()[-200:]
     idx.unlink(missing_ok=True)
+    # The work tree sits INSIDE the Chintak repo. With no .git of its own, any `git stash` / `git reset`
+    # an AGENT runs in cwd walks up and rewrites the MAIN repo (2026-12-04: 13 exam ledger rows were
+    # written to an orphaned inode this way, and uncommitted work was one command away from being wiped).
+    # Own repo per episode: agent git commands stay inside the work tree, and `git diff` works for it.
+    g = ["git", "-c", "user.name=chintak", "-c", "user.email=chintak@local", "-c", "commit.gpgsign=false",
+         "-C", str(wd)]
+    subprocess.run(g + ["init", "-q"], capture_output=True, timeout=60)
+    subprocess.run(g + ["add", "-A"], capture_output=True, timeout=600)
+    subprocess.run(g + ["commit", "-q", "-m", "base", "--no-verify"], capture_output=True, timeout=600)
     return None
 
 

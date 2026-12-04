@@ -308,7 +308,7 @@ def stage_verdict() -> int:
               "", "## Teacher behaviour", "",
               "Most teacher turns are bash exploration; the nib imitates that distribution and cannot exceed the",
               "teacher's judge pass rate by SFT alone.", "",
-              "## MLflow", "", "chintak.nib-data / nib-cache / nib-train / nib-alarms / nib-exam / nib-night."],
+              "## MLflow", "", "chintak.nib-data / nib-cache / nib-train / nib-alarms / nib-exam / nib-night."]
     notes = R / "NOTES.md"
     if notes.exists():                         # the night's running log (failures, bad news) goes FIRST
         lines = ["# Nib night: notes", "", notes.read_text().rstrip(), "", "-" * 40, ""] + lines
