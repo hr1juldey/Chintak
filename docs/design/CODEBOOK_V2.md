@@ -148,6 +148,32 @@ body, codebook and writer. With the plain unchunked loss the Qwen vocabulary fit
 2 (8,402 tokens/s); the Liger fused loss was slower here (6,217 tokens/s). C and Rust were not
 measured. The v1 GPT-2 window corpus is obsolete and the evaluation set must be cut again.
 
+## Mixture, batch and readout source, decided 2026-12-04 23:20 on the owner's "you decide"
+
+Tokenizer check on 3,000 files per language (C and Rust measured 23:12):
+
+| Language | GPT-2 characters per token | Qwen characters per token | Lines per 1,024-token window, GPT-2 | Lines per window, Qwen | Qwen tokens relative to GPT-2 |
+|---|---|---|---|---|---|
+| Python | 2.18 | 4.089 | 60.0 | 112.5 | 0.533 |
+| Rust | 2.068 | 3.695 | 63.5 | 113.4 | 0.56 |
+| C | 2.195 | 3.226 | 68.8 | 101.1 | 0.68 |
+
+| Decision | Value | Why |
+|---|---|---|
+| Mixture by tokens | Python 50, C 35, Rust 15 | Natural shares are 52, 42, 6; Rust is lifted so it is not a footnote. Shuffled at file level from the first step, no phases. Hourly accuracy per language |
+| Micro-batch | 8 blocks of 1,024 tokens | Measured 10,796 tokens/s at 7.36 GB; 12 blocks give 10,551 at 8.55 GB |
+| Gradient accumulation | 32 | 256 blocks, 262,144 tokens per weight update. v1 had 3,072, the paper 4.2 million. An update every 24 s |
+| Readout layers | 10 | Five would save about 0.5 GB, which is not needed |
+| Corpus and epochs | about 51 billion Qwen tokens, estimate | 37 days at 0.93 billion a day sees two thirds of it once |
+
+Readout source: a raw new decoder, random start. The body's own decoder (Qwen2.5-Coder-1.5B:
+width 1,536, 28 layers, RMSNorm, rotary, SwiGLU, 46.8 million parameters per layer, the same
+151,936 vocabulary) cannot serve as the readout. Widened to 1,536 the codebook passes one billion
+parameters. Behind 384-wide adapters it is about 9 times slower if trained and about 3 times
+slower frozen, by arithmetic at the 5.3 TFLOP/s this card reaches, and it would tie the codebook
+to one body. The body's decoder stays where it is strong: as the body, and as the borrowed
+weights for the writer.
+
 ## Tests before any long run
 
 Tiny arm on CPU: the window builder gives the same windows twice; a resume round trip continues
