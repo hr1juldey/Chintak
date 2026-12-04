@@ -1,43 +1,51 @@
-## Read this first (written live during the night, newest at the bottom of each section)
+## Read this first (written live during the night)
+
+**Teacher (glm-5.3-flash, 4 workers, window 19:40 Dec 3 to 07:40 Dec 4).** 473 pass trajectories exist,
+47% of the ~1,000-pass SFT threshold. 787 episodes attempted (usage files), 566 distinct in the four
+ledgers: 457 pass = 80.7%, parse_ok 100%, 17.1 turns per episode, 26.3M input / 2.4M output tokens.
+Of the 982 eligible verified episodes, 60% were attempted. About 4 h of worker time were lost (below).
 
 **Bad news.**
-1. The teacher (glm-5.3-flash, 4 workers) was DEAD from about 22:48 to 02:41. One worker crashed on a
-   work-directory race with the verifier; the other three died unlogged. About 2.5 h of the 12-h window
-   were lost, roughly 200 episodes short of the ~880 projection. Relaunched 02:41 with its own work tree,
-   per-worker logs and a 07:40 timeout. Check `wc -l results/corpus_traj_c*.jsonl` for the real count.
+1. The teacher was DEAD from about 22:48 to 02:41 (one worker killed by a work-dir race with the verifier,
+   three died unlogged), one worker froze twice on a passphrase prompt (02:55, 03:47), one crashed on a
+   dangling build symlink (03:59). All four causes are fixed: own work tree, per-worker logs, `setsid`
+   with no terminal, episode body is skip-not-crash. The 07:40 ceiling stopped the workers.
 2. A fragment of the GLM key (first 6 and last 4 characters) was printed into the agent transcript at
    02:41 while inspecting a worker's start command. Nothing was sent anywhere; rotate the key if you
    consider that sensitive. The key itself was never written to any file.
-3. Five nib training runs were discarded before the sixth worked. Every one is kept: `runs/nib_night/prefix-*`
-   and MLflow runs tagged `superseded` with the reason. Details in `docs/research/FAILURE_LOG.md` F23-F28.
-4. The verifier (`verify_full`) ended with rc=137 (killed) at 2,588/17,309. Not yet diagnosed.
+3. AGENT GIT COMMANDS REACHED THIS REPOSITORY (F31). Episode work trees had no `.git` and sit inside
+   Chintak, so a `git stash` / `git reset` run by the nib (learned from the teacher's bash style) operated
+   on the MAIN repo. Effect: 13 of 23 nib-arm exam ledger rows were lost from the file (recovered from the
+   runner's stdout, without event dumps); uncommitted edits were one command away from being wiped
+   (demonstrated on this session's own patches during the test). Fixed in 9afaade: each work tree is its
+   own git repo plus `GIT_CEILING_DIRECTORIES`; verified that an inner stash no longer touches Chintak.
+   Worth checking `git status` / `git stash list` once for anything you had uncommitted overnight.
+4. Five nib training runs were discarded before the sixth worked. All kept: `runs/nib_night/prefix-*`
+   and MLflow runs tagged `superseded` with the reason. `docs/research/FAILURE_LOG.md` F23-F31.
+5. The verifier (`verify_full`) ended with rc=137 (killed) at 2,588/17,309. Not yet diagnosed.
+6. The nib passes nothing. Exam: nib 0/23, trunk base 0/23. The nib's behaviour is right and its content
+   is wrong: it explores, edits, verifies and stops cleanly, and writes garbage (see the paired table).
 
 **Why the first five runs could not learn (each one measured, not guessed).**
-- The tied head was an unnormalised distance over 151,936 embeddings: at ||h|| = 127 random CJK tokens beat END
-  by 0.3 nats. Fixed: cosine form (a1db959).
-- The table has a hub (mean-direction norm 0.415). Fixed: centre the table (319493a). Overfit test: END at
-  position 1 reached 0.00 uncentred, 0.81-1.00 centred.
-- The nib had no positional encoding, so level-1 slot 0 (tool) and slot 1 (END) differed only via a token
-  signal that is 0.5% of the residual stream. Fixed: position-in-level embedding (6aededc).
-- THE MAIN ONE: the end marker was `<|im_end|>`, which in the BASE trunk's table has cosine 1.000 with
-  thousands of untrained tokens (chat specials, Thai). A tied head can never rank it first uniquely; the
-  argmax flipped between END and a duplicate every 200 steps (l1_exact 0.0 -> 0.69 -> 0.0). Fixed: the nib's
-  own marker is `<|fim_middle|>` (nearest other token 0.434) (4afbeb2). After this, step 200: tool top-1 0.87,
-  level-1 exact 0.87, level-1 CE 0.64 (was 4.3).
+- Unnormalised tied-distance head: at ||h|| = 127 random CJK tokens beat END by 0.3 nats. Fixed: cosine form.
+- Embedding hub (mean-direction norm 0.415, END 0.94 along it). Fixed: centre the table (overfit test 0.00 -> 1.00).
+- No positional encoding: tool and END slots differed only via a token signal that is 0.5% of the stream.
+  Fixed: position-in-level embedding.
+- THE MAIN ONE: the end marker `<|im_end|>` has cosine 1.000 with thousands of untrained tokens in the BASE
+  trunk's table, so a tied head can never rank it first; exact accuracy flipped 0.0 -> 0.69 -> 0.0 every
+  200 steps. Fixed: the nib's own marker `<|fim_middle|>` (nearest other token 0.434), 4afbeb2.
 
-**Chain bugs found because the stages ran.** Alarms evaluated a fresh random model (no `--resume`); the exam
-stage crashed on a shadowed `run` before its first episode; a nib server was left holding the GPU. All fixed
-(319493a) and the exam path smoke-tested on GPU with 2 episodes.
+**Sixth run (nib-S, 4 layers, 43M).** Early-stopped at step 2,200 (best validation CE 2.738 at 1,600;
+train loss 1.79, about 13 epochs over 6,277 turns: memorising). Teacher-forced: tool top-1 0.82-0.88,
+level-1 exact 0.82-0.88, path 0.84, anchor 0.22, text 0.35. These numbers condition on the gold prefix;
+in the harness the nib conditions on its own output, so they overstate generation (F29).
 
-**Where things are.** Live monitor http://localhost:8767; MLflow http://localhost:5020 (studies
-`chintak.nib-data/cache/train/alarms/exam/night`, live run `live.<date>`). Receipts in `runs/nib_night/rounds/`,
-checkpoints `runs/nib_night/<round>/ckpt.pt`, exam ledgers `results/<round>_exam.jsonl` and
-`results/trunk_base_exam.jsonl`.
+**Chain bugs found because the stages ran.** Alarms evaluated a fresh random model; the exam stage crashed
+on a shadowed `run`; a nib server was left holding the GPU; the verdict stage had a trailing-comma tuple
+from the day it was written (never executed until 07:00); per-stage git commits silently failed on an
+ignored path. All fixed. Receipts and exam ledgers are now tracked in git.
 
-**Teacher, continued (03:55).** One relaunched worker froze twice on an `Enter PEM pass phrase:` prompt
-(OpenSSL reads /dev/tty; the read SIGTTIN-stopped the process). All four workers now run as generated
-scripts under `setsid -w` with no controlling terminal (`runs/corpus_worker_c<i>.sh`, commit 4e98c8f).
-Rows at 03:50: c0 115, c1 152, c2 166, c3 170 (603 total; includes non-pass rows). Ceiling 07:40.
-
-**Live training (the sixth attempt, 03:36).** Step 1,200: tool top-1 0.87, level-1 exact 0.87, path level
-0.75, text level 0.28, overall CE 3.18. Then alarms, paired exam vs the trunk-base arm, verdict, nib-L.
+**Where things are.** Monitor http://localhost:8767; MLflow http://localhost:5020 (studies
+`chintak.nib-data/cache/train/alarms/exam/night`). Receipts `runs/nib_night/rounds/<round>/`, checkpoints
+`runs/nib_night/<round>/ckpt.pt`, ledgers `results/<round>_exam.jsonl` and `results/trunk_base_exam.jsonl`.
+Next rounds queued in the supervisor: nib-L (16 layers, 153M) then nib-S seed 1.
