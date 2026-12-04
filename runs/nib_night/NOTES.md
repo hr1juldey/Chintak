@@ -36,7 +36,8 @@ Of the 982 eligible verified episodes, 60% were attempted. About 4 h of worker t
   200 steps. Fixed: the nib's own marker `<|fim_middle|>` (nearest other token 0.434), 4afbeb2.
 
 **Sixth run (nib-S, 4 layers, 43M).** Early-stopped at step 2,200 (best validation CE 2.738 at 1,600;
-train loss 1.79, about 13 epochs over 6,277 turns: memorising). Teacher-forced: tool top-1 0.82-0.88,
+train loss 1.79; about 5 passes over 6,277 actions = 0.58M target tokens, 92% of them free-text edit levels; validation CE
+then rose for three checks while training loss kept falling). Teacher-forced: tool top-1 0.82-0.88,
 level-1 exact 0.82-0.88, path 0.84, anchor 0.22, text 0.35. These numbers condition on the gold prefix;
 in the harness the nib conditions on its own output, so they overstate generation (F29).
 
