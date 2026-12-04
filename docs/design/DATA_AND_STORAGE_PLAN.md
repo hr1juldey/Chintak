@@ -108,4 +108,35 @@ direction. Whether the NAS box can reach Hugging Face fast.
 
 1. Deduplicated Stack (55 GB, needs your approval click) or non-deduplicated (109 GB, works now)?
 2. Who seeds the NAS: the NAS box, your collaborator, or this machine overnight?
-3. Local cache cap: 40 GB is proposed.
+3. Local cache cap: 40 GB was proposed; 10 GB is enough (section 10).
+
+## 10. The link as it is tonight (M, 20:40)
+
+This machine has no Tailscale on it. The NAS name resolves to public internet addresses and the
+service sits on port 10000, one of the three ports Tailscale Funnel can expose. So the box in
+Kolkata is reached through Tailscale's public relays, not Airtel to Airtel. Round trip 125 ms.
+Measured upload 0.16 to 0.3 MB/s. That path is fine for documents, checkpoints and the trainer's
+61 MB an hour, and useless for moving 100 GB.
+
+| Route | Speed | 100 GB | 55 GB deduplicated |
+|---|---|---|---|
+| Kolkata box downloads from Hugging Face itself | 12.9 MB/s, measured here on Airtel tonight, assumed same there | 2.2 hours | 1.2 hours |
+| Mumbai to Kolkata on tonight's path | 0.16 to 0.3 MB/s, measured | 4 to 7 days | 2 to 4 days |
+| Mumbai to Kolkata with Tailscale installed here, direct, 100 Mbps uplink | 12.5 MB/s, line rate | 2.2 hours | 1.2 hours |
+| Same, if the uplink is 10 Mbps | 1.25 MB/s | 23 hours | 12 hours |
+
+Seeding: `nas_seed_kolkata.sh` sits next to this file in `/work/chintak/docs/`. Someone on that
+machine installs the `hf` command, logs in once with a read-only token, and runs one line. The
+data then crosses the internet once, at that machine's own line speed. Seeding from Mumbai is
+the fallback and needs Tailscale on this machine first.
+
+Mounting the NAS as a network drive needs three things, none of which the agent can do alone.
+First, Tailscale on this machine: one install command, and it needs the owner's password for
+sudo. Second, a standard share on the box: Samba or NFS exporting only `work`, which also
+enforces the owner's rule at the file system level, about ten minutes with sudo on that box.
+Third, the mount here: Files, Other Locations, `smb://cachyos-x8664.tail4d094c.ts.net/work`,
+which needs no sudo. Once mounted, scripts write straight to the share. Until then agents use
+the server's own HTTP interface, which works today for small files.
+
+Local footprint: 10 GB cache is a week of training data at 1.4 GB a day. With checkpoints and
+code the whole local use stays under 12 GB, inside the owner's 100 GB.
