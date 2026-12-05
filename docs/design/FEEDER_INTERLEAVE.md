@@ -274,3 +274,17 @@ take, the outage test fails on "the reserve served data/python/data-00000, a fil
 reserve holds 54 Python, 37 C and 21 Rust files. The old rule would take Rust `data-00000`. The new rule
 takes `data-00001`, never fed. 19 of 21 Rust files were never fed. With every Rust file finished,
 nothing is taken.
+
+**Deploy, the third stop of the day.** Commit `8e42bf3`, pushed to both branches before the stop.
+
+| Time | Event |
+|---|---|
+| 11:40:23 | stop |
+| 11:40:26 | checkpoint slot b, step 54,132, update 1,691, 443,449,344 tokens, saved in 3.0 s; evaluation on stop taken |
+| 11:40:46 | trainer has exited |
+| 11:40:56 | first resume command was wrong: it named the unit after it had ceased to exist (the unit is transient and lives only as long as the trainer). Nothing happened |
+| 11:42:11 | `codec_v2_ctl.sh resume`; log: "finished_files.txt: 3 file(s) are never served from the reserve again" |
+| 11:42:22 | three unfinished files produced again first: Python from block 11,356, C from 16,111, Rust from 3,407 |
+
+Cost: 85 seconds of GPU idle, under 1 million tokens, plus the warm-up of about three and a half
+minutes.
