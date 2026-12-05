@@ -215,6 +215,25 @@ def test_stream_thread_does_not_stall_when_rust_is_all_reserved(hub, tmp_path):
         fed.stop.set()
 
 
+def test_eval_set_survives_a_restart(tmp_path):
+    d = tmp_path / "data"
+    d.mkdir()
+    blk = lambda n: [np.arange(CTX, dtype=np.int32) + i for i in range(n)]  # noqa: E731
+    es = D.EvalSet(d, per_lang=4)
+    es.add("python", blk(3))
+    assert not es.frozen and es.need("python") == 1 and (d / "eval_v2.npz").exists()
+    again = D.EvalSet(d, per_lang=4)
+    assert len(again.blocks["python"]) == 3, "windows collected before a restart are still there"
+    again.add("python", blk(5))
+    assert len(again.blocks["python"]) == 4 and again.need("python") == 0
+    again.add("c", blk(4))
+    again.add("rust", blk(2))
+    assert not again.frozen
+    again.add("rust", blk(4))
+    assert again.frozen and D.EvalSet(d, per_lang=4).frozen
+    assert set(again.arrays()) == set(D.LANGS)
+
+
 def test_loss_guard_skips_bad_updates_and_backs_off():
     g = T.LossGuard(after=5)
     assert all(g.ok(i, 5.0, 1.0) == "ok" for i in range(1, 6)) and g.scale == 1.0

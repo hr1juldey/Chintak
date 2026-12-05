@@ -241,18 +241,23 @@ class Road:
 
 
 class EvalSet:
-    """Held-out whole windows, 256 per language, written once to eval_v2.npy and then frozen."""
+    """Held-out whole windows, 256 per language. Saved after every addition (eval_v2.npz), so a restart
+    keeps the same windows and the hourly number stays comparable. Complete = frozen for good."""
 
     def __init__(self, data_dir: Path, per_lang: int = EVAL_PER_LANG):
-        self.path = data_dir / "eval_v2.npy"
+        self.path = data_dir / "eval_v2.npz"
         self.per_lang = per_lang
         self.blocks: dict[str, list] = {l: [] for l in LANGS}
-        self.frozen = False
         if self.path.exists():
-            w = np.load(self.path)
-            self.blocks = {l: [w[i] for i in range(k * per_lang, (k + 1) * per_lang)]
-                           for k, l in enumerate(LANGS)}
-            self.frozen = True
+            z = np.load(self.path)
+            for l in LANGS:
+                if l in z.files:
+                    self.blocks[l] = [z[l][i] for i in range(len(z[l]))]
+            log(f"eval set loaded: " + ", ".join(f"{l} {len(self.blocks[l])}" for l in LANGS))
+
+    @property
+    def frozen(self) -> bool:
+        return all(len(self.blocks[l]) >= self.per_lang for l in LANGS)
 
     def need(self, lang: str) -> int:
         return 0 if self.frozen else self.per_lang - len(self.blocks[lang])
@@ -261,13 +266,11 @@ class EvalSet:
         if self.frozen or not blocks:
             return
         self.blocks[lang].extend(blocks[:self.per_lang - len(self.blocks[lang])])
-        if all(len(self.blocks[l]) >= self.per_lang for l in LANGS):
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".npy.tmp")
-            np.save(tmp, np.stack([b for l in LANGS for b in self.blocks[l]]))
-            os.replace(tmp, self.path)
-            self.frozen = True
-            log(f"eval set frozen: {self.per_lang} windows x {len(LANGS)} languages -> {self.path}")
+        tmp = self.path.with_name("eval_v2.tmp.npz")
+        np.savez(tmp, **{l: np.stack(self.blocks[l]) for l in LANGS if self.blocks[l]})
+        os.replace(tmp, self.path)
+        if self.frozen:
+            log(f"eval set complete and frozen: {self.per_lang} windows x {len(LANGS)} languages -> {self.path}")
 
     def arrays(self) -> dict[str, np.ndarray]:
         return {l: np.stack(self.blocks[l]) for l in LANGS if self.blocks[l]}

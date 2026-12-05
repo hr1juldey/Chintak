@@ -358,7 +358,7 @@ def run(a, c: dict) -> str:
                "lr": a.lr, "warmup_updates": a.warmup, "wd": a.wd, "seed": a.seed, "mixture": D.TARGET,
                "corpus": D.REPO if not fake else "fake", "revision": cat["rev"][:12], "queue_blocks": a.queue,
                "low_mark": a.low, "net_dead_s": a.net_dead, "packed_fraction": D.PACKED_FRACTION,
-               "eval_per_lang": D.EVAL_PER_LANG, "git": git_sha(), "device": a.device})
+               "eval_per_lang": D.EVAL_PER_LANG, "device": a.device})
     (out / "config.json").write_text(json.dumps({"args": vars(a), "model": c, "params": nparam, "levels": geo(c["K"], c["ctx"]),
                                                  "cfg_hash": cfg_hash, "mixture": D.TARGET}, indent=1, default=str))
     tr.artifact(out / "config.json")
