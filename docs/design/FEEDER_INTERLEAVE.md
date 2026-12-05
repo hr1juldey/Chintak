@@ -199,3 +199,25 @@ resume`. 4. Within five minutes verify: the log shows the three producers and "r
 language; the first update row carries `ce_python`, `ce_c`, `ce_rust` together; `served_*` within
 2 points of target after 200 updates; speed within 5 percent of 11,000 tokens a second; `dry_*`
 zero; MLflow shows the same run id. 5. Report. Avoid the hourly checkpoint minute (:27).
+
+## 8. Record of the deploy, Saturday 5 December 2026
+
+| Time | Event |
+|---|---|
+| 10:30 | plan written; hunks applied one by one, parsed after each |
+| 10:30 to 10:43 | tests, four runs; 13 of 13 green at 10:43:41 |
+| 10:48 to 10:53 | dry run on real files, green (6a) |
+| 10:53 | commit `fc5d6da`, pushed to `nib-night` and `main` |
+| 10:54:03 | stop; checkpoint slot b, step 51,293, update 1,602, 420,192,256 tokens; one unfinished file (C `data-00116`, restart at block 8,162, a first restart on that file) |
+| 10:56:33 | resume |
+| 10:58:07 | Rust `data-00018` buffered, 98,517 blocks, a file never trained on |
+| 10:59:07 | Python `data-00080` buffered, 91,945 blocks; held-out set: Python 230 pages |
+| 11:00:16 | C `data-00116` cut again from block 8,162, 119,785 blocks |
+| 11:00:44 | update 1604: `ce_python` 4.443, `ce_c` 4.461, `ce_rust` 4.402; served 0.500 / 0.350 / 0.150; dry 0 / 0 / 0 |
+| 11:01:33 | update 1606: 3.818 / 3.750 / 3.978; 10,701 tokens a second; same MLflow run |
+
+Cost: the GPU waited from 10:54:03 to about 11:00:20, 6.3 minutes, about 4 million tokens. The
+warm-up itself was 3 min 34 s. Held-out set: Python has 230 pages, all from one file, and fills to
+256 with the next Python file; the next Python reading is on new pages and is not comparable with
+the 78.5 of 07:48 page for page. One slip: the wait loop after the stop used a bare `python3`
+(the owner's rule is `uv run`); it cost two idle minutes and touched nothing.
