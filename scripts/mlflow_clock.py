@@ -56,6 +56,34 @@ def stale_running(db_path: Path, run_id: str | None = None, now_ms: int | None =
         con.close()
 
 
+def reopen_run(db_path: Path, run_id: str, backup: Path | None = None, now_ms: int | None = None,
+               timeout_s: float = 30.0) -> str:
+    """A clean stop closes the run (FINISHED) and a resumed run stays closed, so the page's duration would cut the
+    pause out. The owner wants the pause inside the duration (2026-12-05): set THAT ONE run back to RUNNING with its
+    end time at now; touch_running above then keeps it fresh. A consistent copy of the database is written first
+    when a backup path is given (sqlite's own backup: safe while the page is reading). Returns what happened."""
+    now = int(now_ms if now_ms is not None else time.time() * 1000)
+    con = sqlite3.connect(str(db_path), timeout=timeout_s)
+    try:
+        row = con.execute("select status from runs where run_uuid = ?", (run_id,)).fetchone()
+        if row is None:
+            return "no such run: nothing changed"
+        if backup is not None:
+            dst = sqlite3.connect(str(backup))
+            try:
+                con.backup(dst)
+            finally:
+                dst.close()
+        if row[0] == "RUNNING":
+            return "already RUNNING: nothing changed"
+        con.execute("begin immediate")
+        con.execute("update runs set status = 'RUNNING', end_time = ? where run_uuid = ? and status = ?", (now, run_id, row[0]))
+        con.commit()
+    finally:
+        con.close()
+    return f"{row[0]} -> RUNNING, end time set to now"
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="Keep the clock of a running MLflow run honest.")
     p.add_argument("--db", type=Path, default=ROOT / "runs" / "mlflow.db")

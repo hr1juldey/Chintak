@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from mlflow_clock import stale_running, touch_running  # noqa: E402
+from mlflow_clock import reopen_run, stale_running, touch_running  # noqa: E402
 
 NOW = 1_000_000_000_000
 HOUR = 3_600_000
@@ -58,3 +58,23 @@ def test_run_id_filter_limits_the_write(tmp_path):
     assert touch_running(db, run_id="stale", now_ms=NOW) == ["stale"]
     got = end_times(db)
     assert got["stale"] == NOW and got["open"] is None
+
+
+def test_reopen_puts_one_closed_run_back_in_progress_after_a_verified_copy(tmp_path):
+    db = make_db(tmp_path)
+    bak = tmp_path / "mlflow.db.bak-test"
+    assert reopen_run(db, "done", backup=bak, now_ms=NOW) == "FINISHED -> RUNNING, end time set to now"
+    con = sqlite3.connect(db)
+    got = dict(con.execute("select run_uuid, status from runs").fetchall())
+    con.close()
+    assert got["done"] == "RUNNING" and got["stale"] == "RUNNING" and got["fresh"] == "RUNNING" and got["open"] == "RUNNING"
+    assert end_times(db)["done"] == NOW
+    assert end_times(db)["stale"] == NOW - 600_000, "no other row moves"
+    b = sqlite3.connect(bak)
+    was = b.execute("select status, end_time from runs where run_uuid = 'done'").fetchone()
+    b.close()
+    assert was == ("FINISHED", NOW - 600_000), "the copy holds the state before the change"
+    assert reopen_run(db, "done", now_ms=NOW + 5_000) == "already RUNNING: nothing changed"
+    assert end_times(db)["done"] == NOW, "a second call changes nothing"
+    assert reopen_run(db, "nope", now_ms=NOW) == "no such run: nothing changed"
+    assert touch_running(db, run_id="done", now_ms=NOW + 600_000) == ["done"], "the clock now keeps the reopened run fresh"

@@ -134,10 +134,11 @@ def skipped_reason(arm: str, skipped: list[str]) -> str:
 # ---------------------------------------------------------------- the machine
 def say(msg: str) -> None:
     line = f"{time.strftime('%F %T')} {msg}"
-    print(line, flush=True)
     AB.mkdir(parents=True, exist_ok=True)
     with open(LOG, "a") as f:
         f.write(line + "\n")
+    if sys.stdout.isatty():                     # under the unit, stdout already IS the log: write it once
+        print(line, flush=True)
 
 
 def journal(**kw) -> dict:
@@ -196,7 +197,7 @@ def stage_pools() -> None:
 
 def stage_tests() -> None:
     rc = run_uv(["pytest", "tests/test_codec_v2_ab.py", "tests/test_codec_v2_overrides.py", "tests/test_codec_v2_night.py",
-                 "-q", "-p", "no:cacheprovider"], AB / "night_tests.log", 900)
+                 "tests/test_mlflow_clock.py", "-q", "-p", "no:cacheprovider"], AB / "night_tests.log", 900)
     if rc != 0:
         raise Fail(f"the tests of the test harness failed (exit {rc}): it is not trusted")
     journal(stage="tests ok")
@@ -306,6 +307,18 @@ def stage_relaunch(reason: str) -> bool:
     return False
 
 
+def reopen_the_run() -> None:
+    """The clean stop closed the MLflow run. The owner wants the pause inside its duration: that one run goes back to
+    RUNNING (a consistent copy of the database first); the five-minute clock keeps its end time fresh from there."""
+    try:
+        from scripts.mlflow_clock import reopen_run
+        rid = json.loads((LIVE / "mlflow_run.json").read_text())["run_id"]
+        bak = LIVE.parent / f"mlflow.db.bak-{time.strftime('%Y-%m-%d_%H%M%S')}"
+        say(f"mlflow run {rid[:8]}: {reopen_run(LIVE.parent / 'mlflow.db', rid, backup=bak)} (copy first: {bak.name})")
+    except Exception as e:  # noqa: BLE001
+        say(f"the mlflow run was not reopened (the training does not depend on it): {e}")
+
+
 def tag_mlflow(decision: dict | None, reason: str) -> None:
     try:
         import mlflow
@@ -339,6 +352,8 @@ def run() -> int:
         ON.write_text(time.strftime("%F %T") + "\n")
     if seconds_to_deadline() <= 900 and not trainer_running():
         ok = stage_relaunch("deadline reached")
+        if ok:
+            reopen_the_run()
         finish(None, None, ["the deadline was reached before the tests could run"], [])
         return 0 if ok else 1
     failures: list[str] = []
@@ -364,6 +379,8 @@ def run() -> int:
         failures.append(str(e))
         overrides = None
     ok = stage_relaunch(decision["reason"] if decision else "a stage failed: training as it was")
+    if ok:
+        reopen_the_run()
     if not ok:
         journal(stage="relaunch failed", failures=failures)
         return 1
