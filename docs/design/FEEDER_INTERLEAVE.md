@@ -1,0 +1,201 @@
+# Plan: feed the three languages interleaved (Saturday 5 December 2026, 10:30 IST)
+
+Owner's order: plan the execution to the exact diffs, test it, and only stop and resume when the
+testing is done. Status of this document: plan, then record of what was done.
+
+## 1. Defect being fixed
+
+`Feeder._stream` takes one whole parquet file at a time (110 to 127 million tokens, about three
+hours of training) and queues all its blocks before choosing the next file. The language the model
+sees therefore changes every three hours. Measured 10:05: every update since 07:50 is Rust; Python
+has not been trained on since about 02:30 (`issues.md` section L).
+
+## 2. Design
+
+| Piece | Now | After |
+|---|---|---|
+| Producers | one thread, one file at a time | one thread per language; each fetches, tokenizes and appends to its own buffer |
+| Next file of a language | `Road.next_stream()` picks the language most below its byte share | `Road.next_file(lang)` for that language; byte ledger kept for information and for the reserve |
+| When a producer fetches | when the previous file is fully queued | when its buffer has `lookahead` blocks or fewer left (default 8,192: 23 minutes of Python) |
+| Serving | FIFO queue of 65,536 blocks | `get()` pulls from the three buffers: next block from the language furthest below its target share of blocks served so far (largest deficit) |
+| A language runs dry | impossible to notice | the others are served; its deficit grows; it catches up by itself when its file arrives; counted in `dry_<lang>` |
+| Warm-up after a start | none | up to `warmup_s` (600 s) nothing is served until every language holds one block, so the first update is already mixed |
+| Reserve | queue low and no download for 20 minutes | total buffered low and no successful emit for 20 minutes; unchanged otherwise |
+| Replacement of a taken reserve file | in the stream thread | in the reserve thread, every poll |
+| Road calls | two threads without a lock | all under `road_lock` |
+| Resume | replays unfinished files from `first` | same, per language, by that language's thread |
+
+Properties, by construction: with all three buffers non-empty, the share of blocks served deviates
+from 50/35/15 by less than one block per language at every moment (largest-deficit scheduling).
+Within a language, block order is file order and the file's own shuffled order (deque, one
+producer). A block is never dropped: `get` serves what is buffered and returns a partial batch.
+
+Memory: blocks are int32 arrays of 1,024 ids, 4 KB each. Worst case per language at a file
+boundary is the lookahead plus one file: Python 104k blocks 425 MB, C 133k 543 MB, Rust 110k
+452 MB, about 1.4 GB in total, inside the 40 GB unit (8.05 GB in use now). Tokenization stays
+serialized by `tok_lock`, so its transient memory (a few GB for one file) never stacks.
+
+Checkpoint compatibility: `state()` still returns `{"road", "unserved"}` in the same form and
+`cfg_hash` does not include the queue, so the new code resumes from the current checkpoint and the
+old code resumes from a checkpoint written by the new one. Rollback is `git checkout 39764e8 --
+scripts/codec_v2_data.py scripts/codec_v2_train.py tests/test_codec_v2_pipeline.py`, commit,
+stop, resume.
+
+## 3. Sites, enumerated with ast-grep at 10:25
+
+| Pattern | Sites |
+|---|---|
+| `D.Feeder($$$A)` | `codec_v2_train.py:318`, `tests/test_codec_v2_pipeline.py:135`, `:204` |
+| `$O.next_stream()` | `codec_v2_data.py:408` (the stream thread), tests 94, 114, 178, 189, 191 |
+| `$O.pick_lang()` | `codec_v2_data.py:196`, `:431` |
+| `fed.get($$$A)` | trainer 410; tests 140, 148, 210 |
+| `fed.resume($$$A)` | trainer 349 |
+| `fed.stats()` | trainer 412, 470 |
+| `st['queue_blocks']` | trainer 490 |
+| `a.queue` | trainer 319, 359 |
+| `--queue` literal | trainer 551, tests 169 |
+| inside the feeder | `self.q` 6, `self._put(` 1 call, `self.cur` 6, `self.t_stream` 2, `self.replay` 5, `self.last_ok` 3, `self.net_down` 5 |
+
+## 4. Exact hunks
+
+### scripts/codec_v2_data.py
+
+H1. Module docstring, first paragraph: describe three producers and the mixer; "never more than
+one file" becomes "at most one file per language". Resume sentence: "on resume each language's
+thread produces its own unfinished file again first".
+
+H2. Remove `import queue`.
+
+H3. `Road`: add
+```python
+    def next_file(self, lang: str) -> str:
+        """Next file of one language in its shuffled order (the producer threads, one per language)."""
+        p = self._advance(lang)
+        self.served[lang] += self.size(lang, p)
+        return p
+```
+and make `next_stream` `lang = self.pick_lang(); return lang, self.next_file(lang)`. Same result
+for every existing caller.
+
+H4. `Feeder.__init__`: signature `cap: int = 65536` becomes `lookahead: int = 8192`, plus
+`warmup_s: float = 0.0`. State: `self.lookahead`, `self.ready_at = time.time() + warmup_s`,
+`self.buf = {l: deque()}`, `self.pulled = {l: 0}`, `self.dry = {l: 0}`, `self.road_lock`,
+`self.replay = {l: []}`, `self.last_items = []`. Remove `self.q`, `self.cur`. Threads:
+`self.t_stream = {l: Thread(target=self._produce, args=(l,), name=f"stream-{l}")}`.
+
+H5. `start()`: start every producer thread, then the reserve thread.
+
+H6. `_emit`: under `self.lock`, `self.buf[lang].extend((key, i, lang, source, b) for i, b in
+enumerate(blocks))`; the `_put` loop is deleted; the log line ends with `buffer {lang} {len}`.
+
+H7. Delete `_put`.
+
+H8. `_replacements`: `take_replacement()` and `pending.pop(0)` under `self.road_lock`.
+
+H9. `_stream` becomes `_produce(self, lang)`: replay `self.replay[lang]` first; wait for disk;
+wait while `len(self.buf[lang]) > self.lookahead`; `with self.road_lock: p =
+self.road.next_file(lang)`; `_emit(lang, p, "stream")`; errors back off this thread only, logged
+with the language name.
+
+H10. `_reserve`: each poll calls `self._replacements()`; `starving = self.buffered() < self.low
+and time.time() - self.last_ok > self.net_dead_s`; `take_reserve` calls under `self.road_lock`.
+
+H11. `get(n, timeout)`: up to `n` blocks. Per block, under `self.lock`: `lang = self._due()` (None
+while the warm-up holds), pop from `self.buf[lang]`, update the open-file counter and
+`self.pulled`. If nothing is available: return what we have, or wait up to `timeout` for the first
+block, polling every 0.2 s. Sets `last_lang_counts` and `last_items`. New helpers `buffered()`,
+`_warm()`, `_due()`.
+
+H12. `state()` unchanged. `resume(s)`: group `unserved` by language into `self.replay`; log the
+same first words, then the count per language.
+
+H13. `stats()`: `queue_blocks` becomes the total buffered; add `buffer_<lang>`, `served_<lang>`
+(share of blocks served), `dry_<lang>`.
+
+H14. Class docstring.
+
+H15. Found while testing, older than this change. `_emit` numbered the blocks of a replayed file from
+zero and started its consumed count at zero, but the next checkpoint used that count as an index
+into the whole file. A first restart on a file was right; a second one cut too early and re-served
+the blocks in between (`issues.md` section M: about 74,000 Rust blocks, 18 percent of the tokens so
+far). Now the block position is `skip + i`, `produced = skip + len(blocks)` and `consumed` starts
+at `skip`, so every count is a position in the file. The restart that installs this change is
+checked first: the Rust file finished at 10:41, and the C file's list started at zero.
+
+### scripts/codec_v2_train.py
+
+T1. Line 318 to 320: `cap=a.queue, low=a.low,` becomes `lookahead=a.lookahead, low=a.low, warmup_s=a.warmup,`.
+T2. Line 359: `"queue_blocks": a.queue,` becomes `"lookahead_blocks": a.lookahead, "warmup_s": a.warmup,`.
+T3. Line 551: `--queue` becomes `--lookahead` (default 8192); add `--mix-warmup` (default 600). The
+first draft called it `--warmup`; the ast-grep option count showed two `--warmup`, because the
+learning-rate warm-up already owns that name, and it would have passed 500 updates as seconds.
+T4. Line 490: `q {st['queue_blocks']}` becomes `buffered {st['queue_blocks']}`.
+
+### tests/test_codec_v2_pipeline.py
+
+S1. Line 136: `cap=8` becomes `lookahead=8`. Line 205: `cap=400` becomes `lookahead=400`.
+S2. Line 169: `"--queue", "8"` becomes `"--lookahead", "8", "--warmup", "0"`.
+S3. New tests (section 5).
+
+### docs
+
+TRAINING_PIPELINE_V2.md: the queue row. issues.md section L: outcome. progress.md: a dated entry.
+
+## 5. Tests, in order, each must be able to fail
+
+Fakes, CPU, seconds, in `tests/test_codec_v2_pipeline.py`:
+
+| Test | Attacks |
+|---|---|
+| `test_every_update_is_mixed_and_shares_hold` | the scheduler: 240 blocks in batches of 8; at every prefix, each language within 2 blocks of target times prefix; every batch after the first contains at least two languages; every window of 40 contains all three; `dry_*` all zero |
+| `test_each_language_keeps_its_own_order` | FIFO: from `last_items`, per language the file keys never go backwards and block numbers rise within a file; the files of a language appear in `Road.order` sequence |
+| `test_resume_replays_exactly_the_unserved_blocks` | resume: feeder B built from A's state serves, per language, exactly A's remaining buffer in order; no (file, block) served twice across A and B |
+| `test_a_dry_language_does_not_stop_the_others_and_catches_up` | starvation: Python's fetch fails for the first pulls; C and Rust are served; when Python returns the shares return to 50/35/15 within 2 blocks |
+| `test_warmup_waits_for_every_language_once` | warm-up: with Python delayed 1.5 s and `warmup_s=3`, the first batch already holds all three; with `warmup_s=0` and Python dead, the first batch arrives from the others |
+
+Then the existing eight must stay green. One of them changed its wait condition, not its checks:
+`test_stream_thread_does_not_stall_when_rust_is_all_reserved` looped until three files had been
+streamed; with three producers that happens in milliseconds, before a C or Rust block is served,
+so it now loops until all three languages have been served and also asserts three files streamed.
+
+## 5a. What the tests caught, in order
+
+| Run | Found | Where |
+|---|---|---|
+| 1 | `self.down[lang], self.net_down = True, all(...)`: the right side is evaluated first, so the "all down" flag missed the failing language itself | my code; caught by the existing reserve test |
+| 2 | the stall test's wait condition (above) | the test |
+| 3 | `dict(defaults, **overrides)` with the same key twice; and a dry-language test that looked at blocks served before Python's 30 second retry | my tests |
+| 4 | a resume replays from a relative count: the new feeder served block 0 where the old one held block 60 | old code; H15 |
+
+## 6. Dry run on real data, CPU only, `nice -n 19`, no GPU, no write into the reserve
+
+Real catalog, real Qwen2.5-Coder tokenizer, ctx 1,024. Python and C files come from Hugging Face
+(two real downloads); the Rust file is copied from the reserve (read-only) because all 21 Rust
+files sit in it. Measures: download and tokenization seconds per file, memory, the mixture of 600
+pulled blocks, all three languages inside every window of 40, and a state/resume round trip whose
+first blocks are array-equal to the first feeder's remaining buffer.
+
+## 7. Deploy, only after 5 and 6 are green
+
+### 6a. Dry run result, 10:48 to 10:53 IST, real files, 2 cores, 16 GB cap, no GPU
+
+| Measure | Result |
+|---|---|
+| Files | Python `data-00137` and C `data-00082` downloaded from Hugging Face (48 s and 28 s); Rust `data-00017` copied from the reserve |
+| Tokenized | 92,537 + 127,662 + 100,848 blocks (109M, 131M, 109M tokens); one file 50 to 125 s at 2 cores |
+| First block | Rust 106 s, C 231 s, Python 336 s: all three inside the 600 s warm-up |
+| 600 blocks pulled in batches of 8 | shares 0.500 / 0.350 / 0.150; largest deviation over every prefix 0.75 blocks |
+| Every window of 40 | all three languages, 15 of 15; batches of 8 with fewer than two languages 0 of 75 |
+| Accounting | produced minus consumed equals the buffer for all three files |
+| Resume bookkeeping | restart points 300 / 210 / 90, exactly the blocks served |
+| Errors, dry counts, network | 0, 0, up |
+| Memory | 5.4 GB held, 7.9 GB peak |
+
+Output: `~/.hermes/cache/scratch/ncm_study/dryrun_mix.out`. The feeder needed no change for this run;
+three faults were in the dry-run script itself (project interpreter, scratch folder, copy target).
+
+1. Announce. 2. `scripts/codec_v2_ctl.sh stop` (checkpoint on stop). 3. `scripts/codec_v2_ctl.sh
+resume`. 4. Within five minutes verify: the log shows the three producers and "resuming data" per
+language; the first update row carries `ce_python`, `ce_c`, `ce_rust` together; `served_*` within
+2 points of target after 200 updates; speed within 5 percent of 11,000 tokens a second; `dry_*`
+zero; MLflow shows the same run id. 5. Report. Avoid the hourly checkpoint minute (:27).

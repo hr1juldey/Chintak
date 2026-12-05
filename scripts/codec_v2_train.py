@@ -316,8 +316,8 @@ def run(a, c: dict) -> str:
         tok, sep = AutoTokenizer.from_pretrained(c["tokenizer"]), D.SEP_ID
     data = Path(a.data).resolve()
     fed = D.Feeder(road, D.Fetcher(cat["rev"], fake), tok, c["ctx"], data / "transit", data / "dedup",
-                   data / "reserve_ledger.jsonl", D.EvalSet(data), cap=a.queue, low=a.low,
-                   net_dead_s=a.net_dead, sep_id=sep)
+                   data / "reserve_ledger.jsonl", D.EvalSet(data), lookahead=a.lookahead, low=a.low,
+                   net_dead_s=a.net_dead, sep_id=sep, warmup_s=a.mix_warmup)
     dev = torch.device(a.device)
     amp = dev.type == "cuda"
     if amp:
@@ -356,7 +356,8 @@ def run(a, c: dict) -> str:
     tr.params({"vocab": vocab, "ctx": c["ctx"], "levels": geo(c["K"], c["ctx"]), "codes_per_level": c["codes"],
                "dec_layers": c["dec"], "width": c["E"], "params": nparam, "micro_batch": c["bs"], "accum": a.accum,
                "lr": a.lr, "warmup_updates": a.warmup, "wd": a.wd, "seed": a.seed, "mixture": D.TARGET,
-               "corpus": D.REPO if not fake else "fake", "revision": cat["rev"][:12], "queue_blocks": a.queue,
+               "corpus": D.REPO if not fake else "fake", "revision": cat["rev"][:12],
+               "lookahead_blocks": a.lookahead, "mix_warmup_s": a.mix_warmup,
                "low_mark": a.low, "net_dead_s": a.net_dead, "packed_fraction": D.PACKED_FRACTION,
                "eval_per_lang": D.EVAL_PER_LANG, "device": a.device})
     (out / "config.json").write_text(json.dumps({"args": vars(a), "model": c, "params": nparam, "levels": geo(c["K"], c["ctx"]),
@@ -487,7 +488,7 @@ def run(a, c: dict) -> str:
                                     "tokens": tokens, **{k: round(float(v), 5) for k, v in last_status.items()}}) + "\n")
             print(f"step {step} upd {update} tokens {tokens:,} loss {ce_u + vq_u:.4f} ce {ce_u:.4f} vq {vq_u:.4f} "
                   f"g {gnorm:.2f} lr {lr:.2e} {last_status['tokens_per_s_wall']:.0f} tok/s mem {last_status['gpu_mem_gb']:.1f} GB "
-                  f"reserve {st['reserve_gb']:.2f} GB q {st['queue_blocks']}", flush=True)
+                  f"reserve {st['reserve_gb']:.2f} GB buffered {st['queue_blocks']}", flush=True)
             atomic_json(out / "status.json", {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "step": step, "update": update, "tokens": tokens,
                                               "checkpoint_step": json.loads(ck.latest.read_text())["step"] if ck.latest.exists() else 0, **last_status})
             tok_since, ttrain_since, upd_since, last_log = 0, 0.0, update, now
@@ -548,7 +549,8 @@ def main() -> int:
     p.add_argument("--ckpt-every", type=int, default=3600,
                    help="seconds between checkpoints (owner's rule 2026-12-05: once an hour, for the SSD's life)")
     p.add_argument("--eval-every", type=int, default=3600)
-    p.add_argument("--queue", type=int, default=65536, help="RAM queue in blocks (65536 blocks is about 1.7 hours)")
+    p.add_argument("--lookahead", type=int, default=8192, help="blocks of a language that must remain before its next file is fetched (8192 blocks is 23 minutes of Python at 5.9 blocks a second)")
+    p.add_argument("--mix-warmup", type=float, default=600.0, help="seconds to wait for all three languages before the first batch after a start")
     p.add_argument("--low", type=int, default=8192, help="queue below this is starving")
     p.add_argument("--net-dead", type=float, default=1200.0, help="seconds without a download before the reserve may be read")
     p.add_argument("--resume", choices=["auto", "never"], default="auto")

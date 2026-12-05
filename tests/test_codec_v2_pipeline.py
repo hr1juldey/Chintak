@@ -7,6 +7,7 @@ and the real entry point resumes after a kill -9 without losing its place.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import random
@@ -133,7 +134,7 @@ def test_reserve_only_when_network_down_then_replaced(hub, tmp_path):
     cat = D.catalog(fake_root=str(hub))
     road = D.Road(cat, seed=1)
     fed = D.Feeder(road, Flaky("fake", str(hub)), T.ByteTok(), CTX, data / "transit", reserve,
-                   data / "ledger.jsonl", cap=8, low=4, net_dead_s=0.0, disk_floor_gb=0.0, sep_id=0, poll_s=0.2)
+                   data / "ledger.jsonl", lookahead=8, low=4, net_dead_s=0.0, disk_floor_gb=0.0, sep_id=0, poll_s=0.2)
     fed.last_ok = time.time() - 100
     fed.start()
     try:
@@ -166,7 +167,7 @@ def _count_runs() -> int:
 
 def _cmd(out: Path, data: Path, steps: int) -> list[str]:
     return [sys.executable, str(ROOT / "scripts" / "codec_v2_train.py"), "--tiny", "--device", "cpu",
-            "--steps", str(steps), "--out", str(out), "--data", str(data), "--queue", "8", "--low", "4",
+            "--steps", str(steps), "--out", str(out), "--data", str(data), "--lookahead", "8", "--low", "4", "--mix-warmup", "0",
             "--log-every", "1", "--ckpt-every", "0", "--eval-every", "100000", "--track", "off"]
 
 
@@ -202,14 +203,14 @@ def test_stream_thread_does_not_stall_when_rust_is_all_reserved(hub, tmp_path):
         dst.write_bytes(src.read_bytes())
     cat = D.catalog(fake_root=str(hub))
     fed = D.Feeder(D.Road(cat, seed=1), D.Fetcher("fake", str(hub)), T.ByteTok(), CTX, data / "transit", reserve,
-                   data / "ledger.jsonl", cap=400, low=5, net_dead_s=100000.0, disk_floor_gb=0.0, sep_id=0, poll_s=0.2)
+                   data / "ledger.jsonl", lookahead=400, low=5, net_dead_s=100000.0, disk_floor_gb=0.0, sep_id=0, poll_s=0.2)
     fed.start()
     try:
         langs, deadline = set(), time.time() + 30
-        while time.time() < deadline and fed.files["stream"] < 3:
+        while time.time() < deadline and not (langs == set(D.LANGS) and fed.files["stream"] >= 3):
             fed.get(2, timeout=5.0)
-            langs.add(fed.last_lang)
-        assert fed.errors == 0 and langs == set(D.LANGS), "python, C and Rust all streamed although every Rust file is reserved"
+            langs.update(fed.last_lang_counts)
+        assert fed.errors == 0 and langs == set(D.LANGS) and fed.files["stream"] >= 3, "python, C and Rust all streamed although every Rust file is reserved"
         assert not (data / "ledger.jsonl").exists(), "the reserve is not read: the network is fine"
     finally:
         fed.stop.set()
@@ -289,4 +290,139 @@ def test_resume_round_trip_through_the_real_entry_point(hub, tmp_path):
     assert r3.returncode == 0, r3.stderr[-2000:]
     resumed = int(r3.stdout.split("RESUMED at step ")[1].split()[0])
     assert resumed == latest and f"exit (steps) at step {killed_at + 20}" in r3.stdout
-    assert "resuming data:" in r3.stdout, "blocks fetched but not consumed are produced again"
+    assert "resuming data:" in r3.stdout, "blocks fetched but not consumed are produced again first"
+
+
+def _fed(hub: Path, data: Path, fetcher=None, **kw):
+    """A feeder on the fake corpus: three producers, the byte tokenizer, no reserve on disk."""
+    kw = {**dict(seed=1, lookahead=4, low=1, net_dead_s=100000.0, disk_floor_gb=0.0, sep_id=0, poll_s=0.05), **kw}
+    seed = kw.pop("seed")
+    return D.Feeder(D.Road(D.catalog(fake_root=str(hub)), seed), fetcher or D.Fetcher("fake", str(hub)), T.ByteTok(),
+                    CTX, data / "transit", data / "dedup", data / "ledger.jsonl", **kw)
+
+
+def _pull(fed, n: int, seconds: float = 60.0) -> list:
+    """Serve n blocks in batches of eight and return the items in serving order."""
+    served, deadline = [], time.time() + seconds
+    while len(served) < n and time.time() < deadline:
+        fed.get(8, timeout=10.0)
+        served += fed.last_items
+    assert len(served) >= n, f"only {len(served)} of {n} blocks in {seconds:.0f} s"
+    return served[:n]
+
+
+def test_every_update_is_mixed_and_the_shares_hold(hub, tmp_path):
+    """Largest deficit: at every prefix each language is within two blocks of its target, every stretch of 40
+    holds all three languages, and no language next in line ever finds its buffer empty."""
+    fed = _fed(hub, tmp_path)
+    fed.start()
+    try:
+        served = _pull(fed, 240)
+    finally:
+        fed.stop.set()
+    for k in range(1, len(served) + 1):
+        got = Counter(it[2] for it in served[:k])
+        assert max(abs(got[l] - k * D.TARGET[l]) for l in D.LANGS) <= 2.0, (k, dict(got))
+    assert all({it[2] for it in served[i:i + 40]} == set(D.LANGS) for i in range(0, 201, 40))
+    assert not any(fed.dry.values()), dict(fed.dry)
+    assert all(2 <= len({it[2] for it in served[i:i + 8]}) for i in range(0, 233, 8)), "a batch of 8 with one language"
+
+
+def test_each_language_keeps_its_own_order(hub, tmp_path):
+    """A language's blocks leave in the order its producer appended them: file after file, block after block."""
+    fed = _fed(hub, tmp_path, lookahead=0)
+    fed.start()
+    try:
+        served = _pull(fed, 900)
+    finally:
+        fed.stop.set()
+    files = {}
+    for lang in D.LANGS:
+        items = [(it[0], it[1]) for it in served if it[2] == lang]
+        keys = [k for k, _ in items]
+        assert keys == sorted(keys, key=keys.index), (lang, "files of one language interleaved")
+        groups = [list(g) for _, g in itertools.groupby(items, key=lambda x: x[0])]
+        assert all([i for _, i in g] == list(range(len(g))) for g in groups), (lang, "block numbers out of order")
+        files[lang] = len(groups)
+    assert files["python"] >= 2 and all(n >= 1 for n in files.values()), files
+
+
+def test_resume_replays_exactly_the_unserved_blocks(hub, tmp_path):
+    """A feeder built from a checkpoint serves, per language, exactly the blocks the old one still had, in
+    order. Nothing is served twice between the two, and nothing is skipped."""
+    a = _fed(hub, tmp_path, lookahead=0, seed=7)
+    a.start()
+    try:
+        served_a = _pull(a, 120)
+        state = a.state()
+        left = {l: [(it[0], it[1]) for it in a.buf[l]] for l in D.LANGS}
+    finally:
+        a.stop.set()
+    assert all(left[l] for l in D.LANGS) and len(state["unserved"]) == 3, state["unserved"]
+    b = _fed(hub, tmp_path, lookahead=0, seed=7)
+    b.road.load(state["road"])
+    b.resume(state)
+    b.start()
+    try:
+        served_b = _pull(b, 60)
+    finally:
+        b.stop.set()
+    for lang in D.LANGS:
+        got = [(it[0], it[1]) for it in served_b if it[2] == lang]
+        assert got == left[lang][:len(got)], (lang, got[:3], left[lang][:3])
+    assert max(Counter((it[0], it[1]) for it in served_a + served_b).values()) == 1, "a block was served twice"
+
+
+def test_a_dry_language_does_not_stop_the_others_and_catches_up(hub, tmp_path):
+    """Python's download fails for a while: C and Rust keep the trainer fed, one failing language is not
+    called a network outage, and when Python returns it is served first until the shares are on target."""
+    class Late(D.Fetcher):
+        failing = True
+
+        def fetch(self, path, dest):
+            if self.failing and "/python/" in path:
+                raise ConnectionError("python late (test)")
+            return super().fetch(path, dest)
+
+    fed = _fed(hub, tmp_path, fetcher=Late("fake", str(hub)))
+    fed.start()
+    try:
+        served = _pull(fed, 40, seconds=30.0)
+        assert not any(it[2] == "python" for it in served) and fed.errors > 0 and fed.dry["python"] > 0
+        assert fed.net_down is False, "two languages still downloading is not an outage"
+        fed.fetcher.failing = False
+        back_at, deadline = len(served), time.time() + 60
+        while not len(fed.buf["python"]) and time.time() < deadline:
+            time.sleep(0.05)
+        assert len(fed.buf["python"]), "Python's producer never came back"
+        served += _pull(fed, 400 - back_at, seconds=120.0)
+    finally:
+        fed.stop.set()
+    assert sum(it[2] == "python" for it in served[back_at:back_at + 40]) >= 35, "Python is served first when it returns"
+    got = Counter(it[2] for it in served)
+    assert all(abs(got[l] / 400 - D.TARGET[l]) < 0.01 for l in D.LANGS), dict(got)
+
+
+def test_warmup_waits_for_every_language_once(hub, tmp_path):
+    """With a warm-up the first batch already holds all three languages although Python arrives late; without
+    one the first batch is served from whichever languages are ready."""
+    class Slow(D.Fetcher):
+        def fetch(self, path, dest):
+            time.sleep(1.5 if "/python/" in path else 0.0)
+            return super().fetch(path, dest)
+
+    fed = _fed(hub, tmp_path, fetcher=Slow("fake", str(hub)), warmup_s=6.0)
+    fed.start()
+    try:
+        t0 = time.time()
+        assert fed.get(8, timeout=15.0) is not None
+        assert {it[2] for it in fed.last_items} == set(D.LANGS) and time.time() - t0 >= 1.4
+    finally:
+        fed.stop.set()
+    eager = _fed(hub, tmp_path, fetcher=Slow("fake", str(hub)))
+    eager.start()
+    try:
+        assert eager.get(8, timeout=15.0) is not None
+        assert {it[2] for it in eager.last_items} < set(D.LANGS), "no warm-up: served before Python arrived"
+    finally:
+        eager.stop.set()

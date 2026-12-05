@@ -1,18 +1,23 @@
 """Data road for codebook v2 (owner's order, 2026-12-04 23:25).
 
-STREAM FIRST. Every training block arrives from Hugging Face, one parquet file at a time, into a
-transit folder (never more than one file, about 0.2 GB), is tokenized with the Qwen2.5-Coder
-tokenizer and cut into blocks that never cross a file boundary, then goes into a RAM queue.
+STREAM FIRST, THREE LANGUAGES AT ONCE. One producer thread per language (python, c, rust) fetches
+its next parquet file from Hugging Face into a transit folder (at most one file per language,
+about 0.2 GB each), tokenizes it with the Qwen2.5-Coder tokenizer, cuts it into blocks that never
+cross a file boundary and appends them to that language's buffer. The trainer's batch is served
+from the three buffers by largest deficit against TARGET: the next block always comes from the
+language furthest below its share of the blocks served so far, so every update is close to
+50 percent Python, 35 C, 15 Rust, and a language that ran dry catches up by itself.
 
 THE RESERVE is the owner's 20 GB of complete parquet files in data/stack_v2/dedup. It is never
-read while the network feeds the queue. Only when the queue runs low AND no download has succeeded
-for a while does the feeder read reserve files. Each reserve file taken is replaced when the network
+read while the network feeds the buffers. Only when the buffers run low AND no download has
+succeeded for a while does the feeder read reserve files. Each reserve file taken is replaced when the network
 is back by the next file of the same language that training has not seen (never the file already
 trained on), so the reserve returns to its size. Every take and every replacement is one line in
 data/stack_v2/reserve_ledger.jsonl.
 
 Resume loses nothing: a checkpoint records which files were fetched but not yet consumed by the
-trainer and from which block; on resume those are produced again first.
+trainer and from which block; on resume each language's thread produces its own unfinished file
+again first.
 """
 from __future__ import annotations
 
@@ -20,7 +25,6 @@ import collections
 import hashlib
 import json
 import os
-import queue
 import random
 import shutil
 import threading
@@ -192,11 +196,16 @@ class Road:
             raise RuntimeError(f"{lang}: every file is taken from the reserve and awaiting replacement")
         return p
 
-    def next_stream(self) -> tuple[str, str]:
-        lang = self.pick_lang()
+    def next_file(self, lang: str) -> str:
+        """Next file of one language in its shuffled order (the producer threads, one per language)."""
         p = self._advance(lang)
         self.served[lang] += self.size(lang, p)
-        return lang, p
+        return p
+
+    def next_stream(self) -> tuple[str, str]:
+        """The language furthest below its byte share, and its next file (tests, the reserve)."""
+        lang = self.pick_lang()
+        return lang, self.next_file(lang)
 
     def take_reserve(self, lang: str) -> str | None:
         c = sorted(p for p in self.reserved if p.startswith(f"data/{lang}/"))
@@ -277,29 +286,33 @@ class EvalSet:
 
 
 class Feeder:
-    """Two threads: the streamer (download, cut, enqueue) and the reserve watch."""
+    """One producer thread per language (download, cut, buffer), the reserve watch, and the mixer in get()."""
 
     def __init__(self, road: Road, fetcher: Fetcher, tok, ctx: int, transit: Path, reserve: Path,
-                 ledger: Path, evalset: EvalSet | None = None, cap: int = 65536, low: int = 8192,
+                 ledger: Path, evalset: EvalSet | None = None, lookahead: int = 8192, low: int = 8192,
                  net_dead_s: float = 1200.0, disk_floor_gb: float = 20.0, sep_id: int = SEP_ID,
-                 poll_s: float = 5.0):
+                 poll_s: float = 5.0, warmup_s: float = 0.0):
         self.road, self.fetcher, self.tok, self.ctx = road, fetcher, tok, ctx
         self.transit, self.reserve, self.ledger, self.evalset = transit, reserve, ledger, evalset
-        self.cap, self.low, self.net_dead_s, self.disk_floor, self.sep_id = cap, low, net_dead_s, disk_floor_gb, sep_id
-        self.poll_s = poll_s
-        self.q: queue.Queue = queue.Queue(maxsize=cap)
+        self.lookahead, self.low, self.net_dead_s, self.disk_floor, self.sep_id = lookahead, low, net_dead_s, disk_floor_gb, sep_id
+        self.poll_s, self.ready_at = poll_s, time.time() + warmup_s
+        self.buf: dict[str, collections.deque] = {l: collections.deque() for l in LANGS}   # blocks waiting, per language
+        self.pulled: dict[str, int] = {l: 0 for l in LANGS}        # blocks served per language in this process
+        self.dry: dict[str, int] = {l: 0 for l in LANGS}           # times the language next in line had no block
         self.stop = threading.Event()
         self.lock = threading.Lock()
+        self.road_lock = threading.Lock()
         self.tok_lock = threading.Lock()
         self.open: collections.OrderedDict[str, dict] = collections.OrderedDict()
-        self.replay: list[dict] = []
-        self.cur: tuple[str, str] | None = None
+        self.replay: dict[str, list[dict]] = {l: [] for l in LANGS}   # unfinished files from the checkpoint, per language
         self.last_ok, self.net_down, self.errors = time.time(), False, 0
+        self.down = {l: False for l in LANGS}          # per language: is its producer failing
         self.files = collections.Counter()
         self.real = {l: 0 for l in LANGS}          # real tokens produced per language
         self.last_source = "none"
         self.last_lang = "none"
         self.last_lang_counts: dict = {}
+        self.last_items: list = []                 # the items of the last batch served (file key, block number), for tests
         if not road.reserved:                      # fresh start: whatever sits in the reserve is the reserve
             known = {p for l in LANGS for p, _ in road.cat[l]}
             for p in self.reserve.glob("data/*/*.parquet"):
@@ -308,7 +321,8 @@ class Feeder:
                     road.reserved.add(path)
                 else:
                     log(f"reserve file {path} is not in the catalog; ignored")
-        self.t_stream = threading.Thread(target=self._stream, name="stream", daemon=True)
+        self.t_stream = {l: threading.Thread(target=self._produce, args=(l,), name=f"stream-{l}", daemon=True)
+                         for l in LANGS}
         self.t_reserve = threading.Thread(target=self._reserve, name="reserve", daemon=True)
 
     # -- production --------------------------------------------------------------------------
@@ -341,26 +355,18 @@ class Feeder:
         key = f"{source}:{path}"
         with self.lock:
             if blocks:
-                self.open[key] = dict(lang=lang, path=path, source=source, produced=len(blocks), consumed=0)
+                # absolute positions in the file: a replay starts its count at `skip`, so the next checkpoint's
+                # restart point is again an index into the whole file (before 2026-12-05 it was relative to the
+                # replay, and a second restart on the same file re-served blocks)
+                self.open[key] = dict(lang=lang, path=path, source=source, produced=skip + len(blocks), consumed=skip)
             self.files[source] += 1
             self.real[lang] += st["tokens"]
-        for i, b in enumerate(blocks):
-            if not self._put((key, i, lang, source, b)):
-                break
+            self.buf[lang].extend((key, skip + i, lang, source, b) for i, b in enumerate(blocks))
         log(f"{source} {lang} {Path(path).name}: {st['docs']} files, {st['dropped']} dropped, "
             f"{st['heldout_docs']} held out, {st['tokens']:,} tokens, {st['blocks_infile']} in-file + "
             f"{st['blocks_packed']} packed blocks" + (f" (from block {skip})" if skip else "")
-            + f", queue {self.q.qsize()}")
+            + f", buffer {lang} {len(self.buf[lang])} blocks")
         return len(blocks)
-
-    def _put(self, item) -> bool:
-        while not self.stop.is_set():
-            try:
-                self.q.put(item, timeout=1.0)
-                return True
-            except queue.Full:
-                pass
-        return False
 
     def _replacements(self) -> None:
         while self.road.pending and not self.stop.is_set():
@@ -368,7 +374,8 @@ class Feeder:
             with self.lock:
                 if f"reserve:{old}" in self.open:      # its blocks are still waiting in the queue
                     return
-            new = self.road.take_replacement()[2]
+            with self.road_lock:
+                new = self.road.take_replacement()[2]
             local, size = self.reserve / new, self.road.size(lang, new)
             if new == old:
                 if not local.exists() or (size and local.stat().st_size != size):
@@ -382,8 +389,9 @@ class Feeder:
                 raise IOError(f"replacement {new} is {got} bytes, catalog says {size}")
             if new != old:
                 (self.reserve / old).unlink(missing_ok=True)
-            self.road.pending.pop(0)
-            self.road.replaced += 1
+            with self.road_lock:
+                self.road.pending.pop(0)
+                self.road.replaced += 1
             self.files["replenished"] += 1
             self._ledger("replenish", lang, old, new)
             log(f"reserve replenished: {Path(old).name} was used for training, "
@@ -391,46 +399,58 @@ class Feeder:
                    "and the same file was put back (this language has no other file)")
                 + f"; reserve {self.reserve_gb():.2f} GB")
 
-    def _stream(self) -> None:
-        back = 30.0
+    def _produce(self, lang: str) -> None:
+        """One producer per language: its unfinished file from the checkpoint first, then keep this language's
+        buffer above the lookahead by fetching its next file. A failure backs off this thread only."""
+        back, todo = 30.0, self.replay[lang]
         while not self.stop.is_set():
             try:
-                if self.replay:
-                    r = self.replay.pop(0)
+                if todo:
+                    r = todo.pop(0)
                     self._emit(r["lang"], r["path"], r["source"], r["first"])
+                    self.last_ok, back = time.time(), 30.0
                     continue
                 while (not self.stop.is_set()
                        and shutil.disk_usage(self.transit.parent).free < self.disk_floor * 1e9):
                     log(f"disk below {self.disk_floor:.0f} GB floor, waiting")
                     time.sleep(120)
-                self._replacements()
-                if self.cur is None:
-                    self.cur = self.road.next_stream()
-                self._emit(self.cur[0], self.cur[1], "stream")
-                self.cur = None
-                self.last_ok = time.time()
-                if self.net_down:
-                    self.net_down = False
-                    log("network is back")
-                back = 30.0
+                while not self.stop.is_set() and len(self.buf[lang]) > self.lookahead:
+                    time.sleep(self.poll_s)
+                if self.stop.is_set():
+                    return
+                with self.road_lock:
+                    p = self.road.next_file(lang)
+                self._emit(lang, p, "stream")
+                was_down, self.last_ok, back = self.down[lang], time.time(), 30.0
+                self._set_down(lang, False)
+                if was_down:
+                    log(f"network is back ({lang})")
             except Exception as e:  # noqa: BLE001
                 self.errors += 1
-                self.net_down = True
-                log(f"stream error ({type(e).__name__}: {str(e)[:160]}); retry in {back:.0f} s")
+                self._set_down(lang, True)
+                log(f"stream error [{lang}] ({type(e).__name__}: {str(e)[:160]}); retry in {back:.0f} s")
                 time.sleep(back)
                 back = min(back * 2, 600.0)
+
+    def _set_down(self, lang: str, down: bool) -> None:
+        """One language's producer failed or recovered; the network counts as down only when all three fail."""
+        with self.lock:
+            self.down[lang] = down
+            self.net_down = all(self.down.values())
 
     def _reserve(self) -> None:
         warned = False
         while not self.stop.is_set():
             time.sleep(self.poll_s)
-            starving = self.q.qsize() < self.low and time.time() - self.last_ok > self.net_dead_s
+            self._replacements()
+            starving = self.buffered() < self.low and time.time() - self.last_ok > self.net_dead_s
             if not starving:
                 warned = False
                 continue
-            path = self.road.take_reserve(self.road.pick_lang())
-            if path is None:
-                path = next((p for l in LANGS for p in [self.road.take_reserve(l)] if p), None)
+            with self.road_lock:
+                path = self.road.take_reserve(self.road.pick_lang())
+                if path is None:
+                    path = next((p for l in LANGS for p in [self.road.take_reserve(l)] if p), None)
             if path is None:
                 if not warned:
                     log("queue low, network down, and the reserve has no file left")
@@ -450,30 +470,63 @@ class Feeder:
 
     # -- trainer side ------------------------------------------------------------------------
     def start(self) -> None:
-        self.t_stream.start()
+        for t in self.t_stream.values():
+            t.start()
         self.t_reserve.start()
 
+    def buffered(self) -> int:
+        with self.lock:
+            return sum(len(b) for b in self.buf.values())
+
+    def _warm(self) -> bool:
+        """Until ready_at nothing is served unless every language holds a block, so the first batch is mixed."""
+        return time.time() >= self.ready_at or all(self.buf[l] for l in LANGS)
+
+    def _due(self) -> str | None:
+        """The language furthest below its share of the blocks served so far, among those holding a block.
+        Called under self.lock. A language next in line with an empty buffer is counted in self.dry and
+        skipped; its deficit stays, so it is served first when its blocks arrive."""
+        ready = [l for l in LANGS if self.buf[l]]
+        if not ready:
+            return None
+        tot = sum(self.pulled.values()) or 1
+        deficit = {l: TARGET[l] - self.pulled[l] / tot for l in LANGS}
+        want = max(LANGS, key=lambda l: deficit[l])
+        if want not in ready:
+            self.dry[want] += 1
+        return max(ready, key=lambda l: deficit[l])
+
+    def _served(self, item) -> None:
+        """Count one served block against its file. Called under self.lock."""
+        self.pulled[item[2]] += 1
+        r = self.open.get(item[0])
+        if r is None:
+            return
+        r["consumed"] += 1
+        if r["consumed"] >= r["produced"]:
+            self.open.pop(item[0], None)
+            self.files["consumed"] += 1
+
     def get(self, n: int, timeout: float = 30.0):
-        out = []
-        for _ in range(n):
-            try:
-                item = self.q.get(timeout=timeout)
-            except queue.Empty:
-                if out:                       # a partial batch still trains; nothing already pulled is dropped
-                    break
-                return None
-            out.append(item)
+        """Up to n blocks in mixture order. Waits up to `timeout` for the first block; after that, whatever is
+        buffered is served. Nothing pulled is ever dropped. None means nothing was buffered in time."""
+        out, deadline = [], time.time() + timeout
+        while len(out) < n and not self.stop.is_set():
             with self.lock:
-                r = self.open.get(item[0])
-                if r is not None:
-                    r["consumed"] += 1
-                    if r["consumed"] >= r["produced"]:
-                        self.open.pop(item[0], None)
-                        self.files["consumed"] += 1
-            self.last_source = item[3]
-            self.last_lang = item[2]
+                lang = self._due() if self._warm() else None
+                item = self.buf[lang].popleft() if lang else None
+                if item is not None:
+                    self._served(item)
+            if item is None:
+                if out or time.time() >= deadline:
+                    break
+                time.sleep(min(self.poll_s, 0.2))
+                continue
+            out.append(item)
+            self.last_source, self.last_lang = item[3], item[2]
         self.last_lang_counts = dict(collections.Counter(it[2] for it in out))
-        return np.stack([it[4] for it in out])
+        self.last_items = out
+        return np.stack([it[4] for it in out]) if out else None
 
     def unserved(self) -> list[dict]:
         with self.lock:
@@ -484,13 +537,18 @@ class Feeder:
         return {"road": self.road.state(), "unserved": self.unserved()}
 
     def resume(self, s: dict) -> None:
-        self.replay = [dict(x) for x in s["unserved"]]
-        log(f"resuming data: {len(self.replay)} file(s) were fetched but not fully consumed; "
-            f"they are produced again first")
+        self.replay = {l: [dict(x) for x in s["unserved"] if x["lang"] == l] for l in LANGS}
+        n = sum(len(v) for v in self.replay.values())
+        log(f"resuming data: {n} file(s) were fetched but not fully consumed; they are produced again first ("
+            + ", ".join(f"{l} {len(self.replay[l])}" for l in LANGS) + ")")
 
     def stats(self) -> dict:
         tot = sum(self.real.values()) or 1
-        return {"reserve_gb": round(self.reserve_gb(), 3), "queue_blocks": self.q.qsize(),
+        served = sum(self.pulled.values()) or 1
+        return {"reserve_gb": round(self.reserve_gb(), 3), "queue_blocks": self.buffered(),
+                **{f"buffer_{l}": len(self.buf[l]) for l in LANGS},
+                **{f"served_{l}": round(self.pulled[l] / served, 4) for l in LANGS},
+                **{f"dry_{l}": self.dry[l] for l in LANGS},
                 "net_up": 0.0 if self.net_down else 1.0,
                 "source_reserve": 1.0 if self.last_source == "reserve" else 0.0,
                 "reserve_taken": self.road.used, "reserve_replaced": self.road.replaced,

@@ -10,7 +10,7 @@ MLflow running and let the codebook train until stopped.
 
 | File | Role |
 |---|---|
-| `scripts/codec_v2_data.py` | the data road: stream, RAM queue, the reserve rule, replacement, resume |
+| `scripts/codec_v2_data.py` | the data road: three producers, per-language buffers, the mixture, the reserve rule, replacement, resume |
 | `scripts/codec_v2_train.py` | the trainer: loop, checkpoints, hourly ruler, MLflow, loss guard, stop |
 | `scripts/codec_v2_launch.sh` | the ONE entry point: start, nurse, boot guard, restores both web pages |
 | `scripts/codec_v2_ctl.sh` | `status`, `stop`, `resume`, `log` |
@@ -19,15 +19,21 @@ MLflow running and let the codebook train until stopped.
 
 ## How the data flows
 
-1. **Stream first.** One parquet file at a time comes from Hugging Face (`bigcode/the-stack-dedup`,
-   revision `17cad72c886a`) into `data/stack_v2/transit`, is tokenized with the Qwen2.5-Coder tokenizer
-   and cut into 1,024-token blocks that never cross a file. The file is deleted after cutting.
-2. **RAM queue.** 65,536 blocks (about 1.7 hours of training at 10,600 tokens/s) sit in memory between
-   the feeder thread and the GPU. The trainer needs 41 MB of parquet per hour; the link gives 12 MB/s.
-3. **Mixture.** Python 50, C 35, Rust 15 by catalog bytes, decided file by file: whichever language is
-   furthest below its share is next. No phases. A language whose list is exhausted starts a new shuffled pass.
-4. **The reserve is the 20 GB in `data/stack_v2/dedup`.** It is never read while the queue is fed. It is
-   read only when the queue has fewer than 8,192 blocks AND no download has succeeded for 20 minutes.
+1. **Stream first, three languages at once.** One producer thread per language (Python, C, Rust) brings
+   its next parquet file from Hugging Face (`bigcode/the-stack-dedup`, revision `17cad72c886a`) into
+   `data/stack_v2/transit` (at most one file per language), tokenizes it with the Qwen2.5-Coder
+   tokenizer, cuts it into 1,024-token blocks that never cross a file, appends them to that
+   language's buffer and deletes the file.
+2. **Buffers.** One buffer per language in memory. A producer fetches its language's next file when
+   that buffer has 8,192 blocks or fewer left (23 minutes of Python). Worst case about 1.4 GB of
+   blocks in memory, at three file boundaries at once.
+3. **Mixture.** Python 50, C 35, Rust 15, decided block by block: the next block comes from the
+   language furthest below its share of the blocks served so far, so every update is within about
+   two blocks of target. A language whose download fails does not stop the others; it is served
+   first when its file arrives. For up to 600 seconds after a start nothing is served until every
+   language holds one block.
+4. **The reserve is the 20 GB in `data/stack_v2/dedup`.** It is never read while the buffers are fed. It is
+   read only when fewer than 8,192 blocks are buffered in total AND no download has succeeded for 20 minutes.
    A shorter outage never touches it.
 5. **Replenish and replace.** When the network is back, every reserve file that was read is replaced by
    the next file of the same language that training has never seen (never the file already trained on).
@@ -79,7 +85,7 @@ The launcher refuses to start while another program holds more than 2.5 GB of th
 * MLflow, http://127.0.0.1:5020, experiment `chintak.codec-v2`, one run for the whole training; charts
   continue across restarts. Smokes live in `chintak.smoke`.
   Every 2 updates (about 48 seconds): loss and its two parts, gradient norm, learning rate, tokens/s,
-  GPU memory, share of the codebook in use, reserve GB, network up, queue, language shares, passes per language.
+  GPU memory, share of the codebook in use, reserve GB, network up, buffered blocks per language, language shares, passes per language.
   Every hour: whole-window reconstruction, overall and per language (the ruler: keep a window or leave
   it; never corrupt it), plus token accuracy and the number of windows measured.
 * Live page, http://127.0.0.1:8768: the same numbers, the trainer log, the reserve ledger.
