@@ -1,105 +1,174 @@
-# Chintak — "the thinker"
+# Chintak
 
-Implementation home of the **LNCM campaign** — Liquid Next-Concept Modeling for
-**diff-based code editing**: a CfC liquid cell carrying a constant-size concept
-state across NCM levels / denoising rounds, Δt-gated by the refinement
-schedule, trained on real code evolution (git history of mature pre-LLM repos).
+![License](https://img.shields.io/github/license/hr1juldey/Chintak)
+![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.15-EE4C2C?logo=pytorch&logoColor=white)
+![Codebook v2](https://img.shields.io/badge/codebook_v2-training%20since%205%20Dec%202026-d97706)
+[![Weights on the Hugging Face Hub](https://img.shields.io/badge/weights-riju279%2Fchintak-FFD21E?logo=huggingface)](https://huggingface.co/riju279/chintak)
+![Last commit](https://img.shields.io/github/last-commit/hr1juldey/Chintak)
 
-- Campaign research + plan (read-only): `~/Downloads/Ideapot/ncm-liquid-loop/`
-- Campaign budget: through **2026-11-30**. Deterministic gates G0–G5.
-- Hardware: RTX 3060 12 GB (Ampere SM86 — no NVFP4/FP8; NF4/QLoRA only).
+Chintak (Sanskrit: "the thinker") is a research project that builds a code-editing model on
+next concept modeling. The model reads a file and a request, writes the changed lines, and is
+graded by running the project's own tests. It is trained on one RTX 3060 with 12 GB of memory.
+Everything here is work in progress and every number is dated.
 
-## Where the campaign stands (2026-11-29)
+The idea is to separate understanding, compressing and writing. A frozen off-the-shelf code
+model does the understanding. A codebook we train compresses each page of code into a pyramid
+of discrete codes, coarse at the top and fine at the bottom. A writer we train produces the
+codes of the new text, one level at a time, instead of one token at a time. A readout turns
+those codes back into exact text.
 
-Three rungs on the December ladder: **codec frozen** (90.55% window fidelity,
-D9 retention gate PASS, `models/codec_v1.pt`) → **nib SFT running** (64M
-edit-head, 12 layers, honest per-code metrics after F19/F20) → RL stage
-after the December bench. A **continuous prepare→consume→evaluate pipeline**
-now runs the training campaign unattended:
+![The five parts of the model and the judge](docs/img/pipeline.svg)
 
-```
-discovery (3,945-repo GitHub pool)  →  mining shards (CPU, year-sliced,
-                                       resumable, done-set tracked)
-        ↓ episodes.jsonl (grows monotonically)
-pipeline supervisor  →  fast tests → preflight (every model input asserted)
-        ↓ GPU free + ≥25% new data
-fresh training leg  →  12-epoch data law → MLflow verdict → state file → loop
-```
+## What the model is made of
 
-Grading doctrine: the gym's **CPU pytest referee** is the style-invariant
-scorer — tests pass or they don't; variable names and style never counted.
-Exact-match metrics are stage-1 training signals only (see the F20 lesson).
+| Part | What it does | Input becomes output | Trained here? |
+|---|---|---|---|
+| Tokenizer | cuts text into tokens | characters become tokens (Qwen2.5-Coder's, 151,665 kinds) | no, fixed |
+| Body | reads and understands | tokens become meaning vectors (Qwen2.5-Coder-1.5B, frozen) | no |
+| Codebook encoder | compresses a page into codes | 1,024 tokens become 5,109 codes in 32 levels | yes, running now |
+| Readout | spells codes back into text | 5,109 codes become the 1,024 tokens again, all at once | yes, running now |
+| Writer | decides the codes of the new text | context becomes the codes of the new page, a level at a time | yes, not started |
+| Judge | grades the edit | the task's tests fail before the fix and must pass after | no |
 
-## The failure ledger and the chronicle
+The 5,109 codes of a page form a pyramid. Level 1 holds one code, the gist. Level 32 holds 1,024
+codes, one per token. Each level has about a quarter more codes than the one before it, and each
+code is chosen from 4,096 possibilities. The codes per level, from the training configuration,
+are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109, 137, 171, 214,
+268, 335, 419, 524, 655, 819, 1,024.
 
-This repo's most valuable artifact is its record of what went wrong:
+## How one edit goes through the model
 
-- **`docs/research/FAILURE_LOG.md`** — F1–F20, written at fix time, each with
-  root cause, measured evidence, the fix, and the general lesson. Headlines:
-  the copier (F17: teacher-forcing can't distinguish copy from generation),
-  the blind trainer (F19: loaded is not delivered), the impossible ruler
-  (F20: an N-exact metric is p^N — compute the floor before trusting zeros).
-- **`docs/chronicle/`** — the engineer's log: the story of each failure and
-  build, written the day it happened, cross-referenced to commits.
-- **`docs/PLAIN_WORDS.md`** — plain-language definitions of every term.
+1. The file around the place to edit, and the request, are cut into pages of 1,024 tokens.
+2. The body reads the pages and returns a meaning vector for every position.
+3. The codebook encoder turns the pages of context into their code pyramids.
+4. The writer reads the meaning vectors and the context pyramids and writes the pyramid of the
+   new text in 32 passes. Each pass fills one level, and every code of that level comes out at
+   the same time.
+5. The readout turns the new pyramid into the tokens of the new text in one pass.
+6. The new text is spliced into the file and the tests run. The verdict is pass or fail.
 
-## Laws binding this repo
+## Where it stands (5 December 2026)
 
-1. **UV always** — `uv sync` / `uv add`; never raw pip or `python -m venv`.
-   The committed `uv.lock` is the reproducibility contract.
-2. **Teach-before-do** — every non-trivial action is explained before execution.
-3. **ast-grep discipline** — structural pre/post-checks around every code edit
-   (binary `ast-grep`, never `sg`). Diff-based edits only; no whole-file
-   rewrites to change a few lines.
-4. **results.json is the sole numeric source** — every table/figure regenerates
-   from it; every experiment number traces to a git commit hash.
-5. **One training run < 24 h; assemble/fine-tune only** (the liquid cell is the
-   allowed ~1–5M fresh component). Training data = mined git history of real
-   repos — never story/synthetic datasets (LNCM DATA LAW).
-6. **MLflow tracks every run** — sqlite backend (`sqlite:///runs/mlflow.db`;
-   the file store is broken on MLflow ≥ 3.18). Every gate run logs: git commit,
-   full params (writer id, dtype, K, NFE, codec, seed, lr, frozen/trainable
-   split), per-step metrics, gate verdict, decode traces + event ledgers as
-   artifacts. `results/*.json` stays the committed numeric source of truth;
-   MLflow is the experiment plane. Writer runs bf16 — never quantized in
-   training or benchmarking (precision law, ARCHITECTURE_SURGERY.md §5).
+| Part | State |
+|---|---|
+| Tokenizer | fixed. The Qwen2.5-Coder tokenizer was chosen over eight others by measurement: it uses 0.554 times as many tokens as GPT-2 on the same 4,000 Python files |
+| Body | fixed and frozen. Qwen2.5-Coder-1.5B. It is not trained in this stage |
+| Codebook v2 | training since 00:00 IST on 5 December 2026, 205 million parameters, about 11,000 tokens per second, one checkpoint per hour. Not converged. The first checkpoint to measure is planned for Monday 7 December |
+| Writer | not built for codebook v2. Two things are decided: it writes a page in parallel and never one token at a time, and its starting weights are borrowed from the body's top layers rather than random |
+| Test and training environment | SWE-rebench V2 (arXiv 2602.23866), 32,079 containerised tasks in 20 languages with pre-built Docker images, chosen on 5 December 2026 |
 
-## Quickstart
+## Results so far
 
-```bash
-uv sync                      # recreate the exact locked environment
-uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
-```
+| Measurement | Result | Conditions | Source |
+|---|---|---|---|
+| Codebook v1, whole window exact | 90.35% (best 90.55% at update 15,000) | 48-token windows, 9 levels, 60.6M parameters, 24,001 updates, 73.7M tokens seen, own validation split | `runs/codec/summary.json` |
+| Codebook v1, token exact | 99.74% | same | same |
+| Codebook v1, rebuilt text still parses | 96.0% | same, conditional on the parse check in the summary | same |
+| Codebook v1 against its target | FAIL. The target was 95% of windows exact | same | same |
+| Codebook v2, token accuracy on held-out pages | Python 78.5%, C 78.1%, Rust 88.2% | Python: 256 pages, step 37,059, 304M tokens seen, 07:48 IST. C and Rust: 256 pages each, step 44,416, 364M tokens seen, 09:28 IST | `results/codec_v2_snapshot_2026-12-05.json` |
+| Codebook v2, whole page exact | Python 1.2% (3 of 256), C 5.9% (15 of 256), Rust 0.0% (0 of 256) | same | same |
+| Codebook v2 speed | about 11,000 tokens per second | RTX 3060 12 GB, bf16, micro-batch 8, 32 micro-batches per update | `runs/codec_v2/status.json` |
+| Writer head v1 | 0 of 9 exam tasks solved, 20 of 100 texts written exactly | head over the 48-token codebook, before any reinforcement learning | `docs/research/NCM_SCALE_AND_LADDER.md` |
+
+The v1 codebook missed its own target, which is why v2 exists. V1 used 48-token windows. Only a
+fifth of Python functions fit in one, and the median function needs three. V2 uses 1,024-token
+windows and 32 levels, the shape the NCM paper uses for long text. For comparison, the paper
+trained its 1,024-token tokenizer on 61.7 billion token positions. This run has seen 0.36 billion
+so far.
+
+The Python held-out set was lost in a restart at 07:58 and is being collected again, so its last
+full measurement is from 07:48. The C set was rebuilt after an earlier restart, so the two C
+numbers in the table were measured on different pages. All twelve evaluations of the run are in
+`results/codec_v2_snapshot_2026-12-05.json`. Live numbers are in `runs/codec_v2/results.jsonl`
+and on the local MLflow server. Numbers in this README are copied by hand and dated.
+
+## What we learned
+
+The failure log is the most useful document in the repository. Each entry was written at the
+time of the fix, with the root cause, the evidence and the general lesson. Three that changed
+the design:
+
+- The copier (F17). With teacher forcing, a head that copies the old text scores as well as a
+  head that writes the new text. Exact match cannot tell them apart, so edits are graded by
+  running tests.
+- The blind trainer (F19). Data that is loaded is not data that reached the model. Every model
+  input is now asserted before training starts.
+- The impossible ruler (F20). An "N of N exact" metric on 200 codes is a product of 200
+  probabilities. The floor has to be computed before a zero is believed.
+
+The log runs from F1 to F35 in `docs/research/FAILURE_LOG.md`, and the day-by-day account is in
+`docs/chronicle/`.
 
 ## Repository layout
 
 ```
+src/                     model code: codec, nib head, writer tools, mining
+scripts/                 operational tooling, including the codebook v2 pipeline
+                         (codec_v2_data.py, codec_v2_train.py, codec_v2_ctl.sh)
+tests/                   47 test files; the codebook v2 pipeline tests are the live ones
 docs/
-├── gates/GATES.md            binding gate ladder G0–G5 (+G1v/G1h/G2r) — pass/fail, budgets
-├── design/GYM_DESIGN.md      RL gym + PR-episode data-miner design (v0.3)
-├── design/HARNESS_CONTROL_PLANE.md   taskset/harness/runtime/gateway/trainer split,
-│                             verifier integrity, reward robustness (v1, 3060-scaled)
-├── design/ARCHITECTURE_SURGERY.md      writer+nib two-part architecture: cut AR head,
-│                             weld NCM head (cross-attention graft), CfC ink flow
-├── design/AST_REPRESENTATION.md      AST tokens/relations/tree-edits analysis
-└── study/dlm_course/
-    ├── notes/                distilled study notes (3 files, course complete)
-    ├── transcripts/          cleaned course transcripts (18 lectures)
-    └── raw/                  original VTT subtitles (pinned source)
-src/                          campaign code (G0 experiments: codec roundtrip,
-                              protocol probes; later: miner, gym, training)
-scripts/                      operational tooling (transcript cleaner, …)
-data/                         datasets                          (gitignored)
-results/                      results.json + eval artifacts      (json committed)
-reference/ncm/                vendored HazyResearch NCM repo     (gitignored)
-logs/, runs/                  run logs                           (gitignored)
+  design/                CODEBOOK_V2.md, TRAINING_PIPELINE_V2.md, EDIT_ENV_SWE_REBENCH_V2.md,
+                         DATA_AND_STORAGE_PLAN.md, GYM_DESIGN.md, ARCHITECTURE_SURGERY.md
+  research/              NCM_SCALE_AND_LADDER.md, NCM_DEEP_DIVE.md, FAILURE_LOG.md, lit/
+  gates/                 GATES.md, RETENTION_GATE.md
+  chronicle/             the engineer's log, one file per day or episode
+  PLAIN_WORDS.md         every term in plain words
+  img/                   diagrams
+results/                 committed JSON results, the numeric source of truth
+models/                  checkpoints (gitignored)
+data/, runs/, cache/     datasets, run output, downloads (gitignored)
 ```
 
-## Gate ladder (summary — full binding spec: docs/gates/GATES.md)
+## Running it
 
-G0 assembly/reproduction (done, threshold ruling pending) → G1a codec-on-code →
-G1v verifier integrity + G1h harness determinism (2026-11-26) → G1b
-edit-proposal fine-tune (+ G-MUON optimizer A/B) → G2 execution-feedback
-kill-switch + G2r reward robustness → G3 liquid concept-state (4 pre-registered
-arms) → G4 pre-commitment loop → G5 context-graded end-to-end, 5 seeds,
-held-out repos.
+```bash
+git clone https://github.com/hr1juldey/Chintak.git
+cd Chintak
+uv sync                                                    # exact locked environment
+uv run pytest -q tests/test_codec_v2_pipeline.py           # codebook v2 pipeline tests
+```
+
+The codebook v2 training pipeline needs the deduplicated Stack from the Hugging Face Hub (Python,
+C and Rust) and a GPU with at least 12 GB. Its full description, with every command, is in
+`docs/design/TRAINING_PIPELINE_V2.md`. The older tests cover earlier stages and need data and
+checkpoints that are not in git.
+
+## Rules this repo follows
+
+1. `uv` only. The committed `uv.lock` is the reproducibility contract.
+2. `results/*.json` and `results.jsonl` files are the numeric source of truth. A number that is
+   not in them was not measured.
+3. MLflow records every run: the git commit, all parameters, per-step metrics and the verdict.
+4. Tests are the referee. Exact match is a training signal, never the grade.
+5. Nothing is trained or benchmarked in reduced precision. Runs use bf16.
+6. Training checkpoints every hour and on every stop, so a power cut costs at most an hour.
+7. A non-trivial change is explained before it is made.
+
+## Limitations
+
+- Scale. The codebook has seen 0.36 billion tokens. The reference result used about 170 times more.
+- Whole-page exactness is still low: 1.2% for Python, 5.9% for C and 0.0% for Rust in the
+  evaluations above. Token accuracy is high, so single tokens are right and long pages are not yet.
+- No writer exists for codebook v2. The v1 head, on the smaller codebook, solved none of its nine
+  exam tasks.
+- One 12 GB GPU. Runs are sequential and take days.
+- There is no continuous integration. Tests are run by hand before each commit.
+- The numbers in this file go stale between edits. The results files do not.
+
+## Reproducibility index
+
+| Item | Where |
+|---|---|
+| Environment | `pyproject.toml`, `uv.lock` |
+| Codebook v2 design | `docs/design/CODEBOOK_V2.md` |
+| Codebook v2 pipeline | `docs/design/TRAINING_PIPELINE_V2.md` |
+| Codebook v2 numbers | `results/codec_v2_snapshot_2026-12-05.json` (all evaluations of 5 December), live file `runs/codec_v2/results.jsonl`, MLflow experiment `chintak.codec-v2` |
+| Codebook v1 numbers | `runs/codec/summary.json`, `results/g1a_codec.json` |
+| Checkpoints | [riju279/chintak](https://huggingface.co/riju279/chintak) on the Hugging Face Hub |
+| Study notes and literature | `docs/research/`, `docs/research/lit/` |
+| Failure log and chronicle | `docs/research/FAILURE_LOG.md`, `docs/chronicle/` |
+
+## License
+
+MIT. The body model, Qwen2.5-Coder-1.5B, is not redistributed here and keeps its own license.

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" font-family="Helvetica, Arial, sans-serif" font-size="14" role="img" aria-label="The five parts of the Chintak model and the judge">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="420" fill="#f6f8fa"/>
+
+  <!-- legend -->
+  <rect x="20" y="14" width="14" height="14" rx="3" fill="#e9ecef" stroke="#6c757d"/>
+  <text x="40" y="26" fill="#333">fixed, never trained here</text>
+  <rect x="230" y="14" width="14" height="14" rx="3" fill="#fff3cd" stroke="#b7791f"/>
+  <text x="250" y="26" fill="#333">training now</text>
+  <rect x="370" y="14" width="14" height="14" rx="3" fill="#ffffff" stroke="#c0392b" stroke-dasharray="4 3"/>
+  <text x="390" y="26" fill="#333">to be built next</text>
+  <rect x="540" y="14" width="14" height="14" rx="3" fill="#d4edda" stroke="#2e7d32"/>
+  <text x="560" y="26" fill="#333">the judge</text>
+
+  <!-- row 1 -->
+  <rect x="20" y="70" width="130" height="84" rx="8" fill="#ffffff" stroke="#6c757d"/>
+  <text x="85" y="104" text-anchor="middle" fill="#222">File and</text>
+  <text x="85" y="124" text-anchor="middle" fill="#222">the request</text>
+
+  <rect x="185" y="70" width="160" height="84" rx="8" fill="#e9ecef" stroke="#6c757d"/>
+  <text x="265" y="96" text-anchor="middle" fill="#222">Tokenizer</text>
+  <text x="265" y="116" text-anchor="middle" fill="#444">Qwen2.5-Coder</text>
+  <text x="265" y="136" text-anchor="middle" fill="#444">text to tokens</text>
+
+  <rect x="380" y="70" width="180" height="84" rx="8" fill="#e9ecef" stroke="#6c757d"/>
+  <text x="470" y="96" text-anchor="middle" fill="#222">Body</text>
+  <text x="470" y="116" text-anchor="middle" fill="#444">Qwen2.5-Coder-1.5B</text>
+  <text x="470" y="136" text-anchor="middle" fill="#444">reads and understands</text>
+
+  <rect x="595" y="70" width="180" height="84" rx="8" fill="#ffffff" stroke="#c0392b" stroke-dasharray="5 4" stroke-width="1.6"/>
+  <text x="685" y="96" text-anchor="middle" fill="#222">Writer</text>
+  <text x="685" y="116" text-anchor="middle" fill="#444">writes codes, one level</text>
+  <text x="685" y="136" text-anchor="middle" fill="#444">at a time</text>
+
+  <rect x="810" y="70" width="170" height="84" rx="8" fill="#fff3cd" stroke="#b7791f"/>
+  <text x="895" y="96" text-anchor="middle" fill="#222">Readout</text>
+  <text x="895" y="116" text-anchor="middle" fill="#444">codes to tokens,</text>
+  <text x="895" y="136" text-anchor="middle" fill="#444">all at once</text>
+
+  <line x1="150" y1="112" x2="181" y2="112" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="345" y1="112" x2="376" y2="112" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="560" y1="112" x2="591" y2="112" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="775" y1="112" x2="806" y2="112" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- row 2: codebook encoder -->
+  <rect x="185" y="230" width="375" height="120" rx="8" fill="#fff3cd" stroke="#b7791f"/>
+  <text x="372" y="256" text-anchor="middle" fill="#222">Codebook encoder</text>
+  <text x="372" y="278" text-anchor="middle" fill="#444">one page of 1,024 tokens becomes 5,109 codes</text>
+  <text x="372" y="298" text-anchor="middle" fill="#444">in 32 levels, 4,096 codes to choose from per level</text>
+  <text x="372" y="322" text-anchor="middle" fill="#666" font-size="13">codes per level: 1, 1, 2, 2, 2, 3, 4, 5 ... 524, 655, 819, 1,024</text>
+
+  <line x1="265" y1="154" x2="265" y2="226" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="560" y1="290" x2="660" y2="290" stroke="#555" stroke-width="1.5"/>
+  <line x1="660" y1="290" x2="660" y2="158" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="566" y="281" fill="#555" font-size="13">context codes</text>
+
+  <!-- judge -->
+  <rect x="660" y="230" width="320" height="120" rx="8" fill="#d4edda" stroke="#2e7d32"/>
+  <text x="820" y="256" text-anchor="middle" fill="#222">Judge</text>
+  <text x="820" y="278" text-anchor="middle" fill="#444">splice the new text into the file,</text>
+  <text x="820" y="298" text-anchor="middle" fill="#444">run the task's own tests</text>
+  <text x="820" y="322" text-anchor="middle" fill="#444">the tests fail before the fix and must pass after</text>
+
+  <line x1="895" y1="154" x2="895" y2="226" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="905" y="195" fill="#555" font-size="13">new text</text>
+
+  <!-- body feeds the writer -->
+  <path d="M470,154 L470,200 L600,200 L600,157" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="476" y="216" fill="#555" font-size="13">what the code means</text>
+
+  <!-- footer -->
+  <text x="500" y="390" text-anchor="middle" fill="#666" font-size="13">Codebook, readout and writer are trained on this machine. Tokenizer, body and the judge are never trained.</text>
+</svg>
