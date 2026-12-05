@@ -65,3 +65,40 @@ The dictionary does not have to be perfect. It has to be good enough that the bo
 finish the job. The next measurement should say exactly that: known-good solutions through the
 dictionary, then the body's correction pass, then the tests. That is step L0 of
 `NCM_ATTRIBUTION_PROTOCOL.md`, with one correction pass added.
+
+## 6. The correction loop (owner's idea, Saturday 5 December 2026, 17:50 IST)
+
+The owner asked for a system like exception handling in a program: if a name is wrong, loop through
+a looped transformer, get it corrected, project again, and give output only when everything is
+right. His ruler of 4 December already allows this: it measures the end state of a fix, not what the
+dictionary alone produces.
+
+The loop, cheapest check first:
+
+1. **Write.** The writer writes the codes; the readout projects the page.
+2. **Check.** a. The readout's own doubt at each position, already computed. b. The frozen body
+   scores each name; a name it finds very unlikely is a suspect. One body pass. c. A linter:
+   undefined names, milliseconds. d. The tests: run them, the final judge.
+3. **Repair.** Only suspect positions are rewritten, through the body's own output layer. Nothing
+   else is touched.
+4. **Loop** back to the check. Stop when clean or after a fixed number of rounds.
+5. **Otherwise** say so and mark the positions. Never guess silently.
+
+Two loops nest: the paper's writer loops over the 32 levels; this loop goes around that, over
+corrections.
+
+The danger, from the same ruler: a repair that touches a right token is a corruption. So the loop
+needs a measured false-alarm rate, and the number to beat is "right tokens broken per wrong token
+fixed".
+
+Exists today: the readout with its confidence, the frozen body, free linters, SWE-rebench tests.
+Missing: the writer, the repair step, and every measurement of it. The first measurement needs no
+graphics card: take today's readout pages, let the body rescore each position, count wrong-to-right
+and right-to-wrong. About an hour on the processor. Not started; owner's word.
+
+## 7. A stale clock in the MLflow page (found 17:50 IST)
+
+The run page shows 11.67 hours. Each stop closes the run and stamps an end time; the resume at 11:42
+reopened the same run and kept logging into it, but the old end time stayed. True elapsed at 17:49:
+17.8 hours. The truth is in `runs/codec_v2/status.json` and on the live page, port 8768. Fix with the
+next restart: clear the end time when the run is reopened.
