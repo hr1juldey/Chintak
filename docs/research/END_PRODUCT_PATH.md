@@ -175,7 +175,11 @@ at batch 1,024 (`ncm_verified_read.md`; `ncm_2610.14162v1.txt`, lines 1816 and 1
 2. Infill: the function body from its signature and docstring.
 3. Verified edits. Sample several candidates per task on SWE-rebench, keep those that pass the
    tests, fine-tune on the keepers. Prior: SWE-smith built 5,016 verified trajectories and lifted
-   Qwen2.5-Coder-32B to 40.2 percent on SWE-bench Verified, plus 33.4 points, in one attempt.
+   Qwen2.5-Coder-32B to 40.2 percent on SWE-bench Verified, a 33.4 percent relative gain over the
+   base model, in one attempt. Their trajectories came from a stronger model, Claude 3.7 Sonnet,
+   kept when the tests passed. Their scaling line rises from 14.3 to 27.8 to 33.4 to 40.2 percent
+   resolved as the number of trajectories grows from 100 to about 5,000 (the paper does not state
+   which count gives which value).
 4. Reinforcement learning with the tests as the reward.
 
 6.2 Why RL fits this writer naturally. The writer is autoregressive over levels and parallel inside
@@ -342,6 +346,8 @@ per 1,000 episodes.
   "Muon is scalable for LLM training".
 - RL: RLEP, arXiv 2507.07451; d1 and diffu-GRPO, arXiv 2504.12216; DeepSWE and SkyRL-Agent notes in
   `ncm_level4_agentic_code.md`; Absolute Zero, arXiv 2505.03335.
-- Data: SWE-smith (NeurIPS 2025), 50,000 task instances, 5,016 verified trajectories, 40.2 percent.
+- Data: SWE-smith, arXiv 2504.21798 (NeurIPS 2025): 50,000 task instances from 128 repositories;
+  5,016 trajectories from Claude 3.7 Sonnet; Qwen2.5-Coder-32B fine-tuned to 40.2 percent on
+  SWE-bench Verified, a 33.4 percent relative gain.
 - Tuning: Biderman et al., "LoRA learns less and forgets less", arXiv 2405.09673; MiniCPM, Hu et al.
   2024, the WSD schedule.
