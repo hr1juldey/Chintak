@@ -70,3 +70,22 @@ def test_the_trainer_applies_the_override_file_on_its_next_start(hub, tmp_path):
     (out / "overrides.json").write_text(json.dumps({"comit": 8.0}))
     r3 = subprocess.run(_cmd(out, data, 12), capture_output=True, text=True, env=env, timeout=600)
     assert r3.returncode != 0 and "unknown key(s) ['comit']" in r3.stdout + r3.stderr, (r3.returncode, r3.stdout[-1500:])
+
+
+def test_commit_weights_are_validated_and_applied(tmp_path):
+    """Shares over the levels: a list, not negative, summing to one; the wrong length is refused at apply time."""
+    k = len(_tiny().vq.levels)
+    good = [1.0] + [0.0] * (k - 1)
+    for bad in ([0.5, 0.2], [0.6, 0.5], [-0.5, 1.5], "uniform", [0.5, None]):
+        p = tmp_path / f"ov_{abs(hash(str(bad)))}.json"
+        p.write_text(json.dumps({"commit_weights": bad}))
+        with pytest.raises(SystemExit):
+            T.load_overrides(p)
+    p = tmp_path / "ov_good.json"
+    p.write_text(json.dumps({"commit_weights": good}))
+    o = T.load_overrides(p)
+    m = _tiny()
+    info = T.apply_overrides(m, o)
+    assert m.vq.commit_weights == [float(x) for x in good] and info["commit_weights"] == [0.0, 1.0]
+    with pytest.raises(SystemExit):
+        T.apply_overrides(_tiny(), {"commit_weights": [1.0]})

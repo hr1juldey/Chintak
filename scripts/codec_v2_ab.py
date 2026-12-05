@@ -83,8 +83,9 @@ def make_opt(model: torch.nn.Module, wd: float, lr: float) -> torch.optim.AdamW:
                              lr=lr, betas=(0.9, 0.95))
 
 
-def apply_arm(model: torch.nn.Module, arm: str, commit_value: float) -> dict:
-    """The one change an arm makes. Everything else is the control."""
+def apply_arm(model: torch.nn.Module, arm: str, commit_value: float, weights: list | None = None) -> dict:
+    """The one change an arm makes. Everything else is the control.
+    prop: the same total pull as the commit arm, shared over the levels by `weights` (shares summing to 1)."""
     info = {"arm": arm, "commitment_before": float(model.vq.commitment_cost)}
     if arm == "freeze":
         frozen = trainable = 0
@@ -100,6 +101,12 @@ def apply_arm(model: torch.nn.Module, arm: str, commit_value: float) -> dict:
         info.update(frozen_values=frozen, decoder_trainable_values=trainable)
     elif arm == "commit":
         model.vq.commitment_cost = float(commit_value)
+    elif arm == "prop":
+        if not weights or abs(sum(weights) - 1.0) > 1e-6 or any(x < 0 for x in weights):
+            raise SystemExit("the prop arm needs --weights: shares over the levels that sum to 1")
+        model.vq.commitment_cost = float(commit_value)
+        model.vq.commit_weights = [float(x) for x in weights]
+        info["weights"] = [round(float(x), 5) for x in weights]
     elif arm != "control":
         raise SystemExit(f"unknown arm {arm!r}")
     info["commitment_after"] = float(model.vq.commitment_cost)
@@ -303,7 +310,8 @@ def run_arm(a: argparse.Namespace) -> dict:
         print("rng restore skipped:", e)
     guard = T.LossGuard()
     guard.load(ck["guard"]) if hasattr(guard, "load") and ck.get("guard") else None
-    info = apply_arm(model, a.arm, a.commit_value)
+    info = apply_arm(model, a.arm, a.commit_value,
+                     json.loads(Path(a.weights).read_text())["weights"] if a.weights else None)
     print(f"arm {a.arm}: checkpoint step {ck['step']:,} update {ck['update']:,}; {info}", flush=True)
 
     ev = np.load(ROOT / "data" / "stack_v2" / "eval_v2.npz")
@@ -375,11 +383,12 @@ def log_mlflow(summary: dict, rows: list) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="A/B test on a copy of the codebook checkpoint")
-    ap.add_argument("--arm", required=True, choices=("control", "freeze", "commit"))
+    ap.add_argument("--arm", required=True, choices=("control", "freeze", "commit", "prop"))
     ap.add_argument("--ckpt", default=str(AB / "ckpt_base.pt"))
     ap.add_argument("--pool-dir", default=str(AB))
     ap.add_argument("--updates", type=int, default=130)
     ap.add_argument("--commit-value", type=float, default=8.0)
+    ap.add_argument("--weights", default="", help="pull_weights.json: the per-level shares of the pull (prop arm)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="")
     ap.add_argument("--before", default="", help="probe_before.json of the control arm (same start, saves a minute)")

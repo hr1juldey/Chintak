@@ -167,3 +167,36 @@ def test_decision_rule_picks_a_fix_only_when_it_cuts_the_drift_and_keeps_the_exa
     assert d["winner"] == "none" and "no complete control" in d["reason"]
     d = AB.decide({"control": {"arm": "control"}})
     assert d["winner"] == "none" and d["arms"]["control"]["complete"] is False
+
+
+def test_prop_arm_shares_the_same_total_pull_and_the_uniform_formula_is_unchanged():
+    """prop: commitment 8 and per-level shares; nothing else. Without shares the loss is the run's own number."""
+    c = _tiny()
+    k = len(_model(c).vq.levels)
+    w = [0.0] * k
+    w[0], w[-1] = 0.6, 0.4
+    m = _model(c)
+    f0 = _flags(m)
+    info = AB.apply_arm(m, "prop", 8.0, w)
+    assert float(m.vq.commitment_cost) == 8.0 and m.vq.commit_weights == [0.6] + [0.0] * (k - 2) + [0.4]
+    assert _flags(m) == f0, "the prop arm freezes nothing"
+    with pytest.raises(SystemExit):
+        AB.apply_arm(_model(c), "prop", 8.0, None)
+    with pytest.raises(SystemExit):
+        AB.apply_arm(_model(c), "prop", 8.0, [0.5, 0.2])
+    # the formula: no shares = each level counted once then divided by the count (evaluation mode: no codebook update)
+    m = _model(c).eval()
+    z = torch.randn(2, c["ctx"], c["E"])
+    torch.manual_seed(0)
+    loss_none = float(m.vq(z)[1])
+    m.vq.commit_weights = [1.0 / k] * k
+    loss_even = float(m.vq(z)[1])
+    m.vq.commit_weights = None
+    total = 0.0
+    for i in range(k):
+        e = [0.0] * k
+        e[i] = 1.0
+        m.vq.commit_weights = e
+        total += float(m.vq(z)[1])
+    assert abs(total - loss_none * k) < 1e-4 * max(1.0, loss_none), "the per-level terms must add up to the run's own sum"
+    m.vq.commit_weights = None

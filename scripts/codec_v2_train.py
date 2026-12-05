@@ -259,7 +259,7 @@ def evaluate(model, blocks: dict, dev, amp: bool, bs: int = 16) -> dict:
     return out
 
 
-OVERRIDES = ("commit", "freeze_upstream")
+OVERRIDES = ("commit", "freeze_upstream", "commit_weights")
 
 
 def load_overrides(path: Path) -> dict:
@@ -275,14 +275,26 @@ def load_overrides(path: Path) -> dict:
         raise SystemExit(f"{path.name}: commit must be greater than 0, got {o['commit']!r}")
     if "freeze_upstream" in o and not isinstance(o["freeze_upstream"], bool):
         raise SystemExit(f"{path.name}: freeze_upstream must be true or false, got {o['freeze_upstream']!r}")
+    if "commit_weights" in o:
+        w = o["commit_weights"]
+        if not (isinstance(w, list) and w and all(isinstance(x, (int, float)) and x >= 0 for x in w)
+                and abs(sum(w) - 1.0) < 1e-6):
+            raise SystemExit(f"{path.name}: commit_weights must be a list of shares that sum to 1, got {w!r}")
     return o
 
 
 def apply_overrides(model, o: dict) -> dict:
     """commit: the commitment cost of the quantizer, its pull on the encoder (the run's value: 0.25).
+    commit_weights: how that pull is shared over the levels (shares summing to 1; absent = uniform).
     freeze_upstream: no gradient update for anything before the readout (encoder embedding, positions, quantizer
     convolutions); the codebooks still follow the encoder by their moving average. Returns what it did."""
     info = {}
+    if "commit_weights" in o:
+        w = [float(x) for x in o["commit_weights"]]
+        if len(w) != len(model.vq.levels):
+            raise SystemExit(f"commit_weights: need {len(model.vq.levels)} weights, got {len(w)}")
+        model.vq.commit_weights = w
+        info["commit_weights"] = [min(w), max(w)]
     if "commit" in o:
         before = float(model.vq.commitment_cost)
         model.vq.commitment_cost = float(o["commit"])

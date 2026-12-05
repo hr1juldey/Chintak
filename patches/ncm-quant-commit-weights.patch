@@ -1,0 +1,26 @@
+diff --git a/models/quant.py b/models/quant.py
+index 215b65c..b75b517 100644
+--- a/models/quant.py
++++ b/models/quant.py
+@@ -251,6 +251,8 @@ class MultiscaleResidualVectorQuantizer(VectorQuantizerBaseClass):
+         super().__init__()
+         self.embed_dim = embed_dim
+         self.commitment_cost = commitment_cost
++        # Owner's order 2026-12-06: the pull may be shared per level (shares that sum to 1). None = uniform.
++        self.commit_weights = None
+         self.epsilon = epsilon
+         self.ema_scale_by_world_size = bool(ema_scale_by_world_size)
+         if isinstance(decay, (list, tuple)):
+@@ -516,8 +518,10 @@ class MultiscaleResidualVectorQuantizer(VectorQuantizerBaseClass):
+                 z_hat_keep.append(z_hat)
+             z_rest = z_rest - quantized
+ 
+-            vq_loss = vq_loss + self.commitment_cost * F.mse_loss(z_hat.detach(), z)
+-            vq_loss = vq_loss + F.mse_loss(z_hat, z_no_grad)
++            # With no per-level shares this is the run's own formula (each level weighted 1, then divided by the count).
++            w_i = 1.0 if self.commit_weights is None else float(self.commit_weights[i]) * num_levels
++            vq_loss = vq_loss + self.commitment_cost * w_i * F.mse_loss(z_hat.detach(), z)
++            vq_loss = vq_loss + w_i * F.mse_loss(z_hat, z_no_grad)
+ 
+             getattr(self, f'codebook_hit_{i}')[indices.view(B * level)] = 1
+ 
