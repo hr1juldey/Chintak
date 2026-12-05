@@ -36,6 +36,11 @@ import time
 import traceback
 from pathlib import Path
 
+try:  # the trainer runs as a script (this folder first on the path) and is imported as scripts.codec_v2_train in tests
+    from mlflow_clock import reopen_run
+except ImportError:
+    from scripts.mlflow_clock import reopen_run
+
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -167,12 +172,13 @@ class Track:
 
     def __init__(self, out: Path, experiment: str, name: str, run_id: str | None, mode: str):
         self.m, self.on, self.run_id = None, False, None
+        self.db = Path(os.environ.get("CHINTAK_MLFLOW_DB", ROOT / "runs" / "mlflow.db"))  # tests point this at their own
         if mode == "off" or (mode == "auto" and out.resolve() != (ROOT / "runs" / "codec_v2").resolve()):
             print("tracker off (isolated out-dir)", flush=True)
             return
         try:
             import mlflow
-            mlflow.set_tracking_uri(f"sqlite:///{ROOT / 'runs' / 'mlflow.db'}")
+            mlflow.set_tracking_uri(f"sqlite:///{self.db}")
             mlflow.set_experiment(experiment)
             act = mlflow.active_run()
             if act is not None:
@@ -192,6 +198,22 @@ class Track:
             print(f"mlflow run {self.run_id} in experiment {experiment}", flush=True)
         except Exception as e:  # noqa: BLE001
             print(f"TRACKER OFF: {type(e).__name__}: {str(e)[:160]}", flush=True)
+
+    def at_exit(self, reason: str, out: Path) -> None:
+        """Owner 2026-12-06: a clean stop must not close the run. On the operator's stop the library's close is done
+        here and the same run is put straight back in progress (its end time at now), so a resume continues it and the
+        page's duration counts the whole run, pauses included. A stop with runs/<out>/RUN_FINAL present closes it for
+        good. Any other exit is left to the library. Guarded like the rest of this class."""
+        if not self.on or reason != "stopped by operator":
+            return
+        try:
+            self.m.end_run()                     # first, so the library's own exit hook finds nothing left to close
+            if (out / "RUN_FINAL").exists():
+                print("mlflow run closed for good: RUN_FINAL is present", flush=True)
+                return
+            print(f"mlflow run left in progress through the pause: {reopen_run(self.db, self.run_id)}", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"TRACKER: run not left open ({type(e).__name__}: {str(e)[:120]})", flush=True)
 
     def tags(self, t: dict) -> None:
         if self.on:
@@ -566,6 +588,7 @@ def run(a, c: dict) -> str:
         do_eval(time.time())
     print(f"=== exit ({reason}) at step {step} update {update} tokens {tokens:,}; checkpoint saved. "
           f"Resume: scripts/codec_v2_ctl.sh resume", flush=True)
+    tr.at_exit(reason, out)
     fed.stop.set()
     return reason
 
