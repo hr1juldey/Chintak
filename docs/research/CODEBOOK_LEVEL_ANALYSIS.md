@@ -135,3 +135,40 @@ F. Structural: 23 levels carry 4.7 percent. A shorter level list could be about 
 2. "Switched off" removes a level's contribution but keeps later levels' inputs unchanged; a model
    trained without those levels would reallocate the work.
 3. The k-means step used held-out exam pages, a slight distribution shift against the EMA's memory.
+
+## 10. Two short matched tests on a pull by level (02:00 to 02:55, 6 December; owner present)
+
+Owner's question: should each level be pulled in proportion to its work, or is a stronger uniform pull (10) the
+better option? Settled with measurement instead of three-hour arms.
+
+Shares, from the value of each band (level_sensitivity.py: tokens right lost when a band reaches the readout 100
+percent wrong; level 1 2.37 points, levels 2 to 24 0.16, levels 25 to 32 2.87): level 1 38 percent, levels 2 to 24
+16 percent (a floor, since 0.16 points alone would starve them), levels 25 to 32 46 percent. Total pull as with
+uniform 8, so the comparison is about where the force goes. Against uniform 8 that is level 1 times 12, fine levels
+times 1.3, middle levels divided by 4.6. The quantizer takes the shares through `commit_weights` (reference/ncm dcc3386).
+
+All arms from checkpoint 106,705, same pages, 256 exam pages. Drift reading = mean over languages of the mismatch
+(`vq_like`) after minus before; final unexplained = the share of page energy left after the last level.
+
+| arm (updates) | drift reading | exam | final unexplained |
+|---|---|---|---|
+| control (14) | +0.00078 | +0.034 | -0.073 points |
+| uniform 8 (14) | +0.00051 | +0.015 | -0.060 points |
+| proportional 8 (14) | +0.00144 | +0.044 | -0.200 points |
+| control (24) | +0.00171 | +0.014 | +0.010 points |
+| uniform 10 (24) | +0.00085 | +0.012 | -0.007 points |
+| proportional 8 (24) | +0.00332 | +0.019 | -0.299 points |
+
+Verdict: the proportional pull raises the drift reading at about twice the control's rate, and the rise grows from 14
+to 24 updates, so it is not a passing disturbance. Yet it improves the final reconstruction error the most, the
+encoder-to-code angle on all three languages, and the exam. The reading and the final error disagree: 75
+percent of the reading is the 23 middle levels (per_level.json, 6 pages a language), which remove little and so
+recount the detail level 1 leaves out. A pull that moves detail away from level 1 into the fine levels can therefore
+lower the final error and raise the reading at once. Whether that helps or hurts
+the writer, which reads coarse first, is open. Neither form reaches the 75 percent cut at 24 updates; the cut grows
+with time (uniform 8: 35 percent at 14 updates, 70 percent at 130).
+
+Rule fixed before the result (`runs/codec_v2_ab/mini24/RULE.txt`): the larger drift cut with the exam kept. So the
+live run was relaunched at 02:55:40 with `{"commit": 10.0}`. By language, uniform 10 stops the drift in Python
+(+0.00024 against +0.0011) and C (+0.00015 against +0.0011); Rust still rises (+0.00215 against +0.0029) and is 84
+percent of what is left.
