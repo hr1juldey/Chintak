@@ -1,6 +1,6 @@
 # The end product, from the customer backwards: possible, and by which road
 
-Research note, Saturday 5 December 2026, 18:40 IST. Owner's question: the customer asks, waits two to
+Research note, Saturday 5 December 2026, 18:35 IST. Owner's question: the customer asks, waits two to
 five seconds, and the whole edit arrives at once, in one block of 1,024 tokens or two or three. Go
 through every known way of training and tuning and find what works. Nothing here is built. Every
 number is either measured by us, quoted from a named source, or computed from those by the script
