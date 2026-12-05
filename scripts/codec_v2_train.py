@@ -278,7 +278,7 @@ def load_overrides(path: Path) -> dict:
     if "commit_weights" in o:
         w = o["commit_weights"]
         if not (isinstance(w, list) and w and all(isinstance(x, (int, float)) and x >= 0 for x in w)
-                and abs(sum(w) - 1.0) < 1e-6):
+                and abs(sum(w) - 1.0) < 1e-4):
             raise SystemExit(f"{path.name}: commit_weights must be a list of shares that sum to 1, got {w!r}")
     return o
 
