@@ -45,14 +45,24 @@ These are agent runs with a full agent scaffold and many tool calls. They are th
 - Only single-container projects; no multi-service systems (paper 5).
 - Reward noise exists; the B labels exist to filter it (paper 5).
 
-## 4. Not verified yet (to read from the dataset card and by running tasks)
+## 4. Fields of one task row (verified from the dataset card at 08:52 IST) and what is still open
 
-1. Field names of one task row and how the fail-to-pass tests are expressed.
-2. Where the images live (registry), their size on disk, and the time to pull and to run one task on CPU.
-3. The dataset's licence and the licence of the runner code.
-4. Whether a train/test split is predefined or we must freeze one ourselves.
-5. How many tasks are Python, C, C++ and Rust after the clarity filter (the three languages of our codebook).
-6. Whether the images run on the Kolkata box (Docker on CachyOS) and on this machine (Docker 29.10.1 in host-network and vfs mode, kernel BTF workaround).
+Verified fields: `base_commit`, `created_at` (2014-11-10 to 2025-10-31), `image_name`
+(`docker.io/swerebenchv2/<repo>:<pr>-<sha7>`, one image per task), `instance_id` (`<owner>__<repo>-<pr>`),
+`interface` (text, may be empty), `language` (20 values), `license` (16 values, per repository, for example
+MIT, BSD-3-Clause), `patch` (the reference solution, 198 to 252k characters), `pr_description`,
+`problem_statement`, `repo`, `test_patch`, `FAIL_TO_PASS` (list of test identifiers), `PASS_TO_PASS` (list),
+`install_config` (`base_image_name` such as `python_base_310`, `docker_specs`, `install` commands,
+`log_parser`, `test_cmd`), `meta` (`llm_metadata`: code A or B, confidence, `detected_issues` B1 to B6,
+`difficulty`, `external_urls`, `intent_completeness`, `pr_categories`). Format: parquet.
+
+Still open:
+1. The dataset's licence and the licence of the runner code.
+2. Image sizes on disk and the time to pull and run one task on CPU (task K1, Kolkata).
+3. Whether a train/test split is predefined or we must freeze one ourselves.
+4. How many tasks are Python, C, C++ and Rust after the clarity filter.
+5. Whether the images run on the Kolkata box and on this machine (Docker 29.10.1 in host-network and vfs
+   mode, kernel BTF workaround).
 
 ## 5. What it changes for us
 
@@ -65,9 +75,9 @@ These are agent runs with a full agent scaffold and many tool calls. They are th
 - Open design problem, to be solved with measurements: a task is a repository plus an issue text; our
   model edits a window of about 1,024 tokens. Locating the window is the new first question.
 
-## 6. Research split proposed to the owner on 5 December (nothing assigned until he agrees)
+## 6. Research split (owner's go at 08:52 IST)
 
-| Side | Question | Deliverable |
-|---|---|---|
-| Kolkata (Ariyan's agent, 4 TB disk, 32 GB RAM) | run 10 Python tasks end to end from the containerised set: pull, before-fix run, gold patch, after-fix run; record disk, minutes per task, failures | a table with commands |
-| Mumbai (this agent, reading only while the codebook trains) | dataset card, fields, licence, registry, language counts after filtering; mapping of a task row to our episode schema | this file, extended |
+| Side | Question | Deliverable | Status |
+|---|---|---|---|
+| Kolkata (Ariyan's agent, 4 TB disk, 32 GB RAM) | task K1: run 10 Python tasks end to end from the containerised set (pull, run before the fix with the test patch, apply the reference fix, run after); record image size, pull seconds, test seconds, peak memory, failures; the 10 are the first Python rows with a non-empty PASS_TO_PASS and all B labels false | one markdown table with the commands, as a pull request under `docs/collab/` or in `/work/chintak/collab/from-kolkata/` | posted in the chatroom as message 5 at 08:52:50 IST, together with the request for their hand-off; no reply yet |
+| Mumbai (this agent, reading only while the codebook trains) | dataset licence, runner code, language counts after filtering, any predefined split; mapping of a task row to our episode schema | this file, extended | fields done 08:52; the rest open |
