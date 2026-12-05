@@ -170,25 +170,33 @@ class Road:
         return max(LANGS, key=lambda l: TARGET[l] - self.served[l] / tot)
 
     def _advance(self, lang: str) -> str:
-        skip = self.reserved | {e[1] for e in self.pending}   # sitting in the reserve, or taken and awaiting replacement
-        for _ in range(len(self.cat[lang]) + 1):
+        """Next file of a language in its shuffled order. Files in the reserve, and files taken from it
+        and awaiting replacement, are skipped for one full sweep; if the whole language is in the
+        reserve (Rust: all 21 files), the sweep ends and a reserve file is streamed like any other,
+        from Hugging Face, without touching the copy in the reserve."""
+        n = len(self.cat[lang])
+        skip = self.reserved | {e[1] for e in self.pending}
+        p = None
+        for attempt in range(2 * n + 2):
             o = self.order(lang)
             if self.cursor[lang] >= len(o):
                 self.epoch[lang] += 1
                 self.cursor[lang] = 0
                 o = self.order(lang)
-            p = o[self.cursor[lang]]
+            cand = o[self.cursor[lang]]
             self.cursor[lang] += 1
-            if p not in skip:
+            if cand not in skip or (attempt >= n and cand not in {e[1] for e in self.pending}):
+                p = cand
                 break
-        else:
-            raise RuntimeError(f"every {lang} file is in the reserve; nothing left to stream")
-        self.served[lang] += self.size(lang, p)
+        if p is None:
+            raise RuntimeError(f"{lang}: every file is taken from the reserve and awaiting replacement")
         return p
 
     def next_stream(self) -> tuple[str, str]:
         lang = self.pick_lang()
-        return lang, self._advance(lang)
+        p = self._advance(lang)
+        self.served[lang] += self.size(lang, p)
+        return lang, p
 
     def take_reserve(self, lang: str) -> str | None:
         c = sorted(p for p in self.reserved if p.startswith(f"data/{lang}/"))
@@ -202,15 +210,20 @@ class Road:
         return p
 
     def take_replacement(self) -> tuple[str, str, str]:
+        """The replacement is the next file of the language that is neither in the reserve nor already
+        taken. A language whose every file is in the reserve has none, so the taken part itself is put
+        back: the reserve is whole again, with the same file."""
         lang, old, new = self.pending[0]
         if new is None:
+            olds = {e[1] for e in self.pending}
             for _ in range(len(self.cat[lang])):
-                new = self._advance(lang)
-                if new != old:                    # never put the trained-on file back as its own replacement
+                cand = self._advance(lang)
+                if cand not in self.reserved and cand not in olds:
+                    new = cand
                     break
-            self.pending[0][2] = new
-            self.reserved.add(new)
-        return lang, old, new
+            self.pending[0][2] = new or old
+            self.reserved.add(new or old)
+        return lang, old, self.pending[0][2]
 
     def state(self) -> dict:
         return {"rev": self.cat["rev"], "cursor": self.cursor, "epoch": self.epoch, "served_bytes": self.served,
@@ -282,6 +295,7 @@ class Feeder:
         self.files = collections.Counter()
         self.real = {l: 0 for l in LANGS}          # real tokens produced per language
         self.last_source = "none"
+        self.last_lang = "none"
         if not road.reserved:                      # fresh start: whatever sits in the reserve is the reserve
             known = {p for l in LANGS for p, _ in road.cat[l]}
             for p in self.reserve.glob("data/*/*.parquet"):
@@ -351,19 +365,27 @@ class Feeder:
                 if f"reserve:{old}" in self.open:      # its blocks are still waiting in the queue
                     return
             new = self.road.take_replacement()[2]
-            self.fetcher.fetch(new, self.reserve)
-            size = dict(self.road.cat[lang]).get(new)
-            got = (self.reserve / new).stat().st_size
+            local, size = self.reserve / new, self.road.size(lang, new)
+            if new == old:
+                if not local.exists() or (size and local.stat().st_size != size):
+                    self.fetcher.fetch(new, self.reserve)      # put the same part back
+            else:
+                self.fetcher.fetch(new, self.reserve)
+            got = local.stat().st_size
             if size and got != size:
-                (self.reserve / new).unlink(missing_ok=True)
+                if new != old:
+                    local.unlink(missing_ok=True)
                 raise IOError(f"replacement {new} is {got} bytes, catalog says {size}")
-            (self.reserve / old).unlink(missing_ok=True)
+            if new != old:
+                (self.reserve / old).unlink(missing_ok=True)
             self.road.pending.pop(0)
             self.road.replaced += 1
             self.files["replenished"] += 1
             self._ledger("replenish", lang, old, new)
-            log(f"reserve replenished: {Path(old).name} was used for training, replaced by "
-                f"{Path(new).name}; reserve {self.reserve_gb():.2f} GB")
+            log(f"reserve replenished: {Path(old).name} was used for training, "
+                + (f"replaced by {Path(new).name}" if new != old else
+                   "and the same file was put back (this language has no other file)")
+                + f"; reserve {self.reserve_gb():.2f} GB")
 
     def _stream(self) -> None:
         back = 30.0
@@ -443,6 +465,7 @@ class Feeder:
                         self.open.pop(item[0], None)
                         self.files["consumed"] += 1
             self.last_source = item[3]
+            self.last_lang = item[2]
         return np.stack([it[4] for it in out])
 
     def unserved(self) -> list[dict]:

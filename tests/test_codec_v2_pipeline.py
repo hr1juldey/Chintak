@@ -170,6 +170,51 @@ def _cmd(out: Path, data: Path, steps: int) -> list[str]:
             "--log-every", "1", "--ckpt-every", "0", "--eval-every", "100000", "--track", "off"]
 
 
+def test_a_language_that_is_entirely_in_the_reserve_still_streams(hub):
+    """The real corpus has 21 Rust files and all 21 sit in the reserve. The stream must go on."""
+    cat = D.catalog(fake_root=str(hub))
+    road = D.Road(cat, seed=5)
+    road.reserved = {p for p, _ in cat["rust"]}
+    langs = [road.next_stream()[0] for _ in range(9)]
+    assert langs.count("rust") >= 2, "the stream reaches Rust instead of failing"
+    taken = road.take_reserve("rust")
+    lang, old, new = road.take_replacement()
+    assert (lang, old) == ("rust", taken)
+    assert new not in road.reserved - {taken}, "a replacement is never another file that sits in the reserve"
+    road.pending.pop(0)
+    assert len(road.reserved) == 6, "with nothing else to use, the taken part itself is put back"
+    road2 = D.Road(cat, seed=6)
+    road2.reserved = {p for p, _ in cat["rust"]}
+    for _ in range(200):
+        road2.next_stream()
+    assert road2.epoch["rust"] >= 1, "Rust keeps streaming across passes"
+    share = Counter(road2.next_stream()[0] for _ in range(60))
+    assert abs(share["rust"] / 60 - D.TARGET["rust"]) < 0.08, "looking for a file does not distort the mixture"
+
+
+def test_stream_thread_does_not_stall_when_rust_is_all_reserved(hub, tmp_path):
+    data = tmp_path / "data"
+    reserve = data / "dedup"
+    for f in range(6):
+        src = hub / "data" / "rust" / f"data-{f:05d}-of-00006.parquet"
+        dst = reserve / "data" / "rust" / src.name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(src.read_bytes())
+    cat = D.catalog(fake_root=str(hub))
+    fed = D.Feeder(D.Road(cat, seed=1), D.Fetcher("fake", str(hub)), T.ByteTok(), CTX, data / "transit", reserve,
+                   data / "ledger.jsonl", cap=400, low=5, net_dead_s=100000.0, disk_floor_gb=0.0, sep_id=0, poll_s=0.2)
+    fed.start()
+    try:
+        langs, deadline = set(), time.time() + 30
+        while time.time() < deadline and fed.files["stream"] < 3:
+            fed.get(2, timeout=5.0)
+            langs.add(fed.last_lang)
+        assert fed.errors == 0 and langs == set(D.LANGS), "python, C and Rust all streamed although every Rust file is reserved"
+        assert not (data / "ledger.jsonl").exists(), "the reserve is not read: the network is fine"
+    finally:
+        fed.stop.set()
+
+
 def test_loss_guard_skips_bad_updates_and_backs_off():
     g = T.LossGuard(after=5)
     assert all(g.ok(i, 5.0, 1.0) == "ok" for i in range(1, 6)) and g.scale == 1.0
