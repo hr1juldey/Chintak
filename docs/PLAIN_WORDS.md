@@ -72,14 +72,19 @@ the pyramid. Held-out pages are pages the training never saw; they are the ruler
 | Codebook v1 | 90.35% of 48-token windows exact, 99.74% of tokens | 73.7M tokens seen. Its target was 95% of windows. It missed. That is why v2 exists |
 | Codebook v2, Python pages | 78.5% of tokens right, 3 of 256 pages exact | 07:48 on 5 December, 304M tokens seen |
 | Codebook v2, C pages | 78.1% of tokens right, 15 of 256 pages exact | 09:28 on 5 December, 364M tokens seen |
-| Codebook v2, Rust pages | 88.2% of tokens right, 0 of 256 pages exact | same time |
+| Codebook v2, Rust pages | 88.2% of tokens right, 0 of 256 pages exact. Inflated, see the note | same time |
 | Codebook v2 speed | about 11,000 tokens per second | one RTX 3060, bf16 |
-| Reference budget | 61.7 billion token positions | the paper's 1,024-token tokenizer. Ours has seen 0.36 billion |
+| Reference budget | 61.7 billion token positions | the paper's 1,024-token tokenizer. Ours had seen 0.43 billion by 11:18 on 5 December |
 | Writer v1 (on the small codebook) | 0 of 9 exam tasks solved, 20 of 100 texts exact | before any reinforcement learning |
 | Survival test (history, 28 November) | round trip through v1 with a safety net 100%, without 85%, body alone 16% | on episodes with a working answer key |
 
-The Python held-out set was lost in the 07:58 restart and is being collected again. The C set was
-rebuilt after an earlier restart, so the two C readings are on different pages.
+The Rust reading is inflated. A fault in the resume logic, found and fixed on 5 December at 10:39,
+had fed most of that Rust file to the model two and three times before the reading was taken. The
+Rust pages were replaced at 11:14 with pages from a Rust file that was never repeated, so later
+Rust readings are on other pages. The Python held-out set was lost in the 07:58 restart and is
+being collected again (230 pages so far). The C set was rebuilt after an earlier restart, so the
+two C readings are on different pages.
+Since 11:00 on 5 December the three languages are fed together, every update on all three.
 
 ## Where it stands and what comes next, in order
 

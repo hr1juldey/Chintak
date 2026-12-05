@@ -221,3 +221,22 @@ warm-up itself was 3 min 34 s. Held-out set: Python has 230 pages, all from one 
 256 with the next Python file; the next Python reading is on new pages and is not comparable with
 the 78.5 of 07:48 page for page. One slip: the wait loop after the stop used a bare `python3`
 (the owner's rule is `uv run`); it cost two idle minutes and touched nothing.
+
+## 9. Second stop and resume, 11:13 to 11:18: Rust held-out pages replaced, a page no longer counts twice
+
+Owner's decision at 11:08 ("yes", "fix") on the open item of section 8.
+
+| Time | Event |
+|---|---|
+| 11:09 | found while preparing: a restart offers a file's first held-out pages again and the set takes them again (live Rust set: 255 distinct of 256) |
+| 11:10 | `EvalSet.add` skips pages it already holds (hunk H16); both eval tests fail on the old code, pass on the new; 14 of 14 at 11:11:50 |
+| 11:09 to 11:12 | 256 Rust pages built offline from the reserve copy of `data-00018` (never repeated): all distinct, none shared with the old set, none among that file's training blocks |
+| 11:13:04 | stop; checkpoint slot a, step 52,298, update 1,634, 428,425,216 tokens; restart points Rust 1,206, Python 4,020, C 10,976 |
+| 11:13:30 | Rust pages swapped, Python and C byte-identical, backup in `runs/codec_v2/eval_sets/` |
+| 11:13:50 | commit `c46f980`, pushed to both branches |
+| 11:14:00 | resume; "eval set loaded: python 230, c 256, rust 256" |
+| 11:17:33 | all three files re-cut from their restart points; warm-up 3 min 24 s |
+| 11:18:15 | update 1636: `ce_python` 4.078, `ce_c` 3.987, `ce_rust` 4.292; Python set still 230 pages after its file offered 26 again |
+
+Cost: about 5 minutes of GPU idle, about 3 million tokens. First Rust reading on the new pages:
+the next hourly evaluation, about 12:15.

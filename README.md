@@ -66,7 +66,7 @@ are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109
 | Codebook v1, token exact | 99.74% | same | same |
 | Codebook v1, rebuilt text still parses | 96.0% | same, conditional on the parse check in the summary | same |
 | Codebook v1 against its target | FAIL. The target was 95% of windows exact | same | same |
-| Codebook v2, token accuracy on held-out pages | Python 78.5%, C 78.1%, Rust 88.2% | Python: 256 pages, step 37,059, 304M tokens seen, 07:48 IST. C and Rust: 256 pages each, step 44,416, 364M tokens seen, 09:28 IST | `results/codec_v2_snapshot_2026-12-05.json` |
+| Codebook v2, token accuracy on held-out pages | Python 78.5%, C 78.1%, Rust 88.2% (inflated, see the note below) | Python: 256 pages, step 37,059, 304M tokens seen, 07:48 IST. C and Rust: 256 pages each, step 44,416, 364M tokens seen, 09:28 IST | `results/codec_v2_snapshot_2026-12-05.json` |
 | Codebook v2, whole page exact | Python 1.2% (3 of 256), C 5.9% (15 of 256), Rust 0.0% (0 of 256) | same | same |
 | Codebook v2 speed | about 11,000 tokens per second | RTX 3060 12 GB, bf16, micro-batch 8, 32 micro-batches per update | `runs/codec_v2/status.json` |
 | Writer head v1 | 0 of 9 exam tasks solved, 20 of 100 texts written exactly | head over the 48-token codebook, before any reinforcement learning | `docs/research/NCM_SCALE_AND_LADDER.md` |
@@ -74,14 +74,23 @@ are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109
 The v1 codebook missed its own target, which is why v2 exists. V1 used 48-token windows. Only a
 fifth of Python functions fit in one, and the median function needs three. V2 uses 1,024-token
 windows and 32 levels, the shape the NCM paper uses for long text. For comparison, the paper
-trained its 1,024-token tokenizer on 61.7 billion token positions. This run has seen 0.36 billion
-so far.
+trained its 1,024-token tokenizer on 61.7 billion token positions. This run had seen 0.43 billion
+by 11:18 IST on 5 December.
 
-The Python held-out set was lost in a restart at 07:58 and is being collected again, so its last
-full measurement is from 07:48. The C set was rebuilt after an earlier restart, so the two C
-numbers in the table were measured on different pages. All twelve evaluations of the run are in
+The Rust number is inflated. Before it was taken, a fault in the resume logic (found and fixed on
+5 December at 10:39 IST) had fed most of that Rust file to the model a second and a third time,
+while Python and C had one pass each. The Rust pages were replaced at 11:14 IST with pages from a
+Rust file that was never repeated, so Rust readings from the next evaluation on use other pages.
+The Python held-out set was lost in a restart at 07:58 and is being collected again (230 pages so
+far, from a new file), so its last full measurement is from 07:48 and later ones are on other
+pages. The C set was rebuilt after an earlier restart, so the two C numbers in the table were
+measured on different pages. All evaluations of the run up to 10:54 IST are in
 `results/codec_v2_snapshot_2026-12-05.json`. Live numbers are in `runs/codec_v2/results.jsonl`
 and on the local MLflow server. Numbers in this README are copied by hand and dated.
+
+Since 11:00 IST on 5 December the three languages are fed as a mixture: every update trains on
+Python, C and Rust together (50, 35, 15 by blocks served), and every update's loss is logged per
+language. Before that the feeder took one whole file at a time, about three hours of one language.
 
 ## What we learned
 
@@ -147,7 +156,7 @@ checkpoints that are not in git.
 
 ## Limitations
 
-- Scale. The codebook has seen 0.36 billion tokens. The reference result used about 170 times more.
+- Scale. The codebook had seen 0.43 billion tokens by 5 December, 11:18 IST. The reference result used about 140 times more.
 - Whole-page exactness is still low: 1.2% for Python, 5.9% for C and 0.0% for Rust in the
   evaluations above. Token accuracy is high, so single tokens are right and long pages are not yet.
 - No writer exists for codebook v2. The v1 head, on the smaller codebook, solved none of its nine
