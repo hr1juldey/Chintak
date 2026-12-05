@@ -233,6 +233,28 @@ def test_eval_set_survives_a_restart(tmp_path):
     again.add("rust", blk(4))
     assert again.frozen and D.EvalSet(d, per_lang=4).frozen
     assert set(again.arrays()) == set(D.LANGS)
+    for lang in D.LANGS:                 # a restart offers the first pages again: survived, not doubled
+        assert len({np.ascontiguousarray(b).tobytes() for b in again.blocks[lang]}) == 4, lang
+
+
+def test_eval_set_never_counts_a_page_twice(tmp_path):
+    """A file cut a second time offers the pages it already gave. They are skipped, the set and its file stay
+    as they were, and the room still missing is kept for a page that is really new."""
+    d = tmp_path / "data"
+    d.mkdir()
+
+    def page(v: int, n: int = CTX) -> np.ndarray:
+        return np.arange(n, dtype=np.int32) + v
+
+    es = D.EvalSet(d, per_lang=4)
+    es.add("rust", [page(10), page(11), page(12)])
+    before = (d / "eval_v2.npz").read_bytes()
+    es.add("rust", [page(10), page(11), page(12)])            # the same file, cut again: nothing to add
+    assert len(es.blocks["rust"]) == 3 and es.need("rust") == 1 and (d / "eval_v2.npz").read_bytes() == before
+    es.add("rust", [page(10), page(13), page(14)])            # old pages first, then new ones
+    assert len(es.blocks["rust"]) == 4 and es.need("rust") == 0
+    assert [int(b[0]) for b in es.blocks["rust"]] == [10, 11, 12, 13]
+    assert [int(b[0]) for b in np.load(d / "eval_v2.npz")["rust"]] == [10, 11, 12, 13]
 
 
 def test_loss_guard_skips_bad_updates_and_backs_off():

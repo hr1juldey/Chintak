@@ -272,9 +272,24 @@ class EvalSet:
         return 0 if self.frozen else self.per_lang - len(self.blocks[lang])
 
     def add(self, lang: str, blocks: list) -> None:
+        """Append the held-out pages this set does not hold yet, at most up to per_lang. A file that is cut a
+        second time (a restart) offers its first pages again; a page already present is skipped, never counted
+        twice (until 2026-12-05 it was: the Rust set held one page twice after a restart)."""
         if self.frozen or not blocks:
             return
-        self.blocks[lang].extend(blocks[:self.per_lang - len(self.blocks[lang])])
+        seen = {np.ascontiguousarray(b).tobytes() for b in self.blocks[lang]}
+        room = self.per_lang - len(self.blocks[lang])
+        fresh = []
+        for b in blocks:
+            k = np.ascontiguousarray(b).tobytes()
+            if k not in seen:
+                seen.add(k)
+                fresh.append(b)
+                if len(fresh) == room:
+                    break
+        if not fresh:
+            return
+        self.blocks[lang].extend(fresh)
         tmp = self.path.with_name("eval_v2.tmp.npz")
         np.savez(tmp, **{l: np.stack(self.blocks[l]) for l in LANGS if self.blocks[l]})
         os.replace(tmp, self.path)
