@@ -485,7 +485,7 @@ def run(a, c: dict) -> str:
             with open(out / "results.jsonl", "a") as f:
                 f.write(json.dumps({"kind": "train", "t": time.strftime("%Y-%m-%d %H:%M:%S"), "step": step, "update": update,
                                     "tokens": tokens, **{k: round(float(v), 5) for k, v in last_status.items()}}) + "\n")
-            print(f"step {step} upd {update} tokens {tokens:,} loss {float(ce):.4f} ce {float(ce):.4f} vq {float(vq_loss):.4f} "
+            print(f"step {step} upd {update} tokens {tokens:,} loss {ce_u + vq_u:.4f} ce {ce_u:.4f} vq {vq_u:.4f} "
                   f"g {gnorm:.2f} lr {lr:.2e} {last_status['tokens_per_s_wall']:.0f} tok/s mem {last_status['gpu_mem_gb']:.1f} GB "
                   f"reserve {st['reserve_gb']:.2f} GB q {st['queue_blocks']}", flush=True)
             atomic_json(out / "status.json", {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "step": step, "update": update, "tokens": tokens,
@@ -545,7 +545,8 @@ def main() -> int:
     p.add_argument("--accum", type=int, default=None, help="micro-batches per update (default 32)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--log-every", type=int, default=2, help="updates between metric points")
-    p.add_argument("--ckpt-every", type=int, default=600)
+    p.add_argument("--ckpt-every", type=int, default=3600,
+                   help="seconds between checkpoints (owner's rule 2026-12-05: once an hour, for the SSD's life)")
     p.add_argument("--eval-every", type=int, default=3600)
     p.add_argument("--queue", type=int, default=65536, help="RAM queue in blocks (65536 blocks is about 1.7 hours)")
     p.add_argument("--low", type=int, default=8192, help="queue below this is starving")

@@ -65,7 +65,7 @@ At that rate: 0.92 billion tokens a day, about 2.1 billion by Monday 09:00.
 | A crash | the trainer restarts itself from its last checkpoint (6 quick failures, then it exits) |
 | The process is killed | the nurse (cron, every 5 minutes) relaunches; the trainer resumes |
 | Power cut | boot guard (cron `@reboot`) calls the same launcher; lost work is at most one checkpoint interval |
-| Checkpoint | every 10 minutes and at every measurement; two alternating slots; a half-written slot never replaces a good one |
+| Checkpoint | once an hour (owner's rule 2026-12-05, 3,600 s; it was every 10 minutes, 326 GB of writes a day), also at every measurement, on stop and on SIGTERM; two alternating slots; a half-written slot never replaces a good one. A power cut costs up to one hour |
 | Manual stop | `scripts/codec_v2_ctl.sh stop`: saves, exits in seconds, nurse holds |
 | Resume | `scripts/codec_v2_ctl.sh resume`: one command, continues at the saved step |
 | Memory | runs as a user service with a 40 GB limit, outside the 4 GB cage |
