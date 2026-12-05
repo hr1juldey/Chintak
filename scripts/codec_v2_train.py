@@ -259,6 +259,47 @@ def evaluate(model, blocks: dict, dev, amp: bool, bs: int = 16) -> dict:
     return out
 
 
+OVERRIDES = ("commit", "freeze_upstream")
+
+
+def load_overrides(path: Path) -> dict:
+    """Optional runtime overrides next to the run's config: the winner of a test on a copy, applied at the next start.
+    Absent or empty = the run exactly as it is. Unknown keys and bad values are refused: a typo must not pass."""
+    if not path.exists():
+        return {}
+    o = json.loads(path.read_text())
+    bad = sorted(set(o) - set(OVERRIDES))
+    if bad:
+        raise SystemExit(f"{path.name}: unknown key(s) {bad}; known: {OVERRIDES}")
+    if "commit" in o and not float(o["commit"]) > 0:
+        raise SystemExit(f"{path.name}: commit must be greater than 0, got {o['commit']!r}")
+    if "freeze_upstream" in o and not isinstance(o["freeze_upstream"], bool):
+        raise SystemExit(f"{path.name}: freeze_upstream must be true or false, got {o['freeze_upstream']!r}")
+    return o
+
+
+def apply_overrides(model, o: dict) -> dict:
+    """commit: the commitment cost of the quantizer, its pull on the encoder (the run's value: 0.25).
+    freeze_upstream: no gradient update for anything before the readout (encoder embedding, positions, quantizer
+    convolutions); the codebooks still follow the encoder by their moving average. Returns what it did."""
+    info = {}
+    if "commit" in o:
+        before = float(model.vq.commitment_cost)
+        model.vq.commitment_cost = float(o["commit"])
+        info["commit"] = [before, model.vq.commitment_cost]
+    if o.get("freeze_upstream"):
+        upstream = [p for n, p in model.named_parameters() if not n.startswith("decoder")]
+        if not upstream:
+            raise SystemExit("freeze_upstream: no parameter before the decoder: wrong parameter names")
+        frozen = 0
+        for p in upstream:
+            if p.requires_grad:
+                p.requires_grad_(False)
+                frozen += int(p.numel())
+        info["frozen_values"] = frozen
+    return info
+
+
 class LossGuard:
     """Unattended insurance. A non-finite loss or gradient skips its update. A loss that stays above
     three times its best running level for three updates halves the learning rate (down to 1/16).
@@ -353,10 +394,16 @@ def run(a, c: dict) -> str:
         fed.resume(prev["feeder"])
         guard.load(prev.get("guard"))
         print(f"RESUMED at step {step} update {update} tokens {tokens:,}", flush=True)
+    ov = load_overrides(out / "overrides.json")
+    ov_info = apply_overrides(model, ov) if ov else {}
+    if ov:
+        print(f"OVERRIDES from overrides.json: {ov} -> {ov_info}", flush=True)
     tr = Track(out, a.experiment, a.run_name, prev.get("mlflow_run_id") if prev else None, a.track)
     nparam = sum(p.numel() for p in model.parameters())
     tr.tags({"campaign": "codebook-v2", "git": git_sha(), "night": time.strftime("%Y-%m-%d"), "cfg": cfg_hash,
              "tiny": a.tiny, "role": "codebook training"})
+    if ov:
+        tr.tags({"overrides": json.dumps(ov), "overrides_applied": json.dumps(ov_info)})
     tr.params({"vocab": vocab, "ctx": c["ctx"], "levels": geo(c["K"], c["ctx"]), "codes_per_level": c["codes"],
                "dec_layers": c["dec"], "width": c["E"], "params": nparam, "micro_batch": c["bs"], "accum": a.accum,
                "lr": a.lr, "warmup_updates": a.warmup, "wd": a.wd, "seed": a.seed, "mixture": D.TARGET,

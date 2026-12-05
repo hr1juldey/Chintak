@@ -64,12 +64,21 @@ def page() -> str:
     trs = "".join(f"<tr><th>{html.escape(k)}</th><td>{html.escape(str(v))}</td></tr>" for k, v in rows)
     log = html.escape("\n".join(tail(OUT / "train.log", 14)))
     led = html.escape("\n".join(tail(LEDGER, 8))) or "(empty: the reserve has never been used)"
+    night_dir = OUT.parent / "codec_v2_ab"
+    night = ""
+    if (night_dir / "NIGHT_REPORT.txt").exists():          # the night of 5 to 6 December: what happened, for the morning
+        night = ('<h2 style="font-size:17px;color:#d7dce3">the night of 5 to 6 December: the test on a copy, what happened</h2>'
+                 f'<pre>{html.escape((night_dir / "NIGHT_REPORT.txt").read_text().strip())}</pre>')
+    elif (night_dir / "NIGHT_ON").exists():
+        night = ('<h2 style="font-size:17px;color:#d7dce3">the night supervisor is at work (test on a copy, then the relaunch)</h2>'
+                 f'<pre>{html.escape(chr(10).join(tail(night_dir / "night.log", 16)))}</pre>')
     return f"""<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="10">
 <title>codebook v2</title><style>body{{background:#0f1115;color:#d7dce3;font:15px/1.45 system-ui;margin:24px}}
 th{{text-align:left;color:#8b95a5;font-weight:500;padding:3px 18px 3px 0;white-space:nowrap}}td{{padding:3px 0}}
 table{{border-collapse:collapse;margin-bottom:18px}}pre{{background:#171a21;padding:12px;white-space:pre-wrap;font-size:13px}}
 h2{{font-size:15px;color:#8b95a5;margin:14px 0 4px}}</style>
 <h1 style="font-size:20px;margin:0 0 14px">Codebook v2 training</h1>
+{night}
 <table>{trs}</table><h2>trainer log</h2><pre>{log}</pre><h2>reserve ledger (the 20 GB is touched only on a network issue)</h2><pre>{led}</pre>
 <p style="color:#8b95a5">{time.strftime('%Y-%m-%d %H:%M:%S')}  |  stop: scripts/codec_v2_ctl.sh stop  |  resume: scripts/codec_v2_ctl.sh resume</p>"""
 
