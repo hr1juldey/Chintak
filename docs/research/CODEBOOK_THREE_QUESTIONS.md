@@ -1,6 +1,6 @@
 # Codebook: three questions
 
-Research note, Saturday 5 December 2026, 20:10 IST, on the owner's three questions. Nothing here is
+Research note, Saturday 5 December 2026, 20:05 IST, on the owner's three questions. Nothing here is
 built and the live run is not touched. Measured facts carry their source. Estimates say so.
 
 1. How can the codebook training be made faster, and climb more?
