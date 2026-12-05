@@ -1,64 +1,145 @@
-# Chintak in plain words — read this when context is lost
+# Chintak in plain words: read this when context is lost
 
-*(One ask — "show me the plain words doc" — brings this back. Last updated
-2026-11-28, during the retention run.)*
+One ask, "show me the plain words doc", brings this back. Last updated Saturday 5 December 2026,
+09:55 IST, while codebook v2 trains.
 
-## The people and the parts
+## The goal
 
-- **Chintak** = this project. Goal: teach an AI to *edit* code the way a
-  developer does — read the task, change a few lines, keep everything else.
-- **The writer** = a big ready-made code model (Qwen2.5-Coder-1.5B) we
-  borrowed, frozen. It already knows Python. We never retrain it — it's the
-  hired expert.
-- **The codec (the "stenographer")** = a small model (60M) we trained. It
-  converts code into short *concept codes* (shorthand) and back. Why: editing
-  shorthand is much cheaper than editing full text. Currently ~90% of chunks
-  come back perfect, ~99.7% of individual tokens survive.
-- **The nib** = the editor brain, NOT BUILT YET. It will read the shorthand +
-  the task description and write the edited shorthand. That's the next big
-  build.
-- **The gym** = the referee. After any edit, we run the project's real tests.
-  Tests pass = the edit was real. No hallucination survives this.
+Teach an AI to edit code the way a developer does: read the task, change a few lines, keep
+everything else. The project's own tests decide whether the edit was right. Nothing else grades it.
 
-## Words you'll see in my reports
+## The parts
 
-- **Window (48 tokens)** = the chunk size the stenographer works in — roughly
-  1–2 lines of code.
-- **Window-exact / token-exact** = how often a whole chunk comes back perfect
-  / what fraction of individual words survive.
-- **Retention run** = the real-world test: take a genuine edit from a real
-  open-source project, compress→decompress it through the stenographer, paste
-  it into the project, run the project's own tests. Tests pass → the code was
-  "retained". *This is what's running right now (Nov 28).*
-- **Strict arm / keep arm** = strict: stenographer output used as-is, no
-  safety net. Keep: any chunk that comes back wrong gets the original text
-  pasted back (the safety net the final system will have anyway).
-- **Protocol skip** = an episode we can't measure fairly (edit touches test
-  files, or multiple places at once). Counted separately — NOT a failure.
-- **The gate (0.80)** = the pass mark, written down BEFORE seeing numbers:
-  80% of measurable episodes must still pass their tests in the keep arm.
-- **Leg** = one training session (codec legs 1, 2, 3 are done).
-- **MLflow (localhost:5020)** = the live dashboard. Every experiment shows its
-  numbers while it runs. Chintak lives there; Drishyam is on 5000.
-- **F-entry / D-entry** = our public mistake-and-measurement diary
-  (docs/research/FAILURE_LOG.md) — F = a bug we caught and fixed, D = a
-  measured discovery. It becomes the paper's honesty section.
-- **F16 (today)** = our *measuring tape* stitched edit-endings together wrong
-  when the length didn't divide evenly by 48. Found by the 3-episode warm-up,
-  fixed, regression-tested. Meaning: yesterday's "53% of edits survive" was
-  pessimistic — reality is somewhat better.
-- **The delta bench (Dec 3–4)** = the final exam: our full system vs a dumb
-  baseline (writer alone, passes 8% of tasks) on the same 160 tasks. Beat it
-  clearly = the concept works. Don't beat it = publishable negative result.
-- **The plan file** = `.hermes/plans/2026-11-28_112824-chintak-b-then-a-nib.md`
-  — the step-by-step plan the current work follows.
+Think of a page of code with 1,024 tokens on it.
 
-## Where things stand (as of this doc's date)
+| Part | In plain words | What goes in, what comes out | Do we train it? |
+|---|---|---|---|
+| Tokenizer | the alphabet | characters in, tokens out (Qwen's, 151,665 kinds) | no, fixed |
+| Body | the reader who understands the page | tokens in, a meaning vector per position out (Qwen2.5-Coder-1.5B, frozen) | no |
+| Codebook encoder | the dictionary of ideas | 1,024 tokens in, 5,109 idea numbers out | yes, training now |
+| Readout | the one who reads the dictionary out loud | 5,109 idea numbers in, the 1,024 tokens out, all at once | yes, training now |
+| Writer | the author who decides the ideas of the new page | context in, the 5,109 idea numbers of the new text out, a level at a time | yes, not started |
+| Judge | the examiner | the edit in, pass or fail out, from the task's tests | no |
 
-**2026-11-28 update: the survival test PASSED.** On the fair exam (episodes
-with a working answer key): stenographer round-trip with safety net = 100%,
-without safety net = 85%, hired-expert-alone baseline = 16%. Both beat the
-80% pass-mark. Next: freeze the stenographer, build the nib (editor brain),
-first real exam Dec 3–4. The full nib plan + "what if it fails" playbook:
-`.hermes/plans/2026-11-28_112824-chintak-b-then-a-nib.md` (sections "Nib
-training design" and "Failure playbook").
+"Codebook" in everyday talk means the encoder and the readout together. They are trained together.
+
+## Two things called a tokenizer (this caused the confusion on 5 December)
+
+- The text tokenizer is the alphabet. Qwen's. It never changes.
+- The codebook is the dictionary of ideas. It is learned.
+- The body reads the alphabet. The writer writes in dictionary entries. The readout turns
+  dictionary entries back into alphabet. Nobody writes the new text token by token.
+
+## What an idea number is
+
+The 5,109 numbers of a page form a pyramid of 32 levels. Level 1 is one number: the gist. Level 32
+is 1,024 numbers: one per token, the fine detail. Each number is one of 4,096 choices. The codes
+per level are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109, 137,
+171, 214, 268, 335, 419, 524, 655, 819, 1,024. "Next concept modeling" means the model predicts
+the ideas of the next page, coarse first and fine last, instead of predicting the next token.
+
+## How one edit goes through, in six steps
+
+1. The file around the edit and the request are cut into pages of 1,024 tokens.
+2. The body reads the pages.
+3. The codebook encoder turns the context pages into their pyramids.
+4. The writer writes the pyramid of the new text in 32 passes, one level per pass, every number of
+   a level at the same time.
+5. The readout turns the new pyramid into tokens, all at once.
+6. The text is spliced into the file and the tests run.
+
+## Old names you will meet in notes before 4 December
+
+| Old word | What it meant | Today's word |
+|---|---|---|
+| the writer | the frozen Qwen writing one token at a time with its own head; we used it as the teacher | the body |
+| the nib, the nib head, the edit head (64M, later 153M) | the trained part that writes the new codes, built for the small codebook | the writer |
+| the codec, the stenographer (60M) | codebook version 1: 48-token pages, 9 levels, 200 numbers per page | codebook v1 |
+| the gym | the referee plus the tasks | the judge, and SWE-rebench V2 for the tasks |
+| window | the chunk of code the codebook compresses (48 tokens in v1) | page (1,024 tokens in v2) |
+| shorthand, concept codes | the numbers the codebook makes | codes, idea numbers |
+| decoder | codes back to tokens | the readout |
+| leg | one training session | run |
+
+Words that did not change: a step is one micro-batch of 8 pages. An update is 32 micro-batches,
+one weight change, about 24 seconds. MLflow gets a point every 2 updates. A level is one row of
+the pyramid. Held-out pages are pages the training never saw; they are the ruler.
+
+## Numbers, dated
+
+| What | Number | When and how |
+|---|---|---|
+| Codebook v1 | 90.35% of 48-token windows exact, 99.74% of tokens | 73.7M tokens seen. Its target was 95% of windows. It missed. That is why v2 exists |
+| Codebook v2, Python pages | 78.5% of tokens right, 3 of 256 pages exact | 07:48 on 5 December, 304M tokens seen |
+| Codebook v2, C pages | 78.1% of tokens right, 15 of 256 pages exact | 09:28 on 5 December, 364M tokens seen |
+| Codebook v2, Rust pages | 88.2% of tokens right, 0 of 256 pages exact | same time |
+| Codebook v2 speed | about 11,000 tokens per second | one RTX 3060, bf16 |
+| Reference budget | 61.7 billion token positions | the paper's 1,024-token tokenizer. Ours has seen 0.36 billion |
+| Writer v1 (on the small codebook) | 0 of 9 exam tasks solved, 20 of 100 texts exact | before any reinforcement learning |
+| Survival test (history, 28 November) | round trip through v1 with a safety net 100%, without 85%, body alone 16% | on episodes with a working answer key |
+
+The Python held-out set was lost in the 07:58 restart and is being collected again. The C set was
+rebuilt after an earlier restart, so the two C readings are on different pages.
+
+## Where it stands and what comes next, in order
+
+1. Codebook v2 trains until it saturates. It started at 00:00 on 5 December. The first checkpoint
+   to measure is planned for Monday 7 December, 09:00.
+2. Freeze the codebook and the readout. Their half of the ruler: held-out pages come back exact.
+3. Take the reference fixes of SWE-rebench tasks and the teacher's verified fixes, push each
+   through the codebook, and store the correct pyramids. That is the writer's answer key.
+4. Build the writer from borrowed body layers and train it on those pairs.
+5. Reinforce it with the judge: the task's tests pass and the other tests stay green.
+6. The model's half of the ruler: fix rate on held-out SWE-rebench tasks in Python, C and Rust.
+
+Open design questions, to be settled by measurement after the codebook: level by level or
+whole-pyramid denoising; how the body's 1,536-wide vectors meet the codebook's 384-wide codes in
+the writer; how the writer finds the page to edit when a task is a whole repository and an issue.
+
+## Decisions that are fixed (the owner's)
+
+- The writer writes a page in parallel, never one token at a time. Its starting weights are
+  borrowed from the body's top layers, not random.
+- One text tokenizer everywhere: Qwen2.5-Coder. Chosen over eight others by measurement.
+- The body stays frozen in this stage.
+- Tests are the grade. Exact match is a training signal only.
+- SWE-rebench V2 is the test and training environment (5 December): 32,079 containerised tasks,
+  20 languages, one Docker image per task.
+- Data scaling must never again depend on our own mining. Our mined episodes are a supplement.
+- One checkpoint every hour, and one on every stop.
+- Every number comes from a results file. Every run is in MLflow.
+
+## Rules of the house
+
+`uv` for everything. Explain a change before making it. Bad news first. No reduced precision in
+training or benchmarking. Nothing is claimed that was not measured. The collaboration rule for
+the other box: research and hand-off first, real tasks are split only after that, and nothing is
+delegated without the owner knowing.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| The repository | github.com/hr1juldey/Chintak, branches `main` and `nib-night`, always the same commit |
+| The README with the dated numbers | `README.md`, and `results/codec_v2_snapshot_2026-12-05.json` |
+| Codebook v2 design and pipeline | `docs/design/CODEBOOK_V2.md`, `docs/design/TRAINING_PIPELINE_V2.md` |
+| The environment decision | `docs/design/EDIT_ENV_SWE_REBENCH_V2.md` |
+| The study that led to v2 | `docs/research/NCM_SCALE_AND_LADDER.md` |
+| The mistake diary, F1 to F35 | `docs/research/FAILURE_LOG.md`, and `docs/chronicle/` |
+| The live run | `runs/codec_v2/` (`train.log`, `results.jsonl`, `status.json`), control with `scripts/codec_v2_ctl.sh status, stop, resume, log` |
+| Dashboards, this machine | MLflow on port 5020, the live page on port 8768 |
+| Checkpoints | huggingface.co/riju279/chintak |
+| The two trackers | `progress.md` and `issues.md`, the owner's copies, mirrored to the other box |
+
+## The lessons that changed the design
+
+- The copier (F17). A head that copies the old text scores as well as one that writes the new
+  text under teacher forcing. Exact match cannot tell them apart. So tests grade.
+- The blind trainer (F19). Data that is loaded is not data that reached the model. Every model
+  input is asserted before training starts.
+- The impossible ruler (F20). An "N of N exact" score on 200 codes is a product of 200
+  probabilities. Compute the floor before believing a zero.
+- The moving ruler (5 December). The held-out set was rebuilt on every restart, so hourly numbers
+  were not comparable. It is now saved after every addition and loaded on start.
+- The reserved language (5 December). A language whose every file sat in the reserve could not be
+  streamed, and the trainer retried for almost four hours. A fully reserved language now streams anyway.

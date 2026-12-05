@@ -1,4 +1,4 @@
-# Chintak
+# Chintak, the thinker
 
 ![License](https://img.shields.io/github/license/hr1juldey/Chintak)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -7,10 +7,10 @@
 [![Weights on the Hugging Face Hub](https://img.shields.io/badge/weights-riju279%2Fchintak-FFD21E?logo=huggingface)](https://huggingface.co/riju279/chintak)
 ![Last commit](https://img.shields.io/github/last-commit/hr1juldey/Chintak)
 
-Chintak (Sanskrit: "the thinker") is a research project that builds a code-editing model on
-next concept modeling. The model reads a file and a request, writes the changed lines, and is
-graded by running the project's own tests. It is trained on one RTX 3060 with 12 GB of memory.
-Everything here is work in progress and every number is dated.
+Chintak means "the thinker" (from the Sanskrit *cintaka*). It is a research project that builds a
+code-editing model on next concept modeling. The model reads a file and a request, writes the
+changed lines, and is graded by running the project's own tests. It is trained on one RTX 3060
+with 12 GB of memory. Everything here is work in progress and every number is dated.
 
 The idea is to separate understanding, compressing and writing. A frozen off-the-shelf code
 model does the understanding. A codebook we train compresses each page of code into a pyramid
