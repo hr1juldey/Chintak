@@ -397,6 +397,8 @@ def run(a, c: dict) -> str:
     last_status: dict = {}
     t_start, last_ckpt, last_eval, last_log = time.time(), time.time(), time.time(), time.time()
     tok_since, ttrain_since, upd_since = 0, 0.0, update
+    acc_ce = acc_vq = acc_g = 0.0                    # the update's own averages, reset after every update
+    acc_n, lang_acc, lang_ce_at = 0, {}, {}
     if not prev:
         do_eval(time.time())                      # the zero-shot number, before any update
         save()
@@ -432,11 +434,21 @@ def run(a, c: dict) -> str:
         step += 1
         tokens += x.size
         tok_since += x.size
+        ce_f, vq_f = float(ce.detach()), float(vq_loss.detach())
+        acc_ce, acc_vq, acc_g, acc_n = acc_ce + ce_f, acc_vq + vq_f, acc_g + gutil, acc_n + 1
+        for l, k in fed.last_lang_counts.items():
+            s, n = lang_acc.get(l, (0.0, 0))
+            lang_acc[l] = (s + ce_f * k, n + k)
         if step % a.accum:
             continue
+        ce_u, vq_u, g_u = acc_ce / max(1, acc_n), acc_vq / max(1, acc_n), acc_g / max(1, acc_n)
+        lang_ce = {l: s / n for l, (s, n) in lang_acc.items() if n}
+        lang_ce_at = dict(lang_ce)
+        acc_ce = acc_vq = acc_g = 0.0
+        acc_n, lang_acc = 0, {}
         gnorm = float(torch.nn.utils.clip_grad_norm_(params, 1.0))
         update += 1
-        act = guard.ok(update, float(ce), gnorm)
+        act = guard.ok(update, ce_u, gnorm)
         lr = lr_at(update, a.warmup, a.lr) * guard.scale
         for g in opt.param_groups:
             g["lr"] = lr
@@ -449,7 +461,7 @@ def run(a, c: dict) -> str:
             opt.step()
             opt.zero_grad(set_to_none=True)
         if act != "ok":
-            print(f"GUARD {act} at update {update}: ce {float(ce):.3f} grad {gnorm:.2f} lr {lr:.2e}", flush=True)
+            print(f"GUARD {act} at update {update}: ce {ce_u:.3f} grad {gnorm:.2f} lr {lr:.2e}", flush=True)
         now = time.time()
         if update - upd_since < a.log_every:
             continue_events = False
@@ -457,13 +469,14 @@ def run(a, c: dict) -> str:
             wall = now - last_log
             st = fed.stats()
             n_micro = max(1, (update - upd_since) * a.accum)
-            last_status = {"loss": float(ce), "ce": float(ce), "vq_loss": float(vq_loss), "grad_norm": gnorm, "lr": lr,
-                           "active_codes_frac": gutil, "tokens_per_s_wall": tok_since / wall,
+            last_status = {"loss": ce_u + vq_u, "ce": ce_u, "vq_loss": vq_u, "grad_norm": gnorm, "lr": lr,
+                           "active_codes_frac": g_u, "tokens_per_s_wall": tok_since / wall,
                            "tokens_per_s_train": tok_since / max(ttrain_since, 1e-6), "seconds_per_step": ttrain_since / n_micro,
                            "gpu_mem_gb": torch.cuda.max_memory_allocated() / 1e9 if amp else 0.0, **{f"data/{k}": v for k, v in st.items()},
                            "time/tokens_total": tokens, "time/step": step, "time/train_hours": t_train / 3600,
                            "guard/lr_scale": guard.scale, "guard/skipped_updates": skipped, "guard/backoffs": guard.events,
-                           "time/uptime_hours": (now - t_start) / 3600}
+                           "time/uptime_hours": (now - t_start) / 3600,
+                           **{f"ce_{l}": v for l, v in lang_ce_at.items()}}
             try:
                 last_status["gpu_util"] = torch.cuda.utilization() if amp else 0.0
             except Exception:  # noqa: BLE001

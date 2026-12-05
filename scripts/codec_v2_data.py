@@ -296,6 +296,7 @@ class Feeder:
         self.real = {l: 0 for l in LANGS}          # real tokens produced per language
         self.last_source = "none"
         self.last_lang = "none"
+        self.last_lang_counts: dict = {}
         if not road.reserved:                      # fresh start: whatever sits in the reserve is the reserve
             known = {p for l in LANGS for p, _ in road.cat[l]}
             for p in self.reserve.glob("data/*/*.parquet"):
@@ -455,6 +456,8 @@ class Feeder:
             try:
                 item = self.q.get(timeout=timeout)
             except queue.Empty:
+                if out:                       # a partial batch still trains; nothing already pulled is dropped
+                    break
                 return None
             out.append(item)
             with self.lock:
@@ -466,6 +469,7 @@ class Feeder:
                         self.files["consumed"] += 1
             self.last_source = item[3]
             self.last_lang = item[2]
+        self.last_lang_counts = dict(collections.Counter(it[2] for it in out))
         return np.stack([it[4] for it in out])
 
     def unserved(self) -> list[dict]:
