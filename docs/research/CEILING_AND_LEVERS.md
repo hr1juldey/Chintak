@@ -96,9 +96,13 @@ Missing: the writer, the repair step, and every measurement of it. The first mea
 graphics card: take today's readout pages, let the body rescore each position, count wrong-to-right
 and right-to-wrong. About an hour on the processor. Not started; owner's word.
 
-## 7. A stale clock in the MLflow page (found 17:50 IST)
+## 7. A stale clock in the MLflow page (found 17:50 IST, fixed 17:57 IST)
 
-The run page shows 11.67 hours. Each stop closes the run and stamps an end time; the resume at 11:42
+The run page showed 11.67 hours. Each stop closes the run and stamps an end time; the resume at 11:42
 reopened the same run and kept logging into it, but the old end time stayed. True elapsed at 17:49:
-17.8 hours. The truth is in `runs/codec_v2/status.json` and on the live page, port 8768. Fix with the
-next restart: clear the end time when the run is reopened.
+17.8 hours. The page's own code shows a duration only when both times exist, so an empty end time
+would have shown a blank, not a live number. Fix, at the owner's request: the end time of the one
+running row was moved to "now" (a verified copy of the database taken first, the file held for
+4 milliseconds, the trainer kept writing). `scripts/mlflow_clock.py`, run by cron every five minutes,
+keeps doing that for any running run whose end time is more than four minutes old, and never touches
+a finished run. Three tests in `tests/test_mlflow_clock.py`.
