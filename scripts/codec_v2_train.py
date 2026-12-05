@@ -318,6 +318,10 @@ def run(a, c: dict) -> str:
     fed = D.Feeder(road, D.Fetcher(cat["rev"], fake), tok, c["ctx"], data / "transit", data / "dedup",
                    data / "reserve_ledger.jsonl", D.EvalSet(data), lookahead=a.lookahead, low=a.low,
                    net_dead_s=a.net_dead, sep_id=sep, warmup_s=a.mix_warmup)
+    side = out / "finished_files.txt"            # one file a line: files training finished before the reserve rule existed
+    if side.exists():
+        fed.mark_finished(l.strip() for l in side.read_text().splitlines() if l.strip())
+        D.log(f"finished_files.txt: {len(fed.finished)} file(s) are never served from the reserve again")
     dev = torch.device(a.device)
     amp = dev.type == "cuda"
     if amp:

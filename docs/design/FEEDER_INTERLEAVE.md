@@ -240,3 +240,37 @@ Owner's decision at 11:08 ("yes", "fix") on the open item of section 8.
 
 Cost: about 5 minutes of GPU idle, about 3 million tokens. First Rust reading on the new pages:
 the next hourly evaluation, about 12:15.
+
+## 10. The reserve never serves a file that training has finished (owner's order, 11:25 IST)
+
+Owner, verbatim: "Get a new file so that it doesn't get overtrained on one file" and "Stop on the point
+where there is a checkpoint and then resume after the fix."
+
+**What was found.** All 21 Rust files sit in the reserve. The replacement rule for a language whose
+every file is reserved puts the taken file back, so `data-00000`, fed two and three times today, was in
+the reserve again. On an outage of 20 minutes with fewer than 8,192 blocks buffered, the reserve rule
+would have taken it: the first reserved file of the language, by name. There is no Rust file outside
+the reserve to fetch instead. So the fix is a rule, not a download.
+
+**The rule.** A file is finished when its last block has been served. The reserve skips every finished
+file and every file still being served. If every reserve file is one of those, the reserve serves
+nothing and training waits for the network.
+
+**Hunks.** R1 `Road.take_reserve(lang, skip)`. R2 `Feeder.finished`, a set of paths. R3 a file lands in
+it in `_served` when its last block is served. R4 `_reserve` builds the skip set under the buffer lock,
+finished plus open, and passes it to both takes. R5 `state()` carries the list and `resume()` reads it.
+R6 `mark_finished(paths)` for the three files finished before the rule existed. T5 the trainer reads
+`runs/codec_v2/finished_files.txt`, one path a line, when it exists and logs the count.
+
+**The list for this run.** Python `data-00092`, C `data-00110`, Rust `data-00000`.
+
+**Tests, 17 of 17 in 53 s.** `test_reserve_never_takes_a_file_training_finished` on the Road.
+`test_reserve_skips_files_training_finished_on_an_outage`: network down, all six fake files in the
+reserve, the first file of each language finished. `test_a_served_file_is_remembered_as_finished`: one
+whole Python file served, the list survives a checkpoint. Control: with the skip removed from the first
+take, the outage test fails on "the reserve served data/python/data-00000, a file training had finished".
+
+**Rehearsal on the live state, read only** (`reserve_rehearsal.py`, checkpoint a, step 52,298). The
+reserve holds 54 Python, 37 C and 21 Rust files. The old rule would take Rust `data-00000`. The new rule
+takes `data-00001`, never fed. 19 of 21 Rust files were never fed. With every Rust file finished,
+nothing is taken.

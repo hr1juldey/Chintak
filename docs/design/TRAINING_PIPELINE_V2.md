@@ -34,7 +34,9 @@ MLflow running and let the codebook train until stopped.
    language holds one block.
 4. **The reserve is the 20 GB in `data/stack_v2/dedup`.** It is never read while the buffers are fed. It is
    read only when fewer than 8,192 blocks are buffered in total AND no download has succeeded for 20 minutes.
-   A shorter outage never touches it.
+   A shorter outage never touches it. Even then it never serves a file that training has finished or is
+   still serving (owner's rule of 5 December 2026); those are skipped, and if that leaves none, training
+   waits for the network.
 5. **Replenish and replace.** When the network is back, every reserve file that was read is replaced by
    the next file of the same language that training has never seen (never the file already trained on).
    The old file is deleted only after the new one is on disk and its size matches the catalog, so the

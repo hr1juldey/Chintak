@@ -158,6 +158,80 @@ def test_reserve_only_when_network_down_then_replaced(hub, tmp_path):
         fed.stop.set()
 
 
+def test_reserve_never_takes_a_file_training_finished(hub):
+    """Owner's rule, 5 December 2026: the reserve never feeds one file twice. A file that training has
+    finished, or is still serving, is skipped even though it sits in the reserve."""
+    cat = D.catalog(fake_root=str(hub))
+    rust = [f"data/rust/data-{i:05d}-of-00006.parquet" for i in range(3)]
+    road = D.Road(cat, seed=1)
+    road.reserved = set(rust)
+    assert road.take_reserve("rust", {rust[0]}) == rust[1], "the finished file is skipped, the next one is taken"
+    assert road.take_reserve("rust", {rust[0], rust[1]}) == rust[2]
+    whole = D.Road(cat, seed=1)
+    whole.reserved = set(rust)
+    assert whole.take_reserve("rust", set(rust)) is None, "every Rust file finished: none is taken"
+    assert whole.reserved == set(rust) and whole.pending == [] and whole.used == 0
+
+
+def test_reserve_skips_files_training_finished_on_an_outage(hub, tmp_path):
+    """Network down, buffers low, every file in the reserve, and the first file of each language already
+    finished by training: the reserve serves a file training never finished, and the list travels
+    through the checkpoint."""
+    data = tmp_path / "data"
+    reserve = reserve_copy(hub, data)
+    files = sorted(f"data/{p.parent.name}/{p.name}" for p in reserve.glob("data/*/*.parquet"))
+    first = {}
+    for p in files:
+        first.setdefault(p.split("/")[1], p)
+    done = set(first.values())
+    assert len(files) == 6 and len(done) == 3
+
+    class Down(D.Fetcher):
+        def fetch(self, path, dest):
+            raise ConnectionError("network down (test)")
+
+    def build():
+        return D.Feeder(D.Road(D.catalog(fake_root=str(hub)), seed=1), Down("fake", str(hub)), T.ByteTok(), CTX,
+                        data / "transit", reserve, data / "ledger.jsonl", lookahead=8, low=4, net_dead_s=0.0,
+                        disk_floor_gb=0.0, sep_id=0, poll_s=0.05)
+
+    fed = build()
+    fed.mark_finished(done)
+    fed.last_ok = time.time() - 100
+    fed.start()
+    try:
+        x = fed.get(6, timeout=20.0)
+        assert x is not None and x.shape == (6, CTX) and fed.last_source == "reserve"
+        taken = fed.road.pending[0][1]
+        assert taken not in done, f"the reserve served {taken}, a file training had finished"
+        assert taken in files
+        state = fed.state()
+        assert state["finished"] == sorted(done)
+    finally:
+        fed.stop.set()
+    again = build()
+    again.resume(state)
+    assert again.finished == done, "the finished files travel through the checkpoint"
+
+
+def test_a_served_file_is_remembered_as_finished(hub, tmp_path):
+    """When the last block of a file is served the file is remembered. Here one Python file is fully
+    served, the other files are not; the list survives a checkpoint."""
+    fed = _fed(hub, tmp_path, lookahead=0)
+    fed.start()
+    try:
+        _pull(fed, 560)                       # half of them Python: more than one whole Python file
+        state = fed.state()
+    finally:
+        fed.stop.set()
+    order = fed.road.order("python")
+    assert fed.finished == {order[0]}, f"exactly the first Python file is finished: {fed.finished}"
+    assert state["finished"] == [order[0]]
+    b = _fed(hub, tmp_path, lookahead=0)
+    b.resume(state)
+    assert b.finished == {order[0]}
+
+
 def _count_runs() -> int:
     db = ROOT / "runs" / "mlflow.db"
     if not db.exists():

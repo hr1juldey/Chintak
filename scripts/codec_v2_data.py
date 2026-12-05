@@ -207,8 +207,10 @@ class Road:
         lang = self.pick_lang()
         return lang, self.next_file(lang)
 
-    def take_reserve(self, lang: str) -> str | None:
-        c = sorted(p for p in self.reserved if p.startswith(f"data/{lang}/"))
+    def take_reserve(self, lang: str, skip: set | frozenset = frozenset()) -> str | None:
+        """The first reserved file of a language that is neither finished by training nor still being
+        served. The owner's rule of 5 December 2026: the reserve never feeds one file twice."""
+        c = sorted(p for p in self.reserved if p.startswith(f"data/{lang}/") and p not in skip)
         if not c:
             return None
         p = c[0]
@@ -314,6 +316,7 @@ class Feeder:
         self.buf: dict[str, collections.deque] = {l: collections.deque() for l in LANGS}   # blocks waiting, per language
         self.pulled: dict[str, int] = {l: 0 for l in LANGS}        # blocks served per language in this process
         self.dry: dict[str, int] = {l: 0 for l in LANGS}           # times the language next in line had no block
+        self.finished: set[str] = set()           # files whose last block was served: never again from the reserve
         self.stop = threading.Event()
         self.lock = threading.Lock()
         self.road_lock = threading.Lock()
@@ -462,13 +465,15 @@ class Feeder:
             if not starving:
                 warned = False
                 continue
+            with self.lock:
+                skip = self.finished | {r["path"] for r in self.open.values()}
             with self.road_lock:
-                path = self.road.take_reserve(self.road.pick_lang())
+                path = self.road.take_reserve(self.road.pick_lang(), skip)
                 if path is None:
-                    path = next((p for l in LANGS for p in [self.road.take_reserve(l)] if p), None)
+                    path = next((p for l in LANGS for p in [self.road.take_reserve(l, skip)] if p), None)
             if path is None:
                 if not warned:
-                    log("queue low, network down, and the reserve has no file left")
+                    log("buffers low, network down, and the reserve has no file that training has not finished")
                     warned = True
                 time.sleep(60.0)
                 continue
@@ -521,6 +526,7 @@ class Feeder:
         if r["consumed"] >= r["produced"]:
             self.open.pop(item[0], None)
             self.files["consumed"] += 1
+            self.finished.add(r["path"])
 
     def get(self, n: int, timeout: float = 30.0):
         """Up to n blocks in mixture order. Waits up to `timeout` for the first block; after that, whatever is
@@ -549,9 +555,14 @@ class Feeder:
                     for r in self.open.values() if r["consumed"] < r["produced"]]
 
     def state(self) -> dict:
-        return {"road": self.road.state(), "unserved": self.unserved()}
+        return {"road": self.road.state(), "unserved": self.unserved(), "finished": sorted(self.finished)}
+
+    def mark_finished(self, paths) -> None:
+        """Files training finished before this rule existed (one list, finished_files.txt next to the run)."""
+        self.finished |= set(paths)
 
     def resume(self, s: dict) -> None:
+        self.finished |= set(s.get("finished", []))
         self.replay = {l: [dict(x) for x in s["unserved"] if x["lang"] == l] for l in LANGS}
         n = sum(len(v) for v in self.replay.values())
         log(f"resuming data: {n} file(s) were fetched but not fully consumed; they are produced again first ("
