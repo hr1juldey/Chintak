@@ -186,3 +186,18 @@ def test_the_harness_reads_a_named_config_and_otherwise_the_live_one(tmp_path):
     assert AB.load_config(str(p)) == {"model": {"K": 5}, "args": {"lr": 1.0}}
     live = AB.load_config("")
     assert live["model"]["K"] == 32 and set(live) >= {"model", "args"}
+
+
+def test_fit_survives_a_last_short_chunk_and_the_chunk_size_changes_nothing():
+    """200 pages a language in chunks of 32 leave a last chunk of 8 (the first real run died on it)."""
+    plain = T.build(T.TINY, 2)
+    pages = _pages(40, seed=1)                                  # 32 + 8 pages
+    books = []
+    for chunk in (32, 7):
+        ext = T.build(EXT, 2)
+        AP.extend_model(plain, ext)
+        info = AP.fit_new_levels(ext, pages, seed=0, n_old=N_OLD, chunk=chunk)
+        assert [d["level"] for d in info] == [8, 9, 10]
+        books.append([ext.vq.embeddings[j].weight.detach().clone() for j in range(N_OLD, N_OLD + 3)])
+    for a, b in zip(*books):
+        assert torch.allclose(a, b, atol=1e-6), "the chunk the pages were walked in changed a dictionary"

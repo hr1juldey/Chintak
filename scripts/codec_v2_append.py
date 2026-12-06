@@ -92,7 +92,8 @@ def fit_new_levels(new, pages: dict, seed: int, n_old: int, n_fit: int | None = 
     row = 0
     for x in xs:
         for i in range(0, len(x), chunk):
-            rest[row + i:row + i + chunk] = partial_residual(q, new._encode_pre_quant(x[i:i + chunk]), n_old)
+            part = x[i:i + chunk]
+            rest[row + i:row + i + part.shape[0]] = partial_residual(q, new._encode_pre_quant(part), n_old)
         row += len(x)
     info = []
     for j in range(n_old, len(q.levels)):
