@@ -40,6 +40,10 @@ try:  # the trainer runs as a script (this folder first on the path) and is impo
     from mlflow_clock import reopen_run
 except ImportError:
     from scripts.mlflow_clock import reopen_run
+try:  # the experiment arm of 6 December: the token tables start from the body's table (owner's choice C)
+    from codec_v2_body_tables import fit_body_tables
+except ImportError:
+    from scripts.codec_v2_body_tables import fit_body_tables
 
 import numpy as np
 import torch
@@ -94,7 +98,7 @@ class ByteTok:
         return {"input_ids": [[b + 1 for b in t.encode("utf-8", "ignore")] for t in texts]}
 
 
-def build(c: dict, seed: int = 0) -> VQVAE:
+def build(c: dict, seed: int = 0, body_tables: str | None = None) -> VQVAE:
     torch.manual_seed(seed)
     levels = levels_of(c)
     vq_cfg = OmegaConf.create({
@@ -116,6 +120,8 @@ def build(c: dict, seed: int = 0) -> VQVAE:
     if len(levels) > c["K"]:
         # Levels were appended: the trained mixers keep their own levels and every appended level gets no mixer.
         model.vq.quant_resi = MixersByLevel(list(model.vq.quant_resi)[:c["K"]], len(levels))
+    if body_tables:
+        fit_body_tables(model, body_tables, seed)
     return model
 
 
@@ -433,7 +439,7 @@ def run(a, c: dict) -> str:
     if amp:
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
-    model = build(c, a.seed).to(dev).train()
+    model = build(c, a.seed, a.body_tables).to(dev).train()
     decay, nodecay = [], []
     for n, p in model.named_parameters():
         if not p.requires_grad:
@@ -671,6 +677,10 @@ def main() -> int:
     p.add_argument("--low", type=int, default=8192, help="queue below this is starving")
     p.add_argument("--net-dead", type=float, default=1200.0, help="seconds without a download before the reserve may be read")
     p.add_argument("--resume", choices=["auto", "never"], default="auto")
+    p.add_argument("--body-tables", nargs="?", const="default", default=None,
+                   help="experiment arm: the input token table is the body's table (Qwen2.5-Coder-1.5B) times a trainable "
+                        "key, and the output table starts from the same rows; a value is the body's safetensors file, "
+                        "no value means the one in the local Hugging Face cache")
     p.add_argument("--track", choices=["auto", "on", "off"], default="auto")
     p.add_argument("--experiment", default="chintak.codec-v2")
     p.add_argument("--run-name", default="codec-v2")
@@ -679,6 +689,8 @@ def main() -> int:
         a.accum = TINY["accum"] if a.tiny else FULL["accum"]
     a.device = a.device or ("cpu" if a.tiny else "cuda")
     c = dict(TINY if a.tiny else FULL)
+    if a.body_tables:
+        c["body_tables"] = True                    # in the config, so the checkpoint's hash tells the arm apart
     return supervise(a, c)
 
 

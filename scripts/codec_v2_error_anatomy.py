@@ -1,0 +1,184 @@
+"""What stands between "tokens right" and "whole window exact". Read-only.
+
+Loads a checkpoint (never writes it), reads the held-out exam pages with the trainer's own exam path (codes, then
+the readout, then its first guess) and records every wrong position: the right token, what came out, where it sits.
+Then one page of facts per language: how many wrong tokens a page carries, what kind of token is wrong (names,
+numbers, whitespace), and how many whole windows would be right if the worst token types were always right.
+Runs on the processor at the lowest priority; nothing here needs the card.
+
+    nice -n 19 uv run python scripts/codec_v2_error_anatomy.py runs/codec_v2/ckpt_a.pt <out folder> \
+        [--config runs/codec_v2/config.json] [--threads 10] [--limit 64]
+
+--config: the run's config.json, when the checkpoint is not the shape the trainer builds today (a 32 level run, or
+the arm with the body's token tables). --limit: only the first N pages a language (quicker, less exact).
+
+First measurement (6 December 2026, step 156,448, 48 levels, on the processor in float32; it reproduced the card's
+bf16 exam within 0.01 everywhere): Python 95.80 right, 43 wrong tokens a page, 4 pages of 256 perfect; 77 percent of
+the wrong tokens are names; numbers: none wrong; whitespace: 1 in 1,000.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path = [q for q in sys.path if q and Path(q).resolve() != Path(__file__).resolve().parent]   # this folder must not shadow a bare import
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+from scripts import codec_v2_train as T  # noqa: E402
+
+LANGS = ("python", "c", "rust")
+BANDS = (("0", 0, 0), ("1", 1, 1), ("2", 2, 2), ("3-5", 3, 5), ("6-10", 6, 10), ("11-20", 11, 20), ("21-50", 21, 50), (">50", 51, 10 ** 9))
+NAME_CLASSES = ("name or keyword", "indent + name or keyword")
+
+
+def klass(s: str) -> str:
+    """What kind of token a piece of text is. Names are the classes that start a name (with or without indentation)."""
+    if s.strip() == "":
+        return "whitespace only"
+    body = s.lstrip()
+    if body != s:
+        return "indent + " + klass(body)
+    if body[0].isdigit():
+        return "number"
+    if body[0] in "\"'`":
+        return "string"
+    if body[:2] == "//" or body[0] == "#":
+        return "comment"
+    if body[0].isalpha() or body[0] == "_":
+        return "name or keyword"
+    return "punctuation or bracket"
+
+
+def tokenizer(name: str):
+    from transformers import AutoTokenizer
+
+    return AutoTokenizer.from_pretrained(name)
+
+
+def load_model(checkpoint: Path, config: Path | None, body_source: str = "default"):
+    """Strict load, so a checkpoint of another shape is refused. body_source: the body's file for the arm, or "default"."""
+    ck = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    c = dict(json.loads(config.read_text())["model"] if config else dict(T.FULL))
+    model = T.build(c, 0, body_source if c.get("body_tables") else None)
+    model.load_state_dict(ck["model"], strict=True)
+    model.eval()
+    return model, ck
+
+
+def collect(model, pages: np.ndarray, bs: int = 4, progress=None):
+    """The trainer's exam path. Returns the number of wrong tokens a page and, for every wrong position, a row.
+    Gradients stay off only inside: whoever calls this keeps the setting it had."""
+    was = torch.is_grad_enabled()
+    torch.set_grad_enabled(False)
+    try:
+        return _collect(model, pages, bs, progress)
+    finally:
+        torch.set_grad_enabled(was)
+
+
+def _collect(model, pages, bs, progress):
+    errs_page = np.zeros(len(pages), dtype=int)
+    rows = []
+    for i in range(0, len(pages), bs):
+        x = torch.from_numpy(np.ascontiguousarray(pages[i:i + bs])).long()
+        z_q = model.vq(model._encode_pre_quant(x))[0]
+        h = T.hidden_before_head(model, z_q).reshape(-1, z_q.shape[-1])
+        xf, ol = x.reshape(-1), model.decoder.output_layer
+        first = torch.cat([ol(h[j:j + 2048]).argmax(-1) for j in range(0, h.shape[0], 2048)])
+        wrong = (first != xf).view(x.shape)
+        errs_page[i:i + x.shape[0]] = wrong.sum(1).numpy()
+        bad = wrong.nonzero()
+        rows += [{"page": int(a) + i, "pos": int(b), "target": int(t), "pred": int(p)}
+                 for (a, b), t, p in zip(bad.tolist(), x[wrong].tolist(), first.view(x.shape)[wrong].tolist())]
+        if progress:
+            progress(i + x.shape[0])
+    return errs_page, rows
+
+
+def summarize(errors: list, pages: np.ndarray, text) -> dict:
+    """errors: rows from collect. text: id -> its decoded text. Pure: nothing here needs a model."""
+    errs_page = np.zeros(len(pages), dtype=int)
+    for r in errors:
+        errs_page[r["page"]] += 1
+    n = pages.size
+    occ = collections.Counter(pages.reshape(-1).tolist())
+    e_by = collections.Counter(r["target"] for r in errors)
+    types = sorted(e_by, key=lambda k: -e_by[k])
+    out = {"pages": int(len(pages)), "wrong_tokens": len(errors),
+           "tokens_right": round(100.0 * (n - len(errors)) / n, 3),
+           "whole_windows_right": round(float(100.0 * (errs_page == 0).sum() / len(pages)), 3),
+           "wrong_a_page": {"mean": round(float(errs_page.mean()), 2), "median": float(np.median(errs_page)),
+                            "pages": {b: int(((errs_page >= a) & (errs_page <= z)).sum()) for b, a, z in BANDS}}}
+    cls_occ, cls_err = collections.Counter(), collections.Counter()
+    for t, v in occ.items():
+        cls_occ[klass(text(t))] += v
+    for t in types:
+        cls_err[klass(text(t))] += e_by[t]
+    out["by_kind"] = {k: {"share_of_tokens": round(100.0 * v / n, 2), "share_of_errors": round(100.0 * cls_err[k] / max(1, len(errors)), 2),
+                          "wrong_per_1000": round(1000.0 * cls_err[k] / v, 2)} for k, v in cls_occ.most_common()}
+    name_occ, name_err = sum(cls_occ[k] for k in NAME_CLASSES), sum(cls_err[k] for k in NAME_CLASSES)
+    out["names"] = {"share_of_tokens": round(100.0 * name_occ / n, 2), "share_of_errors": round(100.0 * name_err / max(1, len(errors)), 2),
+                    "wrong_per_1000": round(1000.0 * name_err / max(1, name_occ), 2)}
+    tgt = np.array([r["target"] for r in errors], dtype=int)
+    pg = np.array([r["page"] for r in errors], dtype=int)
+    out["distinct_token_types_wrong"] = len(types)
+    out["worst_tokens"] = [{"text": text(k), "kind": klass(text(k)), "occurrences": occ[k], "errors": e_by[k],
+                            "right_percent": round(100.0 * (1 - e_by[k] / occ[k]), 1)} for k in types[:25]]
+    fixed = {}
+    for K in (10, 100, 1000):
+        worst = set(types[:K])
+        e2 = np.zeros(len(pages), dtype=int)
+        np.add.at(e2, pg[[t not in worst for t in tgt.tolist()]], 1)
+        fixed[str(K)] = round(float(100.0 * (e2 == 0).sum() / len(pages)), 3)
+    out["whole_windows_right_if_the_K_worst_types_were_always_right"] = fixed
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("checkpoint")
+    ap.add_argument("out")
+    ap.add_argument("--config", default=None)
+    ap.add_argument("--threads", type=int, default=10)
+    ap.add_argument("--limit", type=int, default=0, help="only the first N pages a language")
+    a = ap.parse_args(argv)
+    torch.set_num_threads(a.threads)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    model, ck = load_model(Path(a.checkpoint), Path(a.config) if a.config else None)
+    tok = tokenizer("Qwen/Qwen2.5-Coder-1.5B")
+
+    def text(i):
+        s = tok.decode([int(i)])
+        return s if len(s) <= 44 else s[:41] + "..."
+
+    ev = np.load(ROOT / "data/stack_v2/eval_v2.npz")
+    result = {"checkpoint": str(a.checkpoint), "step": ck["step"], "update": ck["update"]}
+    with open(out / "errors.jsonl", "w") as f:
+        for lang in LANGS:
+            pages = ev[lang][:a.limit or None]
+            errs_page, rows = collect(model, pages, progress=lambda k: print(f"{lang} {k}/{len(pages)} {time.time() - t0:.0f} s", flush=True))
+            for r in rows:
+                f.write(json.dumps({"lang": lang, **r}) + "\n")
+            s = summarize(rows, pages, text)
+            result[lang] = s
+            print(f"{lang}: tokens right {s['tokens_right']:.2f} | whole windows right {s['whole_windows_right']:.2f} | wrong a page {s['wrong_a_page']['mean']}"
+                  f" (median {s['wrong_a_page']['median']:.0f}) | names: {s['names']['share_of_errors']:.1f}% of errors, "
+                  f"{s['names']['wrong_per_1000']} wrong per 1,000 name tokens | numbers {s['by_kind'].get('number', {}).get('wrong_per_1000', 0)} per 1,000",
+                  flush=True)
+            f.flush()
+    (out / "anatomy.json").write_text(json.dumps(result, indent=1) + "\n")
+    print(f"done {time.time() - t0:.0f} s -> {out / 'anatomy.json'}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
