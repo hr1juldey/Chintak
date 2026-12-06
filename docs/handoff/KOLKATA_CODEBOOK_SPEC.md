@@ -54,7 +54,12 @@ gradient scale divided by 3 after 100 updates when the loss more than triples ag
 
 ### 2.3 Data (`scripts/codec_v2_data.py`)
 
-Hugging Face `bigcode/the-stack-dedup`, revision pinned by the catalog. Pages of whole files only; files
+Hugging Face `bigcode/the-stack-dedup`, revision pinned by the catalog. **The dataset is gated by
+Hugging Face** (found by Kolkata at 16:21 on the first launch; it was missing from the first version of
+this document): the account that downloads it must have accepted its terms on the dataset's page, and
+the trainer must see that account's token, as the `HF_TOKEN` environment variable of the trainer process
+(or a `huggingface-cli login` inside that container). Use your own account for it. Mumbai's token is not
+shared. The tokenizer (`Qwen/Qwen2.5-Coder-1.5B`) is not gated. Pages of whole files only; files
 in the exam are never trained on (held out by content hash). One block in four is packed short files.
 Mixture per 40 blocks: Python 20, C 14, Rust 6 (the `TARGET` table, lines 36 to 37; the trainer warms the
 mixture over its first 600 updates). Network: the feeder reads about 42 MB of parquet an hour at the
@@ -136,7 +141,8 @@ uv run python scripts/codec_v2_train.py --out runs/codec_v2 --data data/stack_v2
 No `overrides.json` exists yet, so the pull is the base 0.25. One trainer process on the folder, never
 two. It checkpoints every hour into the free slot and writes `LATEST.json`; after a crash start the same
 command again and it prints `RESUMED at step N`. To stop it: `touch runs/codec_v2/STOP` (it saves and
-exits). It needs `huggingface.co` for the dataset and the tokenizer on its first run.
+exits). It needs `huggingface.co` for the dataset and the tokenizer on its first run (the dataset is gated:
+section 2.3).
 
 ### 3.3 Stage 1b: the uniform pull
 
