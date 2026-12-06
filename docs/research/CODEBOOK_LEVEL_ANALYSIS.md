@@ -161,11 +161,14 @@ All arms from checkpoint 106,705, same pages, 256 exam pages. Drift reading = me
 
 Verdict: the proportional pull raises the drift reading at about twice the control's rate, and the rise grows from 14
 to 24 updates, so it is not a passing disturbance. Yet it improves the final reconstruction error the most, the
-encoder-to-code angle on all three languages, and the exam. The reading and the final error disagree: 75
-percent of the reading is the 23 middle levels (per_level.json, 6 pages a language), which remove little and so
-recount the detail level 1 leaves out. A pull that moves detail away from level 1 into the fine levels can therefore
-lower the final error and raise the reading at once. Whether that helps or hurts
-the writer, which reads coarse first, is open. Neither form reaches the 75 percent cut at 24 updates; the cut grows
+encoder-to-code angle on all three languages, and the exam. Where the two measures disagree the stored probes settle
+it (checked 6 December, 11:50): level 1's share of the page did not move under the proportional pull (Python 0.7262
+to 0.7265, C 0.7233 to 0.7236, Rust 0.7204 to 0.7203), so nothing moved out of level 1. The shares gave the 23 middle
+levels 4.6 times less pull than uniform 8 and the 8 fine levels 1.8 times more. The middle codes fell further behind
+(the reading rose) and the fine codes caught up (the leftover after the last level fell 0.28, 0.44 and 0.18 points).
+The reading is honest: it reports the middle levels' lag. Whether that lag matters is not shown; those levels carry
+4.7 percent of the page. An earlier explanation here (detail moving from level 1 into the fine levels) was a guess
+and is withdrawn. A blend, uniform plus a proportional extra, is the shape this suggests; not run. Neither form reaches the 75 percent cut at 24 updates; the cut grows
 with time (uniform 8: 35 percent at 14 updates, 70 percent at 130).
 
 Rule fixed before the result (`runs/codec_v2_ab/mini24/RULE.txt`): the larger drift cut with the exam kept. So the
