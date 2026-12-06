@@ -175,3 +175,43 @@ Rule fixed before the result (`runs/codec_v2_ab/mini24/RULE.txt`): the larger dr
 live run was relaunched at 02:55:40 with `{"commit": 10.0}`. By language, uniform 10 stops the drift in Python
 (+0.00024 against +0.0011) and C (+0.00015 against +0.0011); Rust still rises (+0.00215 against +0.0029) and is 84
 percent of what is left.
+
+## 11. The blend test of 6 December (owner's 45-minute order; the third arm lengthened to 30 minutes)
+
+Order: pause at a safe point, hypothesis and tests first, on a copy, then apply. Stop at 12:23:58 at step 152,740.
+Every arm from that checkpoint, the same pages and seed. Rules fixed before the numbers:
+`runs/codec_v2_ab/blend45/RULE.txt` and `RULE_LONG.txt`. Pull in "uniform" units = the uniform total that would
+feel the same on a level (share x 32 x total). Reading and leftover from the probe (32 fixed pages a language,
+the mean over the three languages); exam = tokens right on 256 pages a language.
+
+| arm | updates | pull on level 1 / 2-24 / 25-32 | reading | leftover fall (points) | exam |
+|---|---|---|---|---|---|
+| uniform 10 (live setting) | 20 | 10 / 10 / 10 | -0.013 % | +0.034 | -0.011 |
+| blend 30 (owner's idea) | 20 | 43.5 / 7.7 / 12.5 | +0.040 % | +0.050 | -0.008 |
+| fine 20 | 20 | 10 / 10 / 20 | +0.045 % | +0.057 | +0.022 |
+| fine 20, long | 72 | 10 / 10 / 20 | -0.142 % | +0.254 | +0.086 |
+
+1. Twenty updates cannot see the effect: both sharing arms fail the gain line (0.10) at 20 updates. At 72 the
+   fine-only arm passes all three lines: the reading falls, the leftover falls 0.25 points (last night's full
+   proportional pull: 0.30 in 24 updates), the exam rises in all three languages (Python +0.076, C +0.129,
+   Rust +0.054). The owner's order to lengthen the arm was what made this visible.
+2. At 20 updates the small rise sits in Rust (+0.13 to +0.16 percent; Python and C flat or down). At 72 it is a
+   fall in Python and C, flat in Rust.
+3. Without a strong pull on level 1 the short arms gain little (0.05 and 0.06 against last night's 0.30): level 1's
+   pull looks like the fast ingredient and the fine levels' pull like the slow one. Counter-hypothesis C2 of
+   section 10 is supported. Not tested: level 1 alone strong, everything else uniform.
+4. The blend is steady but weak at 20 updates. It has not had a long arm.
+5. Measured on the way, same 32 fixed pages a language, step 107,446 (before the fix) against 152,740: the reading
+   is flat (-0.24, +0.27, -0.62 percent) against about +1 percent an hour before the fix. That is the fixed-page
+   proof that was owed. Tokens right through the raw encoder rose 1.8 to 3.1 points in 11 hours; through the codes
+   0.1 to 1.05. The gap between what the encoder carries and what the codes carry grew from 4.2 / 6.5 / 3.3 to
+   6.4 / 7.8 / 5.0 points: the dictionary is the limit, measured, not guessed.
+6. State at 13:26: the run is paused on the owner's word. `overrides.json` is back to `{"commit": 10.0}`. The
+   trainer ran 90 seconds on a resume and completed no update, so the model stands at step 152,740. The fine-only
+   file is ready: `runs/codec_v2_ab/blend45/weights_fine20.json` (commit 12.5, shares 0.025 x 24 then 0.05 x 8).
+   Going live with it needs the owner's word.
+7. Caveats: one checkpoint, one run each; no same-length uniform arm today (last night's uniform 8 at 130 updates:
+   reading +0.21 percent, leftover -0.19).
+8. Built before the pause: `scripts/pull_shares.py`, `tests/test_codec_v2_blend.py` (8 tests: unit, integration on
+   the real quantizer, adversarial, the premises in the stored probes), and two guards in the harness's prop arm
+   (a not-a-number share and a wrong-length list were accepted without a word). Commit ac27ea8.
