@@ -102,8 +102,9 @@ def apply_arm(model: torch.nn.Module, arm: str, commit_value: float, weights: li
     elif arm == "commit":
         model.vq.commitment_cost = float(commit_value)
     elif arm == "prop":
-        if not weights or abs(sum(weights) - 1.0) > 1e-4 or any(x < 0 for x in weights):
-            raise SystemExit("the prop arm needs --weights: shares over the levels that sum to 1")
+        if (not weights or len(weights) != len(model.vq.levels) or not all(math.isfinite(x) for x in weights)
+                or abs(sum(weights) - 1.0) > 1e-4 or any(x < 0 for x in weights)):
+            raise SystemExit("the prop arm needs --weights: one finite share a level, none negative, summing to 1")
         model.vq.commitment_cost = float(commit_value)
         model.vq.commit_weights = [float(x) for x in weights]
         info["weights"] = [round(float(x), 5) for x in weights]
