@@ -5,9 +5,12 @@
     uv run python scripts/codec_v2_progress.py --hours 6 --bucket 60  # a longer window, hour buckets
     uv run python scripts/codec_v2_progress.py runs/codec_v2_ab/mini24 # another run folder
     uv run python scripts/codec_v2_progress.py --json > progress.json  # the same numbers for a program
+    uv run python scripts/codec_v2_progress.py --fit-target "12-09 00:00"   # where the exam curve points by then (default: that Tuesday night)
 
 Reads <run>/results.jsonl (one "train" row every few minutes, one "eval" row per exam). Prints, in narrow lines:
 NOW (the latest row), READING (the gist in four lines, with flags), EXAMS (held-out, change since the previous exam),
+PROJECTION (where the exam curve points by a target time: the measured hourly pace since the last start, and the power law in tokens
+over the whole run; exact pages follow the errors through a negative binomial whose spread is read off the exams themselves),
 PAGES inside READING (what a token accuracy means for whole pages), TREND (the last half hour against the half hour
 before it), BUCKETS (means per time bucket, so the noise of single rows falls away), SEGMENTS (one per start or
 resume), DATA (the feeder), ON TRACK (exam rows at token marks).
@@ -184,6 +187,100 @@ def on_track(ev) -> list:
     return out
 
 
+def wrong_a_page(r, lang) -> float:
+    """Wrong tokens a page on an exam row, from its token accuracy."""
+    return CTX * (1 - num(r, f"eval/token_acc_{lang}") / 100)
+
+
+def dispersion(errors: float, exact_pct: float) -> float | None:
+    """r of the negative binomial whose mean is `errors` wrong tokens a page and whose share of pages with none is `exact_pct`
+    percent. That share falls as r rises (from 1 towards exp(-errors)), so r is found by halving in log space."""
+    if not errors > 0 or not 0.0 < exact_pct < 100.0:
+        return None
+    target, lo, hi = exact_pct / 100.0, 1e-4, 1e7
+    for _ in range(200):
+        mid = math.sqrt(lo * hi)
+        if (mid / (mid + errors)) ** mid > target:
+            lo = mid
+        else:
+            hi = mid
+    return math.sqrt(lo * hi)
+
+
+def exact_share(errors, r) -> float | None:
+    """Percent of pages with no wrong token, negative binomial with mean `errors` and dispersion `r`. Nothing is invented:
+    no dispersion, no figure."""
+    if errors is None or math.isnan(errors):
+        return None
+    if errors <= 0:
+        return 100.0
+    if r is None:
+        return None
+    return round(100.0 * (r / (r + errors)) ** r, 1)
+
+
+def hourly_ratios(here: list, errs: list) -> list:
+    """The error ratio an hour between consecutive exams. A pair without time between them carries none."""
+    out = []
+    for prev, cur, e0, e1 in zip(here, here[1:], errs, errs[1:]):
+        dt = (when(cur) - when(prev)).total_seconds() / 3600
+        if dt > 0 and e0 > 0 and e1 >= 0:
+            out.append((e1 / e0) ** (1 / dt))
+    return out
+
+
+def log_log_slope(points: list) -> float | None:
+    """Least-squares slope in log-log space; None with fewer than three points or no spread."""
+    mx, my = mean([x for x, _ in points]), mean([y for _, y in points])
+    den = sum((x - mx) ** 2 for x, _ in points)
+    return round(sum((x - mx) * (y - my) for x, y in points) / den, 4) if len(points) >= 3 and den > 0 else None
+
+
+def tokens_an_hour(here: list) -> float | None:
+    """Tokens an hour between the first and the last exam of a list."""
+    t0, t1 = num(here[0], "tokens"), num(here[-1], "tokens")
+    span = (when(here[-1]) - when(here[0])).total_seconds() / 3600
+    return (t1 - t0) / span if span > 0 and t1 > t0 > 0 else None
+
+
+def reading_at(hours: float, e_now, ratio, slope, rate, t1, r_disp) -> dict:
+    """One point of the path: wrong tokens a page and exact pages under both readings, `hours` from the last exam."""
+    e_exp = e_now * ratio ** hours if ratio is not None else None
+    e_pow = e_now * ((t1 + rate * hours) / t1) ** slope if slope is not None and rate else None
+    return {"hours": round(hours, 1), "exp_wrong": None if e_exp is None else round(e_exp, 1),
+            "exp_exact_pct": exact_share(e_exp, r_disp),
+            "pow_wrong": None if e_pow is None else round(e_pow, 1), "pow_exact_pct": exact_share(e_pow, r_disp)}
+
+
+def project(here: list, whole: list, until: datetime, now: datetime) -> dict:
+    """Where the exam curve points, per language. `here`: the exam rows that set the pace (since the last start, so the
+    definitions are one); `whole`: every exam of the run, for the power law in tokens. Both readings are anchored on the
+    last exam: the errors keep their measured hourly pace, or they keep the power law they followed over the whole run."""
+    hours_to = (until - now).total_seconds() / 3600
+    horizons = [h for h in (12.0, 24.0, 48.0) if 0.5 < h < hours_to - 0.5] + ([round(hours_to, 1)] if hours_to > 0 else [])
+    out = {"exams": len(here), "first": str(here[0]["t"])[5:16] if here else None, "whole_exams": len(whole),
+           "until": until.strftime("%m-%d %H:%M"), "hours_to_until": round(hours_to, 1), "langs": {}}
+    for lang in LANGS:
+        errs = [wrong_a_page(r, lang) for r in here]
+        ratios = hourly_ratios(here, errs)
+        ratio = math.exp(mean([math.log(x) for x in ratios])) if ratios else None
+        halve = math.log(0.5) / math.log(ratio) if ratio is not None and 0 < ratio < 1 else None
+        pts = [(math.log(num(r, "tokens")), math.log(wrong_a_page(r, lang))) for r in whole
+               if num(r, "tokens") > 0 and wrong_a_page(r, lang) > 0]
+        slope = log_log_slope(pts)
+        t1, rate = num(here[-1], "tokens"), tokens_an_hour(here)
+        rs = [x for x in (dispersion(e, num(r, f"eval/window_exact_{lang}")) for r, e in zip(here, errs)) if x is not None]
+        r_disp = rs[-1] if rs else None                          # the spread of the latest exam that has a figure
+        e_now = errs[-1]
+        path = [reading_at(h, e_now, ratio, slope, rate, t1, r_disp) for h in horizons]
+        out["langs"][lang] = {"wrong_now": e_now, "exact_pct_now": exact_share(e_now, r_disp),
+                              "ratio": None if ratio is None else round(ratio, 4),
+                              "last_ratio": None if not ratios else round(ratios[-1], 4),
+                              "halve_hours": None if halve is None else round(halve, 1), "power_exponent": slope,
+                              "tokens_an_hour_bn": None if rate is None else round(rate / 1e9, 4), "path": path}
+    return out
+
+
 def clean(x):
     """The same numbers with every missing value as null, so the output is strict JSON."""
     if isinstance(x, dict):
@@ -243,8 +340,9 @@ def reading(exam: list, segment_start: str | None, tr: dict, d: dict, n: dict) -
     return [first, second, third, "flags: " + ("; ".join(flags) if flags else "none")]
 
 
-def summarize(run: Path, hours, minutes: float, exams: int) -> dict:
-    """Everything the page shows. hours: a number of hours, None for all, or "seg" for since the last start."""
+def summarize(run: Path, hours, minutes: float, exams: int, target: str = "12-09 00:00") -> dict:
+    """Everything the page shows. hours: a number of hours, None for all, or "seg" for since the last start.
+    target: 'MM-DD HH:MM' in the year of the last row, the moment the projection aims at."""
     train, ev = load(run)
     if not train:
         raise SystemExit(f"no train rows in {run / 'results.jsonl'}")
@@ -264,7 +362,11 @@ def summarize(run: Path, hours, minutes: float, exams: int) -> dict:
     data = {k.split("/", 1)[1]: last.get(k) for k in last if k.startswith("data/")}
     exam = exam_table(ev, exams)
     tr = trend(train, minutes)
+    since_start = [r for r in ev if when(r) >= begin]
+    projection = project(since_start if len(since_start) >= 2 else ev, ev,
+                         datetime.strptime(f"{when(last).year} {target}", "%Y %m-%d %H:%M"), when(last)) if ev else None
     return {"run": str(run), "now": now, "reading": reading(exam, segment_start, tr, data, now), "exam": exam,
+            "projection": projection,
             "pages": {lang: {**window_math(exam[-1].get(lang)), "seen_pct": exam[-1][f"window_{lang}"]} for lang in LANGS} if exam else {},
             "trend": tr, "window_hours": hours, "segment_start": segment_start,
             "buckets": {"minutes": minutes, "rows": [{"from": str(b[0]["t"])[11:16], "to": str(b[-1]["t"])[11:16], **stats(b)} for b in buckets]},
@@ -278,6 +380,33 @@ def f(x, nd=2):
 def sg(x, nd=2):
     """A signed number for a change; a dash when there is none."""
     return "  -  " if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:+.{nd}f}"
+
+
+def pct(x) -> str:
+    """A percentage, or a plain word when there is no figure."""
+    return "no figure" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:.1f}%"
+
+
+def language_lines(q: dict, lang: str) -> list:
+    """The PROJECTION lines of one language: its state, then the path."""
+    pace = (f"x{q['ratio']:.3f} an hour (last pair x{q['last_ratio']:.3f})" if q["ratio"] is not None
+            else "no pace yet (one exam, or no time between exams)")
+    halve = f"halves in {q['halve_hours']:.1f} h" if q["halve_hours"] is not None else "not falling"
+    law = f"x tokens^{q['power_exponent']:.3f}" if q["power_exponent"] is not None else "no power law yet"
+    head = f"  {lang:6s} {f(q['wrong_now'], 1)} wrong a page now, {pct(q['exact_pct_now'])} exact;  {pace};  {halve};  {law}"
+    return [head] + [f"       +{x['hours']:<5.1f}h  exp {f(x['exp_wrong'], 1):>5} wrong, {pct(x['exp_exact_pct']):>9}   "
+                     f"pow {f(x['pow_wrong'], 1):>5} wrong, {pct(x['pow_exact_pct']):>9}" for x in q["path"]]
+
+
+def projection_lines(p: dict) -> list:
+    """The PROJECTION section: header, legend, target, then every language."""
+    out = [f"PROJECTION  a reading of the exam curve, not a promise. Pace from {p['exams']} exam(s) since {p['first'] or 'the start'}; "
+           f"power law over {p['whole_exams']} exam(s) of the whole run, eras mixed.",
+           "  exp = the errors keep their hourly pace;  pow = they keep the power law in tokens over the run's life;  exact = pages with no wrong token.",
+           f"  target {p['until']}, {f(p['hours_to_until'], 1)} h away."]
+    for lang in LANGS:
+        out += language_lines(p["langs"][lang], lang)
+    return out
 
 
 def show(s: dict) -> None:
@@ -297,6 +426,8 @@ def show(s: dict) -> None:
         span = f" in {h:.1f} h" if h else ""
         print(f"  {e['t']}  step {str(e['step']):>7}  {e['tokens_bn']:.3f}B   py {f(e['python'])} ({sg(ch.get('python'))})   c {f(e['c'])} ({sg(ch.get('c'))})   "
               f"rust {f(e['rust'])} ({sg(ch.get('rust'))}){span}   | windows py {f(e['window_python'])} c {f(e['window_c'])} rust {f(e['window_rust'])}")
+    if s.get("projection"):
+        print("\n".join(projection_lines(s["projection"])))
     t = s["trend"]
     print(f"\nTREND  last {s['buckets']['minutes']:.0f} min ({t['after_n']} rows) against the {s['buckets']['minutes']:.0f} min before ({t['before_n']} rows)")
     for _, short in PARTS:
@@ -332,9 +463,14 @@ def main(argv=None) -> int:
     ap.add_argument("--bucket", type=float, default=30.0, help="minutes per bucket (default 30)")
     ap.add_argument("--exams", type=int, default=8, help="how many exams to list (default 8)")
     ap.add_argument("--json", action="store_true", help="print the computed numbers as JSON instead of the page")
+    ap.add_argument("--fit-target", default="12-09 00:00", help="where the projection aims, 'MM-DD HH:MM' (default: the Tuesday night of the stop)")
     a = ap.parse_args(argv)
+    try:
+        datetime.strptime(f"2000 {a.fit_target}", "%Y %m-%d %H:%M")
+    except ValueError:
+        ap.error(f"--fit-target must look like '12-09 00:00', not {a.fit_target!r}")
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
-    s = summarize(Path(a.run), hours, a.bucket, a.exams)
+    s = summarize(Path(a.run), hours, a.bucket, a.exams, a.fit_target)
     if a.json:
         print(json.dumps(clean(s), indent=1, allow_nan=False))
     else:
