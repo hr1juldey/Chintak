@@ -128,15 +128,28 @@ One optional argument `--config`: the run config to build from (default: `runs/c
 
 1. Tests written and seen failing (red). [x] 15:35, 11 new tests; the tool broken on purpose is caught
 2. Hunks applied one by one, parse check after each, all tests green (67: 38 old codec v2, 17 pipeline, 12 new). [x] 15:40
-3. Commit and push. [ ]
-4. Conversion on the idle card, into `runs/codec_v2_ab/append48/` (staging; nothing in `runs/codec_v2` changes). [ ]
+3. Commit and push. [x] 9b538b3, e85e8c7, 480aa1d (harness probe), d590d6f (processor tensors), 290e88c
+4. Conversion on the idle card, into `runs/codec_v2_ab/append48/` (staging; nothing in `runs/codec_v2` changes). [x] 15:16:
+   `ckpt_48.pt` (sha 73612df23604e2f4), 356 old tensors bit for bit equal; the old 32 levels read exactly the old model
+   (87.130 / 84.919 / 89.890); with 48 levels 92.066 / 90.192 / 94.618; config hash 1ac3c1ec3c40; 289 s
 5. The rule for the dry runs written before the numbers (`append48/RULE_DRY.txt`). [x] 15:18
-6. Dry run on the processor, nice 19, real pool pages, no GPU, nothing written into the reserve. [ ]
+6. Dry run on the processor, nice 19, real pool pages, no GPU, nothing written into the reserve. [x] for what it proves:
+   the checkpoint loads strictly and the harness step runs without a card (its two updates are slow by design; the
+   verdict of `check_dry.py` on it is read when the unit ends; the card is not waiting for it)
 7. Dry run on the card with the harness (the trainer's own step in bf16), because the card is idle: memory line. [x] 15:23: 5 of 6 lines; D failed by its letter (guessed mark), ACCEPTED by the owner 15:37, no repeat
-8. Check of the checkpoint exactly as the trainer will load it (the trainer's own `CK.load`, strict). [ ]
+8. Check of the checkpoint exactly as the trainer will load it (the trainer's own `CK.load`, strict). [x] 16:21:21: the
+   trainer loaded `ckpt_b.pt` (step 152,740, update 4,773) strictly; `model 230,393,984 params, 48 levels`; the
+   overrides read: commit 15 with 48 shares
 9. Apply: converted file into the free slot, `LATEST.json` to it, `overrides.json` = commit 15 and the 48 shares,
-   rollback copy verified by hash first. [ ]
-10. One resume; the first lines of the log checked; the first hourly exam reported. [ ]
+   rollback copy verified by hash first. [x] 16:21:13, by `apply48.py` (scratch `ncm_scale/`): every sha checked before
+   anything was written; backups `append48/config.before-append48.json`, `append48/overrides.before-append48.json`;
+   journal `append48/APPLY_LOG.txt`. Rollback now: `append48/ckpt_32levels_152740.pt` (sha cbb08a91) back into a slot,
+   `LATEST.json` to it, the two backups restored
+10. One resume; the first lines of the log checked; the first hourly exam reported. [x] resumed 16:21:21 through
+    `scripts/codec_v2_ctl.sh resume` (the only path); first lines checked: `RESUMED at step 152740 update 4773`, the
+    overrides line, 48 levels. First exam: owed, about 17:25 (exams run one hour after a start).
+    One cosmetic defect seen: MLflow refuses to change the `levels` parameter of the open run, so the page keeps
+    the 32 level list; the metrics are logged as before.
 
 Rollback at any point before step 10: delete the new slot file, put `LATEST.json` back to slot b, restore
 `overrides.json` from the backup. The 32 level checkpoint of the pause is `runs/codec_v2_ab/blend45/ckpt_stop.pt`
@@ -153,3 +166,23 @@ Rollback at any point before step 10: delete the new slot file, put `LATEST.json
 | The optimizer state lands on the wrong tensor | dictionaries are not trainable; test 3 |
 | Half edited code is launched by the nurse | the STOP file stays until step 10; the nurse holds while it exists |
 | The old 32 level checkpoint is overwritten | rollback copy by hash before step 9 |
+
+## 4. What happened, in order (journal)
+
+1. 15:18 the rule for the dry runs (`RULE_DRY.txt`), before any number. 15:19:17 both dry runs launched.
+2. 15:23:27 the card dry run: 5 of 6 lines; line D failed by its letter (a guessed mark). 15:37 the owner
+   accepted it as "kept or gained": no repeat. Standing rule since: the exam was wrong, not the model.
+3. 15:27:51 the settling test of the owner's hypothesis "3,000 steps of warm-up" (`SETTLE_RULE.txt` written
+   first). Ended 16:17 after 3,072 micro-steps (96 updates, 25.2M tokens), on a copy.
+4. Verdict by the letter of the rule, computed (`judge_settle.py`): the leftover after level 48 (three
+   languages) and the movement of the new dictionaries settle at block 6 = 1,536 micro-steps; the codes
+   the new levels use were inside the band from block 1 = 256. The rule had no line for this mix: four
+   of five metrics settle at 1,536 (inside 1,500 to 4,500), one before 1,500. In plain words: settled by
+   about 1,500 steps, half the guess, well inside the 3,000.
+5. Recorded, not part of the verdict: the short exam rose 92.09 / 88.70 / 95.05 to 95.84 / 90.68 / 96.98;
+   the full exam after 3,072 steps 95.707 / 93.043 / 96.840 (mean 95.196), on pages never trained on
+   (the test trained on pool pages only). Codes the new levels use on the 32 probe pages: typical level
+   1,462 to 2,037; the weakest 1,176 to 1,027 (trained fine levels sit near 970 on the same pages);
+   codes with a counter below 0.1 in the typical new level 0 to 1,746, flat since block 4 (trained fine
+   levels about 1,500). Nothing is deleted: the restart of dead codes is off.
+6. 16:21:13 applied (checklist 9). 16:21:21 the one resume (checklist 10).
