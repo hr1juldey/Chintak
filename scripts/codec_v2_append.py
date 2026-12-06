@@ -149,7 +149,7 @@ def append_checkpoint(ck: dict, c_old: dict, c_new: dict, pages: dict, seed: int
     n_copied = extend_model(old, new)
     info = fit_new_levels(new, pages, seed, n_old, n_fit)
     out = dict(ck)
-    out["model"] = {k: v.detach().clone() for k, v in new.state_dict().items()}
+    out["model"] = {k: v.detach().to("cpu", copy=True) for k, v in new.state_dict().items()}   # trainer checkpoints live on the processor
     out["cfg_hash"] = T.config_hash(c_new, seed)
     out["appended"] = {"levels": n_new - n_old, "from_step": ck.get("step"), "from_cfg_hash": want, "fit": info}
     return out, {"copied_tensors": n_copied, "levels": info}
