@@ -164,3 +164,20 @@ def test_the_premises_of_the_blend_hold_in_the_stored_probes():
     _, b, a = [x for x in arms if x[0] == "mini24/commit10"][0]
     for lang in AB.LANGS:
         assert abs(a[lang]["final_residual_share"] - b[lang]["final_residual_share"]) < 5e-3, f"{lang}: uniform 10 moved the final leftover"
+
+
+def test_forty_eight_level_fine_pull_and_the_32_level_files_unchanged(tmp_path):
+    """6 December 2026: 16 levels appended on the trained 32. Levels 1 to 24 keep pull 10, levels 25 to 48 get 20."""
+    w, total = S.fine_extra(10.0, levels=48, fine=24)
+    assert len(w) == 48 and abs(sum(w) - 1) < 1e-12 and abs(total - 15.0) < 1e-12
+    f = S.forces(w, total)
+    assert all(abs(x - 10) < 1e-9 for x in f[:24]), "levels 1 to 24 must feel exactly 10"
+    assert all(abs(x - 20) < 1e-9 for x in f[24:]), "levels 25 to 48 must feel exactly 20"
+    S.main(["pull_shares", str(tmp_path)])
+    w48 = json.loads((tmp_path / "weights_fine20_48.json").read_text())
+    assert w48["total"] == 15.0 and len(w48["weights"]) == 48 and w48["design"]["levels"] == 48
+    assert [round(x, 6) for x in w48["forces"]] == [10.0] * 24 + [20.0] * 24
+    stored = ROOT / "runs" / "codec_v2_ab" / "blend45" / "weights_fine20.json"
+    if stored.exists():
+        now = json.loads((tmp_path / "weights_fine20.json").read_text())
+        assert now["sha256"] == json.loads(stored.read_text())["sha256"], "the file of the passed test changed its bytes"

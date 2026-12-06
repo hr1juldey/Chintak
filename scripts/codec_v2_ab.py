@@ -282,13 +282,22 @@ def decide(summaries: dict) -> dict:
 
 
 # ---------------------------------------------------------------- one arm
+def load_config(path: str = "") -> dict:
+    """The run config a checkpoint was made with: the model dict and the trainer's arguments. Default: the live run's."""
+    p = Path(path) if path else ROOT / "runs" / "codec_v2" / "config.json"
+    cfg = json.loads(p.read_text())
+    if not (isinstance(cfg, dict) and "model" in cfg and "args" in cfg):
+        raise SystemExit(f"{p}: not a run config (needs a model dict and the trainer's arguments)")
+    return cfg
+
+
 def run_arm(a: argparse.Namespace) -> dict:
     out = Path(a.out) if a.out else AB / ("smoke" if a.smoke else a.arm)
     out = out.resolve()
     if out == (ROOT / "runs" / "codec_v2").resolve() or (ROOT / "runs" / "codec_v2").resolve() in out.parents:
         raise SystemExit(f"refusing to write inside the live run folder: {out}")
     out.mkdir(parents=True, exist_ok=True)
-    cfg = json.loads((ROOT / "runs" / "codec_v2" / "config.json").read_text())
+    cfg = load_config(getattr(a, "config", ""))
     c, args = cfg["model"], cfg["args"]
     dev = torch.device(a.device)
     amp = dev.type == "cuda"
@@ -387,6 +396,7 @@ def main() -> int:
     ap.add_argument("--arm", required=True, choices=("control", "freeze", "commit", "prop"))
     ap.add_argument("--ckpt", default=str(AB / "ckpt_base.pt"))
     ap.add_argument("--pool-dir", default=str(AB))
+    ap.add_argument("--config", default="", help="run config to build the model from (default: runs/codec_v2/config.json)")
     ap.add_argument("--updates", type=int, default=130)
     ap.add_argument("--commit-value", type=float, default=8.0)
     ap.add_argument("--weights", default="", help="pull_weights.json: the per-level shares of the pull (prop arm)")

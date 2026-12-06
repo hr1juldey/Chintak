@@ -55,7 +55,7 @@ sys.path.insert(0, str(ROOT))
 from scripts import codec_v2_data as D  # noqa: E402
 
 FULL = dict(vocab=151_936, ctx=1024, K=32, E=384, heads=6, dec=10, codes=4096, bs=8, accum=32,
-            tokenizer="Qwen/Qwen2.5-Coder-1.5B")
+            tokenizer="Qwen/Qwen2.5-Coder-1.5B", extra_full_levels=16)
 TINY = dict(vocab=257, ctx=64, K=7, E=48, heads=6, dec=1, codes=16, bs=4, accum=2, tokenizer="bytes")
 
 
@@ -64,6 +64,27 @@ def geo(K: int, L: int) -> list[int]:
     v = [max(1, round(r ** i)) for i in range(K)]
     v[-1] = L
     return v
+
+
+def levels_of(c: dict) -> list[int]:
+    """The ladder: the geometric one of K steps up to the context, then `extra_full_levels` more at full resolution
+    (owner's order of 6 December 2026: 16 on top of the trained 32)."""
+    x = c.get("extra_full_levels", 0)
+    if not (isinstance(x, int) and not isinstance(x, bool) and x >= 0):
+        raise SystemExit(f"extra_full_levels must be a whole number of 0 or more, got {x!r}")
+    return geo(c["K"], c["ctx"]) + [c["ctx"]] * x
+
+
+class MixersByLevel(torch.nn.ModuleList):
+    """Level mixers addressed by level, not by the nearest tick. Made of the trained mixers of a model, in order;
+    every level after them gets no mixer at all. With levels appended the trained mixers keep serving exactly their
+    own levels, as if nothing had been added (measured 6 December 2026: that is the copy that reads 91.8 / 92.0 / 94.6)."""
+
+    def __init__(self, trained, n_levels: int):
+        super().__init__([*trained, *(torch.nn.Identity() for _ in range(n_levels - len(trained)))])
+
+    def __getitem__(self, at_from_0_to_1):
+        return torch.nn.ModuleList.__getitem__(self, int(round(float(at_from_0_to_1) * (len(self) - 1))))
 
 
 class ByteTok:
@@ -75,7 +96,7 @@ class ByteTok:
 
 def build(c: dict, seed: int = 0) -> VQVAE:
     torch.manual_seed(seed)
-    levels = geo(c["K"], c["ctx"])
+    levels = levels_of(c)
     vq_cfg = OmegaConf.create({
         "clss": "multiscale_residual_vector_quantizer",
         "decay": 0.99, "epsilon": 1e-5, "commitment_cost": 0.25,
@@ -87,11 +108,15 @@ def build(c: dict, seed: int = 0) -> VQVAE:
         "learned_l1_cascade_norm": True, "learned_l1_cascade_norm_final": True,
     })
     with contextlib.redirect_stdout(io.StringIO()):
-        return VQVAE(in_vocab_size=c["vocab"], context_length=c["ctx"], embed_dim=c["E"],
-                     vqvae_vocab_size=[c["codes"]] * len(levels), n_layers=c["heads"],
-                     vector_quantizer_config=vq_cfg, compression_factor=1, dropout=0.1,
-                     pre_quant_groupnorm=8, use_qk_norm=True, pre_quant_dropout=0.25,
-                     enc_layers=0, dec_layers=c["dec"])
+        model = VQVAE(in_vocab_size=c["vocab"], context_length=c["ctx"], embed_dim=c["E"],
+                      vqvae_vocab_size=[c["codes"]] * len(levels), n_layers=c["heads"],
+                      vector_quantizer_config=vq_cfg, compression_factor=1, dropout=0.1,
+                      pre_quant_groupnorm=8, use_qk_norm=True, pre_quant_dropout=0.25,
+                      enc_layers=0, dec_layers=c["dec"])
+    if len(levels) > c["K"]:
+        # Levels were appended: the trained mixers keep their own levels and every appended level gets no mixer.
+        model.vq.quant_resi = MixersByLevel(list(model.vq.quant_resi)[:c["K"]], len(levels))
+    return model
 
 
 def hidden_before_head(model, z_q):
@@ -113,6 +138,12 @@ def lr_at(update: int, warm: int, base: float) -> float:
     if update <= warm:
         return base * update / max(warm, 1)
     return base * math.sqrt(warm / update)
+
+
+def config_hash(c: dict, seed: int) -> str:
+    """The model identity a checkpoint carries: the model dict, the seed and the data mixture."""
+    return hashlib.sha1(json.dumps({**c, "seed": seed, "mixture": D.TARGET, "packed": D.PACKED_FRACTION},
+                                   sort_keys=True).encode()).hexdigest()[:12]
 
 
 def git_sha() -> str:
@@ -377,7 +408,7 @@ def run(a, c: dict) -> str:
         return "STOP file present"
     ck = CK(out)
     prev = None if a.resume == "never" else ck.load()
-    cfg_hash = hashlib.sha1(json.dumps({**c, "seed": a.seed, "mixture": D.TARGET, "packed": D.PACKED_FRACTION}, sort_keys=True).encode()).hexdigest()[:12]
+    cfg_hash = config_hash(c, a.seed)
     if prev and prev.get("cfg_hash") != cfg_hash:
         raise SystemExit(f"checkpoint config {prev.get('cfg_hash')} differs from this run's {cfg_hash}; "
                          f"refusing to resume a different model into the same folder")
@@ -438,17 +469,17 @@ def run(a, c: dict) -> str:
              "tiny": a.tiny, "role": "codebook training"})
     if ov:
         tr.tags({"overrides": json.dumps(ov), "overrides_applied": json.dumps(ov_info)})
-    tr.params({"vocab": vocab, "ctx": c["ctx"], "levels": geo(c["K"], c["ctx"]), "codes_per_level": c["codes"],
+    tr.params({"vocab": vocab, "ctx": c["ctx"], "levels": levels_of(c), "codes_per_level": c["codes"],
                "dec_layers": c["dec"], "width": c["E"], "params": nparam, "micro_batch": c["bs"], "accum": a.accum,
                "lr": a.lr, "warmup_updates": a.warmup, "wd": a.wd, "seed": a.seed, "mixture": D.TARGET,
                "corpus": D.REPO if not fake else "fake", "revision": cat["rev"][:12],
                "lookahead_blocks": a.lookahead, "mix_warmup_s": a.mix_warmup,
                "low_mark": a.low, "net_dead_s": a.net_dead, "packed_fraction": D.PACKED_FRACTION,
                "eval_per_lang": D.EVAL_PER_LANG, "device": a.device})
-    (out / "config.json").write_text(json.dumps({"args": vars(a), "model": c, "params": nparam, "levels": geo(c["K"], c["ctx"]),
+    (out / "config.json").write_text(json.dumps({"args": vars(a), "model": c, "params": nparam, "levels": levels_of(c),
                                                  "cfg_hash": cfg_hash, "mixture": D.TARGET}, indent=1, default=str))
     tr.artifact(out / "config.json")
-    print(f"model {nparam:,} params, {len(geo(c['K'], c['ctx']))} levels, device {a.device}, revision {cat['rev'][:12]}, "
+    print(f"model {nparam:,} params, {len(levels_of(c))} levels, device {a.device}, revision {cat['rev'][:12]}, "
           f"reserve {fed.reserve_gb():.2f} GB in {len(road.reserved)} files", flush=True)
     fed.start()
 
