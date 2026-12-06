@@ -182,6 +182,7 @@ def probe(model, pages: dict, dev, amp: bool, n_pages: int = 32, bs: int = 16) -
         arr = np.ascontiguousarray(arr[:n_pages])
         E = cos = 0.0
         Rl = np.zeros(nlev)
+        seen = [torch.zeros(v, dtype=torch.bool, device=q.embeddings[0].weight.device) for v in q.vqvae_vocab_sizes]
         right = {"real": 0, "phantom": 0}
         tot = nb = 0
         L = arr.shape[1]
@@ -199,6 +200,7 @@ def probe(model, pages: dict, dev, amp: bool, n_pages: int = 32, bs: int = 16) -
                 last = li == nlev - 1
                 fBLC = z_rest if last else q._down_for_quant(z_rest, li, level)
                 idx = q._distances(fBLC.reshape(-1, C), q.embeddings[li].weight).argmin(1)
+                seen[li][idx] = True                                    # the distinct codes this level uses here
                 qb = q.embeddings[li](idx.view(Bn, level))
                 quantized = (qb if last else q._up_to_full(qb, li, L)).float()
                 quantized = q._apply_quant_resi(quantized, li).float()
@@ -216,7 +218,7 @@ def probe(model, pages: dict, dev, amp: bool, n_pages: int = 32, bs: int = 16) -
         en = E / nb
         out[lang] = {"pages": int(nb), "energy": en, "vq_like": 1.25 * float(Rl.mean()) / nb,
                      "final_residual_share": float(Rl[-1]) / nb / en, "level0_share": float(Rl[0]) / nb / en,
-                     "cosine": cos / (nb * L), "real_tokens_right": 100.0 * right["real"] / tot,
+                     "codes_in_use": [int(x.sum()) for x in seen], "cosine": cos / (nb * L), "real_tokens_right": 100.0 * right["real"] / tot,
                      "phantom_tokens_right": 100.0 * right["phantom"] / tot}
         out[lang]["phantom_gap"] = out[lang]["phantom_tokens_right"] - out[lang]["real_tokens_right"]
     if was:
@@ -361,13 +363,14 @@ def run_arm(a: argparse.Namespace) -> dict:
                             "grad_last": rows[-1]["grad"] if rows else None, "lr_last": rows[-1]["lr"] if rows else None,
                             "tokens_per_s": float(np.mean([r["tokens_per_s"] for r in rows])) if rows else None,
                             "stopped": rows[-1].get("stopped") if rows else "no updates"},
-               "wall_s": time.time() - t0, "finished": time.strftime("%Y-%m-%d %H:%M:%S")}
+               "wall_s": time.time() - t0, "peak_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 3) if amp else 0.0,
+               "finished": time.strftime("%Y-%m-%d %H:%M:%S")}
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     log_mlflow(summary, rows)
     print(f"arm {a.arm} done in {summary['wall_s']:.0f} s: {len(rows)} updates; exam mean {exam_mean(before['exam']):.2f} -> "
           f"{exam_mean(after['exam']):.2f}; fixed-page unexplained {mean_over_langs(before['probe'], 'vq_like'):.4f} -> "
           f"{mean_over_langs(after['probe'], 'vq_like'):.4f}; cosine {mean_over_langs(before['probe'], 'cosine'):.4f} -> "
-          f"{mean_over_langs(after['probe'], 'cosine'):.4f}", flush=True)
+          f"{mean_over_langs(after['probe'], 'cosine'):.4f}; peak {summary['peak_mem_gb']:.2f} GB", flush=True)
     return summary
 
 
@@ -387,6 +390,7 @@ def log_mlflow(summary: dict, rows: list) -> None:
                                         **{f"{when}/{k}_{l}": summary[f"probe_{when}"][l][k] for k in
                                            ("vq_like", "cosine", "phantom_gap", "final_residual_share")}})
             mlflow.log_metric("updates", summary["updates"])
+            mlflow.log_metric("peak_mem_gb", summary["peak_mem_gb"])
     except Exception as e:  # noqa: BLE001
         print("mlflow logging skipped:", e)
 

@@ -130,9 +130,9 @@ One optional argument `--config`: the run config to build from (default: `runs/c
 2. Hunks applied one by one, parse check after each, all tests green (67: 38 old codec v2, 17 pipeline, 12 new). [x] 15:40
 3. Commit and push. [ ]
 4. Conversion on the idle card, into `runs/codec_v2_ab/append48/` (staging; nothing in `runs/codec_v2` changes). [ ]
-5. The rule for the dry runs written before the numbers (`append48/RULE_DRY.txt`). [ ]
+5. The rule for the dry runs written before the numbers (`append48/RULE_DRY.txt`). [x] 15:18
 6. Dry run on the processor, nice 19, real pool pages, no GPU, nothing written into the reserve. [ ]
-7. Dry run on the card with the harness (the trainer's own step in bf16), because the card is idle: memory line. [ ]
+7. Dry run on the card with the harness (the trainer's own step in bf16), because the card is idle: memory line. [x] 15:23: 5 of 6 lines; D failed by its letter (guessed mark), ACCEPTED by the owner 15:37, no repeat
 8. Check of the checkpoint exactly as the trainer will load it (the trainer's own `CK.load`, strict). [ ]
 9. Apply: converted file into the free slot, `LATEST.json` to it, `overrides.json` = commit 15 and the 48 shares,
    rollback copy verified by hash first. [ ]

@@ -200,3 +200,13 @@ def test_prop_arm_shares_the_same_total_pull_and_the_uniform_formula_is_unchange
         total += float(m.vq(z)[1])
     assert abs(total - loss_none * k) < 1e-4 * max(1.0, loss_none), "the per-level terms must add up to the run's own sum"
     m.vq.commit_weights = None
+
+
+def test_probe_reports_how_many_codes_each_level_uses():
+    """6 December 2026: the rule for the appended levels needs 'codes in use' a level, before and after updates."""
+    c = _tiny()
+    m = _model(c)
+    out = AB.probe(m, {"python": _pages(c, 300)}, torch.device("cpu"), False, n_pages=8, bs=4)
+    used = out["python"]["codes_in_use"]
+    assert len(used) == len(m.vq.levels) == 7 and all(isinstance(u, int) for u in used)
+    assert all(0 < u <= c["codes"] for u in used), used

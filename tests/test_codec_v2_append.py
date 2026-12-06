@@ -201,3 +201,11 @@ def test_fit_survives_a_last_short_chunk_and_the_chunk_size_changes_nothing():
         books.append([ext.vq.embeddings[j].weight.detach().clone() for j in range(N_OLD, N_OLD + 3)])
     for a, b in zip(*books):
         assert torch.allclose(a, b, atol=1e-6), "the chunk the pages were walked in changed a dictionary"
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="no card on this machine")
+def test_a_conversion_on_the_card_writes_processor_tensors():
+    """The first real run (6 December, 15:11) stopped in its own proof line: new tensors on the card, old on the processor."""
+    new, _ = AP.append_checkpoint(_fake_ckpt(T.TINY), T.TINY, EXT, _pages(8), seed=0, device="cuda")
+    assert all(v.device.type == "cpu" for v in new["model"].values())
+    assert all(torch.equal(new["model"][k], v) for k, v in _fake_ckpt(T.TINY)["model"].items())
