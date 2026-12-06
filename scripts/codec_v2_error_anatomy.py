@@ -159,9 +159,10 @@ def report(lang: str, s: dict) -> None:
           f"pages by such errors: {s['names']['pages_by_non_name_errors']}", flush=True)
 
 
-def from_errors(path: Path, eval_path: Path, out: Path | None, pages: int = 0, text=None) -> int:
+def from_errors(path: Path, eval_path: Path, out: Path | None, pages: int = 0, text=None, first: int = 0) -> int:
     """Summarise an errors.jsonl written by an earlier run, with no model and no card. pages: how many pages a
-    language were examined (0 = the highest page number seen, plus one)."""
+    language were examined (0 = the highest page number seen, plus one). first: only pages numbered below it, to
+    read an old full run on the same pages as a later --limit run."""
     ev = np.load(eval_path)
     if text is None:
         tok = tokenizer("Qwen/Qwen2.5-Coder-1.5B")
@@ -173,12 +174,13 @@ def from_errors(path: Path, eval_path: Path, out: Path | None, pages: int = 0, t
     for line in path.read_text().splitlines():
         if line.strip():
             r = json.loads(line)
-            by[r["lang"]].append(r)
-    result = {"errors_file": str(path), "pages_a_language": pages or "inferred"}
+            if not first or r["page"] < first:
+                by[r["lang"]].append(r)
+    result = {"errors_file": str(path), "pages_a_language": pages or "inferred", "first_page_excluded": first or None}
     for lang in LANGS:
         if lang not in by:
             continue
-        count = pages or max(r["page"] for r in by[lang]) + 1
+        count = min(first or 10 ** 9, pages or max(r["page"] for r in by[lang]) + 1)
         result[lang] = summarize(by[lang], ev[lang][:count], text)
         report(lang, result[lang])
     if out:
@@ -197,9 +199,10 @@ def main(argv=None) -> int:
     ap.add_argument("--from-errors", default=None, help="no model: summarise an errors.jsonl written by an earlier run")
     ap.add_argument("--eval", default=str(ROOT / "data/stack_v2/eval_v2.npz"), help="the held-out pages (with --from-errors)")
     ap.add_argument("--pages", type=int, default=0, help="pages a language that were examined (with --from-errors; 0 = infer)")
+    ap.add_argument("--first", type=int, default=0, help="with --from-errors: only pages numbered below it")
     a = ap.parse_args(argv)
     if a.from_errors:
-        return from_errors(Path(a.from_errors), Path(a.eval), Path(a.out or a.checkpoint) if (a.out or a.checkpoint) else None, a.pages)
+        return from_errors(Path(a.from_errors), Path(a.eval), Path(a.out or a.checkpoint) if (a.out or a.checkpoint) else None, a.pages, first=a.first)
     if not a.checkpoint or not a.out:
         ap.error("a checkpoint and an out folder are needed, or --from-errors")
     torch.set_num_threads(a.threads)

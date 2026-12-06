@@ -99,9 +99,13 @@ def test_a_stored_error_file_is_summarised_without_a_model(tmp_path):
     small = np.array([[1, 2, 3, 0], [1, 1, 2, 0]])
     np.savez(ev, python=small, c=small, rust=small)
     f = tmp_path / "errors.jsonl"
-    f.write_text(json.dumps({"lang": "python", "page": 0, "pos": 1, "target": 1, "pred": 0}) + "\n")
+    f.write_text(json.dumps({"lang": "python", "page": 0, "pos": 1, "target": 1, "pred": 0}) + "\n"
+                 + json.dumps({"lang": "python", "page": 1, "pos": 0, "target": 3, "pred": 1}) + "\n")   # a wrong number on page 1
     out = tmp_path / "out"
     assert AN.from_errors(f, ev, out, pages=2, text=TEXT.get) == 0
     s = json.loads((out / "anatomy.json").read_text())
-    assert s["python"]["pages"] == 2 and s["python"]["names"]["windows_right_with_names_forgiven"] == 100.0   # the one error is a name
+    assert s["python"]["pages"] == 2 and s["python"]["names"]["windows_right_with_names_forgiven"] == 50.0   # only page 0
+    assert AN.from_errors(f, ev, out, pages=2, text=TEXT.get, first=1) == 0               # the first page only, as a later --limit run saw it
+    s = json.loads((out / "anatomy.json").read_text())
+    assert s["python"]["pages"] == 1 and s["python"]["names"]["windows_right_with_names_forgiven"] == 100.0 and s["first_page_excluded"] == 1
     assert "c" not in s                                                                   # a language with no errors listed is not invented
