@@ -159,13 +159,55 @@ def report(lang: str, s: dict) -> None:
           f"pages by such errors: {s['names']['pages_by_non_name_errors']}", flush=True)
 
 
-def from_errors(path: Path, eval_path: Path, out: Path | None, pages: int = 0, text=None, first: int = 0) -> int:
+def visible(s: str) -> str:
+    return s.replace("\n", "\\n").replace("\t", "\\t")
+
+
+def render(decode, tokens, wrong: dict) -> str:
+    """The page as it came out; at every wrong position {what came out | what went in}. decode: token ids -> text."""
+    out, buf = [], []
+    for pos, t in enumerate(tokens):
+        if pos in wrong:
+            out.append(decode(buf))
+            buf = []
+            out.append("{" + visible(decode([int(wrong[pos][0])])) + " | " + visible(decode([int(wrong[pos][1])])) + "}")
+        else:
+            buf.append(int(t))
+    out.append(decode(buf))
+    return "".join(out)
+
+
+def show(lang: str, rows: list, pages, count: int, per_lang: int, lines: int, decode) -> None:
+    """Print a few pages of one language as they came out: an exact one if there is one, the one with the fewest
+    wrong tokens, and a typical one."""
+    wrong = collections.defaultdict(dict)
+    for r in rows:
+        wrong[r["page"]][r["pos"]] = (r["pred"], r["target"])
+    ranked = sorted(wrong, key=lambda p: len(wrong[p]))
+    picks = [p for p in range(count) if p not in wrong][:1] + ranked[:1]
+    if per_lang >= 2 and len(ranked) > 1:
+        picks.append(ranked[len(ranked) // 2])
+    for p in picks:
+        k = len(wrong.get(p, {}))
+        head = f"exact, all {len(pages[p])} tokens" if not k else f"{k} of {len(pages[p])} tokens wrong"
+        print(f"\n--- {lang} page {p}: {head} ---   as it came out; at a wrong token: {{came out | went in}}", flush=True)
+        ls = render(decode, pages[p], wrong.get(p, {})).split("\n")
+        for ln in ls[:lines]:
+            print(ln[:110] + (" ..." if len(ln) > 110 else ""))
+        if len(ls) > lines:
+            print(f"   ... {len(ls) - lines} more lines")
+
+
+def from_errors(path: Path, eval_path: Path, out: Path | None, pages: int = 0, text=None, first: int = 0,
+                show_n: int = 0, lines: int = 20, decode=None) -> int:
     """Summarise an errors.jsonl written by an earlier run, with no model and no card. pages: how many pages a
     language were examined (0 = the highest page number seen, plus one). first: only pages numbered below it, to
     read an old full run on the same pages as a later --limit run."""
     ev = np.load(eval_path)
     if text is None:
         tok = tokenizer("Qwen/Qwen2.5-Coder-1.5B")
+        if decode is None:
+            decode = lambda ids: tok.decode([int(i) for i in ids])      # a run of token ids -> text
 
         def text(i):
             s = tok.decode([int(i)])
@@ -183,6 +225,8 @@ def from_errors(path: Path, eval_path: Path, out: Path | None, pages: int = 0, t
         count = min(first or 10 ** 9, pages or max(r["page"] for r in by[lang]) + 1)
         result[lang] = summarize(by[lang], ev[lang][:count], text)
         report(lang, result[lang])
+        if show_n and decode is not None:
+            show(lang, by[lang], ev[lang], count, show_n, lines, decode)
     if out:
         out.mkdir(parents=True, exist_ok=True)
         (out / "anatomy.json").write_text(json.dumps(result, indent=1) + "\n")
@@ -200,9 +244,12 @@ def main(argv=None) -> int:
     ap.add_argument("--eval", default=str(ROOT / "data/stack_v2/eval_v2.npz"), help="the held-out pages (with --from-errors)")
     ap.add_argument("--pages", type=int, default=0, help="pages a language that were examined (with --from-errors; 0 = infer)")
     ap.add_argument("--first", type=int, default=0, help="with --from-errors: only pages numbered below it")
+    ap.add_argument("--show", type=int, default=0, help="with --from-errors: pages a language to print (an exact one if there is one, the least wrong, a typical one)")
+    ap.add_argument("--lines", type=int, default=20, help="lines of each printed page (default 20)")
     a = ap.parse_args(argv)
     if a.from_errors:
-        return from_errors(Path(a.from_errors), Path(a.eval), Path(a.out or a.checkpoint) if (a.out or a.checkpoint) else None, a.pages, first=a.first)
+        return from_errors(Path(a.from_errors), Path(a.eval), Path(a.out or a.checkpoint) if (a.out or a.checkpoint) else None, a.pages,
+                           first=a.first, show_n=a.show, lines=a.lines)
     if not a.checkpoint or not a.out:
         ap.error("a checkpoint and an out folder are needed, or --from-errors")
     torch.set_num_threads(a.threads)

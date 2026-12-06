@@ -109,3 +109,10 @@ def test_a_stored_error_file_is_summarised_without_a_model(tmp_path):
     s = json.loads((out / "anatomy.json").read_text())
     assert s["python"]["pages"] == 1 and s["python"]["names"]["windows_right_with_names_forgiven"] == 100.0 and s["first_page_excluded"] == 1
     assert "c" not in s                                                                   # a language with no errors listed is not invented
+
+
+def test_a_page_is_printed_as_it_came_out_with_what_went_in():
+    dec = lambda ids: "".join(TEXT.get(int(i), "?") for i in ids)                        # 0 " ", 1 "a", 2 "(", 3 "7"
+    assert AN.render(dec, [1, 1, 2, 3], {1: (0, 1), 3: (1, 3)}) == "a{  | a}({a | 7}"
+    assert AN.render(dec, [1, 2], {}) == "a("                                              # an exact page prints unchanged
+    assert AN.visible("\n\t") == "\\n\\t"                                                  # a line break inside a token stays on one line
