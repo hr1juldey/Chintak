@@ -80,3 +80,28 @@ def test_the_arm_with_the_body_tables_loads_through_the_config(tmp_path):
     assert loaded.encoder.wte.W.shape == (64, T.TINY["E"])
     errs_page, rows = AN.collect(loaded, torch.randint(0, 257, (2, T.TINY["ctx"])).numpy())
     assert errs_page.shape == (2,) and len(rows) == int(errs_page.sum())
+
+
+def test_pages_right_with_only_names_wrong():
+    pages = np.array([[1, 2, 3, 0], [1, 1, 2, 0], [3, 3, 3, 3]])          # 1 is a name, 2 and 3 are not
+    errors = [{"page": 0, "pos": 1, "target": 1, "pred": 0},              # a wrong name: forgiven
+              {"page": 2, "pos": 0, "target": 3, "pred": 1}]              # a wrong number: not forgiven
+    s = AN.summarize(errors, pages, TEXT.get)
+    assert abs(s["whole_windows_right"] - 100.0 / 3) < 1e-3              # only page 1 is right to the letter
+    assert abs(s["names"]["windows_right_with_names_forgiven"] - 200.0 / 3) < 1e-3   # pages 0 and 1
+    assert abs(s["names"]["non_name_errors_a_page"]["mean"] - 1.0 / 3) < 1e-2          # printed to two decimals
+    assert s["names"]["pages_by_non_name_errors"]["0"] == 2 and s["names"]["pages_by_non_name_errors"]["1"] == 1
+    json.dumps(s)
+
+
+def test_a_stored_error_file_is_summarised_without_a_model(tmp_path):
+    ev = tmp_path / "eval.npz"
+    small = np.array([[1, 2, 3, 0], [1, 1, 2, 0]])
+    np.savez(ev, python=small, c=small, rust=small)
+    f = tmp_path / "errors.jsonl"
+    f.write_text(json.dumps({"lang": "python", "page": 0, "pos": 1, "target": 1, "pred": 0}) + "\n")
+    out = tmp_path / "out"
+    assert AN.from_errors(f, ev, out, pages=2, text=TEXT.get) == 0
+    s = json.loads((out / "anatomy.json").read_text())
+    assert s["python"]["pages"] == 2 and s["python"]["names"]["windows_right_with_names_forgiven"] == 100.0   # the one error is a name
+    assert "c" not in s                                                                   # a language with no errors listed is not invented

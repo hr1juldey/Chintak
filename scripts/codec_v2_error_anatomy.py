@@ -126,6 +126,13 @@ def summarize(errors: list, pages: np.ndarray, text) -> dict:
     name_occ, name_err = sum(cls_occ[k] for k in NAME_CLASSES), sum(cls_err[k] for k in NAME_CLASSES)
     out["names"] = {"share_of_tokens": round(100.0 * name_occ / n, 2), "share_of_errors": round(100.0 * name_err / max(1, len(errors)), 2),
                     "wrong_per_1000": round(1000.0 * name_err / max(1, name_occ), 2)}
+    # the owner's measure of 6 December 2026: a page counts as right when only its names are wrong
+    e3 = np.zeros(len(pages), dtype=int)
+    np.add.at(e3, [r["page"] for r in errors if klass(text(r["target"])) not in NAME_CLASSES], 1)
+    out["names"]["non_name_errors_a_page"] = {"mean": round(float(e3.mean()), 2), "variance": round(float(e3.var()), 2)}
+    out["names"]["pages_by_non_name_errors"] = {"0": int((e3 == 0).sum()), "1": int((e3 == 1).sum()), "2-3": int(((e3 >= 2) & (e3 <= 3)).sum()),
+                                                "4-9": int(((e3 >= 4) & (e3 <= 9)).sum()), "10 or more": int((e3 >= 10).sum())}
+    out["names"]["windows_right_with_names_forgiven"] = round(float(100.0 * (e3 == 0).sum() / len(pages)), 3)
     tgt = np.array([r["target"] for r in errors], dtype=int)
     pg = np.array([r["page"] for r in errors], dtype=int)
     out["distinct_token_types_wrong"] = len(types)
@@ -141,14 +148,60 @@ def summarize(errors: list, pages: np.ndarray, text) -> dict:
     return out
 
 
+def report(lang: str, s: dict) -> None:
+    print(f"{lang}: tokens right {s['tokens_right']:.2f} | whole windows right {s['whole_windows_right']:.2f} | wrong a page {s['wrong_a_page']['mean']}"
+          f" (median {s['wrong_a_page']['median']:.0f}) | names: {s['names']['share_of_errors']:.1f}% of errors, "
+          f"{s['names']['wrong_per_1000']} wrong per 1,000 name tokens | numbers {s['by_kind'].get('number', {}).get('wrong_per_1000', 0)} per 1,000",
+          flush=True)
+    print(f"   pages right with only names wrong: {s['names']['windows_right_with_names_forgiven']:.2f}% "
+          f"({s['names']['pages_by_non_name_errors']['0']} of {s['pages']}) | errors that are not names, a page: "
+          f"{s['names']['non_name_errors_a_page']['mean']} (variance {s['names']['non_name_errors_a_page']['variance']}) | "
+          f"pages by such errors: {s['names']['pages_by_non_name_errors']}", flush=True)
+
+
+def from_errors(path: Path, eval_path: Path, out: Path | None, pages: int = 0, text=None) -> int:
+    """Summarise an errors.jsonl written by an earlier run, with no model and no card. pages: how many pages a
+    language were examined (0 = the highest page number seen, plus one)."""
+    ev = np.load(eval_path)
+    if text is None:
+        tok = tokenizer("Qwen/Qwen2.5-Coder-1.5B")
+
+        def text(i):
+            s = tok.decode([int(i)])
+            return s if len(s) <= 44 else s[:41] + "..."
+    by = collections.defaultdict(list)
+    for line in path.read_text().splitlines():
+        if line.strip():
+            r = json.loads(line)
+            by[r["lang"]].append(r)
+    result = {"errors_file": str(path), "pages_a_language": pages or "inferred"}
+    for lang in LANGS:
+        if lang not in by:
+            continue
+        count = pages or max(r["page"] for r in by[lang]) + 1
+        result[lang] = summarize(by[lang], ev[lang][:count], text)
+        report(lang, result[lang])
+    if out:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "anatomy.json").write_text(json.dumps(result, indent=1) + "\n")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("checkpoint")
-    ap.add_argument("out")
+    ap.add_argument("checkpoint", nargs="?", default=None, help="checkpoint to examine (not needed with --from-errors)")
+    ap.add_argument("out", nargs="?", default=None, help="where errors.jsonl and anatomy.json go")
     ap.add_argument("--config", default=None)
     ap.add_argument("--threads", type=int, default=10)
     ap.add_argument("--limit", type=int, default=0, help="only the first N pages a language")
+    ap.add_argument("--from-errors", default=None, help="no model: summarise an errors.jsonl written by an earlier run")
+    ap.add_argument("--eval", default=str(ROOT / "data/stack_v2/eval_v2.npz"), help="the held-out pages (with --from-errors)")
+    ap.add_argument("--pages", type=int, default=0, help="pages a language that were examined (with --from-errors; 0 = infer)")
     a = ap.parse_args(argv)
+    if a.from_errors:
+        return from_errors(Path(a.from_errors), Path(a.eval), Path(a.out or a.checkpoint) if (a.out or a.checkpoint) else None, a.pages)
+    if not a.checkpoint or not a.out:
+        ap.error("a checkpoint and an out folder are needed, or --from-errors")
     torch.set_num_threads(a.threads)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -170,10 +223,7 @@ def main(argv=None) -> int:
                 f.write(json.dumps({"lang": lang, **r}) + "\n")
             s = summarize(rows, pages, text)
             result[lang] = s
-            print(f"{lang}: tokens right {s['tokens_right']:.2f} | whole windows right {s['whole_windows_right']:.2f} | wrong a page {s['wrong_a_page']['mean']}"
-                  f" (median {s['wrong_a_page']['median']:.0f}) | names: {s['names']['share_of_errors']:.1f}% of errors, "
-                  f"{s['names']['wrong_per_1000']} wrong per 1,000 name tokens | numbers {s['by_kind'].get('number', {}).get('wrong_per_1000', 0)} per 1,000",
-                  flush=True)
+            report(lang, s)
             f.flush()
     (out / "anatomy.json").write_text(json.dumps(result, indent=1) + "\n")
     print(f"done {time.time() - t0:.0f} s -> {out / 'anatomy.json'}", flush=True)
