@@ -102,7 +102,7 @@ Whole-page authoring is out (8.93 s): three of four real edits fit a sixth of a 
 - A body swap without the codebook: the tokenizer is the weld (the readout writes the body's vocabulary).
 - A diffusion head as a separate module: it is the same stack with different unit tokens.
 
-## 9. Addendum, Monday 7 December 2026, 10:40 IST: the code head
+## 9. Addendum, Monday 7 December 2026, 10:23 IST: the code head
 - The per-level head of section 1 (28.51M) is now the ablation, not the default. The default reads
   recon_proj from both sides: Linear 384 -> 1,536 at the input, its transpose 1,536 -> 384 at the code
   head, plus a bias and a log-temperature a level. New in the writer: 860,208 (0.86M). Untied: 1.45M.

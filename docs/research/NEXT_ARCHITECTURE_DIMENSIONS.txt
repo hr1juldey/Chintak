@@ -53,7 +53,7 @@
  activations to back-prop through 28 layers for the units of a span of 171 tokens (about 20 saved tensors x 1536 x 2 bytes a unit-layer): 5.85 GiB; span of 49: 1.76 GiB
  readout chunk 1024 x 151,936 x 4 bytes = 0.58 GiB
  measured anchors: codebook trainer 8.33 GB at 48 levels; v1 production process 8.3 GB of 12; Dory 4B bf16 7.95 GB; W1 dry run: body fp32 6.1 GB, release 1.0 GB
-== ADDENDUM, Monday 7 December 2026, 10:40 IST: the code head, three forms; span of 128 tokens ==
+== ADDENDUM, Monday 7 December 2026, 10:23 IST: the code head, three forms; span of 128 tokens ==
 units a 128-token span touches: 2747 of 21493 = 12.8% ; by level: [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6, 7, 8, 10, 12, 15, 19, 23, 28, 35, 43, 54, 67, 83, 104, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129]
 writer passes for that span at 3,325 MFLOP a unit, 8 TFLOP/s: 1.14 s
 code head forms, new parameters:

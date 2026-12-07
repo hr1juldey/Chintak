@@ -1,6 +1,6 @@
 # 012 — one width, and one matrix read from both sides
 
-## 2026-12-06, 23:45 – 2026-12-07, 10:40 IST
+## 2026-12-06, 23:45 – 2026-12-07, 10:23 IST
 
 One morning was spent reading before anything was drawn: every research
 file in `docs/`, the NCM paper whole, the FLUNG study, the failure ledger,
@@ -10,7 +10,7 @@ projection transfers have to make sense." The result is one page that
 proposes the next architecture with every tensor's shape and every
 borrowed weight named. Nothing in it has been trained.
 
-| | at 23:45 on Sunday | at 10:40 on Monday |
+| | at 23:45 on Sunday | at 10:23 on Monday |
 |---|---|---|
 | read research | two studies and the weekend's notes | every file under `docs/` that carries a fact: 46 sheets, 2 from delegates, 44 first-hand |
 | readers | 12 dispatched in two batches | 10 dead on HTTP 429 within a minute; not sent again; read by hand, a slice a sheet |
