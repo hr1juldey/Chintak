@@ -1,0 +1,79 @@
+
+  /* one idea a screen: the lead sentence and the plan of questions (both modes) */
+  .lead { font-size: 1.35rem; line-height: 1.4; max-width: 44ch; margin: 0 0 10px; text-wrap: pretty; }
+  .lead b { font-weight: 600; }
+  .plan { padding: 0; margin: 6px 0 10px; list-style: none; max-width: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+  .plan a { display: flex; gap: 14px; align-items: baseline; padding: 12px 10px; min-height: 48px; color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); font-size: 1.15rem; line-height: 1.3; transition: background-color 150ms ease-out; }
+  .plan a:hover { background: var(--raised); }
+  .plan a b { color: var(--trained); font-variant-numeric: tabular-nums; min-width: 1.4em; font-weight: 600; }
+  #end .lead { font-size: 1.6rem; line-height: 1.35; max-width: 36ch; }
+  .timeline { display: none; }
+  .scene-foot { display: none; }
+  .prov { display: none; }
+  nav a { padding-left: 36px; }
+
+  /* the deck: on a wide, tall screen every scene is one screen; the rail, the keys and the wheel move between scenes */
+  html.deck, html.deck body { height: 100%; overflow: hidden; }
+  html.deck .wrap { display: block; max-width: none; margin: 0; padding: 0; height: 100vh; }
+  html.deck nav { position: fixed; top: 24px; left: 28px; width: 230px; height: calc(100vh - 48px); overflow: auto; z-index: 4; }
+  html.deck nav a { padding: 9px 0 9px 36px; min-height: 0; font-size: 1rem; }
+  html.deck .timeline { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 8px; background: var(--line); z-index: 6; }
+  html.deck .timeline button { flex: 1 1 0; min-width: 0; border: 0; padding: 0; margin: 0 2px; background: transparent; cursor: pointer; transition: background-color 200ms ease-out; }
+  html.deck .timeline button.done { background: var(--dim); }
+  html.deck .timeline button[aria-current="true"] { background: var(--trained); }
+  html.deck .timeline button:hover { background: var(--frozen); }
+  html.deck main { height: 100%; max-width: none; }
+  html.deck .track { display: flex; height: 100%; transition: transform 600ms var(--ease); }
+  html.deck .scene { flex: 0 0 100vw; width: 100vw; height: 100vh; margin: 0; overflow: auto; padding: 40px 56px 24px 286px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.7fr); grid-template-rows: auto auto auto; column-gap: 48px; row-gap: 18px; align-content: start; }
+  html.deck .scene-head { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; align-items: start; }
+  html.deck .scene-title { grid-column: 1; min-width: 0; }
+  html.deck .scene-main { grid-column: 1; grid-row: 2; min-width: 0; align-self: start; }
+  html.deck .scene-side { grid-column: 2; grid-row: 2; min-width: 0; align-self: start; }
+  html.deck .scene-foot { grid-column: 1 / -1; grid-row: 3; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 10px; border-top: 1px solid var(--line); position: sticky; bottom: -24px; background: var(--bg); z-index: 2; }
+  html.deck .scene-title .lead { max-width: 90ch; }
+  html.deck .scene.wide { grid-template-columns: minmax(0, 1fr); }
+  html.deck .scene.wide .scene-main, html.deck .scene.wide .scene-side { grid-column: 1; }
+  html.deck .scene.wide .scene-main { grid-row: 2; }
+  html.deck .scene.wide .scene-side { grid-row: 3; }
+  html.deck .scene.wide .scene-foot { grid-row: 4; }
+  html.deck .scene.wide .caption { max-width: none; }
+  html.deck .scene.wide .blocks { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); column-gap: 32px; }
+  html.deck ol.why > li details.summary, html.deck ol.why > li details > summary { padding: 6px 0 6px 28px; min-height: 0; }
+  html.deck ol.why > li { margin-bottom: 4px; }
+  html.deck .scene-side ol.steps li { margin: 0 0 2px; padding: 3px 0; }
+  html.deck .ladder { max-width: 1100px; margin-bottom: 14px; }
+  html.deck .scene h2 { font-size: 1.6rem; margin: 0 0 6px; max-width: 40ch; }
+  html.deck .scene h2 .n { color: var(--trained); margin-right: 10px; font-variant-numeric: tabular-nums; }
+  html.deck .scene h1 { font-size: 2.4rem; }
+  html.deck .scene .sub { font-size: 1.2rem; margin-bottom: 8px; }
+  html.deck .scene .howto { font-size: 1rem; margin-bottom: 0; }
+  html.deck .scene .lead { font-size: 1.3rem; margin-bottom: 0; }
+  html.deck .scene-head details.more { margin: 6px 0 0; }
+  html.deck .prov { display: block; grid-column: 2; margin: 4px 0 0; font-size: 0.95rem; line-height: 1.4; color: var(--dim); text-align: right; max-width: 26ch; }
+  html.deck .prov b { color: var(--text); font-weight: 600; }
+  html.deck .scene-side .status { font-size: 1.25rem; line-height: 1.45; min-height: 0; margin-top: 0; }
+  html.deck .scene-side .steps { font-size: 1rem; }
+  html.deck .scene-side .steps li { margin-bottom: 6px; }
+  html.deck .scene-side .legend { margin-top: 0; }
+  html.deck .scene-side details.more { margin-top: 10px; }
+  html.deck .blocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 36px; }
+  html.deck .blocks > div { padding: 12px 0 14px; }
+  html.deck .blocks h4 { font-size: 1.1rem; }
+  html.deck #unknown .blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.deck ol.why, html.deck ol.decisions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; max-width: none; margin: 0; }
+  html.deck ol.why > li, html.deck ol.decisions > li { border-top: 1px solid var(--line); padding-top: 14px; padding-bottom: 12px; }
+  html.deck ol.why > li b:first-child, html.deck ol.decisions > li b:first-child { font-size: 1.1rem; }
+  html.deck .scene-main .plan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.deck .scene-main .fig, html.deck .scene-main .anim { padding: 16px 14px 12px; }
+  html.deck .scene-main .scroller > svg { min-width: 0; max-height: calc(100vh - 500px); margin: 0 auto; }
+  html.deck .scene-main .caption { max-width: none; }
+  html.deck .facts { margin-bottom: 14px; }
+  html.deck .facts b { font-size: 2.2rem; }
+  html.deck footer { max-width: none; border-top: 0; padding-top: 0; font-size: 0.95rem; }
+  html.deck .btn.nav { font-weight: 600; }
+  html.deck .btn.nav::after { content: " →"; }
+  html.deck .btn.nav.back::after { content: ""; }
+  html.deck .btn.nav.back::before { content: "← "; }
+  html.deck .scene.tall::after { content: "This scene scrolls."; position: fixed; right: 28px; bottom: 16px; color: var(--dim); font-size: 0.95rem; }
+  @media (prefers-reduced-motion: reduce) { html.deck .track { transition: none; } }
+  @media print { html.deck, html.deck body { height: auto; overflow: visible; } html.deck .track { display: block; height: auto; transform: none !important; } html.deck .scene { width: auto; height: auto; overflow: visible; display: block; padding: 24px; } html.deck .timeline, html.deck .scene-foot, html.deck nav { display: none; } }

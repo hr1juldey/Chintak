@@ -1,0 +1,148 @@
+/* Visual reading layer: built from the tables themselves, so no number is retyped. */
+(function () {
+  'use strict';
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var ICON = {
+    lock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.5"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/></svg>',
+    spark: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5v4M10 13.5v4M2.5 10h4M13.5 10h4M4.7 4.7l2.8 2.8M12.5 12.5l2.8 2.8M15.3 4.7l-2.8 2.8M7.5 12.5l-2.8 2.8"/></svg>',
+    tick: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>',
+    cross: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>',
+    dot: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5"/></svg>'
+  };
+  var BY_CLASS = { f: 'lock', t: 'spark', g: 'tick', b: 'cross' };
+  function el(tag, cls) { var e = document.createElement(tag); if (cls) { e.className = cls; } return e; }
+  function textOf(html) { var d = el('div'); d.innerHTML = html; return d.textContent.replace(/\s+/g, ' ').trim(); }
+  function cells(row) { return Array.prototype.map.call(row.cells, function (c) { return c.innerHTML; }); }
+
+  /* icons in the legends: one drawn set, same stroke everywhere */
+  Array.prototype.forEach.call(document.querySelectorAll('.legend'), function (p) {
+    Array.prototype.forEach.call(p.querySelectorAll('span'), function (s) {
+      var i = s.querySelector('i'); if (!i) { return; }
+      var kind = 'dot';
+      Object.keys(BY_CLASS).forEach(function (k) { if (s.classList.contains(k)) { kind = BY_CLASS[k]; } });
+      i.innerHTML = ICON[kind];
+    });
+  });
+
+  function blocks(table, opts) {
+    var out = el('div', 'blocks');
+    Array.prototype.forEach.call(table.tBodies[0].rows, function (r) {
+      var c = cells(r), d = el('div'), h = el('h4');
+      h.innerHTML = c[opts.title]; d.appendChild(h);
+      if (opts.chips) {
+        var ch = el('div', 'chips');
+        opts.chips.forEach(function (i) { if (c[i].trim()) { var s = el('span', 'chip'); s.innerHTML = c[i]; ch.appendChild(s); } });
+        if (ch.children.length) { d.appendChild(ch); }
+      }
+      opts.body.forEach(function (b) {
+        var p = el('p');
+        if (b.label) { var l = el('span', 'lbl'); l.textContent = b.label + ' '; p.appendChild(l); }
+        p.innerHTML += c[b.i]; d.appendChild(p);
+      });
+      if (opts.state != null) {
+        var frozen = /frozen/i.test(c[opts.state]);
+        var st = el('span', 'state ' + (frozen ? 'f' : 't'));
+        st.innerHTML = ICON[frozen ? 'lock' : 'spark'] + '<span>' + c[opts.state] + '</span>';
+        d.appendChild(st);
+      }
+      out.appendChild(d);
+    });
+    return out;
+  }
+
+  /* the stages as a staircase: click a step, read one stage */
+  function ladder(table) {
+    var rows = Array.prototype.slice.call(table.tBodies[0].rows);
+    var nav = el('div', 'ladder'); nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', 'Stages 0 to ' + (rows.length - 1));
+    var card = el('div', 'stagecard'); card.setAttribute('aria-live', 'polite');
+    var head = ['What is trained', 'Card and memory', 'Time', 'Passes when'];
+    var btns = rows.map(function (r, j) {
+      var c = cells(r), m = /XTX/i.test(c[2]) ? 'XTX' : (/3060/.test(c[2]) ? '3060' : 'CPU');
+      var b = el('button'); b.type = 'button'; b.setAttribute('data-machine', m); b.style.setProperty('--h', String(j));
+      b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-label', 'Stage ' + j + ': ' + textOf(c[0]).replace(/^\d+\.\s*/, ''));
+      b.innerHTML = '<i aria-hidden="true"></i><span aria-hidden="true">' + j + '</span>';
+      nav.appendChild(b);
+      return b;
+    });
+    function show(j) {
+      btns.forEach(function (b, q) { b.setAttribute('aria-pressed', String(q === j)); });
+      var c = cells(rows[j]), h = el('h4');
+      h.innerHTML = 'Stage ' + c[0].replace(/^(\d+)\.\s*/, '$1 of ' + (rows.length - 1) + ': ');
+      card.innerHTML = ''; card.appendChild(h);
+      var dl = el('dl');
+      head.forEach(function (k, q) { var dt = el('dt'); dt.textContent = k; var dd = el('dd'); dd.innerHTML = c[q + 1]; dl.appendChild(dt); dl.appendChild(dd); });
+      card.appendChild(dl);
+    }
+    btns.forEach(function (b, j) { b.addEventListener('click', function () { show(j); }); });
+    show(0);
+    var key = el('p', 'keyline');
+    key.innerHTML = '<span class="f"><i aria-hidden="true"></i>Blue step: the 3060.</span><span><i aria-hidden="true"></i>Grey step: disk and CPU time.</span><span class="t"><i aria-hidden="true"></i>Orange step: the XTX.</span>';
+    var wrap = el('div'); wrap.appendChild(nav); wrap.appendChild(key); wrap.appendChild(card);
+    return wrap;
+  }
+
+  /* numbers as lengths: bars from one column of a table */
+  function bars(table, col, title, names) {
+    var wrap = el('div', 'bars'), h = el('h4'); h.textContent = title; wrap.appendChild(h);
+    var rows = Array.prototype.map.call(table.tBodies[0].rows, function (r, j) {
+      var shown = textOf(r.cells[col].textContent), m = shown.replace(/,/g, '').match(/[\d.]+/);
+      return { name: names[j] || textOf(r.cells[0].innerHTML), v: m ? parseFloat(m[0]) : 0, shown: shown, proposed: /proposed/i.test(r.cells[0].textContent) };
+    });
+    var max = Math.max.apply(null, rows.map(function (r) { return r.v; })) || 1;
+    rows.forEach(function (r) {
+      var d = el('div', 'row' + (r.proposed ? ' proposed' : ''));
+      var s = el('span'); s.textContent = r.name;
+      var e = el('em'); e.style.width = (100 * r.v / max).toFixed(1) + '%'; e.setAttribute('aria-hidden', 'true');
+      var b = el('b'); b.textContent = r.shown;
+      d.appendChild(s); d.appendChild(e); d.appendChild(b); wrap.appendChild(d);
+    });
+    return wrap;
+  }
+
+  var PLAN = [
+    { find: '#shapes', v: 'shapes', summary: 'The same parts as a table', build: function (t) { return blocks(t, { title: 0, chips: [2], body: [{ i: 1, label: 'Shape' }, { i: 3, label: 'Weights' }], state: 4 }); } },
+    { find: '#stages', v: 'stages', summary: 'The same stages as a table', build: function (t) { return ladder(t); } },
+    { find: '#cost', v: 'write', summary: 'The same seconds as a table', build: function (t) { return bars(t, 2, 'To write a 49-token edit, in seconds', COST_NAMES); } },
+    { find: '#cost', v: 'train', summary: 'The same hours as a table', build: function (t) { return bars(t, 2, 'To train once over 20,000 pages, in hours', COST_NAMES); } },
+    { find: '#unknown', v: 'unknown', summary: 'The same questions as a table', build: function (t) { return blocks(t, { title: 0, chips: [2], body: [{ i: 1, label: 'Smallest experiment' }] }); } }
+  ];
+  var COST_NAMES = ['From scratch, 768 wide', 'A copy of the top 4 layers', 'A copy of the top 12 layers', 'The whole body', 'The top 4 layers, run twice', 'A Dory 4B body'];
+
+  document.documentElement.classList.add('js');
+  PLAN.forEach(function (p) {
+    var sec = document.querySelector(p.find); if (!sec) { return; }
+    var details = sec.querySelector('details.more[data-v="' + p.v + '"]'); if (!details) { return; }
+    var table = details.querySelector('table'); if (!table || !p.build) { return; }
+    var mount = sec.querySelector('.visual[data-v="' + p.v + '"]'); if (!mount) { return; }
+    try { mount.appendChild(p.build(table)); details.removeAttribute('open'); }
+    catch (err) { if (window.console) { console.error('visual layer', p.v, err); } }
+  });
+
+  /* the theme: dark is the house style; cream is the reading choice */
+  var theme = document.getElementById('theme');
+  function paintTheme() {
+    var cream = document.documentElement.classList.contains('cream');
+    theme.setAttribute('aria-pressed', String(cream));
+    theme.textContent = cream ? 'Dark page' : 'Cream page';
+  }
+  if (theme) {
+    paintTheme();
+    theme.addEventListener('click', function () {
+      var cream = document.documentElement.classList.toggle('cream');
+      try { localStorage.setItem('na-theme', cream ? 'cream' : 'dark'); } catch (err) { /* storage refused: the choice lasts for the page */ }
+      paintTheme();
+    });
+  }
+
+  /* where am I: the section in view is marked in the rail */
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav a'));
+  function mark(id) { links.forEach(function (a) { a.classList.toggle('now', a.getAttribute('href') === '#' + id); }); }
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (list) {
+      if (document.documentElement.classList.contains('deck')) { return; }
+      list.forEach(function (en) { if (en.isIntersecting) { mark(en.target.id); } });
+    }, { rootMargin: '-15% 0px -70% 0px' });
+    Array.prototype.forEach.call(document.querySelectorAll('main section[id]'), function (s) { spy.observe(s); });
+  }
+})();

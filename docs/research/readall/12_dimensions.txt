@@ -1,0 +1,55 @@
+== UNITS per page (48 levels; a unit of level k covers 1024/L_k tokens) ==
+ span    49 tokens ->   1096 units of 21493
+ span    85 tokens ->   1846 units of 21493
+ span   171 tokens ->   3651 units of 21493
+ span   334 tokens ->   7068 units of 21493
+ span  1024 tokens ->  21493 units of 21493
+
+== PER-UNIT FORWARD COST (T=4096 context, 2 FLOP per multiply-add) ==
+       226 MFLOP   A  from-scratch writer, width 768 x 12 layers (W1 as coded)
+       475 MFLOP   G  graft: body layers 25-28 (copy), width 1536 x 4
+      1425 MFLOP   G  graft: body layers 17-28 (copy), width 1536 x 12
+      3325 MFLOP   I  in-stream: the body itself, all 28 layers
+      3800 MFLOP   I  in-stream with 2 loops of the top 4 layers (+4 layers)
+     14722 MFLOP   D  Dory 4B body in-stream, 72 layers (q 4096, kv 1024, ffn 7168)
+
+== WRITER PASSES: inference (forward) and training (about 3x forward), seconds at 8 TFLOP/s ==
+ A  from-scratch writer, width 768 x 12 layers (W1 as coded)  span49:  0.03s inf /  0.09s train | span171:  0.10s inf /  0.31s train | span1024:  0.61s inf /  1.83s train
+ G  graft  span49:  0.07s inf /  0.20s train | span171:  0.22s inf /  0.65s train | span1024:  1.28s inf /  3.83s train
+ G  graft  span49:  0.20s inf /  0.59s train | span171:  0.65s inf /  1.95s train | span1024:  3.83s inf / 11.49s train
+ I  in-stream  span49:  0.46s inf /  1.37s train | span171:  1.52s inf /  4.55s train | span1024:  8.93s inf / 26.80s train
+ I  in-stream with 2 loops of the top 4 layers (+4 layers)  span49:  0.52s inf /  1.56s train | span171:  1.73s inf /  5.20s train | span1024: 10.21s inf / 30.63s train
+ D  Dory 4B body in-stream, 72 layers (q 4096, kv 1024, ffn 7168)  span49:  2.02s inf /  6.05s train | span171:  6.72s inf / 20.16s train | span1024: 39.55s inf / 118.66s train
+
+== HOURS for one pass over N span pages (median 49 to p90 171 tokens; mean taken as 85) ==
+ A  from-scratch writer, width 768 x 12 layers (W1 as coded)  per page  0.16s   20k pages   0.9 h   50k pages   2.2 h
+ G  graft  per page  0.33s   20k pages   1.8 h   50k pages   4.6 h
+ G  graft  per page  0.99s   20k pages   5.5 h   50k pages  13.7 h
+ I  in-stream  per page  2.30s   20k pages  12.8 h   50k pages  32.0 h
+ I  in-stream with 2 loops of the top 4 layers (+4 layers)  per page  2.63s   20k pages  14.6 h   50k pages  36.5 h
+ D  Dory 4B body in-stream, 72 layers (q 4096, kv 1024, ffn 7168)  per page 10.19s   20k pages  56.6 h   50k pages 141.5 h
+
+== BODY READS THE CONTEXT (frozen forward; END_PRODUCT_PATH table A) ==
+ 2048: 6.1 TFLOP = 0.76 s at 8 TFLOP/s
+ 4096: 13.6 TFLOP = 1.70 s at 8 TFLOP/s
+ 8192: 33.0 TFLOP = 4.12 s at 8 TFLOP/s
+ readout 0.138 TFLOP = 17 ms; repair rescoring of the readout text: one body forward of about 1k tokens
+
+== PARAMETERS and where they come from ==
+ body: 1536-wide, 28 layers x 46.798M = 1310.3M; embedding table 233.37M (tied to the output layer); total 1543.7M
+ codebook v2: 48 x 4096 x 384 = 75.50M code vectors; readout output layer 384 x 151,936 = 58.34M; total 230.39M measured
+ new in the in-stream design: recon_proj 384->1536 = 0.59M; level embedding 48 x 1536 = 0.074M; code heads 48 x (1536->384 + 4096 + 1) = 28.51M
+   total new = 29.17M  (all trained fresh; nothing else is added)
+ pointers (plan): one bilinear 1536x1536 = 2.36M shared by file, span start, span end; tool = 1536x4
+ LoRA r=64 on the top 12 body layers (q,k,v,o,gate,up,down): 31.7M
+ graft k=4 copy: borrowed 187.2M + new 29.2M;  k=12: borrowed 561.6M + new 29.2M
+ from-scratch A at 768 x 12 with 48 heads: 101.6M
+
+== MEMORY (bytes counted, not measured) ==
+ body weights bf16 2.88 GiB; fp32 5.75 GiB
+ K/V cache of a 4096-token context, 28 layers, 2 kv heads x 128, bf16: 112 MiB; 16k tokens: 448 MiB
+ codebook release fp32 0.86 GiB; new params 29.2M with AdamW (fp32 master, two moments, bf16 copy, grad): 0.49 GiB
+ LoRA r=64 x 12 layers with AdamW: 0.53 GiB
+ activations to back-prop through 28 layers for the units of a span of 171 tokens (about 20 saved tensors x 1536 x 2 bytes a unit-layer): 5.85 GiB; span of 49: 1.76 GiB
+ readout chunk 1024 x 151,936 x 4 bytes = 0.58 GiB
+ measured anchors: codebook trainer 8.33 GB at 48 levels; v1 production process 8.3 GB of 12; Dory 4B bf16 7.95 GB; W1 dry run: body fp32 6.1 GB, release 1.0 GB
