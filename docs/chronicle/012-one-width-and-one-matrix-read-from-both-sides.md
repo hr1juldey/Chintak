@@ -67,8 +67,8 @@ borrowed weight named. Nothing in it has been trained.
 - **Measured on this machine:** the codebook at 98.91 / 98.38 / 99.44; the
   trainer at 8.33 GB; the plan heads at 84 and 83 of 100 with 166M; the
   old head's first-code deaths, 58 of 64; the dry run of the repair loop,
-  0.31 against a gate of 0.001; the corpus, 96% of it with an empty
-  canvas and 160 of 17,934 episodes with trustworthy labels.
+  a fix rate of 0.31 against a gate of 0.5; the corpus, 96% of it with an
+  empty canvas and 160 of 17,934 episodes with trustworthy labels.
 - **Computed, not measured:** every second and every byte on the page, at
   8 TFLOP/s; a span of 128 tokens touches 2,747 of 21,493 units and
   costs 1.14 s of writing; 20,000 pages take 12.8 h to train.
