@@ -1,0 +1,26 @@
+{
+ "python": {
+  "wrong": 1844,
+  "copyable_truth_elsewhere_in_page": 1206,
+  "copyable_frac": 0.654,
+  "body_fixes_from_left_context": 236,
+  "body_frac": 0.128,
+  "body_proposes_something_else_at_wrong": 1756
+ },
+ "c": {
+  "wrong": 3448,
+  "copyable_truth_elsewhere_in_page": 1088,
+  "copyable_frac": 0.3155,
+  "body_fixes_from_left_context": 151,
+  "body_frac": 0.0438,
+  "body_proposes_something_else_at_wrong": 3025
+ },
+ "rust": {
+  "wrong": 863,
+  "copyable_truth_elsewhere_in_page": 512,
+  "copyable_frac": 0.5933,
+  "body_fixes_from_left_context": 111,
+  "body_frac": 0.1286,
+  "body_proposes_something_else_at_wrong": 819
+ }
+}

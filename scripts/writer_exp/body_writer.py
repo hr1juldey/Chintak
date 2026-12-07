@@ -95,11 +95,18 @@ def level_pass(base, kv, ctx_len: torch.Tensor, ctx_valid: torch.Tensor, embeds:
     where valid, every unit column (bidirectional inside the level)."""
     B, L, T = embeds.shape[0], embeds.shape[1], ctx_valid.shape[1]
     mask = torch.ones((B, 1, L, T + L), dtype=torch.bool, device=embeds.device)
-    mask[..., :T] = ctx_valid[:, None, None, :]
-    position_ids = ctx_len[:, None] + first[None, :]
+    mask[..., :T] = ctx_valid[:, None, None, :].to(embeds.device)
+    position_ids = ctx_len.to(embeds.device)[:, None] + first.to(embeds.device)[None, :]   # first comes from the CPU tables
+    n0 = kv.get_seq_length()
     h = base(inputs_embeds=embeds, past_key_values=kv, attention_mask=mask, position_ids=position_ids,
              use_cache=False).last_hidden_state
-    kv.crop(-L)
+    # transformers 5: crop(-n) removes n tokens (a positive n raises). Under no_grad: the pass appends the new keys
+    # (which carry this level's graph) to the cache, and a cache with a graph would pull the previous level's freed
+    # nodes into the next pass's backward ("backward through the graph a second time").
+    with torch.no_grad():
+        kv.crop(-(kv.get_seq_length() - n0))
+    if kv.get_seq_length() != n0:
+        raise RuntimeError(f"the context cache is {kv.get_seq_length()} long after the pass, the context is {n0}")
     return h
 
 
@@ -115,14 +122,21 @@ def first_tokens(levels: list, page_len: int) -> list[torch.Tensor]:
 
 def page_loss(writer: BodyWriter, base, kv, ctx_len: torch.Tensor, ctx_valid: torch.Tensor,
               level_inputs: list[torch.Tensor], teacher: list[torch.Tensor], authored: list[torch.Tensor],
-              firsts: list[torch.Tensor]) -> tuple[torch.Tensor, dict]:
+              firsts: list[torch.Tensor], backward_each: bool = False) -> tuple[torch.Tensor, dict]:
     """Cross-entropy on the authored units at every level, summed; the mean per unit is the caller's.
 
     level_inputs[k] [B, L_k, E]: the writer's input at level k (targets.level_inputs_from_codes).
     teacher[k] [B, L_k]: the dictionary's own codes. authored[k] [L_k]: which units the writer authors.
+    backward_each: backpropagate every level's share of the per-unit loss as soon as it is computed, so only one
+    level pass's activations live at a time (the gradient of the sum is the sum of the gradients); the returned
+    total is then a detached float tensor and the caller must not call backward on it.
     Returns (loss summed over authored units, {units, right})."""
-    total = None
-    units = right = 0
+    B = level_inputs[0].shape[0]
+    units = B * sum(int(a.sum()) for a in authored)
+    if units == 0:
+        raise ValueError("no authored unit in any level")
+    total = torch.zeros((), device=level_inputs[0].device)
+    right = 0
     for k in range(writer.K):
         a = authored[k]
         if not bool(a.any()):
@@ -132,11 +146,12 @@ def page_loss(writer: BodyWriter, base, kv, ctx_len: torch.Tensor, ctx_valid: to
         logits = writer.code_logits(h, k)
         tgt = teacher[k][:, a]
         ce = F.cross_entropy(logits.reshape(-1, writer.V), tgt.reshape(-1), reduction="sum")
-        total = ce if total is None else total + ce
-        units += int(tgt.numel())
+        if backward_each:
+            (ce / units).backward()
+            total = total + ce.detach()
+        else:
+            total = total + ce
         right += int((logits.argmax(-1) == tgt).sum())
-    if total is None:
-        raise ValueError("no authored unit in any level")
     return total, {"units": units, "right": right}
 
 

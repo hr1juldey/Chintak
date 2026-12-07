@@ -125,8 +125,10 @@ def run(a, body=None, release=None, pool=None) -> dict:
     if body is None:
         body = Body.load(a.body, device, dtype=getattr(torch, a.body_dtype))
     base = body.m.model
-    if not a.no_checkpoint:
-        base.gradient_checkpointing_enable()
+    # No HF gradient checkpointing: in transformers 5.24.1 the checkpointed decoder layer drops the past (the level
+    # pass then attends to its own units only: "expanded size (3) must match (838)", plumbing run 8 Dec 00:13), and
+    # checkpointing also never ran while the body was in eval mode. Memory is held by page_loss(backward_each=True):
+    # one level pass's activations at a time.
     writer = BW.BodyWriter.from_release(rel, base.embed_tokens.weight[markers.middle]).to(device)
     n_params = sum(p.numel() for p in writer.new_parameters())
     opt = torch.optim.AdamW(writer.new_parameters(), lr=a.lr, weight_decay=a.wd)
@@ -161,7 +163,7 @@ def run(a, body=None, release=None, pool=None) -> dict:
         kv = BW.context_cache(base, ids.to(device), pad.to(device))
         with autocast_ctx(device, amp):
             loss, stat = BW.page_loss(writer, base, kv, torch.tensor([len(ctx)], device=device), (~pad).to(device),
-                                      inputs, teacher, authored, firsts)
+                                      inputs, teacher, authored, firsts, backward_each=True)
         return loss, stat["units"], stat["right"]
 
     def evaluate() -> dict:
@@ -237,8 +239,7 @@ def run(a, body=None, release=None, pool=None) -> dict:
         step_loss = 0.0
         for i_tr, seed in picked:
             loss, units, right = train_page(i_tr, seed)
-            per_unit = loss / max(1, units)
-            per_unit.backward()
+            per_unit = loss / max(1, units)          # detached: page_loss backpropagated level by level
             step_loss += float(per_unit) / a.batch
             n_units += units
             n_right += right

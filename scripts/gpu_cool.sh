@@ -12,7 +12,10 @@ if [ "${GPU_COOL_FORCE:-0}" != "1" ] && systemctl --user is-active --quiet "$uni
   exit 1
 fi
 since=${1:-$(systemctl --user show "$unit" -p InactiveEnterTimestamp --value)}
-if [ -z "$since" ] || [ "$since" = "n/a" ]; then
+if [ -z "$since" ] || [ "$since" = "n/a" ]; then     # a transient unit keeps no such stamp: the STOP file's time is the stop
+  since=$(date -r "$HOME/Documents/code/Chintak/runs/codec_v2/STOP" '+%F %T' 2>/dev/null || true)
+fi
+if [ -z "$since" ]; then
   echo "no stop time for $unit and none given"
   exit 1
 fi

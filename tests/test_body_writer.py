@@ -246,6 +246,20 @@ def test_loss_ignores_given_units():
     assert torch.allclose(loss1, loss2)
 
 
+def test_per_level_backward_equals_one_backward_on_the_sum():
+    """Catches: backward_each changing the gradient (a wrong normaliser, a level skipped, a double count)."""
+    import copy
+    base, codec, w, kv, clen, valid, inputs, teacher, authored, firsts = _setup()
+    w2 = copy.deepcopy(w)
+    loss, stat = BW.page_loss(w, base, kv, clen, valid, inputs, teacher, authored, firsts)
+    (loss / stat["units"]).backward()
+    loss2, stat2 = BW.page_loss(w2, base, kv, clen, valid, inputs, teacher, authored, firsts, backward_each=True)
+    assert not loss2.requires_grad, "the caller must not backpropagate a second time"
+    assert stat2 == stat and torch.allclose(loss, loss2, rtol=1e-5)
+    for p, q in zip(w.new_parameters(), w2.new_parameters()):
+        assert p.grad is not None and q.grad is not None and torch.allclose(p.grad, q.grad, rtol=1e-4, atol=1e-6)
+
+
 def test_free_codes_feed_forward_through_the_quantizer():
     """Catches: the writer's codes not entering the next level's input, or replacing given units."""
     base, codec, w, kv, clen, valid, inputs, teacher, authored, firsts = _setup()

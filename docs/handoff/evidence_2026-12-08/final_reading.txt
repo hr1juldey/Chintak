@@ -1,0 +1,73 @@
+RUN /home/riju279/Documents/code/Chintak/runs/codec_v2
+NOW 12-07 23:33  step 275296  update 8603  tokens 2.2552B  up 31.20 h  train hours 58.0
+     loss 12.506 = ce 1.279 + vq 11.227   grad 0.24   lr 7e-05   guard scale 1.0
+     8754 tokens/s on the wall   0.866 s a micro-step   8.33 GB   codes in use 97.1%
+
+READING
+  1. exam since the last start: python +0.04 (+0.02 an hour)  c +0.02 (+0.01 an hour)  rust +0.01 (+0.00 an hour)  ov
+     er 4 exams, 2.1 h
+  2. training loss, last half hour: ce -0.016 (down), vq +0.009 (flat); ce by language 1.28 / 1.19 / 1.49
+  3. pages: python 7 wrong a page, spread evenly 0.08% perfect pages, seen 24.61% (63 pages) | c 13 wrong a page, spr
+     ead evenly 0.00% perfect pages, seen 34.77% (89 pages) | rust 3 wrong a page, spread evenly 3.39% perfect pages,
+      seen 46.09% (118 pages)
+  4. flags: none
+
+EXAMS  held-out set, frozen.  tokens right in percent (change since the previous exam, hours between) | whole windows exact
+  12-07 21:31  step  267200  2.189B   py 99.26 (  -  )   c 98.67 (  -  )   rust 99.66 (  -  )   | windows py 21.88 c 33.59 rust 43.75
+  12-07 22:31  step  271200  2.222B   py 99.28 (+0.02)   c 98.69 (+0.02)   rust 99.66 (+0.00) in 1.0 h   | windows py 21.48 c 37.50 rust 43.36
+  12-07 23:31  step  275168  2.254B   py 99.30 (+0.02)   c 98.69 (+0.00)   rust 99.67 (+0.01) in 1.0 h   | windows py 23.83 c 35.94 rust 47.66
+  12-07 23:35  step  275359  2.256B   py 99.30 (+0.00)   c 98.69 (-0.00)   rust 99.67 (-0.00) in 0.1 h   | windows py 24.61 c 34.77 rust 46.09
+PROJECTION  a reading of the exam curve, not a promise. Pace from 32 exam(s) since 12-06 17:22; power law over 73 exam(s) of the whole run, eras mixed.
+  exp = the errors keep their hourly pace;  pow = they keep the power law in tokens over the run's life;  exact = pages with no wrong token.
+  target 12-09 00:00, 24.4 h away.
+  python 7.1 wrong a page now, 24.6% exact;  x0.942 an hour (last pair x0.928);  halves in 11.6 h;  x tokens^-1.336
+       +12.0 h  exp   3.5 wrong,     34.5%   pow   5.8 wrong,     27.3%
+       +24.4 h  exp   1.7 wrong,     47.5%   pow   4.8 wrong,     29.8%
+  c      13.5 wrong a page now, 34.8% exact;  x0.955 an hour (last pair x1.118);  halves in 14.9 h;  x tokens^-1.035
+       +12.0 h  exp   7.7 wrong,     40.2%   pow  11.4 wrong,     36.3%
+       +24.4 h  exp   4.3 wrong,     46.6%   pow   9.9 wrong,     37.7%
+  rust   3.3 wrong a page now, 46.1% exact;  x0.929 an hour (last pair x0.923);  halves in 9.4 h;  x tokens^-2.019
+       +12.0 h  exp   1.4 wrong,     58.9%   pow   2.4 wrong,     50.5%
+       +24.4 h  exp   0.5 wrong,     72.8%   pow   1.8 wrong,     54.6%
+
+TREND  last 30 min (31 rows) against the 30 min before (31 rows)
+  loss   13.129 -> 13.121   change -0.007  flat
+  ce     1.905 -> 1.888   change -0.016  down
+  vq     11.224 -> 11.233   change +0.009  flat
+  grad   0.376 -> 0.362   change -0.013  down
+
+BUCKETS  means per 30 min (single rows swing; means do not). Window 3.00 h; last start 12-06 16:28
+  from-to  n   loss  mean (min..max)      ce  mean (min..max)     vq mean   ce py / c / rust
+  20:34-21:03  27   13.117 (12.38..14.50)    1.879 (1.15..3.25)    11.238    1.88 / 1.88 / 1.88
+  21:04-21:33  30   12.943 (11.92..14.21)    1.705 (0.69..2.91)    11.238    1.70 / 1.69 / 1.74
+  21:34-22:03  31   13.057 (12.21..13.90)    1.809 (1.00..2.62)    11.248    1.81 / 1.81 / 1.80
+  22:04-22:33  31   13.154 (12.16..14.68)    1.914 (0.95..3.43)    11.240    1.91 / 1.90 / 1.95
+  22:34-23:03  32   13.113 (12.14..14.31)    1.890 (0.96..3.06)    11.223    1.89 / 1.90 / 1.86
+  23:04-23:33  30   13.138 (11.88..14.13)    1.904 (0.67..2.93)    11.234    1.90 / 1.90 / 1.91
+
+SEGMENTS  one per start or resume (ten-row means: first, last, best). vq compares only inside one segment.
+  12-05 08:29  updates 1241-1601  2.43 h   ce 3.314 -> 3.790 (best 3.087)   vq 1.142 -> 1.155
+  12-05 11:00  updates 1604-1634  0.27 h   ce 3.860 -> 3.724 (best 3.724)   vq 1.169 -> 1.171
+  12-05 11:18  updates 1636-1690  0.43 h   ce 3.708 -> 3.662 (best 3.662)   vq 1.171 -> 1.173
+  12-05 11:46  updates 1693-3333  11.03 h   ce 3.834 -> 3.254 (best 2.957)   vq 1.175 -> 1.262
+  12-06 01:40  updates 3336-3356  0.21 h   ce 3.244 -> 3.280 (best 3.244)   vq 1.262 -> 1.262
+  12-06 02:59  updates 3359-3405  0.37 h   ce 3.345 -> 3.228 (best 3.219)   vq 11.114 -> 11.114
+  12-06 03:23  updates 3407-4773  9.06 h   ce 3.438 -> 3.138 (best 2.870)   vq 11.111 -> 11.061
+  12-06 16:28  updates 4775-8603  31.20 h   ce 2.216 -> 1.627 (best 1.549)   vq 11.472 -> 11.238
+
+DATA  the feeder
+  reserve 20.86 GB   queue 156027 blocks   net up 1   stream errors 0   fetched 1.262B tokens
+  buffers py / c / rust 66440 / 34753 / 54834   serve 0.50 / 0.35 / 0.15   seen 0.52 / 0.31 / 0.17
+
+ON TRACK  exam rows nearest to token marks
+  0.039B  step    4704   py 39.74  c 52.90  rust    -     windows exact 0.00
+  0.117B  step   14304   py 66.95  c 75.40  rust    -     windows exact 0.20
+  0.196B  step   23904   py 74.20  c 86.25  rust    -     windows exact 0.20
+  0.403B  step   49248   py    -    c 78.26  rust 89.03   windows exact 2.93
+  0.599B  step   73120   py 84.88  c 82.98  rust 88.47   windows exact 2.21
+  0.795B  step   97088   py 86.19  c 83.61  rust 89.41   windows exact 2.47
+  1.010B  step  123328   py 86.68  c 84.46  rust 89.78   windows exact 2.47
+  1.250B  step  152640   py 87.12  c 84.86  rust 89.90   windows exact 2.47
+  1.512B  step  184512   py 98.27  c 97.62  rust 98.92   windows exact 8.46
+
+which tokens are wrong and how many a page carries: scripts/codec_v2_error_anatomy.py

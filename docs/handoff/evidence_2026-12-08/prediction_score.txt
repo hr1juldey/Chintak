@@ -1,0 +1,46 @@
+Prediction score, codebook v2, final exam of 2026-12-07 23:31
+================================================================
+
+Source of the registered prediction:
+docs/research/CURVE_FIT_TO_TUESDAY_NIGHT.md, section 4,
+registered 2026-12-06 22:15 IST before the fit tool existed.
+
+Units: percent of 256 held-out pages with NO wrong token
+(per language: Python / C / Rust).
+
+REGISTERED (2026-12-06 22:15):
+  floor    4 /  8 /  5   (the whole-run power-law reading)
+  judgment 62 / 26 / 72  (the human call, to be scored tonight)
+  ceiling  98 / 54 / 99  (the since-resume pace reading)
+
+MEASURED (final exam, 12-07 23:31, step 275168, 2.254B tokens):
+  exact pages: Python 23.83, C 35.94, Rust 47.66
+
+SCORE of the judgment 62 / 26 / 72:
+  Python: 23.83 vs 62  -> MISSED, 38.2 points under
+  C:      35.94 vs 26  -> BEAT, 9.9 points over
+  Rust:   47.66 vs 72  -> MISSED, 24.3 points under
+  Verdict: the judgment bracket was right in shape (C the slow
+  one, Rust above C) and right that the two readings would meet
+  in the middle, but the middle sat far lower for Python and
+  Rust than the human call. Floor was cleared in all three
+  languages; the ceiling was never in reach.
+
+SCORE of the last fit in the same doc (section 9, written
+2026-12-07 08:45, Monday morning reading; nothing later):
+  A) ratios flatten at x0.98 from 08:45:
+       exact  19.3 / 29.5 / 38.7,  wrong tokens a page 5.1 / 7.5 / 2.6
+  B) each language keeps its own last hour (x0.978 / x0.902 / x0.971):
+       exact  20.3 / 80.2 / 44.9
+  MEASURED at the stop:
+       exact  23.83 / 35.94 / 47.66
+       wrong tokens a page 7.2 / 13.4 / 3.3
+  Reading A (the flattening, names-floor reading) was the closer
+  one for C and the right one in shape: Python and Rust finished
+  ABOVE it, C landed between A and B. Wrong tokens a page came in
+  above (worse than) reading A in all three languages, but the
+  errors kept concentrating into fewer pages, so exact pages
+  still beat the fit for Python and Rust.
+
+Registered judgment scored: 1 of 3 languages inside the call
+(C over), 2 under (Python, Rust).

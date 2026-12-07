@@ -1,0 +1,35 @@
+{
+ "release": "v2.0",
+ "sha256": "b5020b273f24fe240479cf44181f85e10f43bc4c802647b201d6c7ea8facee3d",
+ "step": 275359,
+ "amp": true,
+ "reproduced": {
+  "eval/window_exact_python": 24.609375,
+  "eval/token_acc_python": 99.30191040039062,
+  "eval/windows_python": 256,
+  "eval/window_exact_c": 34.765625,
+  "eval/token_acc_c": 98.68621826171875,
+  "eval/windows_c": 256,
+  "eval/window_exact_rust": 46.09375,
+  "eval/token_acc_rust": 99.67498779296875,
+  "eval/windows_rust": 256,
+  "eval/window_exact": 35.15625,
+  "eval/token_acc": 99.22103881835938
+ },
+ "exam": {
+  "time": "2026-12-07 23:35:02",
+  "step": 275359,
+  "token_acc": {
+   "python": 99.3019,
+   "c": 98.6862,
+   "rust": 99.675
+  },
+  "window_exact_percent": {
+   "python": 24.6094,
+   "c": 34.7656,
+   "rust": 46.0938
+  }
+ },
+ "check_path": 1.923926830291748,
+ "seconds": 34.4
+}
