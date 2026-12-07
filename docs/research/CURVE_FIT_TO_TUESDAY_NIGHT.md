@@ -140,3 +140,30 @@ Checklist for the night: `docs/handoff/TUESDAY_NIGHT_CHECKLIST.md`.
 
 The crossing times of section 3 were computed with the tool's own functions (`hourly_ratios`, `dispersion`,
 `exact_share`, `log_log_slope`) on the same rows; they are not a separate script.
+
+## 9. Monday morning reading, 2026-12-07 08:45 IST (added later, nothing above changed)
+
+Trainer at step 218,720, 1.792 B tokens, up 16.4 h, no flags. Last exam 08:26, step 217,472:
+Python 98.91, C 98.38, Rust 99.44 tokens right (23:24: 98.20 / 96.85 / 98.79). Exact pages of 256:
+Python 27, C 55, Rust 68 (23:24: 11 / 18 / 20). [measured]
+
+What moved overnight:
+
+1. Wrong tokens a page 11.2 / 16.6 / 5.7; time to halve lengthened to 7.7 / 7.8 / 6.2 h
+   (23:49: 4.9 / 6.2 / 4.6). The last hour's ratios: x0.978 / x0.902 / x0.972. [measured]
+2. The two readings came towards each other and the top came down. Tuesday 00:00, 39 h away:
+   pace x0.914 / x0.915 / x0.894 -> 75.7 / 72.1 / 93.7% exact; whole-run power law, now exponents
+   -1.007 / -0.723 / -1.465 -> 16.1 / 25.2 / 38.9%. At 23:49 the same two read 98 / 88 / 99 and 7 / 9 / 14.
+   The registered judgment (62 / 26 / 72) is still inside the bracket and stays. [fit]
+3. Saturation rule S1 is not met, and Python is one exam from touching it: x0.978 against the x0.98 line,
+   Rust x0.972, C x0.902. Token accuracy is nearly flat this hour for Python (+0.02) and Rust (+0.01)
+   while their exact pages still rose (Python 26 -> 27, Rust 58 -> 68): the remaining errors are
+   concentrating into fewer pages. [measured]
+4. Training loss: ce 1.884 (23:41: 2.551), vq 11.177 (11.294); lr now 8e-05; 9,073 tokens/s; 8.33 GB;
+   codes in use 97.1%. [measured]
+
+Reading of it: the names floor of section 6 is showing itself as a flattening of token accuracy, earlier
+than the pace reading of Sunday night allowed. Placed on the tool's functions: if all three ratios flatten at
+x0.98 from now, Tuesday 00:00 reads 19.3 / 29.5 / 38.7% exact (5.1 / 7.5 / 2.6 wrong tokens a page), almost
+exactly where the whole-run law now points. If each language keeps only its own last hour (x0.978 / x0.902 /
+x0.971), it reads 20.3 / 80.2 / 44.9%. [fit; scored Tuesday night]
