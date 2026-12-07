@@ -65,6 +65,13 @@ one lesson that cost a night or a week.
   vs 1; a free-running metric that says 0.04 on the long level; the
   teacher dead four ways; the verifier SIGKILLed for eight and a half
   hours; and the night an agent's `git stash` reached the main repo.
+- **012 — One Width, and One Matrix Read from Both Sides** (2026-12-06/07,
+  night and morning): the read-everything pass before the next design (46
+  sheets; ten of twelve delegated readers died on a rate limit within a
+  minute), the owner's rule that dimensions and weight transfers must
+  agree, and the proposal it produced: the body as its own writer at one
+  width, 3.2M new weights, two looping pictures on one page. Nothing in
+  it has been trained.
 
 ## Maintenance law
 

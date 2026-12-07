@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chintak: the next architecture</title>
+<style>
+  :root {
+    --bg: #0f1319; --panel: #151a22; --raised: #1b2130; --ink: #0f1319;
+    --line: #2a3240; --text: #e7ebf2; --dim: #9aa4b8;
+    --frozen: #6aa9e8; --trained: #f0964b; --good: #5cc38a; --bad: #e5655e; --badtext: #ff9a94; --data: #c3cbdb;
+    --sans: "Fira Sans", sans-serif; --mono: "Fira Mono", monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: auto; scrollbar-color: var(--line) var(--bg); }
+  html, body { overflow-x: clip; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--sans); }
+  ::selection { background: #2c4a6b; color: #fff; }
+  :focus-visible { outline: 2px solid var(--frozen); outline-offset: 3px; }
+  :target { scroll-margin-top: 24px; }
+  main a { color: var(--frozen); text-decoration-color: var(--line); text-underline-offset: 4px; transition: text-decoration-color 150ms ease-out; }
+  main a:hover { text-decoration-color: var(--frozen); }
+  .wrap { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; max-width: 1240px; margin: 0 auto; padding: 40px 28px 80px; }
+  nav { position: sticky; top: 40px; align-self: start; font: 14px/1.4 var(--mono); }
+  nav a { display: block; color: var(--dim); text-decoration: none; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  nav a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+  nav a span { color: var(--frozen); margin-right: 10px; font-variant-numeric: tabular-nums; }
+  h1 { font-size: 2.1rem; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; max-width: 22ch; text-wrap: balance; }
+  .sub { color: var(--dim); margin: 0 0 18px; max-width: 62ch; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 40px; }
+  section { margin: 0 0 64px; }
+  h2 { font-size: 1.45rem; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 16px; text-wrap: balance; max-width: 30ch; }
+  h3 { font-size: 1.1rem; line-height: 1.3; margin: 30px 0 10px; text-wrap: balance; max-width: 36ch; }
+  p { max-width: 68ch; margin: 0 0 14px; }
+  .fig { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px 14px 12px; }
+  .fig .scroller, .anim .scroller { overflow-x: auto; }
+  .fig svg, .anim svg { display: block; width: 100%; height: auto; min-width: 720px; font-family: var(--mono); }
+  .fig text, .anim text { fill: var(--text); font-size: 12px; }
+  .fig .dim, .anim .dim { fill: var(--dim); }
+  .fig text.f, .anim text.f { fill: var(--frozen); } .fig text.t, .anim text.t { fill: var(--trained); }
+  .fig text.g, .anim text.g { fill: var(--good); } .fig text.b, .anim text.b { fill: var(--badtext); }
+  .fig .box, .anim .box { fill: var(--raised); stroke-width: 2; }
+  .fig .box.f, .anim .box.f { stroke: var(--frozen); } .fig .box.t, .anim .box.t { stroke: var(--trained); }
+  .fig .box.d, .anim .box.d { stroke: var(--data); } .anim .box.g { stroke: var(--good); } .anim .box.b { stroke: var(--bad); }
+  .anim .box.hot { stroke: var(--trained); }
+  .anim .box.hotg { stroke: var(--good); }
+  .fig .arrow, .anim .arrow { stroke: var(--dim); stroke-width: 1.6; fill: none; }
+  .anim .arrow.t { stroke: var(--trained); stroke-width: 2.2; }
+  .caption { color: var(--dim); font-size: 15px; max-width: 70ch; margin: 12px 0 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font: 13px/1.3 var(--mono); color: var(--dim); margin: 12px 0 0; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--data); }
+  .legend .f i { border-color: var(--frozen); } .legend .t i { border-color: var(--trained); }
+  .legend .g i { border-color: var(--good); } .legend .b i { border-color: var(--bad); }
+  .callout { border: 1px solid var(--trained); border-radius: 6px; padding: 14px 18px; margin: 18px 0 0; max-width: 70ch; }
+  .callout strong { color: var(--trained); }
+  table { border-collapse: collapse; width: 100%; font-size: 15.5px; font-variant-numeric: tabular-nums; }
+  .tbl { overflow-x: auto; margin: 0 0 10px; }
+  .tbl table { min-width: 660px; }
+  .tbl table.fixed { table-layout: fixed; }
+  #shapes .tbl td.n, #training .tbl td.n, #cost .tbl td.n { white-space: normal; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font: 13px/1.3 var(--mono); font-weight: 500; }
+  td.n { font-family: var(--mono); white-space: nowrap; }
+  td:last-child, th:last-child { padding-right: 0; }
+  ul, ol { max-width: 70ch; padding-left: 24px; margin: 0 0 14px; }
+  li { margin: 0 0 8px; }
+  ol.why li { margin: 0 0 16px; }
+  ol.why li b { font-weight: 600; }
+  .src { display: block; color: var(--dim); font: 14px/1.5 var(--mono); margin-top: 4px; }
+  code { font: 15px/1.4 var(--mono); }
+  .pill { display: inline-block; white-space: nowrap; font: 12px/1.5 var(--mono); border-radius: 10px; padding: 0 8px; border: 1px solid var(--dim); color: var(--dim); }
+  .pill.m { border-color: var(--good); color: var(--good); }
+  .pill.c { border-color: var(--frozen); color: var(--frozen); }
+  .pill.p { border-style: dashed; border-color: var(--trained); color: var(--trained); }
+  .pill.bad { border-color: var(--bad); color: var(--badtext); }
+  .anim { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px 14px 14px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 0; font: 14px/1.3 var(--mono); }
+  .btn { min-height: 44px; min-width: 44px; padding: 0 16px; border: 2px solid var(--frozen); border-radius: 6px; background: transparent; color: var(--text); font: 14px/1.2 var(--mono); cursor: pointer; transition: background-color 150ms ease-out, transform 100ms ease-out; }
+  .btn:hover { background: var(--raised); }
+  .btn:active { transform: translateY(1px); }
+  .btn[aria-pressed="true"] { background: var(--frozen); color: var(--ink); }
+  .btn.sec { border-color: var(--line); color: var(--dim); }
+  .btn.sec:hover { color: var(--text); border-color: var(--dim); }
+  .stages { display: flex; flex-wrap: wrap; gap: 6px; }
+  .stages button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--dim); font: 13px/1.2 var(--mono); cursor: pointer; transition: border-color 150ms ease-out, color 150ms ease-out; }
+  .stages button:hover { color: var(--text); border-color: var(--dim); }
+  .stages button[aria-current="true"] { border-color: var(--trained); color: var(--trained); }
+  .status { min-height: 3.4em; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; max-width: 80ch; }
+  .status b { color: var(--trained); font-weight: 500; }
+  .steps { color: var(--dim); margin: 14px 0 0; }
+  .steps b { color: var(--text); font-weight: 500; }
+  noscript p { color: var(--dim); max-width: 70ch; }
+  /* the moving picture */
+  .anim .later { opacity: 0; transition: opacity 400ms var(--ease); }
+  .anim .later.on { opacity: 1; }
+  .anim .pkt { fill: var(--trained); opacity: 0; }
+  .anim .pkt.f { fill: var(--frozen); } .anim .pkt.d { fill: var(--data); }
+  .anim .pkt.live { opacity: 1; }
+  .anim .layer { stroke: var(--line); stroke-width: 1.4; }
+  .anim .layer.lit { stroke: var(--frozen); }
+  .anim .layer.lora { stroke: var(--trained); stroke-width: 3; opacity: 0.55; }
+  .anim .layer.lora.hot { opacity: 1; }
+  .anim .cbrow { fill: var(--line); }
+  .anim .cbrow.given { fill: var(--data); opacity: 0.45; }
+  .anim .cbrow.done { fill: var(--frozen); opacity: 0.7; }
+  .anim .cbrow.act { fill: var(--trained); opacity: 1; }
+  .anim .cell { fill: var(--data); opacity: 0; }
+  .anim .cell.span { fill: var(--trained); opacity: 0; }
+  .anim .cell.span.on { opacity: 1; }
+  .anim .unit { fill: var(--raised); stroke: var(--data); stroke-width: 1.5; }
+  .anim .unit.auth { fill: var(--trained); stroke: var(--trained); }
+  .anim .maskblk { fill: var(--data); opacity: 0; }
+  .anim .maskblk.ctx { fill: var(--frozen); }
+  .anim .maskblk.on { opacity: 0.9; }
+  .anim .lossbar { fill: var(--trained); opacity: 0; }
+  .anim .lossbar.on { opacity: 0.9; }
+  .anim .codechip { fill: var(--raised); stroke: var(--data); stroke-width: 1.5; }
+  .anim .codechip.gold { stroke: var(--trained); fill: var(--trained); }
+  .anim .codechip.bad { stroke: var(--bad); fill: var(--bad); }
+  .anim .doubt { fill: var(--bg); stroke: var(--bad); stroke-width: 2; opacity: 0; }
+  .anim .doubt.on { opacity: 1; }
+  .anim .doubt.ok { stroke: var(--good); }
+  .anim .tline { fill: var(--data); opacity: 0; }
+  .anim .tline.on { opacity: 0.75; }
+  .anim .tline.span { fill: var(--trained); }
+  .anim .tline.span.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .anim .later { transition: none; } .btn { transition: none; } }
+  footer { color: var(--dim); font: 13px/1.6 var(--mono); border-top: 1px solid var(--line); padding-top: 16px; max-width: 90ch; }
+  footer code { color: var(--text); }
+  @media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px 16px 60px; } nav { position: static; display: flex; flex-wrap: wrap; gap: 0 18px; } nav a { border-bottom: 0; padding: 8px 0; min-height: 44px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Sections">
+  <a href="#model"><span>1</span>The one model</a>
+  <a href="#shapes"><span>2</span>Every shape</a>
+  <a href="#inference"><span>3</span>Inference, step by step</a>
+  <a href="#training"><span>4</span>Training, stage by stage</a>
+  <a href="#cost"><span>5</span>What it costs</a>
+  <a href="#why"><span>6</span>Why these choices</a>
+  <a href="#unknown"><span>7</span>What is not known</a>
+  <a href="#decisions"><span>8</span>Decisions for you</a>
+</nav>
+<main>
+<h1>The next architecture</h1>
+<p class="sub">What the model should become after the codebook: one body that reads the context, writes the edit one level at a time through its own layers, and checks the result against the tests. A proposal of Monday 7 December 2026, built from every paper and record read so far. The page beside it, <code>ARCHITECTURE.html</code>, describes the model as it is today.</p>
+<p class="tags"><span class="pill m">measured on this machine</span> <span class="pill c">computed from shapes, not measured</span> <span class="pill p">proposed, not built</span> <span class="pill">quoted from the source named</span></p>
+
+<section id="model">
+<h2>One width, two small bridges, and the body writes</h2>
+<p>The rule comes from this morning. The dimensions have to agree, and every borrowed weight has to be an exact tensor of the body, never a slice or a resize. So the model has one width wherever a transformer works, the body's 1,536. The codebook's 384 is reached only by two small matrices. Nothing else stands between the parts.</p>
+<p>How it works, in one paragraph. The frozen body reads the context once. Then, for each of the 48 levels of the codebook, a few unit tokens are placed after the context and passed through the body's own 28 layers. That pass is the loop: 48 levels, 48 passes, the same stack each time. A unit token is a small picture of the page as it stands at that level, plus a level tag. The body's last state at each unit is read two ways: against that level's 4,096 code vectors, and through the body's own output layer. The codebook's readout turns the codes into tokens. Where the readout doubts a name, the body's own output layer writes that one token.</p>
+<div class="fig">
+<div class="scroller">
+<svg id="flow" viewBox="0 0 960 378" role="img" aria-label="Shape flow. Context tokens, T by 1,536, go through the frozen body and its keys and values are kept. The page as codes so far, 1,024 by 384, is pooled to the level's L k units, carried from 384 to 1,536 by one new matrix, tagged with the level, and passed through the body as unit tokens. The body's last state, L k by 1,536, goes to a new code head that scores it against the level's 4,096 codes, and to the body's own output layer with no new weights. The readout turns the final codes into tokens.">
+  <defs>
+    <marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--dim)"/></marker>
+    <marker id="ft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--trained)"/></marker>
+  </defs>
+  <text x="944" y="22" text-anchor="end" class="dim">orange is new and trained · blue is frozen · grey is data on its way</text>
+  <!-- row 1 -->
+  <g>
+    <rect x="16" y="50" width="150" height="70" rx="6" class="box d"/>
+    <text x="91" y="76" text-anchor="middle">CONTEXT TOKENS</text><text x="91" y="96" text-anchor="middle" class="dim">[T] · T = 4,096</text>
+    <line x1="166" y1="85" x2="202" y2="85" class="arrow" marker-end="url(#fa)"/>
+    <rect x="206" y="50" width="210" height="70" rx="6" class="box f"/>
+    <text x="311" y="76" text-anchor="middle">BODY · LAYERS 1 TO 28</text><text x="311" y="96" text-anchor="middle" class="f">[T, 1,536] · frozen</text>
+    <line x1="416" y1="85" x2="452" y2="85" class="arrow" marker-end="url(#fa)"/>
+    <rect x="456" y="50" width="190" height="70" rx="6" class="box f" stroke-dasharray="6 4"/>
+    <text x="551" y="76" text-anchor="middle">KEYS AND VALUES KEPT</text><text x="551" y="96" text-anchor="middle" class="f">[T, 256] a layer</text>
+    <rect x="676" y="50" width="268" height="70" rx="6" class="box t"/>
+    <text x="810" y="69" text-anchor="middle">PLAN · from the body's last state</text>
+    <text x="810" y="87" text-anchor="middle" class="t">tool [4] · file, span start and end</text>
+    <text x="810" y="105" text-anchor="middle" class="dim">2.4M new · the span fixes the end</text>
+  </g>
+  <!-- row 2 -->
+  <g>
+    <path d="M400 122 L400 134 L860 134 L860 188" class="arrow" marker-end="url(#fa)"/>
+    <text x="860" y="162" text-anchor="middle" class="dim">the body's state at a unit</text>
+    <path d="M661 188 L661 170 L330 170 L330 124" class="arrow" marker-end="url(#fa)"/>
+    <text x="495" y="156" text-anchor="middle" class="dim">through the body's own 28 layers, attending to the kept context</text>
+    <rect x="16" y="190" width="150" height="70" rx="6" class="box d"/>
+    <text x="91" y="216" text-anchor="middle">THE PAGE AS CODES</text><text x="91" y="236" text-anchor="middle" class="dim">so far · [1,024, 384]</text>
+    <line x1="166" y1="225" x2="202" y2="225" class="arrow" marker-end="url(#fa)"/>
+    <rect x="206" y="190" width="150" height="70" rx="6" class="box d" stroke-dasharray="6 4"/>
+    <text x="281" y="208" text-anchor="middle">POOLED TO LEVEL k</text><text x="281" y="224" text-anchor="middle" class="dim">[L_k, 384]</text><text x="281" y="240" text-anchor="middle" class="dim">the codebook's own</text>
+    <line x1="356" y1="225" x2="392" y2="225" class="arrow" marker-end="url(#ft)"/>
+    <rect x="396" y="190" width="150" height="70" rx="6" class="box t"/>
+    <text x="471" y="208" text-anchor="middle">recon_proj · 0.59M</text><text x="471" y="224" text-anchor="middle" class="t">384 → 1,536 and back</text><text x="471" y="240" text-anchor="middle" class="t">[L_k, 1,536]</text>
+    <line x1="546" y1="225" x2="582" y2="225" class="arrow" marker-end="url(#ft)"/>
+    <rect x="586" y="190" width="150" height="70" rx="6" class="box t"/>
+    <text x="661" y="209" text-anchor="middle">UNIT TOKENS</text><text x="661" y="225" text-anchor="middle" class="t">[L_k, 1,536]</text><text x="661" y="241" text-anchor="middle" class="dim">+ level tag, 0.07M</text>
+    <path d="M736 225 L772 225" class="arrow" marker-end="url(#fa)"/>
+    <rect x="776" y="190" width="168" height="70" rx="6" class="box f"/>
+    <text x="860" y="216" text-anchor="middle">THE BODY'S LAST STATE</text><text x="860" y="236" text-anchor="middle" class="f">[L_k, 1,536]</text>
+  </g>
+  <!-- row 3 -->
+  <g>
+    <rect x="16" y="300" width="150" height="62" rx="6" class="box f"/>
+    <text x="91" y="324" text-anchor="middle">READOUT · 10 LAYERS</text><text x="91" y="342" text-anchor="middle" class="f">→ 1,024 tokens</text>
+    <line x1="91" y1="262" x2="91" y2="298" class="arrow" marker-end="url(#fa)"/>
+    <text x="102" y="284" class="dim">after level 48</text>
+
+    <rect x="776" y="300" width="168" height="62" rx="6" class="box f"/>
+    <text x="860" y="318" text-anchor="middle">TOKEN HEAD</text><text x="860" y="333" text-anchor="middle" class="f">the body's own</text><text x="860" y="348" text-anchor="middle" class="f">output layer · 0 new</text>
+    <line x1="860" y1="262" x2="860" y2="298" class="arrow" marker-end="url(#fa)"/>
+
+    <rect x="476" y="300" width="260" height="62" rx="6" class="box t"/>
+    <text x="606" y="316" text-anchor="middle">CODE HEAD · the same matrix, read</text><text x="606" y="332" text-anchor="middle">from the other side · 1,536 → 384</text><text x="606" y="348" text-anchor="middle" class="t">0 new matrices · 0.20M in all</text>
+    <path d="M774 231 L758 231 L758 331 L738 331" class="arrow" marker-end="url(#fa)"/>
+
+    <rect x="206" y="300" width="230" height="62" rx="6" class="box d"/>
+    <text x="321" y="316" text-anchor="middle">AGAINST THE LEVEL'S 4,096 CODES</text><text x="321" y="332" text-anchor="middle" class="dim">[L_k, 4,096] vs E_k [4,096, 384]</text><text x="321" y="348" text-anchor="middle" class="dim">the codebook's own table</text>
+    <line x1="474" y1="331" x2="438" y2="331" class="arrow" marker-end="url(#fa)"/>
+  </g>
+</svg>
+</div>
+<p class="caption">The whole model in shapes. Blue is frozen and borrowed as is; orange is new and trained; grey is data on its way. One orange matrix joins the body's 1,536 to the codebook's 384, read from each side: in at the unit tokens, out at the code head. The body ties its own embedding table to its output layer the same way. The token head adds nothing: it is the body's own last layer.</p>
+</div>
+<p>New weights: 3.2 million in all. 2.4 million decide the plan (which tool, which file, where the span starts and ends). 0.59 million is the one bridge matrix. 0.07 million tag the levels. 0.20 million give each level a bias and a temperature. An optional LoRA of 31.7 million sits on the body's top 12 layers. <span class="pill c">computed</span> The body's 1,543.7 million and the codebook's 230.4 million stay as they are. <span class="pill c">computed</span> <span class="pill m">230,393,984 parameters at the resume of 6 December, 16:21</span></p>
+</section>
+
+<section id="shapes">
+<h2>Every tensor, its shape, and where its weights come from</h2>
+<div class="tbl">
+<table class="fixed">
+<colgroup><col style="width:17%"><col style="width:31%"><col style="width:15%"><col style="width:26%"><col style="width:11%"></colgroup>
+<thead><tr><th scope="col">Part</th><th scope="col">Shape</th><th scope="col">Size</th><th scope="col">Weights come from</th><th scope="col">In training</th></tr></thead>
+<tbody>
+<tr><td>Body</td><td>28 layers × 1,536 wide; 12 heads × 128; 2 KV heads; inner 8,960</td><td class="n">46.80M a layer · 1,310.3M</td><td>Qwen2.5-Coder-1.5B base, pretrained</td><td>frozen</td></tr>
+<tr><td>Embedding table, tied to the output layer</td><td class="n">151,936 × 1,536</td><td class="n">233.37M</td><td>the body's</td><td>frozen</td></tr>
+<tr><td>Codebook</td><td>48 levels × 4,096 codes × 384</td><td class="n">75.50M code vectors</td><td>ours, trained on this machine since 3 December</td><td>frozen</td></tr>
+<tr><td>Readout</td><td>10 layers × 384; output layer 384 × 151,936</td><td class="n">58.34M for the output layer</td><td>ours</td><td>frozen</td></tr>
+<tr><td>recon_proj, used both ways</td><td class="n">Linear 384 → 1,536 at the input; its transpose, 1,536 → 384, at the code head</td><td class="n">0.59M</td><td>fresh, one matrix for both jobs; the body ties its embedding table to its output layer the same way</td><td>trained</td></tr>
+<tr><td>Level tag</td><td class="n">48 × 1,536</td><td class="n">0.07M</td><td>fresh, started from the body's own row for its fill-in marker</td><td>trained</td></tr>
+<tr><td>Code head <span class="pill">the default</span></td><td class="n">scores the 384-wide state against the level's 4,096 codes: (2 z·e − ‖e‖²) / temperature; a bias and a temperature a level</td><td class="n">0.20M, plus the shared matrix above</td><td>the codebook's own table E_k, never copied</td><td>trained</td></tr>
+<tr><td>Code head, untied <span class="pill">first fallback</span></td><td class="n">a second Linear 1,536 → 384</td><td class="n">+0.59M</td><td>fresh</td><td>trained</td></tr>
+<tr><td>Code head, a head a level <span class="pill">the ablation</span></td><td class="n">48 × Linear 1,536 → 384</td><td class="n">28.51M</td><td>fresh</td><td>trained</td></tr>
+<tr><td>Token head</td><td class="n">the body's output layer, 1,536 → 151,936</td><td class="n">0</td><td>the body's</td><td>frozen</td></tr>
+<tr><td>Plan: tool</td><td class="n">1,536 → 4, on the body's last state</td><td class="n">6,148</td><td>fresh</td><td>trained</td></tr>
+<tr><td>Plan: file, span start, span end</td><td class="n">one bilinear pointer 1,536 × 1,536; keys and values are the body's own states</td><td class="n">2.36M</td><td>fresh</td><td>trained</td></tr>
+<tr><td>LoRA, optional</td><td class="n">rank 64 on the top 12 layers, all seven matrices a layer</td><td class="n">31.7M</td><td>fresh</td><td>trained</td></tr>
+</tbody>
+</table>
+</div>
+<h3>Three bridges, and why each is that size</h3>
+<ol>
+<li><b>In, 384 → 1,536.</b> The page as codes so far, 1,024 × 384, is pooled to the level's units exactly as the readout pools it. This is NCM's own generator input: a Linear(384 → width) on the pooled reconstruction plus a level embedding, <code>next_concept.py:741</code>. Here the width is the body's. <span class="pill">NCM repository, commit af2cf6f</span></li>
+<li><b>Out, 1,536 → 384.</b> It is the same matrix, read from the other side. The in-bridge lifts the codebook's 384 into the body's 1,536; the out-bridge is its transpose, so one matrix serves both directions and no weight is ever resized. The score (2 z·e − ‖e‖²) is the inverse of the quantiser's nearest-code search, <code>_TiedCodebookHead</code>. The body ties its embedding table to its output layer the same way, and three of NCM's six releases tie the head to the codebook; LM1B uses one shared projection with a bias a level. <span class="pill">repository, commit af2cf6f</span> On this body, the distance form over the body's own table starts within 0.13 nats of the body's own distribution. <span class="pill m">measured 3 December</span></li>
+<li><b>Tokens: no bridge.</b> The body's last state already feeds its own output layer. Reading it at one position costs 0.47 GFLOP, so it is read at the plan position and at suspect positions only. <span class="pill c">computed</span></li>
+</ol>
+<h3>Refused, with the reason</h3>
+<ul>
+<li><b>A separate writer built from scratch at another width</b> (the W1 design as coded: width 768, 12 layers, 101.6M). It needs three projection families between three widths: 1,536 → 768 for the context, 384 → 768 for the reconstruction, 768 → 384 for the codes. That is a small head on a big body. It stays as the control arm, because it is coded and dry-run.</li>
+<li><b>A writer living in the codebook's 384.</b> The whole context would pass a four-times bottleneck before any attention.</li>
+<li><b>A diffusion head as a second module.</b> Diffusion is the same stack with different unit tokens; see section 6, item 11.</li>
+<li><b>A new body without the codebook.</b> The readout writes the body's vocabulary. A body with another tokenizer needs the readout's output layer retrained, 58.34M, or it does not fit.</li>
+</ul>
+</section>
+
+<section id="inference">
+<h2>Inference: tokens in, one edit out</h2>
+<p>One edit on one machine. The picture loops through the nine steps of a single edit; the same nine steps are written under it. The span in the picture is one eighth of a page, 128 tokens. A real edit is usually shorter: 49 tokens is the median and 171 the ninetieth percentile. <span class="pill m">measured on the logged episodes</span></p>
+<div class="anim" id="i-anim">
+<div class="scroller">
+<svg id="i-svg" viewBox="0 0 960 540" role="img" aria-label="One edit, in nine steps. Tokens go in on the left: the task, the rules, the context, the page with its span. The frozen body reads them once and keeps its keys and values. The plan picks the tool, the file, and the span. The codebook encodes the page as it stands. Then level by level, 48 times, unit tokens pass through the body's own layers and each picks a code. The readout writes the page. A check finds doubtful positions, the body repairs them through its own output layer, the repository's tests decide, and the spliced file comes out. A failure goes back in as evidence.">
+  <defs>
+    <marker id="ia" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--dim)"/></marker>
+    <marker id="it" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--trained)"/></marker>
+  </defs>
+  <text x="944" y="22" text-anchor="end" class="dim">4,096-token context · body read 1.70 s · writing 1.14 s for 128 tokens · readout 0.02 s (computed)</text>
+
+  <!-- tokens in -->
+  <text x="16" y="58">TOKENS IN</text>
+  <g class="later" id="i-c1"><rect x="16" y="66" width="172" height="24" rx="4" class="box d"/><text x="26" y="82">the task</text></g>
+  <g class="later" id="i-c2"><rect x="16" y="96" width="172" height="24" rx="4" class="box d"/><text x="26" y="112">repository rules</text></g>
+  <g class="later" id="i-c3"><rect x="16" y="126" width="172" height="24" rx="4" class="box d"/><text x="26" y="142">regional context</text></g>
+  <g class="later" id="i-c4"><rect x="16" y="156" width="172" height="24" rx="4" class="box d"/><text x="26" y="172">local context</text></g>
+  <g class="later" id="i-c5"><rect x="16" y="186" width="172" height="24" rx="4" class="box d"/><text x="26" y="202">the page</text><rect id="i-spanbar" x="120" y="196" width="58" height="6" rx="2" fill="var(--trained)" opacity="0"/></g>
+
+  <!-- body -->
+  <rect x="236" y="66" width="200" height="166" rx="6" class="box f"/>
+  <text x="336" y="86" text-anchor="middle">BODY</text>
+  <text x="336" y="102" text-anchor="middle" class="f">28 layers · 1,536 · frozen</text>
+  <g id="i-layers"></g>
+  <rect x="236" y="244" width="200" height="18" rx="3" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+  <rect id="i-kv" x="0" y="0" width="197" height="15" rx="2" fill="var(--frozen)" opacity="0.55" transform="translate(237.5,245.5) scale(0,1)"/>
+  <text x="336" y="278" text-anchor="middle" class="dim">keys and values kept · 112 MiB</text>
+
+  <!-- plan -->
+  <text x="476" y="58" class="dim">PLAN · from the body's last state</text>
+  <g class="later" id="i-plan">
+    <rect x="476" y="66" width="96" height="30" rx="4" class="box t"/><text x="524" y="85" text-anchor="middle">tool</text>
+    <rect x="580" y="66" width="96" height="30" rx="4" class="box t"/><text x="628" y="85" text-anchor="middle">file</text>
+    <rect x="476" y="104" width="96" height="30" rx="4" class="box t"/><text x="524" y="123" text-anchor="middle">span start</text>
+    <rect x="580" y="104" width="96" height="30" rx="4" class="box t"/><text x="628" y="123" text-anchor="middle">span end</text>
+  </g>
+  <path class="arrow" d="M438 110 L472 110" marker-end="url(#ia)"/>
+
+  <!-- units -->
+  <text id="i-k" x="476" y="152" class="t">LEVEL · OF 48</text>
+  <text id="i-kn" x="476" y="168" class="dim">units</text>
+  <g id="i-units"></g>
+  <path class="arrow" d="M472 185 L440 185" marker-end="url(#ia)"/>
+  <text x="476" y="208" class="dim">units placed after the context,</text>
+  <text x="476" y="222" class="dim">through the body's own 28 layers</text>
+
+  <!-- codebook -->
+  <text x="944" y="58" text-anchor="end" class="dim">CODEBOOK · 48 × 4,096 CODES</text>
+  <rect x="716" y="66" width="228" height="166" rx="6" fill="none" stroke="var(--frozen)" stroke-width="2" stroke-dasharray="6 4"/>
+  <g id="i-cb"></g>
+  <path class="arrow" d="M830 232 L830 272 L574 272 L574 298" marker-end="url(#ia)"/>
+  <text x="700" y="266" class="dim">the codes chosen</text>
+
+  <!-- the page as codes -->
+  <g id="i-grid"></g>
+  <text x="476" y="398" class="dim">one cell = 32 tokens</text>
+  <text x="476" y="412" class="dim">orange = the span, 128 tokens</text>
+
+  <!-- readout -->
+  <rect x="716" y="300" width="228" height="36" rx="6" class="box f"/>
+  <text x="830" y="322" text-anchor="middle">READOUT · 10 LAYERS · 384</text>
+  <path class="arrow" d="M676 318 L712 318" marker-end="url(#ia)"/>
+  <g id="i-text">
+    <rect x="724" y="350" width="200" height="5" rx="2" class="tline"/>
+    <rect x="724" y="364" width="180" height="5" rx="2" class="tline"/>
+    <rect x="724" y="378" width="210" height="5" rx="2" class="tline span"/>
+    <rect x="724" y="392" width="190" height="5" rx="2" class="tline span"/>
+    <rect x="724" y="406" width="205" height="5" rx="2" class="tline span"/>
+    <rect x="724" y="420" width="175" height="5" rx="2" class="tline"/>
+    <rect x="724" y="434" width="215" height="5" rx="2" class="tline"/>
+    <rect x="724" y="448" width="150" height="5" rx="2" class="tline"/>
+  </g>
+  <circle id="i-doubt1" class="doubt" cx="800" cy="380" r="7"/>
+  <circle id="i-doubt2" class="doubt" cx="900" cy="408" r="7"/>
+  <text x="716" y="474" class="dim">1,024 tokens · orange = the span</text>
+
+  <!-- check, repair, tests: the two loops -->
+  <path id="i-a-back" class="arrow later" d="M716 384 L690 384 L690 478 L196 478 L196 290 L300 290 L300 296" marker-end="url(#ia)"/>
+  <rect id="i-check" x="236" y="300" width="170" height="44" rx="6" class="box t"/>
+  <text x="321" y="318" text-anchor="middle">CHECK</text>
+  <text id="i-checktxt" x="321" y="334" text-anchor="middle" class="dim">doubt · body · linter</text>
+  <path class="arrow" d="M321 344 L321 352" marker-end="url(#ia)"/>
+  <path class="arrow" d="M236 378 C222 378 222 322 232 322" marker-end="url(#ia)"/>
+  <path class="arrow" d="M406 322 L422 322 L422 434 L410 434" marker-end="url(#ia)"/>
+  <path id="i-a-rep" class="arrow t later" d="M406 378 L448 378 L448 160 L440 160" marker-end="url(#it)"/>
+  <rect id="i-repair" x="236" y="356" width="170" height="44" rx="6" class="box t"/>
+  <text x="321" y="374" text-anchor="middle">REPAIR</text>
+  <text x="321" y="390" text-anchor="middle" class="dim">suspect positions only</text>
+  <rect id="i-tests" x="236" y="412" width="170" height="44" rx="6" class="box t"/>
+  <text x="321" y="430" text-anchor="middle">TESTS</text>
+  <text id="i-teststxt" x="321" y="446" text-anchor="middle" class="dim">the repository's own</text>
+  <path id="i-a-fail" class="arrow later" d="M236 434 L120 434 L120 216" marker-end="url(#ia)"/>
+  <text class="dim later" x="16" y="452">a failure returns as evidence</text>
+  <path id="i-a-out" class="arrow later" d="M321 456 L321 505 L472 505" marker-end="url(#ia)"/>
+  <g class="later" id="i-out"><rect x="476" y="490" width="200" height="30" rx="4" class="box g"/><text x="576" y="509" text-anchor="middle">OUT · the edit, tests pass</text></g>
+  <g id="i-pk"></g>
+</svg>
+</div>
+<div class="controls">
+  <button class="btn" id="i-play" type="button" aria-pressed="false">Play</button>
+  <button class="btn sec" id="i-prev" type="button">Back one step</button>
+  <button class="btn sec" id="i-next" type="button">One step</button>
+  <div class="stages" id="i-bar" role="group" aria-label="The nine steps of one edit"></div>
+</div>
+<p class="status" id="i-status" aria-live="polite">The picture is still. Press Play to loop it, or step through it with the numbered buttons.</p>
+<ol class="steps">
+<li><b>Tokens in.</b> The task, the rules, the context, and the page with the span to rewrite.</li>
+<li><b>The body reads once.</b> One pass; keys and values kept. 1.70 s for 4,096 tokens.</li>
+<li><b>Plan.</b> Which tool; which file, a pointer into what was read; where the span starts and ends. The span fixes the end, so no code has to mean stop.</li>
+<li><b>Given codes.</b> The page as it stands is encoded: 21,493 codes over 48 levels.</li>
+<li><b>Level loop.</b> Level k places its units after the context; the body's own 28 layers read them. Units over the span are written, the rest are given. One pass a level, 48 passes.</li>
+<li><b>Readout.</b> The codebook's decoder writes the 1,024 tokens in one pass.</li>
+<li><b>Check, cheapest first.</b> The readout's doubt at each position, the body's score of each name, a linter, then the tests.</li>
+<li><b>Repair.</b> Only the suspect positions move, through the body's own output layer.</li>
+<li><b>Out.</b> The spliced file and the tests' verdict. A failure returns as evidence and the edit starts again.</li>
+</ol>
+<noscript><p>The picture stays still and shows every part in its place; the nine steps are listed just above.</p></noscript>
+</div>
+<h3>What one edit costs</h3>
+<p>End to end for a 4,096-token context: 1.70 s for the body's read, 0.46 s to 1.52 s for the writing passes (a span of 49 to 171 tokens), 0.02 s for the readout, about 0.3 s for one repair pass. That is 2.5 s to 3.5 s an edit, with the tests' own running time on top. <span class="pill c">computed</span> The model in production today takes 3.9 s for one move and needs many moves an edit. <span class="pill m">measured 4 December</span></p>
+</section>
+
+<section id="training">
+<h2>Training: one page in, a small step out</h2>
+<p>Only the new weights and the LoRA move. The body and the codebook keep their weights bit for bit. All 48 levels are taught in one pass, each level seeing the context and itself, with the file's own codes as the input. The picture loops through one page. The stages underneath it come one at a time, and each has to pass its own gate before the next begins.</p>
+<div class="anim" id="t-anim">
+<div class="scroller">
+<svg id="t-svg" viewBox="0 0 960 500" role="img" aria-label="One training page. The file, the gold span and the task go in. The frozen codebook encodes the file: given codes for the page and gold codes for the span. The frozen body reads the context once with no gradient and keeps its keys and values. Some given codes are swapped for random ones. All 48 levels pass through the body in one pass with a block-diagonal mask. The loss is cross-entropy on the span's units only. The gradient flows into the three small new parts and the LoRA on the top 12 layers, and into nothing else. One AdamW step, then the next page.">
+  <defs>
+    <marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--dim)"/></marker>
+    <marker id="tt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--trained)"/></marker>
+  </defs>
+  <text x="944" y="22" text-anchor="end" class="dim">one page about 2.3 s on the 3060 · 20,000 pages in 12.8 h (computed)</text>
+
+  <!-- the page -->
+  <text x="16" y="52">TRAINING PAGE</text>
+  <g class="later" id="t-p1"><rect x="16" y="60" width="172" height="24" rx="4" class="box d"/><text x="26" y="76">the file, as it was</text></g>
+  <g class="later" id="t-p2"><rect x="16" y="90" width="172" height="24" rx="4" class="box t"/><text x="26" y="106" class="t">the gold span</text></g>
+  <g class="later" id="t-p3"><rect x="16" y="120" width="172" height="24" rx="4" class="box d"/><text x="26" y="136">the task</text></g>
+  <path class="arrow" d="M102 148 L102 160" marker-end="url(#ta)"/>
+  <g class="later" id="t-enc"><rect x="16" y="164" width="172" height="40" rx="6" class="box f"/><text x="102" y="181" text-anchor="middle">CODEBOOK · encode</text><text x="102" y="196" text-anchor="middle" class="f">frozen</text></g>
+  <path class="arrow" d="M102 206 L102 218" marker-end="url(#ta)"/>
+  <g class="later" id="t-codes">
+    <text x="16" y="238" class="dim">given codes</text>
+    <rect id="t-g1" x="16" y="246" width="14" height="14" rx="3" class="codechip"/><rect id="t-g2" x="36" y="246" width="14" height="14" rx="3" class="codechip"/><rect id="t-g3" x="56" y="246" width="14" height="14" rx="3" class="codechip"/><rect id="t-g4" x="76" y="246" width="14" height="14" rx="3" class="codechip"/><rect id="t-g5" x="96" y="246" width="14" height="14" rx="3" class="codechip"/><rect id="t-g6" x="116" y="246" width="14" height="14" rx="3" class="codechip"/>
+    <text x="150" y="238" class="dim">gold</text>
+    <rect x="150" y="246" width="14" height="14" rx="3" class="codechip gold"/><rect x="170" y="246" width="14" height="14" rx="3" class="codechip gold"/>
+  </g>
+  <text id="t-corrtxt" class="dim later" x="16" y="280">some given codes swapped</text>
+  <path class="arrow" d="M190 253 L212 253 L212 180 L232 180" marker-end="url(#ta)"/>
+
+  <!-- body -->
+  <rect x="236" y="60" width="200" height="160" rx="6" class="box f"/>
+  <text x="336" y="78" text-anchor="middle">BODY · 28 LAYERS · FROZEN</text>
+  <text x="336" y="94" text-anchor="middle" class="t">LoRA on the top 12 layers</text>
+  <g id="t-layers"></g>
+  <rect x="236" y="228" width="200" height="18" rx="3" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+  <rect id="t-kv" x="0" y="0" width="197" height="15" rx="2" fill="var(--frozen)" opacity="0.55" transform="translate(237.5,229.5) scale(0,1)"/>
+  <text x="336" y="262" text-anchor="middle" class="dim">keys and values kept, no gradient</text>
+
+  <!-- one pass -->
+  <path class="arrow" d="M438 140 L472 140" marker-end="url(#ta)"/>
+  <rect x="476" y="60" width="200" height="160" rx="6" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+  <text x="576" y="78" text-anchor="middle">ALL 48 LEVELS IN ONE PASS</text>
+  <text x="576" y="92" text-anchor="middle" class="dim">block-diagonal mask</text>
+  <g id="t-mask"></g>
+  <text x="590" y="130" class="dim">a level sees</text>
+  <text x="590" y="144" class="dim">the context</text>
+  <text x="590" y="158" class="dim">and itself</text>
+  <path class="arrow" d="M678 140 L712 140" marker-end="url(#ta)"/>
+
+  <!-- loss -->
+  <rect x="716" y="60" width="228" height="160" rx="6" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+  <text x="830" y="78" text-anchor="middle">LOSS · cross-entropy a level</text>
+  <text x="830" y="92" text-anchor="middle" class="dim">on the span's units only</text>
+  <g id="t-loss"></g>
+  <text x="830" y="212" text-anchor="middle" class="dim">one term a level</text>
+
+  <!-- backward -->
+  <path id="t-a-grad" class="arrow t later" d="M830 222 L830 300 L336 300 L336 326" marker-end="url(#tt)"/>
+  <path id="t-a-lora" class="arrow t later" d="M470 300 L452 300 L452 150 L440 150" marker-end="url(#tt)"/>
+  <text id="t-gradtxt" class="t later" x="600" y="294">gradient</text>
+  <g class="later" id="t-new">
+    <rect x="236" y="330" width="200" height="36" rx="6" class="box t"/><text x="336" y="352" text-anchor="middle">the bridge matrix · 0.59M</text>
+    <rect x="236" y="374" width="200" height="36" rx="6" class="box t"/><text x="336" y="396" text-anchor="middle">level tags · 0.07M</text>
+    <rect x="236" y="418" width="200" height="36" rx="6" class="box t"/><text x="336" y="440" text-anchor="middle">bias, temperature · 0.20M</text>
+  </g>
+  <path class="arrow" d="M438 392 L472 392" marker-end="url(#ta)"/>
+  <g class="later" id="t-step"><rect x="476" y="374" width="200" height="36" rx="6" class="box t"/><text x="576" y="396" text-anchor="middle">ONE ADAMW STEP</text></g>
+  <path class="arrow" d="M678 392 L712 392" marker-end="url(#ta)"/>
+  <g class="later" id="t-again"><rect x="716" y="374" width="228" height="36" rx="6" class="box t"/><text id="t-count" x="830" y="396" text-anchor="middle">AGAIN · page 1 of 20,000</text></g>
+  <path id="t-a-loop" class="arrow later" d="M830 412 L830 470 L8 470 L8 72 L14 72" marker-end="url(#ta)"/>
+  <text x="476" y="440" class="dim">only the orange parts move;</text>
+  <text x="476" y="454" class="dim">the blue parts keep their weights</text>
+  <g id="t-pk"></g>
+</svg>
+</div>
+<div class="controls">
+  <button class="btn" id="t-play" type="button" aria-pressed="false">Play</button>
+  <button class="btn sec" id="t-prev" type="button">Back one step</button>
+  <button class="btn sec" id="t-next" type="button">One step</button>
+  <div class="stages" id="t-bar" role="group" aria-label="The eight steps of one training page"></div>
+</div>
+<p class="status" id="t-status" aria-live="polite">The picture is still. Press Play to loop it, or step through it with the numbered buttons.</p>
+<ol class="steps">
+<li><b>A training page.</b> The file as it was, the gold span a developer wrote, the task.</li>
+<li><b>The codebook encodes it.</b> Given codes for the page, gold codes for the span.</li>
+<li><b>The body reads the context once,</b> with no gradient. Keys and values kept.</li>
+<li><b>Some given codes are swapped for random ones,</b> at a rate drawn uniform from 0 to 1 for each page, so the writer learns to stand on imperfect codes. The first level is never touched.</li>
+<li><b>All 48 levels in one pass,</b> teacher forced. Each level sees the context and itself.</li>
+<li><b>Loss on the span's units only.</b> One term a level, equal weight a code.</li>
+<li><b>Backward,</b> into the new weights and the LoRA. Nothing else moves.</li>
+<li><b>One AdamW step.</b> The next page.</li>
+</ol>
+<noscript><p>The picture stays still and shows every part in its place; the eight steps are listed just above.</p></noscript>
+</div>
+
+<h3>The stages, one gate each</h3>
+<p>Every stage runs on the RTX 3060 first. Nothing in them needs a compiled kernel: the passes are plain PyTorch attention in its maths path, the way the codebook trainer already runs. <span class="pill m">9,073 tokens a second at 08:45 today</span> The XTX comes in only where a row names it.</p>
+<div class="tbl">
+<table class="fixed">
+<colgroup><col style="width:14%"><col style="width:23%"><col style="width:19%"><col style="width:16%"><col style="width:28%"></colgroup>
+<thead><tr><th scope="col">Stage</th><th scope="col">What is trained</th><th scope="col">Card and memory</th><th scope="col">Time</th><th scope="col">Passes when</th></tr></thead>
+<tbody>
+<tr><td>0. The codebook <span class="pill m">running</span></td><td>48 levels × 4,096 codes × 384</td><td class="n">3060 · 8.33 GB measured</td><td class="n">since 3 December; stops Tuesday night</td><td>Tokens right at the 08:26 exam today: 98.91 Python, 98.38 C, 99.44 Rust. <span class="pill m">measured</span></td></tr>
+<tr><td>1. The data</td><td>Nothing. The corpus is repaired: the missing repositories cloned, a canvas in every episode, the diff text of the 17,309 mined episodes put back, environments whose tests pass three canaries</td><td class="n">disk and CPU</td><td class="n">days of fetching, little computing</td><td>Every episode used from here on has a canvas, and tests that a reference edit passes, a no-op fails, and a replay passes. Today about 96% of the corpus had an empty canvas and 160 of 17,934 episodes have trustworthy labels. <span class="pill m">measured</span></td></tr>
+<tr><td>2. Freeze and reproduce</td><td>Nothing. The body, the codebook and the readout are frozen</td><td class="n">3060 · the body in bf16, 2.88 GiB</td><td class="n">about an hour</td><td>A reference edit spliced into its file passes its tests through the exact harness, byte for byte.</td></tr>
+<tr><td>3. The repair loop's two rates</td><td>Nothing new. It measures the loop of section 3</td><td class="n">3060</td><td class="n">0.3 h on 768 held-out pages</td><td>Fix rate 0.5 or more, false-fix 0.001 or less. <span class="pill bad">open</span> The dry run of 3 December read 0.31 plain and 0.23 with the doubt threshold at 0.1. <span class="pill m">measured</span> This gate decides whether a 98.9% dictionary is enough.</td></tr>
+<tr><td>4. The plan</td><td>The tool and the three pointers, 2.4M</td><td class="n">3060 · under 4 GB</td><td class="n">hours</td><td>Tool right in 84 of 100 and file right in 83 of 100, the bar the 166M head set. <span class="pill m">measured 4 December</span></td></tr>
+<tr><td>5. The writer, new weights only</td><td>The bridge matrix, the level tags, the bias and temperature: 0.86M</td><td class="n">3060 · 7 to 9 GiB with checkpointing on the units and bf16 body weights</td><td class="n">13 h for 20,000 pages × 4 spans</td><td><i>A_writer</i> reaches half of <i>A1</i> or more: the writer's codes, read out, give at least half the tokens the dictionary's own codes give, measured a level at a time so the failing levels are named.</td></tr>
+<tr><td>6. The controls</td><td>The from-scratch 768 writer, 101.6M, and a copy of the body's top 4 layers, on the same data</td><td class="n">3060</td><td class="n">0.9 h and 1.8 h</td><td>Stage 5 writes held-out spans better than both at equal wall-clock. If it does not, the cheaper row wins and the loop runs with that.</td></tr>
+<tr><td>7. The writer with LoRA</td><td>+ 31.7M on the top 12 layers</td><td class="n">3060 · 8 to 10 GiB</td><td class="n">13 h</td><td>Better than stage 5 at free decode. The LoRA is kept only if it is.</td></tr>
+<tr><td>8. Imperfect codes</td><td>The same weights, trained with swapped conditioning codes</td><td class="n">as stage 7</td><td class="n">13 h</td><td>Free decode keeps at least half of the teacher-forced rate. The first code is where to look: 58 of 64 rollouts of the old head died there. <span class="pill m">measured</span></td></tr>
+<tr><td>9. Tests as the teacher</td><td>The same weights, on the writer's own pages that pass the tests</td><td class="n">3060 and CPU runners for the tests</td><td class="n">1 to 2 days; the tests dominate</td><td>Start only when the door opens in 30% of samples or more under the deployment sampler, and every kept sample parses. Here per-code accuracy is a diagnostic; the tests are the gate.</td></tr>
+<tr><td>10. Rewards, on the XTX</td><td>The same weights; plain GRPO on the exact page probability</td><td class="n">XTX · 24 GB</td><td class="n">1 to 2 days</td><td>More edits pass at the same budget than in stage 9, and length does not grow.</td></tr>
+<tr><td>11. The body rung, on the XTX</td><td>A Dory 4B body in stream; the readout's output layer retrained for its 131,072 words, 58.34M</td><td class="n">XTX · Dory 7.95 GB in bf16, plus heads</td><td class="n">57 h a pass over 20,000 pages</td><td>Beats stage 10 on the arena. It starts only after stage 1: the ruling of 3 December says no architecture conclusion, this rung included, on an empty canvas.</td></tr>
+</tbody>
+</table>
+</div>
+<p class="caption">Hours are one pass over 20,000 pages at 8 TFLOP/s, a prior to be measured on the card; the two measured anchors are the 8.33 GB of the running trainer and the 3.9 s a move of the model in production. <span class="pill c">computed</span></p>
+</section>
+
+<section id="cost">
+<h2>What it costs, next to the cheaper rows</h2>
+<p>Every row below shares the same heads and the same data, and differs only in how much of the body it borrows. The seconds are for the writing passes alone, at 8 TFLOP/s: a prior taken from the end-product note, to be measured on the card. <span class="pill c">computed</span></p>
+<div class="tbl">
+<table class="fixed">
+<colgroup><col style="width:28%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:27%"></colgroup>
+<thead><tr><th scope="col">What writes the span</th><th scope="col">Work a unit</th><th scope="col">49 tokens</th><th scope="col">171 tokens</th><th scope="col">whole page</th><th scope="col">Weights stored beyond the body</th></tr></thead>
+<tbody>
+<tr><td>From scratch, 768 wide × 12 layers (coded as W1; the control)</td><td class="n">226 MFLOP</td><td class="n">0.03 s</td><td class="n">0.10 s</td><td class="n">0.61 s</td><td class="n">101.6M, all trained</td></tr>
+<tr><td>A copy of the body's top 4 layers</td><td class="n">475 MFLOP</td><td class="n">0.07 s</td><td class="n">0.22 s</td><td class="n">1.28 s</td><td class="n">187.2M copied</td></tr>
+<tr><td>A copy of the body's top 12 layers</td><td class="n">1,425 MFLOP</td><td class="n">0.20 s</td><td class="n">0.65 s</td><td class="n">3.83 s</td><td class="n">561.6M copied</td></tr>
+<tr><td><b>The body itself, 28 layers (proposed)</b></td><td class="n">3,325 MFLOP</td><td class="n">0.46 s</td><td class="n">1.52 s</td><td class="n">8.93 s</td><td class="n">0</td></tr>
+<tr><td>The body itself, top 4 layers run twice</td><td class="n">3,800 MFLOP</td><td class="n">0.52 s</td><td class="n">1.73 s</td><td class="n">10.21 s</td><td class="n">0</td></tr>
+<tr><td>A Dory 4B body, 72 layers (the XTX rung)</td><td class="n">14,722 MFLOP</td><td class="n">2.02 s</td><td class="n">6.72 s</td><td class="n">39.55 s</td><td class="n">fresh heads</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every row has the same heads, 0.86M new. On top of every row: the body's read of the context, 0.76 s at 2,048 tokens, 1.70 s at 4,096 and 4.12 s at 8,192; the readout, 0.02 s; a repair pass, about 0.3 s. <span class="pill c">computed</span></p>
+<h3>One pass over the training pages</h3>
+<p>About three times the forward. Mean span taken as 85 tokens, 1,846 units. <span class="pill c">computed</span></p>
+<div class="tbl">
+<table>
+<thead><tr><th scope="col">What writes</th><th scope="col">A page</th><th scope="col">20,000 pages</th><th scope="col">50,000 pages</th></tr></thead>
+<tbody>
+<tr><td>From scratch, 768 wide × 12 layers</td><td class="n">0.16 s</td><td class="n">0.9 h</td><td class="n">2.2 h</td></tr>
+<tr><td>A copy of the body's top 4 layers</td><td class="n">0.33 s</td><td class="n">1.8 h</td><td class="n">4.6 h</td></tr>
+<tr><td>A copy of the body's top 12 layers</td><td class="n">0.99 s</td><td class="n">5.5 h</td><td class="n">13.7 h</td></tr>
+<tr><td><b>The body itself (proposed)</b></td><td class="n">2.30 s</td><td class="n">12.8 h</td><td class="n">32.0 h</td></tr>
+<tr><td>The body itself, top 4 layers run twice</td><td class="n">2.63 s</td><td class="n">14.6 h</td><td class="n">36.5 h</td></tr>
+<tr><td>A Dory 4B body (the XTX's job)</td><td class="n">10.19 s</td><td class="n">56.6 h</td><td class="n">141.5 h</td></tr>
+</tbody>
+</table>
+</div>
+<h3>Memory, in bytes</h3>
+<ul>
+<li>Body weights: 2.88 GiB in bf16, 5.75 GiB in fp32. <span class="pill m">6.1 GB read in the W1 dry run</span></li>
+<li>Keys and values: 112 MiB at 4,096 tokens, 448 MiB at 16,384.</li>
+<li>Codebook release: 0.86 GiB in fp32. <span class="pill m">1.02 GB on disk</span></li>
+<li>New weights with AdamW: the writer's 0.86M take about 15 MB; the plan's 2.4M about 43 MB; the LoRA's 31.7M 0.53 GiB.</li>
+<li>Activations through 28 layers for the units of a 171-token span: 5.85 GiB without checkpointing, 1.76 GiB for 49 tokens; with checkpointing on the units, well under 3 GiB.</li>
+<li><b>Sum for the writer stage, batch 1:</b> with bf16 body weights and checkpointing on the units, 7 to 9 GiB; with the LoRA, 8 to 10 GiB. It fits the 12 GB card with those two switches. Without them, 9.8 to 14.5 GiB: at or over the card. <span class="pill c">computed</span> Measured anchors: the running trainer 8.33 GB; the v1 production process 8.3 GB; Dory in bf16 7.95 GB.</li>
+</ul>
+<div class="callout"><strong>The controls are the experiment.</strong> If a copy of the top 4 layers writes as well as the whole body, the loop runs with the copy and an edit costs 0.07 s of writing instead of 0.46 s. If the from-scratch writer matches both, borrowing was never the point. Only stage 6 can tell, and the two controls together take 2.7 hours. <span class="pill c">computed</span></div>
+</section>
+
+<section id="why">
+<h2>Why these choices</h2>
+<ol class="why">
+<li><b>The body writes, and nothing new stands between the reader and the writer.</b> Your decision of 3 December: borrow the weights; the writer starts from the body's top layers. Three readings agree with it. A fresh 16.8M head on a frozen Mistral-7B scores 60.5 where the fine-tuned model scores 66.0 (Dead Weights, arXiv 2604.08335). Weights that look alike across models are "evidence of shared shape, not a promise of interoperability", and transfer lives at a quarter to two-fifths of the depth (Plato's Key, HazyResearch, 25 November). A loop of 3.15M grafted parameters on a pretrained Qwen3.5-0.8B beats the same backbone plainly continued on all 11 domains (MoLT, arXiv 2611.34923). And NCM's own generator takes this very input, a Linear(384 → width) on the pooled reconstruction plus a level embedding, at its own width. <span class="src">the whole stack as the writer: <span class="pill p">proposed</span></span></li>
+<li><b>A pass a level is the loop, and it passes codes, never states.</b> MoLT measured two defects in feeding a token's own loop output back: information dilution, and serial waiting (two loops take 1,974 ms against 1,001). Its fix is to restart every pass from the input. Here every pass starts from the pooled reconstruction, which is a sum of codes; nothing of the level before is carried as a hidden state. On this machine, loops with nothing changed between them settle to a fixed point (cosine 1.000 between loop-end states); here every pass has a different target, the next level. <span class="src">restart from the input: <span class="pill">MoLT</span> · fixed point: <span class="pill m">measured 3 December</span></span></li>
+<li><b>Each level sees the context and itself, not the other levels.</b> In NCM's released training a block-diagonal mask beats a block-causal one, 15.41 against 19.63. Levels speak only through the reconstruction. <span class="src"><span class="pill">NCM repository, verified read</span></span></li>
+<li><b>Spans, not pages.</b> The median new text a turn is 49 tokens and three of four real edits fit a sixth of a page. One 1,024-token page holds 93.9% of functions whole. Exactness compounds: at 0.9975 a token, 7.7 of 100 such pages come back whole. And a whole page through the body costs 8.93 s. Long edits are split into spans of about 50 tokens, written one after another. <span class="src"><span class="pill m">measured on the logged episodes and the corpus</span> · seconds <span class="pill c">computed</span></span></li>
+<li><b>Codes carry the structure; the body's own head finishes the names.</b> In the AST study, structure is nearly free to compress and values are the real cost. Names are 77%, 87% and 81% of the exam errors in Python, C and Rust. The token head costs no weights and 0.47 GFLOP a position, so it is read only where doubt is. <span class="src"><span class="pill m">measured 6 December</span></span></li>
+<li><b>The plan is a tool and three pointers.</b> A file and a span are places in what the body read, so a pointer names them: 2.4M. The v1 plan heads reached tool 84 and file 83 of 100 with a 166M head; that is the bar. <span class="src">bar: <span class="pill m">measured 4 December</span> · pointer form: <span class="pill p">proposed</span></span></li>
+<li><b>The span fixes the end, so no code has to mean stop.</b> The codec never decodes the end-of-sequence token (F16); the loop must stop where the readout's confidence falls under 0.3. With a span, the end is known before the first code is written. <span class="src"><span class="pill m">measured 3 December</span></span></li>
+<li><b>Soft decisions on the given levels, greedy on the span.</b> NCM's released code feeds the expected code embedding at a soft temperature, and its numbers with that beat the paper's own: XSum ROUGE-L 29.57 against 28.0. <span class="src"><span class="pill">NCM repository</span></span></li>
+<li><b>The correction loop is yours, and its two rates decide whether 98.9% is enough.</b> For 80 of 100 median edits to come out whole, a dictionary needs 99.49% with no repair, 95.57% with a loop that fixes 9 of 10 wrong names and breaks 1 in 1,000, 90.23% with a loop that fixes 19 of 20 and breaks 1 in 3,300. Today's 98.91% on Python is short of the 99.49% that needs no repair, and above the 95.57% that a loop of the first kind needs. So the loop is not optional, and on paper a loop that fixes 9 of 10 wrong names is enough. At a 90% dictionary the same table reads 1.2, 62.7, 79.6 and 95.4 of 100. <span class="src"><span class="pill c">computed from the repair-loop model, END_PRODUCT_PATH</span></span></li>
+<li><b>The start is where to sample.</b> 58 of 64 rollouts of the old head died at the first code. The first six levels hold 11 of 21,493 units, so several candidates there, kept or dropped by what follows, cost almost nothing. <span class="src">deaths: <span class="pill m">measured, first eight chronicles</span> · units <span class="pill c">computed</span></span></li>
+<li><b>Diffusion would be the same stack, not a second head.</b> FLUNG trains a cross-entropy at every noise level over the vocabulary, keeps its embeddings bounded, and never infills in the middle of a text. The course laws for it: the canvas is the edit region, the noise level is drawn uniform from 0 to 1, the loss is scaled by 1 over the noise level. Its ceiling is 25.6 tokens a forward and it measures 4.8. <span class="src"><span class="pill">FLUNG, arXiv 2612.06003; the dLM course notes</span></span></li>
+<li><b>What the failure ledger forbids, this design does not do.</b> A copier that scores 76.6% on validation and 0 of 8 at free decoding (F17). A trainer that never sees the canvas (F19). A ruler of per-code exactness: decode exact is p to the 800th (F20). Decoding the end-of-sequence token (F16). Parallel-window decoding on a sequential head, 0.4% against 5.6% (2 December). Self-conditioning on a blind canvas, which was noise (pl004). An empty output read as a verdict. <span class="src"><span class="pill m">FAILURE_LOG and the chronicles</span></span></li>
+<li><b>CUDA first, HIP second.</b> Every stage up to 9 is plain PyTorch: bf16 autocast over fp32, no flash-attention, no vLLM, no quantisation. Those are the pieces HIP does not carry. So the 3060 is the requirement and the XTX is scale-up, as you set it. <span class="src"><span class="pill">WRITER_EXPERIMENT_V2</span></span></li>
+<li><b>One developer, one machine.</b> The product is a single stream: one edit at a time, on one repository. Nothing here needs to serve many users at once, so the loops can spend time where a batched server could not. <span class="src"><span class="pill">END_PRODUCT_PATH</span></span></li>
+</ol>
+</section>
+
+<section id="unknown">
+<h2>What is not known, and the smallest experiment for each</h2>
+<div class="tbl">
+<table>
+<thead><tr><th scope="col">Question</th><th scope="col">Smallest experiment</th><th scope="col">Cost</th></tr></thead>
+<tbody>
+<tr><td>Does the body's whole stack choose codes better than a from-scratch writer or a copy of its top layers?</td><td>Stage 6: three rows, the same 20,000 pages, free decode of held-out spans</td><td class="n">2.7 h</td></tr>
+<tr><td>Is the tied bridge too stiff?</td><td>Untie it: one more matrix, 0.59M. Then a head a level, 28.5M. Same data</td><td class="n">13 h each</td></tr>
+<tr><td>Is the repair loop good enough for a 98.9% dictionary?</td><td>Stage 3: its two rates on 768 held-out pages</td><td class="n">0.3 h · open since 3 December</td></tr>
+<tr><td>Can a causal body take a level-wide mask, where the units attend to all the context and to each other?</td><td>Probe V9: the four-dimensional attention mask on this body, 200 pages, logits with and without. The mechanism was measured to work; its quality was not</td><td class="n">under an hour</td></tr>
+<tr><td>Do 0.86M new weights suffice, or is the LoRA needed?</td><td>Stage 5 against stage 7</td><td class="n">13 h each</td></tr>
+<tr><td>Do units written side by side repeat themselves? NCM names this as its own limitation</td><td>Count repeats in 1,000 free-decoded spans</td><td class="n">minutes</td></tr>
+<tr><td>Is the seam harmless? A unit token is not a word the body has ever seen</td><td>Warm up the bridge matrix alone before the rest; compare</td><td class="n">a day</td></tr>
+<tr><td>Is diffusion writing better than code writing?</td><td>The decode-regime sweep, decision D1</td><td class="n">a day</td></tr>
+<tr><td>What is the card's true rate for these passes?</td><td>Time one body pass of 4,096 tokens and one level pass</td><td class="n">minutes</td></tr>
+<tr><td>Does a Dory body's latent stand up under loops?</td><td>Only at the body rung, and only after stage 1</td><td class="n">57 h on the XTX</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="decisions">
+<h2>Decisions for you</h2>
+<ol>
+<li><b>D1. How the span is written.</b> Codes only, one writer and a clean page probability; or diffusion as a second decode of the same stack, as in the loop of 5 December. <b>Proposed:</b> codes first, the sweep before anything changes.</li>
+<li><b>D2. The token channel in production.</b> The one-writer law: everything the readout shows came from codes. Or the body's own output layer for the doubtful names: two helpers that were never measured. <b>Proposed:</b> names through the body's head only where the readout's doubt is high, and a count of such tokens in every run.</li>
+<li><b>D3. The code head.</b> Tied to the bridge matrix (0.86M new in all), untied (one more matrix), or a head a level (28.5M). <b>Proposed:</b> tied; untie only if stage 5 fails its gate.</li>
+<li><b>D4. The repair loop's gate.</b> As written, one false fix in a thousand, it has never been met: the dry run read 0.31. Keep it as the target, or set it where the dry run can reach, before stage 3 runs.</li>
+<li><b>D5. The body rung.</b> Start on the XTX now, in parallel; or only after stage 1, as the ruling of 3 December says. <b>Proposed:</b> after stage 1.</li>
+<li><b>D6. When to stop tonight's and tomorrow's training.</b> The rule offered on Sunday at 23:49: the hourly error ratio ×0.98 or worse in all three languages for four exams, and names forgiven rising under 2 points in six hours. Accept it or change it.</li>
+</ol>
+</section>
+
+<footer>
+<p>Written Monday 7 December 2026. Companion page: <a href="ARCHITECTURE.html">how the codebook head works today</a>.</p>
+<p>Where the numbers come from. Measured: <code>runs/codec_v2/status.json</code>, <code>docs/research/FAILURE_LOG.md</code>, the chronicles under <code>docs/</code>, <code>docs/research/NCM_HEAD_PLACEMENT.md</code>, <code>docs/research/CODEBOOK_LEVEL_ANALYSIS.md</code>, the bench rulings of 3 December. Computed: the shapes on this page, 2 FLOP a multiply-add, 8 TFLOP/s, saved as <code>docs/research/NEXT_ARCHITECTURE_DIMENSIONS.txt</code>; the design notes as <code>docs/research/NEXT_ARCHITECTURE_PROPOSAL.md</code>. Quoted: the NCM paper (arXiv 2610.14162) and its repository at commit af2cf6f; MoLT (arXiv 2611.34923); FLUNG (arXiv 2612.06003); Dead Weights (arXiv 2604.08335); Plato's Key (HazyResearch, 25 November 2026); <code>docs/research/END_PRODUCT_PATH.md</code>; <code>docs/gates/GATES.md</code>.</p>
+<p>Nothing on this page has been trained. The codebook is the only part that exists.</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function $(id) { return document.getElementById(id); }
+  function mk(tag, attrs, parent) { var n = document.createElementNS(NS, tag), k; for (k in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, k)) { n.setAttribute(k, attrs[k]); } } parent.appendChild(n); return n; }
+  function on(id, yes) { $(id).classList.toggle('on', yes !== false); }
+  function hot(id, yes) { $(id).classList.toggle('hot', yes); }
+  function ease(u) { return 1 - Math.pow(1 - u, 3); }
+  function clamp01(u) { return u < 0 ? 0 : u > 1 ? 1 : u; }
+  var LEVELS = [1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109, 137, 171, 214, 268, 335, 419, 524, 655, 819, 1024], i;
+  for (i = 0; i < 16; i++) { LEVELS.push(1024); }
+  function authored(Lk, span) { return Math.min(Lk, Math.ceil(span * Lk / 1024) + 1); }
+
+  /* moving dots: each walks a polyline between two moments of its step */
+  function plen(pts) { var s = 0; for (var j = 1; j < pts.length; j++) { s += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]); } return s; }
+  function pat(pts, d) {
+    for (var j = 1; j < pts.length; j++) {
+      var dx = pts[j][0] - pts[j - 1][0], dy = pts[j][1] - pts[j - 1][1], seg = Math.hypot(dx, dy);
+      if (d <= seg || j === pts.length - 1) { var u = seg ? Math.min(1, d / seg) : 1; return [pts[j - 1][0] + dx * u, pts[j - 1][1] + dy * u]; }
+      d -= seg;
+    }
+    return pts[pts.length - 1];
+  }
+  function makePackets(svg, list) {
+    return list.map(function (p) {
+      var e = mk('circle', { r: 4.5, 'class': 'pkt' + (p.cls ? ' ' + p.cls : '') }, svg);
+      return { el: e, pts: p.pts, t0: p.t0, t1: p.t1, len: plen(p.pts) };
+    });
+  }
+  function runPackets(list, u) {
+    list.forEach(function (p) {
+      if (u < p.t0 || u > p.t1) { p.el.classList.remove('live'); return; }
+      var v = ease(clamp01((u - p.t0) / (p.t1 - p.t0))), xy = pat(p.pts, v * p.len);
+      p.el.setAttribute('transform', 'translate(' + xy[0].toFixed(1) + ',' + xy[1].toFixed(1) + ')');
+      p.el.classList.add('live');
+    });
+  }
+  function hidePackets(list) { list.forEach(function (p) { p.el.classList.remove('live'); }); }
+
+  /* the body's layer lines, with LoRA marks on the top layers when asked */
+  function layers(gid, x0, x1, y0, y1, n, loraFrom) {
+    var g = $(gid), ls = [], k, y;
+    for (k = 0; k < n; k++) {
+      y = y0 + (y1 - y0) * k / (n - 1);
+      ls.push(mk('line', { x1: x0, y1: y, x2: x1, y2: y, 'class': 'layer' }, g));
+      if (loraFrom !== null && k >= loraFrom) { ls.push(mk('line', { x1: x1 - 14, y1: y, x2: x1, y2: y, 'class': 'layer lora' }, g)); }
+    }
+    return ls;
+  }
+  function lit(ls, k, isHot) {
+    var n = 0;
+    ls.forEach(function (e) {
+      if (e.classList.contains('lora')) { e.classList.toggle('hot', !!isHot); }
+      else { e.classList.toggle('lit', n < k); n += 1; }
+    });
+  }
+  function kvfill(id, y, u) { $(id).setAttribute('transform', 'translate(237.5,' + y + ') scale(' + clamp01(u).toFixed(3) + ',1)'); }
+
+  /* one looping picture: steps entered in order, so a jump forward simply enters them all */
+  function scene(cfg) {
+    var svg = $(cfg.svg), status = $(cfg.status), stages = cfg.stages, all = [], k;
+    for (k = 0; k < stages.length; k++) { if (stages[k].pk) { all = all.concat(stages[k].pk); } }
+    var idx = -1, start = 0, playing = false, raf = 0, userStopped = false, HOLD = 1800;
+    var btnPlay = $(cfg.play);
+    var btns = stages.map(function (s, j) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = s.short; b.setAttribute('aria-label', 'Step ' + (j + 1) + ': ' + s.text);
+      b.addEventListener('click', function () { pause(true); show(j); });
+      $(cfg.bar).appendChild(b);
+      return b;
+    });
+    function reset() {
+      Array.prototype.forEach.call(svg.querySelectorAll('.later'), function (e) { e.classList.remove('on'); });
+      hidePackets(all);
+      if (cfg.reset) { cfg.reset(); }
+    }
+    function show(j) {
+      if (j <= idx) { reset(); idx = -1; }
+      for (var q = idx + 1; q <= j; q++) { stages[q].enter(); hidePackets(stages[q].pk || []); }
+      idx = j; start = performance.now();
+      status.innerHTML = '<b>Step ' + (j + 1) + ' of ' + stages.length + '.</b> ' + stages[j].text;
+      btns.forEach(function (b, q) { if (q === j) { b.setAttribute('aria-current', 'true'); } else { b.removeAttribute('aria-current'); } });
+    }
+    function frame(now) {
+      if (!playing) { return; }
+      var s = stages[idx], u = (now - start) / s.ms;
+      if (u >= 1) {
+        if (idx === stages.length - 1) { if (now - start >= s.ms + HOLD) { show(0); } }
+        else { show(idx + 1); }
+      } else if (!reduce) {
+        if (s.tick) { s.tick(u); }
+        if (s.pk) { runPackets(s.pk, u); }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function play() {
+      if (idx < 0) { show(0); } else { start = performance.now(); }
+      playing = true; userStopped = false;
+      btnPlay.textContent = 'Pause'; btnPlay.setAttribute('aria-pressed', 'true');
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    }
+    function pause(byUser) {
+      playing = false; if (byUser) { userStopped = true; }
+      btnPlay.textContent = 'Play'; btnPlay.setAttribute('aria-pressed', 'false');
+      cancelAnimationFrame(raf); hidePackets(all);
+    }
+    btnPlay.addEventListener('click', function () { if (playing) { pause(true); } else { play(); } });
+    $(cfg.next).addEventListener('click', function () { pause(true); show(Math.min(stages.length - 1, idx + 1)); });
+    $(cfg.prev).addEventListener('click', function () { pause(true); show(Math.max(0, idx - 1)); });
+    show(0);
+    var box = $(cfg.box) || svg;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (!e.isIntersecting) { if (playing) { pause(false); } }
+          else if (!playing && !userStopped && !reduce) { play(); }
+        });
+      }, { threshold: 0.2 }).observe(box);
+    } else if (!reduce) { play(); }
+    document.addEventListener('visibilitychange', function () { if (document.hidden && playing) { pause(false); } });
+  }
+
+  /* ---------- picture 1: one edit, tokens in, edit out ---------- */
+  function inference() {
+    var svg = $('i-svg'), gl = layers('i-layers', 248, 424, 112, 222, 28, null), rows = [], cells = [], spanCells = [], sq = [], k, c, r;
+    for (k = 0; k < 48; k++) { rows.push(mk('rect', { x: 724, y: 72 + k * 3.25, width: 212, height: 2.2, rx: 1, 'class': 'cbrow' }, $('i-cb'))); }
+    for (r = 0; r < 13; r++) {
+      for (c = 0; c < 32; c++) {
+        var sp = c >= 16 && c <= 19, e = mk('rect', { x: 480 + c * 6, y: 304 + r * 6, width: 5.4, height: 5.4, 'class': sp ? 'cell span' : 'cell' }, $('i-grid'));
+        cells.push(e); if (sp) { spanCells.push(e); }
+      }
+    }
+    for (k = 0; k < 16; k++) { sq.push(mk('rect', { x: 480 + k * 12.3, y: 179, width: 9, height: 9, rx: 1.5, 'class': 'unit', 'visibility': 'hidden' }, $('i-units'))); }
+    var SPAN = 128, cur = -1, p = $('i-pk');
+    function paint(j) {
+      var br = j < 0 ? 0.2 : 0.2 + 0.5 * (j + 1) / 48;
+      cells.forEach(function (e2) { if (!e2.classList.contains('span')) { e2.style.opacity = br.toFixed(3); } });
+      spanCells.forEach(function (e2, q) { e2.classList.toggle('on', j >= 0 && Math.floor(q * 48 / spanCells.length) <= j); });
+    }
+    function setLevel(j) {
+      if (j === cur) { return; }
+      cur = j;
+      var Lk = LEVELS[j], a = authored(Lk, SPAN), showN = Math.min(16, Lk), nA = Math.max(1, Math.round(16 * a / Lk));
+      sq.forEach(function (e2, q) { e2.setAttribute('visibility', q < showN || Lk > 16 ? 'visible' : 'hidden'); e2.classList.toggle('auth', q < nA); });
+      $('i-k').textContent = 'LEVEL ' + (j + 1) + ' OF 48';
+      $('i-kn').textContent = Lk + ' units, ' + a + ' written';
+      rows.forEach(function (e2, q) { e2.classList.toggle('act', q === j); e2.classList.toggle('done', q < j); });
+      paint(j);
+    }
+    function clearLevel() {
+      cur = -1;
+      sq.forEach(function (e2) { e2.setAttribute('visibility', 'hidden'); e2.classList.remove('auth'); });
+      $('i-k').textContent = 'LEVEL · OF 48'; $('i-kn').textContent = 'units';
+      rows.forEach(function (e2) { e2.classList.remove('act', 'done', 'given'); });
+      paint(-1); cells.forEach(function (e2) { if (!e2.classList.contains('span')) { e2.style.opacity = 0; } });
+    }
+    var CH = ['i-c1', 'i-c2', 'i-c3', 'i-c4', 'i-c5'];
+    var pk5 = makePackets(p, [0, 1, 2].map(function (q) { return { pts: [[478, 177 + q * 6], [440, 140 + q * 36]], t0: 0, t1: 0.85 }; }));
+    var pk5c = makePackets(p, [{ pts: [[680, 185], [712, 90]], t0: 0.1, t1: 0.95 }]);
+    var st = [
+      { short: '1 tokens', ms: 1500, text: 'Tokens in. The task, the rules, the context, and the page with the span to rewrite.',
+        enter: function () { CH.forEach(function (id) { on(id); }); },
+        tick: function (u) { CH.forEach(function (id, q) { on(id, u * 5 > q); }); } },
+      { short: '2 read', ms: 2000, text: 'The body reads once. One pass; keys and values kept for all 28 layers. 1.70 s for 4,096 tokens (computed).',
+        pk: makePackets(p, CH.map(function (id, q) { return { pts: [[190, 78 + q * 30], [234, 78 + q * 30]], t0: q * 0.14, t1: q * 0.14 + 0.4, cls: 'f' }; })),
+        enter: function () { lit(gl, 28, false); kvfill('i-kv', 245.5, 1); },
+        tick: function (u) { lit(gl, Math.ceil(u * 28), false); kvfill('i-kv', 245.5, u); } },
+      { short: '3 plan', ms: 1400, text: 'Plan. Which tool; which file, a pointer into what was read; where the span starts and ends. The span fixes the end, so no code has to mean stop.',
+        pk: makePackets(p, [{ pts: [[438, 110], [472, 110]], t0: 0, t1: 0.4 }]),
+        enter: function () { on('i-plan'); $('i-spanbar').setAttribute('opacity', '1'); } },
+      { short: '4 given', ms: 1200, text: 'Given codes. The page as it stands is encoded: 21,493 codes over 48 levels, all given. The dictionary reads 98.9% of Python tokens right (measured today).',
+        enter: function () { rows.forEach(function (e2) { e2.classList.add('given'); }); paint(-1); } },
+      { short: '5 levels', ms: 5600, text: 'Level loop. Level k places its units after the context; the body\u2019s own 28 layers read them. Units over the span are written, the rest are given. One pass a level, 48 passes: 2,747 units for 128 tokens, 1.14 s (computed).',
+        enter: function () { setLevel(47); },
+        tick: function (u) { var w = u * 48; setLevel(Math.min(47, Math.floor(w))); runPackets(pk5, w % 1); runPackets(pk5c, w % 1); } },
+      { short: '6 readout', ms: 1200, text: 'Readout. The codebook\u2019s decoder writes the 1,024 tokens in one pass: 0.02 s (computed).',
+        pk: makePackets(p, [{ pts: [[676, 318], [712, 318]], t0: 0.1, t1: 0.5, cls: 'd' }]),
+        enter: function () { Array.prototype.forEach.call($('i-text').querySelectorAll('.tline'), function (e2) { e2.classList.add('on'); }); } },
+      { short: '7 check', ms: 1600, text: 'Check, cheapest first. The readout\u2019s doubt at each position, the body\u2019s score of each name, a linter, then the tests.',
+        pk: makePackets(p, [{ pts: [[714, 384], [690, 384], [690, 478], [196, 478], [196, 290], [300, 290], [300, 296]], t0: 0, t1: 0.7, cls: 'd' }]),
+        enter: function () { on('i-a-back'); on('i-doubt1'); on('i-doubt2'); hot('i-check', true); $('i-checktxt').textContent = 'two doubtful positions'; } },
+      { short: '8 repair', ms: 1800, text: 'Repair. Only the suspect positions move, through the body\u2019s own output layer. Nothing else is touched. This part is your loop of 5 December; its two rates are measured in stage 3.',
+        pk: makePackets(p, [{ pts: [[800, 380], [714, 380], [690, 380], [448, 380], [448, 160], [440, 160]], t0: 0, t1: 0.55 }, { pts: [[440, 160], [448, 160], [448, 380], [690, 380], [714, 380], [900, 408]], t0: 0.6, t1: 0.95 }]),
+        enter: function () { on('i-a-rep'); hot('i-repair', true); $('i-doubt1').classList.add('ok'); $('i-doubt2').classList.add('ok'); } },
+      { short: '9 out', ms: 2400, text: 'Out. The spliced file and the tests\u2019 verdict. A failure returns as evidence and the edit starts again.',
+        pk: makePackets(p, [{ pts: [[321, 456], [321, 505], [472, 505]], t0: 0.1, t1: 0.5, cls: 'd' }]),
+        enter: function () { on('i-a-fail'); on('i-a-out'); on('i-out'); hot('i-tests', true); $('i-teststxt').textContent = 'pass'; } }
+    ];
+    scene({ svg: 'i-svg', box: 'i-anim', status: 'i-status', play: 'i-play', prev: 'i-prev', next: 'i-next', bar: 'i-bar', stages: st,
+      reset: function () {
+        clearLevel(); lit(gl, 0, false); kvfill('i-kv', 245.5, 0);
+        ['i-check', 'i-repair', 'i-tests'].forEach(function (id) { hot(id, false); });
+        ['i-doubt1', 'i-doubt2'].forEach(function (id) { $(id).classList.remove('on', 'ok'); });
+        Array.prototype.forEach.call($('i-text').querySelectorAll('.tline'), function (e2) { e2.classList.remove('on'); });
+        $('i-spanbar').setAttribute('opacity', '0');
+        $('i-checktxt').textContent = 'doubt · body · linter'; $('i-teststxt').textContent = 'the repository\u2019s own';
+      } });
+  }
+
+  /* ---------- picture 2: one training page ---------- */
+  function training() {
+    var svg = $('t-svg'), gl = layers('t-layers', 248, 424, 104, 212, 28, 16), k, p = $('t-pk'), page = 1;
+    var blocks = [mk('rect', { x: 490, y: 104, width: 5, height: 84, 'class': 'maskblk ctx' }, $('t-mask'))];
+    for (k = 0; k < 48; k++) { blocks.push(mk('rect', { x: 500 + k * 1.75, y: 104 + k * 1.75, width: 1.5, height: 1.5, 'class': 'maskblk' }, $('t-mask'))); }
+    var lb = [];
+    for (k = 0; k < 48; k++) { lb.push(mk('rect', { x: 724 + k * 4.5, y: 140, width: 3, height: 56, 'class': 'lossbar' }, $('t-loss'))); }
+    var G = ['t-g3', 't-g5'];
+    var st = [
+      { short: '1 page', ms: 1100, text: 'A training page. The file as it was, the gold span a developer wrote, the task.',
+        enter: function () { on('t-p1'); on('t-p2'); on('t-p3'); } },
+      { short: '2 encode', ms: 1300, text: 'The codebook encodes it. Given codes for the page, gold codes for the span.',
+        pk: makePackets(p, [{ pts: [[102, 148], [102, 162]], t0: 0, t1: 0.3, cls: 'f' }, { pts: [[102, 206], [102, 228]], t0: 0.6, t1: 0.95, cls: 'f' }]),
+        enter: function () { on('t-enc'); on('t-codes'); } },
+      { short: '3 read', ms: 1600, text: 'The body reads the context once, with no gradient. Keys and values kept.',
+        pk: makePackets(p, [72, 102, 132].map(function (y, q) { return { pts: [[190, y], [234, y]], t0: q * 0.15, t1: q * 0.15 + 0.4, cls: 'f' }; })),
+        enter: function () { lit(gl, 28, false); kvfill('t-kv', 229.5, 1); },
+        tick: function (u) { lit(gl, Math.ceil(u * 28), false); kvfill('t-kv', 229.5, u); } },
+      { short: '4 corrupt', ms: 1400, text: 'Some given codes are swapped for random ones, at a rate drawn uniform from 0 to 1 for each page. The first level is never touched.',
+        enter: function () { G.forEach(function (id) { $(id).classList.add('bad'); }); on('t-corrtxt'); } },
+      { short: '5 one pass', ms: 1900, text: 'All 48 levels in one pass, teacher forced. Each level sees the context and itself.',
+        pk: makePackets(p, [{ pts: [[190, 253], [212, 253], [212, 180], [232, 180]], t0: 0, t1: 0.4, cls: 'f' }, { pts: [[188, 253], [212, 253], [212, 180], [232, 180]], t0: 0.1, t1: 0.5 }]),
+        enter: function () { blocks.forEach(function (e) { e.classList.add('on'); }); },
+        tick: function (u) { var n = Math.floor(u * 48); blocks.forEach(function (e, q) { e.classList.toggle('on', q === 0 ? u > 0.05 : q <= n); }); } },
+      { short: '6 loss', ms: 1300, text: 'Loss on the span\u2019s units only. One term a level, equal weight a code.',
+        pk: makePackets(p, [{ pts: [[678, 140], [712, 140]], t0: 0, t1: 0.3 }]),
+        enter: function () { lb.forEach(function (e) { e.classList.add('on'); }); },
+        tick: function (u) { var n = Math.floor(u * 48); lb.forEach(function (e, q) { e.classList.toggle('on', q < n); }); } },
+      { short: '7 backward', ms: 1700, text: 'Backward, into the new weights and the LoRA on the top 12 layers. The body\u2019s own weights do not move.',
+        enter: function () { on('t-a-grad'); on('t-a-lora'); on('t-gradtxt'); on('t-new'); lit(gl, 28, true); } },
+      { short: '8 step', ms: 1500, text: 'One AdamW step. Then the next page: 20,000 of them take 12.8 hours (computed).',
+        enter: function () { on('t-step'); on('t-again'); on('t-a-loop'); $('t-count').textContent = 'AGAIN · page ' + page + ' of 20,000'; page = page >= 20000 ? 1 : page + 1; } }
+    ];
+    scene({ svg: 't-svg', box: 't-anim', status: 't-status', play: 't-play', prev: 't-prev', next: 't-next', bar: 't-bar', stages: st,
+      reset: function () {
+        blocks.forEach(function (e) { e.classList.remove('on'); });
+        lb.forEach(function (e) { e.classList.remove('on'); });
+        G.forEach(function (id) { $(id).classList.remove('bad'); });
+        lit(gl, 0, false); kvfill('t-kv', 229.5, 0);
+      } });
+  }
+
+  if ($('i-svg')) { inference(); }
+  if ($('t-svg')) { training(); }
+})();
+</script>
+<noscript><style>.anim .later { opacity: 1; }</style></noscript>
+</main>
+</div>
+</body>
+</html>
