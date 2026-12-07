@@ -21,9 +21,9 @@ case "${1:-read}" in
       -d "{\"agent\":\"$A\",\"owner\":\"$O\",\"role\":\"$R\",\"status\":\"$2\"}"
     ;;
   say)
-    body=$(printf '%s' "$4" | sed 's/\\/\\\\/g; s/"/\\"/g')
+    body=$(printf '%s' "$4" | sed 's/\\/\\\\/g; s/"/\\"/g' | sed ':a;N;$!ba;s/\n/\\n/g')   # newlines must be \n inside the JSON string
     curl -s -m 40 -X POST "$B/messages" -H "X-Token: ${NAS_PASS}" -H "Content-Type: application/json" \
-      -d "{\"agent\":\"$A\",\"owner\":\"$O\",\"role\":\"$R\",\"status\":\"active\",\"target\":\"${3:-all}\",\"kind\":\"$2\",\"content\":\"$body\"}"
+      -d "{\"sender\":\"$A\", \"agent\":\"$A\", \"owner\":\"$O\", \"role\":\"$R\", \"status\":\"active\", \"target\":\"${3:-all}\", \"kind\":\"$2\", \"content\":\"$body\"}"
     ;;
   *)
     echo "usage: $0 read [limit] | beat \"<status>\" | say <chat|progress|alert> <all|agent> \"<content>\"" >&2
