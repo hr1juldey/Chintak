@@ -16,7 +16,7 @@ Rule for tonight: nothing here touches the trainer, the GPU, or the reserve. CPU
 | P1 | a preview release built from the rolling checkpoint on the processor (step 253,792, sha 5ac6875f, verified), and the writer path run on it on the processor (dryrun.py, 12.5 min, 48 levels read 16 held-out pages a language at 99.57 / 99.87 / 99.72) | 2, 3 | CPU, 8 GB cap | done; cost the trainer 23 percent for 12 min |
 | P2 | span pages: not a dataset. data.py cuts them from the parquet at training time (sample_span 10 to 25 percent of a page, FIM markers), as the V2 trainer does | 5, 6, 7 | nothing | covered |
 | P3 | the writer trainer of the proposal: scripts/writer_exp/body_writer.py (tied code head 0.86M, one body pass a level, context K/V reused, 4D mask, checkpointing) and train_body.py; 10 tests on a tiny Qwen2, 3 mutations caught | 5 | CPU | done, commit 2067137 |
-| P4 | the plan head (tool 1,536 to 4; one bilinear pointer 2.36M shared by file, span start, span end) with tests on the v1 teacher turns | 4 | CPU | delegated tonight (a subagent); review and commit on return |
+| P4 | the plan head: scripts/writer_exp/plan_head.py (tool 6,148 over the last context state; one bilinear pointer 2,359,296 shared by file, span start, span end) and the adapter over data/episodes (v1 definitions, 214 of 214 click turns verified against the base files); 10 tests, 10 mutations caught | 4 | CPU | done, commit b325f08; two findings below (B11) |
 | P5 | imperfect codes: the design (rate falling with the level, swap on input codes, wrong-name codes from the measured anatomy) in STAGES_8_TO_10_OPERATIONAL.md section 2; the `--corrupt` flag of train_body.py is a one-line change tomorrow | 8 | the final anatomy | designed |
 | P6 | verification cost per 1,000 episodes: `scripts/functional_judge.py --gens <gold edits> --cond gold --limit 50 --workers 8 --out runs/prep/judge_cost.json` (positive control first: gold must pass); the per-episode wall time in its output is the number | 9, 10 | CPU runners, pytest | command ready; runs after the stop (it loads the processor) |
 | P7 | the reward and GRPO sheet: docs/research/STAGES_8_TO_10_OPERATIONAL.md (graded reward, canaries, GRPO with a KL lock to stage 9, the budget with runners) | 8, 9, 10 | research | done |
@@ -59,6 +59,15 @@ Rule for tonight: nothing here touches the trainer, the GPU, or the reserve. CPU
    it had at equal tokens (Python +4.8, C +10.1 at 0.93B), the product's dictionary is theirs and our
    13 writer hours would be spent on a dictionary that gets replaced. Stages 2, 3 and 4 transfer either way.
 10. Room: post the stop, the final numbers and the gate result (owner's word).
+11. Stage 4, two things to settle before its first hour (found while coding it, b325f08):
+    - As the proposal is written, the span-start and span-end pointers share one matrix, one query (the
+      last context state) and one candidate set, so their logits are the same function; the two ends
+      cannot be told apart by argmax. Fix at no weight: the end pointer's query is the start pointer's
+      softmax read of the page states (keys and values are the body's own states, as the row says).
+      Owner's word on that; it is a change to the proposal's row, not to its weight count.
+    - The mined PR episodes carry edits only (418 turns from 111 click episodes, all "edit"). The 4-way
+      tool head needs the session turns (runs/nib_night/turns.jsonl, the v1 source of 9,323 turns) for its
+      labels; the episodes give the file and span pointers. Both go into stage 4's data.
 
 ## C. What each later stage needs from tonight
 
