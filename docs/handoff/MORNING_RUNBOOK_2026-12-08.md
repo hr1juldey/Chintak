@@ -12,16 +12,17 @@ Rule for tonight: nothing here touches the trainer, the GPU, or the reserve. CPU
 
 | # | item | for stage | needs | state |
 |---|---|---|---|---|
-| P0 | this runbook; every command below checked to exist | all | nothing | written |
-| P1 | a preview release built from the rolling checkpoint on CPU, and the loop script run on 2 pages a language on CPU | 2, 3 | CPU, 4 GB | open |
-| P2 | span pages for the writer: 20,000 pages x 4 spans, FIM markers 151659/151660/151661, built from the dedup parquet with the tokenizer only | 5, 6, 7 | CPU, 1 h | open |
-| P3 | the writer trainer of the proposal (tied code head 0.86M, body frozen, gradient checkpointing on the units, bf16 body), tests with fakes | 5 | CPU | open |
-| P4 | the plan head's teacher turns (tool and three pointers) builder and its tests | 4 | CPU | open |
-| P5 | the corruption sampler for imperfect codes, driven by the measured error anatomy (names 77 to 87 percent of what is left) | 8 | CPU | open |
-| P6 | verification cost per 1,000 episodes on a sample of executable-test episodes (the data-plan rule) | 9, 10 | CPU runners | open |
-| P7 | the reward and GRPO sheet: graded reward, page log-probability, rollouts on the XTX | 10 | research | open |
-| P8 | the inference sheet: page-wise parallel decoding plus the loop, latency model for 3060 and XTX, llama.cpp or transformers first, custom engine only if the numbers demand it | serving | research | open |
+| P0 | this runbook; every command below checked to exist | all | nothing | done |
+| P1 | a preview release built from the rolling checkpoint on the processor (step 253,792, sha 5ac6875f, verified), and the writer path run on it on the processor (dryrun.py, 12.5 min, 48 levels read 16 held-out pages a language at 99.57 / 99.87 / 99.72) | 2, 3 | CPU, 8 GB cap | done; cost the trainer 23 percent for 12 min |
+| P2 | span pages: not a dataset. data.py cuts them from the parquet at training time (sample_span 10 to 25 percent of a page, FIM markers), as the V2 trainer does | 5, 6, 7 | nothing | covered |
+| P3 | the writer trainer of the proposal: scripts/writer_exp/body_writer.py (tied code head 0.86M, one body pass a level, context K/V reused, 4D mask, checkpointing) and train_body.py; 10 tests on a tiny Qwen2, 3 mutations caught | 5 | CPU | done, commit 2067137 |
+| P4 | the plan head (tool 1,536 to 4; one bilinear pointer 2.36M shared by file, span start, span end) with tests on the v1 teacher turns | 4 | CPU | delegated tonight (a subagent); review and commit on return |
+| P5 | imperfect codes: the design (rate falling with the level, swap on input codes, wrong-name codes from the measured anatomy) in STAGES_8_TO_10_OPERATIONAL.md section 2; the `--corrupt` flag of train_body.py is a one-line change tomorrow | 8 | the final anatomy | designed |
+| P6 | verification cost per 1,000 episodes: `scripts/functional_judge.py --gens <gold edits> --cond gold --limit 50 --workers 8 --out runs/prep/judge_cost.json` (positive control first: gold must pass); the per-episode wall time in its output is the number | 9, 10 | CPU runners, pytest | command ready; runs after the stop (it loads the processor) |
+| P7 | the reward and GRPO sheet: docs/research/STAGES_8_TO_10_OPERATIONAL.md (graded reward, canaries, GRPO with a KL lock to stage 9, the budget with runners) | 8, 9, 10 | research | done |
+| P8 | the latency sheet: docs/research/SERVING_LATENCY_SHEET.md (2.5 to 3.5 s an edit on the 3060, 1.2 to 1.6 on the XTX; the 16 full levels carry 76 percent; custom engine only under a 1.5 s target) | serving | research | done |
 | P9 | the room post for Kolkata (exams after 06:54, append status, which files their exam set was built from) | compare | owner's word | waiting |
+| P10 | stage 3's rule: g0_loop measures both doubts (the body's, the dictionary's). The dry run on 2 pages read false-fix 0.18 under the body's doubt and 0.001 under the dictionary's. Tomorrow's 768 pages decide which rule the gate uses; the owner picks | 3 | the frozen release | flagged for the morning |
 
 ## B. Tomorrow morning, in this order (each step after the owner's word for that step)
 
@@ -45,7 +46,12 @@ Rule for tonight: nothing here touches the trainer, the GPU, or the reserve. CPU
    --pages 256 --out runs/prep/g0.json`, plus the ceiling `g1_ceiling.py --pages 34`.
    Gate: fix rate 0.5 or more with false-fix 0.001 or less, at the threshold the owner picks.
 8. The branch:
-   - gate passes: stage 4 (plan head, hours) then stage 5 (writer, 13 h) on the frozen release.
+   - gate passes: stage 4 (plan head, hours) then stage 5 (writer, 13 h) on the frozen release:
+     `HF_HUB_OFFLINE=1 uv run python scripts/writer_exp/train_body.py --release runs/exports/codebook/v2.0
+     --out runs/writer_v3/stage5 --steps 10000 --batch 16 --train-pages 20000 --span-seeds 4 --eval-pages 16
+     --eval-every 1000` under a systemd user unit (MemoryMax 11G, Nice 5). First a 2-minute plumbing run:
+     the same with `--steps 2 --train-source eval --eval-pages 1 --dry-run-label`, reading pages a second and
+     VRAM; the 13 hours is the proposal's number until that run measures the real one.
    - gate fails on false-fix only: raise the threshold (0.1, 0.3, 0.5 are all measured); rerun is 0.3 h.
    - gate fails on fix rate (the body cannot propose the right token at the wrong positions): stop and
      fix the loop's design before any writer hour. Same critical path.
