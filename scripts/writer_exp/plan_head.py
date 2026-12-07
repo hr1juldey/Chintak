@@ -8,11 +8,11 @@ context's file-start positions for the file, the target page's positions for the
 are the body's own states; nothing else is added (the proposal's section 9 total 2,365,440 leaves out
 the 4 tool biases; the count here is 2,365,444). Every loss is cross-entropy over its candidate set.
 
-Design caveat, stated because it is true of the proposal as written: the two span pointers have one
-matrix, one query and one candidate set, so their logits are the same function and differ only in their
-targets; the loss can only make that one distribution bimodal over the two ends. A per-pointer query
-(the end pointer's query = the start pointer's read of the page states, 'values are the body's own
-states') would separate them; it is not in the proposal and not coded here.
+Design, corrected (the proposal's section 10, 7 December 2026): as first written, the two span pointers
+shared one matrix, one query (the last context state) and one candidate set, so their logits were the same
+function and the two ends could not be told apart. Now the END pointer's query is the body's state at the
+START position (keys and values are the body's own states, as the row says): the teacher's start during
+training, the predicted start at inference. No weight is added: the count stays tool H x 4 + 4 + H x H.
 
 Teacher turns. The nib-night code has no pointer turns to import: its builder (scripts/
 nib_extract_sessions.py:86-88 -> runs/nib_night/turns.jsonl, read by scripts/nib_night.py:96-97) renders
@@ -79,15 +79,21 @@ class PlanHead(nn.Module):
         q = states[rows, last_idx] @ self.pointer                                          # [B, H]
         return (keys @ q[:, :, None]).squeeze(-1).masked_fill(~valid, float("-inf"))        # [B, P]
 
-    def forward(self, states: torch.Tensor, last_idx: torch.Tensor, file_candidates: list, page_positions: torch.Tensor) -> dict:
+    def forward(self, states: torch.Tensor, last_idx: torch.Tensor, file_candidates: list,
+                page_positions: torch.Tensor, start_idx: torch.Tensor) -> dict:
         """The plan's logits: tool [B, 4]; file: a list a sample, [F_b] over the context's file-start
-        positions file_candidates[b]; start and end [B, P] over the target page's positions. The two span
-        pointers share the matrix, the query and the candidates: one tensor under both keys."""
-        tool = self.tool(states[torch.arange(states.shape[0], device=states.device), last_idx])
+        positions file_candidates[b]; start and end [B, P] over the target page's positions. File and start
+        are queried with the last context state; end with the state at start_idx [B] (the teacher's start in
+        training, the predicted start at inference; a value read from the page, so -1 is refused)."""
+        if start_idx is None or bool((start_idx < 0).any()):
+            raise ValueError("the end pointer's query is the state at the span's start: start_idx [B] >= 0")
+        rows = torch.arange(states.shape[0], device=states.device)
+        tool = self.tool(states[rows, last_idx])
         file = [self.pointer_logits(states[b:b + 1], last_idx[b:b + 1], c[None])[0]
                 for b, c in enumerate(file_candidates)]
-        span = self.pointer_logits(states, last_idx, page_positions)
-        return {"tool": tool, "file": file, "start": span, "end": span}
+        start = self.pointer_logits(states, last_idx, page_positions)
+        end = self.pointer_logits(states, start_idx, page_positions)
+        return {"tool": tool, "file": file, "start": start, "end": end}
 
 
 def count_parameters(head: PlanHead) -> dict[str, int]:

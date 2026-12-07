@@ -78,24 +78,34 @@ def fake_turns():
     return [fake_turn("b/x.py", 1, 2, 5, "a\nb\nc", "d"), fake_turn("b/y.py", 0, 0, 3, "e\nf\ng", "h")]
 
 
+def start_at(page: torch.Tensor, offsets) -> torch.Tensor:
+    """The absolute state position of a page offset in each sample: the end pointer's query position."""
+    rows = torch.arange(page.shape[0])
+    return page[rows, torch.as_tensor(offsets, dtype=torch.long)]
+
+
 def test_shapes_on_the_tiny_body():
     """Catches: the tool head over the wrong axis, file logits not a list a sample of [F_b], start and end
     not [B, P], padded page positions (the -1 convention) not masked to -inf."""
     states, last, files, page = batch_of_two()
-    out = PH.PlanHead(H)(states, last, files, page)
+    out = PH.PlanHead(H)(states, last, files, page, start_at(page, [2, 0]))
     assert out["tool"].shape == (2, 4)
     assert [f.shape for f in out["file"]] == [torch.Size([2]), torch.Size([3])]
     assert out["start"].shape == out["end"].shape == (2, page.shape[1])
     assert torch.isfinite(out["tool"]).all() and torch.isfinite(torch.cat(out["file"])).all()
-    assert torch.isfinite(out["start"][page >= 0]).all()
+    assert torch.isfinite(out["start"][page >= 0]).all() and torch.isfinite(out["end"][page >= 0]).all()
     assert torch.isneginf(out["start"][page < 0]).all() and torch.isneginf(out["end"][page < 0]).all()
+    assert not torch.allclose(out["start"][page >= 0], out["end"][page >= 0], atol=1e-3), "the two span pointers must differ"
+    with pytest.raises(ValueError):
+        PH.PlanHead(H)(states, last, files, page, start_idx=torch.tensor([-1, 0]))
 
 
 def test_tool_head_reads_only_the_last_state():
     """Catches: the tool head over a mean of the states or any state but the last context position."""
     states, last, files, page = batch_of_two()
+    start = start_at(page, [2, 0])
     head = PH.PlanHead(H)
-    want = head(states, last, files, page)["tool"]
+    want = head(states, last, files, page, start)["tool"]
     rows = torch.arange(states.shape[0])
     assert torch.allclose(want, head.tool(states[rows, last]), atol=1e-6)
     moved = states.clone()
@@ -103,10 +113,10 @@ def test_tool_head_reads_only_the_last_state():
     keep[last.tolist()] = False
     g = torch.Generator().manual_seed(7)
     moved[:, keep] += torch.randn(moved[:, keep].shape, generator=g) * 5.0
-    assert torch.allclose(want, head(moved, last, files, page)["tool"], atol=1e-5), "states before the last one moved the tool logits"
+    assert torch.allclose(want, head(moved, last, files, page, start)["tool"], atol=1e-5), "states before the last one moved the tool logits"
     moved = states.clone()
     moved[rows, last] += 1.0
-    assert not torch.allclose(want, head(moved, last, files, page)["tool"], atol=1e-3)
+    assert not torch.allclose(want, head(moved, last, files, page, start)["tool"], atol=1e-3)
 
 
 def test_new_parameter_count():
@@ -121,49 +131,73 @@ def test_new_parameter_count():
     assert head.tool.weight.shape == (4, H) and head.tool.bias.shape == (4,)
 
 
-def test_three_pointers_share_one_matrix():
-    """Catches: a pointer not computed as h_last^T W h_j with the one shared matrix (a second matrix, the
-    transposed orientation, a scale a pointer)."""
+def test_pointers_share_one_matrix_and_the_end_reads_the_start():
+    """Catches: a pointer not computed as h_query^T W h_key with the one shared matrix (a second matrix,
+    the transposed orientation, a scale a pointer); the END pointer queried with the last context state
+    (the flaw of the proposal as first written: both ends the same function); the end not moving with the
+    start position's state; the end moving with the last state."""
     states, last, files, page = batch_of_two()
+    start = start_at(page, [2, 0])
     head = PH.PlanHead(H)
     with torch.no_grad():
         head.pointer.copy_(torch.randn(H, H, generator=torch.Generator().manual_seed(3)) / H)
-    out = head(states, last, files, page)
+    out = head(states, last, files, page, start)
     W = head.pointer
     rows = torch.arange(states.shape[0])
     for b in range(states.shape[0]):
         assert torch.allclose(out["file"][b], states[b, files[b]] @ (states[b, last[b]] @ W), atol=1e-5)
     keys = states.gather(1, page.clamp(min=0)[..., None].expand(-1, -1, H))
-    want = (keys @ (states[rows, last] @ W)[:, :, None]).squeeze(-1).masked_fill(page < 0, float("-inf"))
-    assert torch.allclose(out["start"], want, atol=1e-5) and torch.allclose(out["end"], want, atol=1e-5)
+    want_start = (keys @ (states[rows, last] @ W)[:, :, None]).squeeze(-1).masked_fill(page < 0, float("-inf"))
+    want_end = (keys @ (states[rows, start] @ W)[:, :, None]).squeeze(-1).masked_fill(page < 0, float("-inf"))
+    assert torch.allclose(out["start"], want_start, atol=1e-5), "file and start are queried with the last state"
+    assert torch.allclose(out["end"], want_end, atol=1e-5), "end is queried with the state at the start position"
     transposed = (keys @ (states[rows, last] @ W.t())[:, :, None]).squeeze(-1)
     assert not torch.allclose(out["start"][page >= 0], transposed[page >= 0], atol=1e-3), "the orientation of W must matter"
+    moved = states.clone()
+    moved[rows, start] += 1.0
+    got = head(moved, last, files, page, start)
+    assert not torch.allclose(out["end"][page >= 0], got["end"][page >= 0], atol=1e-3), "the end must read the start position's state"
+    assert all(torch.allclose(a, b, atol=1e-5) for a, b in zip(out["file"], got["file"])), "the file pointer does not read the page"
+    keep_cols = [torch.tensor([0, 1, 3, 4, 5]), torch.tensor([1, 2, 3])]              # columns whose state did not move
+    for b in range(states.shape[0]):
+        assert torch.allclose(out["start"][b, keep_cols[b]], got["start"][b, keep_cols[b]], atol=1e-5), "the start reads the last state and the keys"
+    moved = states.clone()
+    moved[rows, last] += 1.0
+    got = head(moved, last, files, page, start)
+    keys_moved = moved.gather(1, page.clamp(min=0)[..., None].expand(-1, -1, H))
+    want_end2 = (keys_moved @ (states[rows, start] @ W)[:, :, None]).squeeze(-1).masked_fill(page < 0, float("-inf"))
+    assert torch.allclose(got["end"], want_end2, atol=1e-5), "the end's query is the start state, not the last state (the last state is only a key here)"
+    other = start_at(page, [1, 3])
+    got = head(states, last, files, page, other)
+    assert not torch.allclose(out["end"][page >= 0], got["end"][page >= 0], atol=1e-3), "another start must move the end"
 
 
 def test_pointers_ignore_positions_outside_the_candidates():
     """Catches: a pointer query or key read from states outside the candidate set (a mean over T, keys over
     the whole context), and a page position that is not a file start moving the file pointer."""
     states, last, files, page = one_sample()
+    start = start_at(page, [2])
     head = PH.PlanHead(H)
-    ref = head(states, last, files, page)
+    ref = head(states, last, files, page, start)
     inside = torch.zeros(states.shape[1], dtype=torch.bool)
     inside[files[0]] = True
     inside[page[0]] = True
     moved = states.clone()
     g = torch.Generator().manual_seed(11)
     moved[:, ~inside] = torch.randn(moved[:, ~inside].shape, generator=g) * 3.0
-    got = head(moved, last, files, page)
+    got = head(moved, last, files, page, start)
     assert torch.allclose(ref["file"][0], got["file"][0], atol=1e-6)
     assert torch.allclose(ref["start"], got["start"], atol=1e-6) and torch.allclose(ref["end"], got["end"], atol=1e-6)
     moved = states.clone()
-    moved[0, page[0, 1]] += 1.0                       # a page position that is not a file start
-    got = head(moved, last, files, page)
+    moved[0, page[0, 1]] += 1.0                       # a page position that is not a file start and not the start
+    got = head(moved, last, files, page, start)
     assert torch.allclose(ref["file"][0], got["file"][0], atol=1e-6)
     assert not torch.allclose(ref["start"], got["start"], atol=1e-3)
     moved = states.clone()
     moved[0, files[0][1]] += 1.0                      # a file start that is not on the page
-    got = head(moved, last, files, page)
+    got = head(moved, last, files, page, start)
     assert not torch.allclose(ref["file"][0], got["file"][0], atol=1e-3) and torch.allclose(ref["start"], got["start"], atol=1e-6)
+    assert torch.allclose(ref["end"], got["end"], atol=1e-6), "the end reads the page and the start only"
 
 
 def test_loss_is_four_cross_entropies_on_the_new_weights_only():
@@ -175,7 +209,7 @@ def test_loss_is_four_cross_entropies_on_the_new_weights_only():
     tgt = PH.turns_to_tensors(fake_turns())
     assert set(tgt) == {"tool", "file", "start", "end"}
     assert all(t.dtype == torch.long and t.shape == (2,) for t in tgt.values())
-    out = head(states, last, files, page)
+    out = head(states, last, files, page, start_at(page, [2, 0]))
     total, parts = PH.plan_loss(out, tgt)
     assert set(parts) == {"tool", "file", "start", "end"} and torch.allclose(total, sum(parts.values()))
     assert torch.allclose(parts["tool"], F.cross_entropy(out["tool"], tgt["tool"]))
@@ -194,10 +228,12 @@ def test_padded_page_positions_cost_nothing():
     """Catches: a -1 page position taking probability mass (a finite logit) or making the loss nan."""
     states, last, files, page = batch_of_two()
     head = PH.PlanHead(H)
-    out = head(states, last, files, page)
+    out = head(states, last, files, page, start_at(page, [2, 0]))
     probs = torch.softmax(out["start"][1], -1).detach()
     assert torch.isfinite(probs).all() and float(probs[page[1] < 0].sum()) == 0.0
     assert abs(float(probs[page[1] >= 0].sum()) - 1.0) < 1e-6
+    probs_end = torch.softmax(out["end"][1], -1).detach()
+    assert torch.isfinite(probs_end).all() and float(probs_end[page[1] < 0].sum()) == 0.0
     tgt = {"tool": torch.tensor([2, 2]), "file": torch.tensor([1, 0]), "start": torch.tensor([2, 0]), "end": torch.tensor([5, 3])}
     assert tgt["end"][1] <= int((page[1] >= 0).sum()) - 1
     total, _ = PH.plan_loss(out, tgt)

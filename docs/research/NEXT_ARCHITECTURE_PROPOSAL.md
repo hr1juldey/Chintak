@@ -18,7 +18,8 @@
 | code head, one a level | Linear 1,536 -> 384 (no bias) + bias[4096] + log temperature[1]; distance logits s = (2 z E_k^T - ||E_k||^2) / d_scale; 48 x 593,921 = 28.51M | fresh; E_k is the codebook's own table | yes |
 | token head | the body's output layer: h_final_norm @ E^T (151,936) | the body's | no |
 | plan: tool | 1,536 -> 4 over the body's final state at the last context position: 6,148 | fresh | yes |
-| plan: file, span start, span end | one bilinear pointer 1,536 x 1,536 = 2.36M shared; keys and values are the body's own states | fresh | yes |
+| plan: file, span start | one bilinear pointer 1,536 x 1,536 = 2.36M shared; query the body's final state at the last context position; keys the body's own states at the candidates | fresh | yes |
+| plan: span end | the same matrix and the same keys; its QUERY is the body's state at the span's START (the teacher's in training, the predicted at inference), a value read from the page; 0 new weights (section 10) | the same | yes |
 New weights in all: 29.17M + 2.36M + 6,148 = 31.5M. Nothing else is added.
 
 ## 2. The three projections and why each is the size it is
@@ -33,7 +34,8 @@ New weights in all: 29.17M + 2.36M + 6,148 = 31.5M. Nothing else is added.
 1. Tokens in: issue text + three-tier context (global, regional, local) + the target page with the span
    marked by the body's own `<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`. One body forward; K/V
    cached for all 28 layers (112 MiB at 4,096 tokens).
-2. Plan: tool (4-way), file (pointer), span start and end (two pointers). The span's length is now fixed.
+2. Plan: tool (4-way), file (pointer), span start (pointer), span end (pointer whose query is the
+   state at the predicted start; section 10). The span's length is now fixed.
 3. Encode the page as it stands: the codebook's own codes for all 48 levels (given codes).
 4. For k = 1..48: build L_k unit tokens: recon_proj(pool(z_hat after level k-1)) + level_k; RoPE position
    = T + the first token the unit covers; attention: all context, bidirectional within the level (a 4D
@@ -116,3 +118,25 @@ Whole-page authoring is out (8.93 s): three of four real edits fit a sixth of a 
   and stage 3, the repair loop's two rates (G0; open, the dry run read 0.31).
 - The numbers for a span of 128 tokens, the span drawn in the page's picture, are in the addendum at
   the end of NEXT_ARCHITECTURE_DIMENSIONS.txt.
+
+## 10. Correction, Monday 7 December 2026, 19:10 IST: the plan's two span pointers
+
+- The flaw, found while coding stage 4 (scripts/writer_exp/plan_head.py, commit b325f08): as first
+  written, span start and span end shared one matrix, one query (the last context state) and one
+  candidate set, so their logits were the same function; the loss could only make that one
+  distribution bimodal over the two ends, and argmax could not tell the ends apart.
+- The fix, at no weight: the END pointer's query is the body's state at the span's START, a value read
+  from the page ("keys and values are the body's own states", as the row already said). The teacher's
+  start in training, the predicted start at inference. File and start keep the last context state as
+  their query. One matrix behind the three pointers still; the count stays tool 6,148 + 2,359,296.
+- Why not a learned query a pointer (2 x 1,536): it would be a new weight for information the body
+  already carries in its own states at the start position, and it would break the row's "keys and
+  values are the body's own states" symmetry for nothing. Owner's word, 7 December: "update the
+  proposal and fix the flaw so that you actually can fix it".
+- Proven in tests/test_plan_head.py: the end's logits equal h_start^T W h_j; moving the state at the
+  start moves the end and not the file; moving the last state leaves the end's query alone (the last
+  state is only a key there); the mutation that queries the end with the last state (the original
+  flaw) fails two tests.
+- Also found: the mined PR episodes carry edits only (418 turns from 111 click episodes, all "edit"),
+  so the 4-way tool head takes its labels from the session turns (runs/nib_night/turns.jsonl, the v1
+  source of 9,323 turns) and its file and span pointers from the episodes. Both go into stage 4's data.

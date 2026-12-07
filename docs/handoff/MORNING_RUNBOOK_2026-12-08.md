@@ -59,15 +59,13 @@ Rule for tonight: nothing here touches the trainer, the GPU, or the reserve. CPU
    it had at equal tokens (Python +4.8, C +10.1 at 0.93B), the product's dictionary is theirs and our
    13 writer hours would be spent on a dictionary that gets replaced. Stages 2, 3 and 4 transfer either way.
 10. Room: post the stop, the final numbers and the gate result (owner's word).
-11. Stage 4, two things to settle before its first hour (found while coding it, b325f08):
-    - As the proposal is written, the span-start and span-end pointers share one matrix, one query (the
-      last context state) and one candidate set, so their logits are the same function; the two ends
-      cannot be told apart by argmax. Fix at no weight: the end pointer's query is the start pointer's
-      softmax read of the page states (keys and values are the body's own states, as the row says).
-      Owner's word on that; it is a change to the proposal's row, not to its weight count.
-    - The mined PR episodes carry edits only (418 turns from 111 click episodes, all "edit"). The 4-way
-      tool head needs the session turns (runs/nib_night/turns.jsonl, the v1 source of 9,323 turns) for its
-      labels; the episodes give the file and span pointers. Both go into stage 4's data.
+11. Stage 4, the span-end pointer (found while coding it, b325f08; FIXED on the owner's word, section 10
+    of the proposal): as first written, span start and span end shared one query, so their logits were the
+    same function. Now the end's query is the body's state at the start position (the teacher's in
+    training, the predicted at inference); no weight added; tests prove it, the original flaw fails two.
+    Stage 4's data: tool labels from the session turns (runs/nib_night/turns.jsonl, the v1 source of 9,323
+    turns, read / write / edit / bash), file and span pointers from the mined episodes (they carry edits
+    only: 418 turns from 111 click episodes).
 
 ## C. What each later stage needs from tonight
 
