@@ -1,0 +1,642 @@
+"""S7: the resumable trainer of the TEXT path (the contract: docs/design/WRITER_NIGHT_RUN_2026-12-09.md).
+
+WHAT RUNS. The frozen body (Qwen2.5-Coder-1.5B, LoRA rank 64) and a head over the frozen codebook v2.0.
+A lesson comes from the feeding pipeline (feed_sources, feed_mixer, feed_lessons): a frame (the answer), a
+hole in it, and what the body sees (the frame around the hole, an instruction in front for the edit forms).
+Inside the hole the body reads the tokens the codebook's readout decodes from the codes of the levels before
+k (the TEXT way, P1's ahead arm) and answers the codes of level k at the units that touch the hole. Levels
+28 to 40 are taught; all 48 are judged. A frame shorter than a page is followed by pad tokens, so the
+codebook's 1,024 positions and the frame's tokens stay one to one.
+
+JUDGES (the first 16 pages a language of the codebook's eval set: the same 48 as P1, never served):
+  T1  gain a level: the frequency-only loss (the level's entropy over P1's 576 reference pages) minus the
+      model's loss of the true code, teacher forcing. Above 0 beats knowing only how often each code occurs.
+  T2  hard units: codes right where the most frequent code is wrong.  T3  level 32 top-1 against its floor.
+      Every page is judged in its OWN surroundings (P1's judge showed every page the first page's).
+  T4  free writing: levels 28 to 40 with the body's own codes as the text of the next level; the hole is
+      decoded and its tokens counted against the page, beside the same count with the teacher's codes.
+
+RED LINES RL-1 to RL-7 (contract section 3) are read by `red_lines`, a pure function. The trainer stops
+cleanly on the first one: checkpoint, STOP_REASON.txt, status.json, exit code 3 (the launcher reads the
+reason and does not start the run again by itself).
+
+RESUME. One checkpoint file, <out>/ckpt/state.pt (feed_state): weights, optimizer, step, the feeder, the
+feed, the mixer, the recorder, the judge history, the MLflow run id. An unreadable checkpoint stops the
+run (never a fresh start). A judge page in the served set stops the run (A25).
+
+    CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 uv run python scripts/writer_exp/writer_train.py --out runs/writer_v1
+    CUDA_VISIBLE_DEVICES=""   HF_HUB_OFFLINE=1 uv run python scripts/writer_exp/writer_train.py --out runs/writer_dry --dry-run --max-lessons 600
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import shutil
+import signal
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import codec_v2_data as D                      # noqa: E402
+from scripts.writer_exp import data as DT                   # noqa: E402
+from scripts.writer_exp import feed_log as FL               # noqa: E402
+from scripts.writer_exp import feed_state as FS             # noqa: E402
+from scripts.writer_exp import feed_types as FT             # noqa: E402
+from scripts.writer_exp import feed_sources as SRC          # noqa: E402
+from scripts.writer_exp import feed_mixer as MX             # noqa: E402
+from scripts.writer_exp import feed_lessons as LS           # noqa: E402
+from scripts.writer_exp import p1_codes as P1               # noqa: E402
+from scripts.writer_exp import targets as TG                # noqa: E402
+from scripts.writer_exp.t1_think import lr_at               # noqa: E402
+
+BODY = "Qwen/Qwen2.5-Coder-1.5B"
+TAUGHT = tuple(range(28, 41))        # 13 levels taught, one lesson one weight (the owner: A)
+JUDGE_FIRST = (250, 500, 1000)       # optimizer steps of the first judges, then every 1000
+JUDGE_EVERY = 1000
+CKPT_EVERY = 1000
+LOG_EVERY = 20
+HOLE_JUDGE = 256                     # P1's judge hole: the middle 256 tokens of the page
+FRAME = 1024
+MAX_HOURS = 14.0                     # RL-7: the one time cap (the 09:30 clock was taken out by the owner)
+EXPERIMENT = "chintak.writer"
+DESCRIPTION = ("The first night of the TEXT path (contract: docs/design/WRITER_NIGHT_RUN_2026-12-09.md). "
+               "Frozen Qwen2.5-Coder-1.5B body with LoRA rank 64 and a head over codebook v2.0; inside a hole the "
+               "body reads the tokens the levels before k decode to and answers the codes of level k. Levels 28 to 40 "
+               "taught from fresh pages, synthetic edits and real commits with disturbances; all 48 levels judged on "
+               "48 pages never served. Truth metrics: gain over frequency-only a level, hard units, level 32, free "
+               "writing. The training loss is called what it is.")
+
+
+# ---- pure parts: the judges' readings and the red lines --------------------------------------------------
+def judge_steps(max_step: int) -> list[int]:
+    """The steps at which the judges run (the contract, section 3)."""
+    return [s for s in sorted(set(JUDGE_FIRST) | set(range(JUDGE_EVERY, max_step + 1, JUDGE_EVERY))) if s <= max_step]
+
+
+def band_gain(ce: list, entropy: list, lo: int, hi: int) -> tuple[float, int]:
+    """T1 over levels lo..hi (1-based): the mean gain a level in nats, and how many levels are above 0."""
+    gains = [float(entropy[k - 1]) - float(ce[k - 1]) for k in range(lo, hi + 1)]
+    return round(sum(gains) / len(gains), 3), sum(1 for g in gains if g > 0.0)
+
+
+def red_lines(hist: list[dict], ln: dict, temp_run: int, gb: float, stock_everywhere: bool, empty_minutes: float,
+              gave_up_steps: int, hours: float) -> str | None:
+    """The first red line crossed, as a text starting with its name; None when the run may go on.
+    `hist` is the judge history in order, each {step, loss_before, gain, above}; `ln` the last update line."""
+    data = FL.data_red_line(ln, stock_everywhere)
+    if data is not None:
+        return data
+    if empty_minutes >= 15.0:
+        return "RL-5: every reservoir empty for 15 minutes"
+    if temp_run >= 3:
+        return "RL-6: 83 C or more three readings in a row"
+    if gb >= 11.0:
+        return f"RL-6: {gb:.2f} GB allocated"
+    loss = ln.get("loss")
+    if loss is None or not math.isfinite(float(loss)):
+        return "RL-6: a loss that is not a number"
+    if hist:
+        two = next((h for h in hist if h["step"] >= 2000), None)
+        if two is not None and two["above"] < 4:
+            return f"RL-1: at the step-2,000 judge {two['above']} of 13 taught levels above the baseline (fewer than 4)"
+        if len(hist) >= 2:
+            a, b = hist[-2], hist[-1]
+            if a["loss_before"] - b["loss_before"] >= 0.10 and b["gain"] <= a["gain"]:
+                return f"RL-2: training loss down {a['loss_before'] - b['loss_before']:.3f} and the taught band's gain not up"
+        first = next((i for i, h in enumerate(hist) if h["gain"] > 0.0), None)
+        if first is not None and len(hist) - first >= 4:
+            tail = hist[first:]
+            if all(tail[i + 1]["gain"] - tail[i]["gain"] < 0.02 for i in range(len(tail) - 1)):
+                return "RL-3: three judges in a row gaining under 0.02 nats after the band first turned positive"
+    if gave_up_steps >= 1000:
+        return "RL-4: the brake gave up (d to 0) and did not recover within 1,000 steps"
+    if hours >= MAX_HOURS:
+        return f"RL-7: {MAX_HOURS:.0f} hours of wall clock"
+    return None
+
+
+def pad_frame(page, pad_id: int, n: int = FRAME) -> np.ndarray:
+    """A frame of exactly n tokens: a frame shorter than a page is followed by pad tokens (the codebook's
+    positions and the frame's tokens stay one to one). A frame over n is refused with an error."""
+    page = np.asarray(page, dtype=np.int64)
+    if len(page) > n:
+        raise ValueError(f"a frame of {len(page)} tokens is over {n}")
+    return page if len(page) == n else np.concatenate([page, np.full(n - len(page), pad_id, dtype=np.int64)])
+
+
+def lesson_fits(lesson, max_seq: int) -> bool:
+    """What the body reads is the context plus the hole's tokens: at most max_seq."""
+    return len(lesson.ctx) + (lesson.span[1] - lesson.span[0]) <= max_seq
+
+
+def stock_ok(feed) -> bool:
+    """RL-5's condition: every language still has stock somewhere (a language with nothing left is no fault)."""
+    st = feed.stock()
+    return all(sum(v for (lg, _), v in st.items() if lg == lang) > 0 for lang in FT.LANGS)
+
+
+def reservoir_sizes(feed) -> dict:
+    return {f"{lang}_{source}": len(feed.reservoirs[(lang, source)]) for lang in FT.LANGS for source in FT.SOURCES}
+
+
+def gpu_reading(dev) -> tuple[int | None, float]:
+    """(degrees C, GB allocated by this process)."""
+    if dev.type != "cuda":
+        return None, 0.0
+    import subprocess
+    import torch
+    try:
+        t = int(subprocess.check_output(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                                        text=True, timeout=10).strip().splitlines()[0])
+    except Exception:  # noqa: BLE001
+        t = None
+    return t, torch.cuda.memory_allocated(dev) / 2 ** 30
+
+
+# ---- the trainer -------------------------------------------------------------------------------------------
+class Run:
+    def __init__(self, a):
+        self.a = a
+        self.out = Path(a.out).resolve()
+        (self.out / "ckpt").mkdir(parents=True, exist_ok=True)
+        self.stop = False
+        self.reason = "finished the planned steps"
+        from transformers import AutoTokenizer
+        self.tok = AutoTokenizer.from_pretrained(BODY)
+        self.markers = DT.markers_from_tokenizer(self.tok)
+        pad = self.tok.convert_tokens_to_ids("<|fim_pad|>")
+        if pad is None or pad < 0:
+            raise SystemExit("the tokenizer has no <|fim_pad|>")
+        self.pad_id = int(pad)
+        pages, langs = DT.eval_pages_array(DT.load_eval_pages(a.data), 192 + 16)
+        teach_idx, judge_idx = P1.split_by_language(langs, 192)
+        self.judge_pages, self.ref_pages = pages[judge_idx], pages[teach_idx]
+        self.never = {SRC.page_key(np.asarray(pg, dtype=np.int32)) for pg in pages}     # all 624 eval pages
+        self.prev = FS.load(self.out / "ckpt" / "state.pt")
+        if self.prev is not None:
+            FS.assert_no_judge_page(self.prev, self.never)
+        data = Path(a.write_data).resolve()
+        data.mkdir(parents=True, exist_ok=True)
+        if not (data / "eval_v2.npz").exists():
+            shutil.copyfile(Path(a.data) / "eval_v2.npz", data / "eval_v2.npz")
+        self.feed, self.fed = self.build_feed(data)
+        self.mixer = MX.Mixer(seed=a.seed, levels=TAUGHT)
+        self.maker = LS.LessonMaker(self.tok, self.markers)
+        self.rec = FL.Recorder()
+        self.hist: list[dict] = []
+        if self.prev is not None:
+            self.mixer.load(self.prev["mixer"])
+            self.rec.load(self.prev["rec"])
+            self.hist = list(self.prev["hist"])
+        self.pool: list[str] = []
+        self.step = int(self.prev["step"]) if self.prev else 0
+        self.n = int(self.prev["n"]) if self.prev else 0
+        self.taken = self.dropped = 0
+        self.hours0 = float(self.prev["hours"]) if self.prev else 0.0
+        self.last_loss: float | None = None
+        self.temp_run, self.gave_up_at, self.slow_since, self.empty_since = 0, None, None, None
+        self.ln: dict = {"loss": 0.0, "repeated": 0, "recent": {"lang": {"python": 33.33, "c": 33.33, "rust": 33.34}, "n": 0}, "dry": {}, "impatient": 0, "fatal": 0, "pace": 1.0, "lessons": 0}
+        self.gb = 0.0
+        self.judge_set = set(judge_steps(a.steps or 10 ** 9))
+        self.mrun = None                # the MLflow run (None: no MLflow in this process)
+        self._mlf = None                # the mlflow module, when the run is open
+        self.dev = None
+        self.amp = False
+        self.model = self.head = self.rel = self.opt = self.levels = self.ent = self.top = self.bank_judge = None
+        self.trainables: list = []
+
+    def rng_of(self, n: int) -> random.Random:
+        """The static parts of lesson number n (level, hole, the draws, the lesson's own randomness) are a
+        pure function of (seed, n)."""
+        return random.Random((self.a.seed + 1) * 1_000_003 + n)
+
+    def build_feed(self, data: Path):
+        fake = os.environ.get("CODEC_V2_FAKE_HUB")
+        cat = D.catalog(fake_root=Path(fake) if fake else None)
+        prev = self.prev
+        road = D.Road(cat, self.a.seed, prev["feeder"]["road"] if prev else None)
+        fed = D.Feeder(road, D.Fetcher(cat["rev"], fake), self.tok, FRAME, data / "transit", data / "dedup",
+                       data / "reserve_ledger.jsonl", D.EvalSet(data), lookahead=4, low=2, net_dead_s=900,
+                       sep_id=D.SEP_ID, poll_s=0.2)
+        if prev is not None:
+            fed.resume(prev["feeder"])
+        fed.start()
+        buffer = None if fake else Path.home() / ".cache" / "huggingface" / "hub"
+        store = SRC.Store(data / "transit_edits", fake_root=Path(fake) if fake else None, buffer=buffer)
+        feed = SRC.Feed(fed, store, seed=self.a.seed, net_dead_s=900.0, poll_s=0.2)
+        feed.never = set(self.never)
+        if prev is not None:
+            feed.load(prev["feed"])
+        feed.start()
+        return feed, fed
+
+    # -- the model -------------------------------------------------------------------------------------
+    def build_model(self) -> None:
+        import torch
+        from src.lora import inject_lora, lora_state_dict, load_adapter
+        from scripts.writer_exp import body as B
+        from scripts.writer_exp import release as R
+        a = self.a
+        self.dev = torch.device(a.device)
+        self.amp = self.dev.type == "cuda"
+        self.rel = R.load_release(a.release, verify_sha=True, device=self.dev)
+        self.levels = [int(x) for x in self.rel.levels]
+        n_codes = int(self.rel.config["model"]["codes"])
+        self.n_codes = n_codes
+        body = B.Body.load(BODY, device=self.dev, dtype=torch.bfloat16)
+        self.model = body.m
+        self.model.config.use_cache = False
+        self.loras = inject_lora(self.model, a.r, a.alpha, 0.05)
+        self.model.to(self.dev)
+        self.model.base_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        self.head = P1.CodeHead(self.model.base_model.get_input_embeddings().embedding_dim, n_codes, len(self.levels)).to(self.dev)
+        bank = P1.encode_bank(self.rel, np.concatenate([self.ref_pages, self.judge_pages]), self.dev, self.amp)
+        ref_bank, self.bank_judge = bank[:len(self.ref_pages)], bank[len(self.ref_pages):]
+        self.ent = P1.level_entropy(ref_bank, self.levels, n_codes)
+        self.top = P1.majority_codes(ref_bank, self.levels, n_codes)
+        span = DT.Span((FRAME - HOLE_JUDGE) // 2, (FRAME + HOLE_JUDGE) // 2)
+        self.floor = P1.floor_level({}, TG.split_codes(self.bank_judge, self.levels),
+                                    [P1.unit_rows(L, FRAME, span) for L in self.levels], self.top)
+        if self.prev is not None:
+            load_adapter(self.model, self.prev["lora"])
+            self.head.load_state_dict(self.prev["head"])
+        else:
+            P1.init_head_bias(self.head, ref_bank, self.levels)
+        lora_params = [q for m in self.loras for q in m.parameters() if q.requires_grad]
+        if not lora_params:
+            raise SystemExit("no adapters were injected: nothing to teach")
+        self.opt = torch.optim.AdamW([{"params": lora_params, "lr": a.lr}, {"params": list(self.head.parameters()), "lr": a.new_lr}],
+                                     weight_decay=0.0, betas=(0.9, 0.95))
+        self.trainables = lora_params + list(self.head.parameters())
+        if self.prev is not None:
+            self.opt.load_state_dict(self.prev["opt"])
+        if not (self.out / "baseline.json").exists():
+            (self.out / "baseline.json").write_text(json.dumps(
+                {"level_entropy": [round(float(x), 4) for x in self.ent], "floor_pct": self.floor,
+                 "judge_pages": len(self.judge_pages), "ref_pages": len(self.ref_pages), "taught": list(TAUGHT),
+                 "lora_params": sum(q.numel() for q in lora_params), "head_params": sum(q.numel() for q in self.head.parameters())}, indent=1))
+
+    def teach_one(self, lesson, k: int, swaps: tuple):
+        """The loss of one lesson: the teacher codes of the frame, D1 swaps on the given levels, the readout's
+        tokens inside the hole, the head at the units of level k that touch the hole."""
+        import torch
+        from scripts.writer_exp.body import autocast_ctx
+        dev, amp = self.dev, self.amp
+        frame = torch.as_tensor(pad_frame(lesson.page, self.pad_id)[None], device=dev)
+        with autocast_ctx(dev, amp), torch.no_grad():
+            idx, _ = TG.teacher_codes(self.rel.model, frame)
+        given = [c.clone() for c in TG.split_codes(idx, self.levels)]
+        for lv in swaps:
+            given[lv - 1] = torch.randint(0, self.n_codes, given[lv - 1].shape, device=dev)
+        span = DT.Span(*lesson.span)
+        with autocast_ctx(dev, amp), torch.no_grad():
+            z = P1.cum_latent(self.rel.model.vq, given, k - 1)
+            hole = TG.readout_tokens(self.rel.model, z[:, span.a:span.b])
+        units, places = P1.unit_rows(self.levels[k - 1], FRAME, span)
+        ctx = torch.as_tensor(np.asarray(lesson.ctx, dtype=np.int64)[None], device=dev)
+        with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
+            scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, torch.as_tensor(places, device=dev), k - 1)
+        return P1.lesson_loss(scores, given[k - 1][:, torch.as_tensor(units, device=dev)])
+
+    @property
+    def judge_span(self) -> DT.Span:
+        return DT.Span((FRAME - HOLE_JUDGE) // 2, (FRAME + HOLE_JUDGE) // 2)
+
+    def judge_contexts(self) -> np.ndarray:
+        return np.stack([DT.build_context(pg, "span", self.markers, span=self.judge_span)[0] for pg in self.judge_pages]).astype(np.int64)
+
+    def judge(self) -> dict:
+        """T1 to T3 on the judge pages, teacher forcing, every page in its own surroundings."""
+        import torch
+        self.model.eval()
+        span, dev, amp = self.judge_span, self.dev, self.amp
+        ctxs = self.judge_contexts()
+        cl = TG.split_codes(self.bank_judge, self.levels)
+        hits, units, loss, hard, hard_n = (np.zeros(len(self.levels)) for _ in range(5))
+        for k in range(len(self.levels)):
+            z = P1.cum_latent(self.rel.model.vq, cl, k)
+            u, places = P1.unit_rows(self.levels[k], FRAME, span)
+            rows = torch.as_tensor(places, device=dev)
+            for s in range(0, len(self.judge_pages), 8):
+                with torch.no_grad():
+                    hole = P1.hole_input(self.rel, "text", z[s:s + 8], span, dev, amp)
+                    ctx = torch.as_tensor(ctxs[s:s + 8], device=dev)
+                    with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
+                        scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, rows, k)
+                    tgt = cl[k][s:s + 8][:, torch.as_tensor(u, device=dev)]
+                    pred = scores.argmax(-1)
+                    hits[k] += int((pred == tgt).sum())
+                    units[k] += int(tgt.numel())
+                    loss[k] += float(P1.true_code_ce(scores, tgt).sum())
+                    hh, hn = P1.nonmajor_hits(pred, tgt, int(self.top[k]))
+                    hard[k] += int(hh)
+                    hard_n[k] += int(hn)
+        self.model.train()
+        ce = [float(l / max(1.0, u)) for l, u in zip(loss, units)]
+        gain, above = band_gain(ce, self.ent.tolist(), TAUGHT[0], TAUGHT[-1])
+        free = self.free_write()
+        return {"step": self.step, "loss_before": self.last_loss, "gain": gain, "above": above,
+                "level_ce": [round(x, 3) for x in ce],
+                "level_gain": [round(float(e) - c, 3) for e, c in zip(self.ent, ce)],
+                "level_pct": [round(100.0 * h / max(1.0, u), 2) for h, u in zip(hits, units)],
+                "hard_pct": [round(100.0 * h / max(1.0, n), 3) for h, n in zip(hard, hard_n)],
+                "hard_units": [int(n) for n in hard_n],
+                "level32_pct": round(100.0 * hits[31] / max(1.0, units[31]), 2), "floor32": self.floor[31],
+                "free": free, "pages": len(self.judge_pages)}
+
+    def free_write(self) -> dict:
+        """T4: levels 28 to 40 with the body's OWN codes as the text of the next level; the hole decoded."""
+        import torch
+        from scripts.writer_exp.body import autocast_ctx
+        self.model.eval()
+        span, dev, amp = self.judge_span, self.dev, self.amp
+        ctxs = self.judge_contexts()
+        truth = [torch.as_tensor(np.asarray(pg[span.a:span.b], dtype=np.int64), device=dev) for pg in self.judge_pages]
+        own_right, teach_right, codes_right = [], [], 0
+        cl = TG.split_codes(self.bank_judge, self.levels)
+        for i in range(0, len(self.judge_pages), 4):
+            sl = slice(i, i + 4)
+            codes = [c[sl].clone() for c in cl]
+            ctx = torch.as_tensor(ctxs[sl], device=dev)
+            want = torch.stack(truth[sl])
+            for k in range(TAUGHT[0], TAUGHT[-1] + 1):
+                with torch.no_grad():
+                    z = P1.cum_latent(self.rel.model.vq, codes, k - 1)
+                    hole = P1.hole_input(self.rel, "text", z, span, dev, amp)
+                    u, places = P1.unit_rows(self.levels[k - 1], FRAME, span)
+                    with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
+                        scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, torch.as_tensor(places, device=dev), k - 1)
+                    own = scores.argmax(-1)
+                    codes[k - 1][:, torch.as_tensor(u, device=dev)] = own
+                    codes_right += int((own == cl[k - 1][sl][:, torch.as_tensor(u, device=dev)]).sum())
+            with torch.no_grad(), autocast_ctx(dev, amp):
+                own_t = TG.readout_tokens(self.rel.model, P1.cum_latent(self.rel.model.vq, codes, TAUGHT[-1])[:, span.a:span.b])
+                teach_t = TG.readout_tokens(self.rel.model, P1.cum_latent(self.rel.model.vq, [c[sl] for c in cl], TAUGHT[-1])[:, span.a:span.b])
+            own_right.append(float((own_t == want).float().mean()))
+            teach_right.append(float((teach_t == want).float().mean()))
+        self.model.train()
+        return {"own_tokens_right": round(100.0 * float(np.mean(own_right)), 2),
+                "teacher_tokens_right": round(100.0 * float(np.mean(teach_right)), 2), "levels": list(TAUGHT)}
+
+    # -- MLflow, checkpoint, status --------------------------------------------------------------------
+    def open_mlflow(self) -> None:
+        if self.a.no_mlflow or self.a.dry_run:
+            return
+        import mlflow
+        from src.tracking import git_sha
+        mlflow.set_tracking_uri(f"sqlite:///{ROOT / 'runs' / 'mlflow.db'}")
+        client = mlflow.tracking.MlflowClient()
+        exp = client.get_experiment_by_name(EXPERIMENT)
+        if exp is None:
+            mlflow.set_experiment(EXPERIMENT)
+            exp = client.get_experiment_by_name(EXPERIMENT)
+        client.update_experiment(exp.experiment_id, description=DESCRIPTION)
+        run_id = self.prev["mlflow"] if self.prev is not None else None
+        self.mrun = mlflow.start_run(run_id=run_id) if run_id else mlflow.start_run(run_name="writer.text.night1")
+        if run_id is None:
+            mlflow.log_params({"release": str(self.a.release), "taught": str(TAUGHT), "accum": self.a.accum, "lr": self.a.lr,
+                               "new_lr": self.a.new_lr, "warmup": self.a.warmup, "horizon": self.a.horizon, "max_seq": self.a.max_seq,
+                               "r": self.a.r, "alpha": self.a.alpha, "seed": self.a.seed, "git": git_sha(),
+                               "contract": "docs/design/WRITER_NIGHT_RUN_2026-12-09.md"})
+        self._mlf = mlflow
+
+    def hours(self) -> float:
+        return self.hours0 + (time.time() - self.t_run) / 3600.0
+
+    def checkpoint(self) -> None:
+        state = {"step": self.step, "n": self.n, "hours": self.hours(), "mixer": self.mixer.state(), "rec": self.rec.state(),
+                 "hist": self.hist, "feed": self.feed.state(), "feeder": self.fed.state(),
+                 "lora": self.lora_state(),
+                 "head": (self.head.state_dict() if self.head is not None else {}),
+                 "opt": (self.opt.state_dict() if self.opt is not None else {}),
+                 "rng": {"python": random.getstate(), "numpy": np.random.get_state(), "torch": _torch_state()},
+                 "mlflow": (self.mrun.info.run_id if self.mrun is not None else "")}
+        FS.save(self.out / "ckpt" / "state.pt", state)
+
+    def lora_state(self) -> dict:
+        """The adapters in src/lora's own format (what load_adapter reads back)."""
+        if self.model is None:
+            return {}
+        from src.lora import lora_state_dict
+        return lora_state_dict(self.model)
+
+    def status(self, text: str, **kw) -> None:
+        (self.out / "status.json").write_text(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"), "status": text,
+                                                          "step": self.step, "lessons": self.rec.taught, **kw}, sort_keys=True))
+
+    def crossed(self) -> str | None:
+        empty_min = (time.time() - self.empty_since) / 60.0 if self.empty_since is not None else 0.0
+        gave_up = self.step - self.gave_up_at if self.gave_up_at is not None else 0
+        return red_lines(self.hist, self.ln, self.temp_run, self.gb, stock_ok(self.feed), empty_min, gave_up, self.hours())
+
+    # -- the loop --------------------------------------------------------------------------------------
+    def take_lesson(self):
+        """Rows until one fits a lesson: (lesson, lang, source, form, level, swaps, d, surprise, d2, d3, d4) or None."""
+        for _ in range(64):
+            if self.stop:
+                return None
+            pick = self.mixer.choose(self.feed.have, self.feed.stock(), self.feed.served_counts(), self.rng_of(self.n))
+            if pick is None:
+                time.sleep(0.5)
+                if self.feed.fatal:
+                    raise RuntimeError(f"the feed stopped: {self.feed.fatal}")
+                continue
+            lang, source, form = pick
+            row = self.feed.take(lang, source, timeout=20.0)
+            if row is None:
+                self.rec.dropped["no_row"] += 1
+                continue
+            self.n += 1
+            self.taken += 1
+            rng = self.rng_of(self.n)
+            level, hole = self.mixer.level(rng), self.mixer.hole(rng)
+            d, surprise, swaps, d2, d3, d4 = self.mixer.disturbances(self.step + 1, level, form, rng)
+            sentence = rng.choice(self.pool) if (d2 and self.pool) else ""
+            lesson = self.maker.make(row, level, hole, form, rng, sentence, d3, d4)
+            if row.instruction and 0 < len(row.instruction) < 400:
+                self.pool.append(row.instruction)
+                del self.pool[:-64]
+            if not lesson.ok:
+                self.rec.lesson(lang, source, form, reason=lesson.reason)
+                self.dropped += 1
+            elif not lesson_fits(lesson, self.a.max_seq):
+                self.rec.lesson(lang, source, form, reason="too_long")
+                self.dropped += 1
+            else:
+                if self.a.max_lessons and self.taken >= self.a.max_lessons:
+                    self.stop, self.reason = True, f"stopped by --max-lessons {self.a.max_lessons}"
+                return lesson, lang, source, form, level, swaps, d, surprise, d2, d3, d4
+            if self.a.max_lessons and self.taken >= self.a.max_lessons:
+                self.stop, self.reason = True, f"stopped by --max-lessons {self.a.max_lessons}"
+                return None
+        return None
+
+    def log_line(self) -> None:
+        now = time.time()
+        pace = (now - self.t_log) / max(1, self.n - self.n_log)
+        temp, self.gb = gpu_reading(self.dev) if not self.a.dry_run else (None, 0.0)
+        self.temp_run = self.temp_run + 1 if temp is not None and temp >= 83 else 0
+        sizes = reservoir_sizes(self.feed)
+        empty = all(v == 0 for v in sizes.values())
+        self.empty_since = (now if self.empty_since is None else self.empty_since) if empty else None
+        self.ln = FL.line(self.rec, self.step, self.rec.taught, now - self.t_run, self.last_loss or 0.0, pace, self.feed.stats(),
+                          self.mixer.state(), {"temp": temp, "gb": self.gb}, self.mixer.d_at(self.step), self.mixer.ramp, sizes,
+                          {"grad_norm": self.grad_norm, "lr": self.lr_now, "rows": self.taken, "no_row": int(self.rec.dropped["no_row"]),
+                           "dry_run": int(self.a.dry_run), "hours": round(self.hours(), 3)})
+        self.slow_since, slow30 = FL.slow_alert(self.ln, self.slow_since, now)
+        FL.write(self.out, self.ln)
+        texts = FL.alerts(self.ln, self.slow_since, now) + (["pace slow for 30 minutes"] if slow30 else [])
+        self.status("running", loss=self.last_loss, gain=(self.hist[-1]["gain"] if self.hist else None),
+                    red=FL.data_red_line(self.ln, stock_ok(self.feed)), alerts=texts)
+        if self.mrun is not None:
+            self._mlf.log_metrics({"train_loss": self.ln["loss"], "pace_s": self.ln["pace"], "d": self.ln["d"],
+                                  "gpu_temp": self.ln["gpu_temp"] or 0, "grad_norm": self.grad_norm, "repeated": self.ln["repeated"],
+                                  "from_buffer": self.ln["from_buffer"], "gpu_gb": self.ln["gpu_gb"]}, step=self.step)
+        self.t_log, self.n_log = now, self.n
+
+    def run_judge(self) -> None:
+        res = self.judge()
+        self.hist.append({"step": res["step"], "loss_before": res["loss_before"], "gain": res["gain"], "above": res["above"]})
+        with (self.out / "judge.jsonl").open("a") as f:
+            f.write(json.dumps({"kind": "judge", **res, "at": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
+        print(f"step {self.step}: gain {res['gain']} nats, {res['above']} of 13 taught levels above 0; level 32 {res['level32_pct']} "
+              f"against floor {res['floor32']}; free writing {res['free']['own_tokens_right']} against teacher "
+              f"{res['free']['teacher_tokens_right']}", flush=True)
+        if self.mrun is not None:
+            self._mlf.log_metrics({f"gain_level_{k + 1}": g for k, g in enumerate(res["level_gain"])}, step=self.step)
+            self._mlf.log_metrics({"gain_band": res["gain"], "levels_above": res["above"], "level32_pct": res["level32_pct"],
+                                  "hard_pct_band": round(float(np.mean(res["hard_pct"][27:40])), 3),
+                                  "free_own_tokens_right": res["free"]["own_tokens_right"],
+                                  "free_teacher_tokens_right": res["free"]["teacher_tokens_right"]}, step=self.step)
+
+    def loop(self) -> None:
+        import torch
+        a = self.a
+        self.t_run = time.time()
+        self.t_log, self.n_log = self.t_run, self.n
+        self.grad_norm, self.lr_now = 0.0, 0.0
+        losses: list[float] = []
+        max_steps = a.steps or 10 ** 9
+        while self.step < max_steps and not self.stop:
+            got = self.take_lesson()
+            if got is None:
+                continue
+            lesson, lang, source, form, level, swaps, d, surprise, d2, d3, d4 = got
+            self.rec.lesson(lang, source, form, "", d, surprise, len(swaps), d2, d3, d4, lesson.from_buffer)
+            if a.dry_run:
+                if self.taken % (LOG_EVERY * a.accum) == 0:
+                    self.log_line()
+                continue
+            with torch.autocast(self.dev.type, dtype=torch.bfloat16, enabled=self.amp):
+                loss = self.teach_one(lesson, level, swaps)
+            if not torch.isfinite(loss):
+                self.last_loss = float("nan")
+                self.stop, self.reason = True, "RL-6: a loss that is not a number"
+                break
+            (loss / a.accum).backward()
+            losses.append(float(loss.item()))
+            del loss
+            if self.n % a.accum:
+                continue
+            self.step += 1
+            self.lr_now = lr_at(self.step, a.warmup, a.lr, a.horizon)
+            lr_new = lr_at(self.step, a.warmup, a.new_lr, a.horizon)
+            for g, lr in zip(self.opt.param_groups, (self.lr_now, lr_new)):
+                g["lr"] = lr
+            self.grad_norm = round(float(torch.nn.utils.clip_grad_norm_(self.trainables, 1.0)), 3)
+            self.opt.step()
+            self.opt.zero_grad(set_to_none=True)
+            self.last_loss = round(sum(losses) / len(losses), 4)
+            losses = []
+            self.gave_up_at = (self.gave_up_at if self.gave_up_at is not None else self.step) if self.mixer.gave_up else None
+            if self.step % LOG_EVERY == 0:
+                self.mixer.brake(self.step, self.last_loss, None)
+                self.log_line()
+                crossed = self.crossed()
+                if crossed:
+                    self.stop, self.reason = True, crossed
+                    break
+            if self.step in self.judge_set:
+                self.run_judge()
+                self.mixer.brake(self.step, self.last_loss, self.hist[-1]["gain"])
+                crossed = self.crossed()
+                if crossed:
+                    self.stop, self.reason = True, crossed
+                    break
+            if self.step % CKPT_EVERY == 0:
+                self.checkpoint()
+        if a.dry_run and self.rec.taught:
+            self.log_line()
+
+    def close(self) -> None:
+        try:
+            self.checkpoint()
+        except Exception as e:  # noqa: BLE001
+            self.reason = f"{self.reason}; THE LAST CHECKPOINT FAILED: {type(e).__name__}: {e}"   # never hidden
+        self.feed.close()
+        self.fed.stop.set()
+        self.status("stopped", reason=self.reason, hours=round(self.hours(), 3))
+        (self.out / "STOP_REASON.txt").write_text(self.reason + "\n")
+        if self.mrun is not None:
+            self._mlf.log_metrics({"final_step": self.step, "final_lessons": self.rec.taught, "hours": round(self.hours(), 3),
+                                  "last_gain": self.hist[-1]["gain"] if self.hist else 0.0})
+            self._mlf.end_run()
+
+    def go(self) -> int:
+        def on_signal(signum, frame):      # noqa: ARG001
+            self.stop, self.reason = True, f"stopped by signal {signum}"
+
+        signal.signal(signal.SIGTERM, on_signal)
+        signal.signal(signal.SIGINT, on_signal)
+        if not self.a.dry_run:
+            self.build_model()
+        self.open_mlflow()
+        try:
+            self.loop()
+        finally:
+            self.close()
+        print(f"{self.reason}; step {self.step}; {self.rec.taught} lessons taught, {self.dropped} dropped; "
+              f"{round(self.hours(), 2)} h", flush=True)
+        return 3 if self.reason.startswith("RL-") else 0
+
+
+def _torch_state():
+    import torch
+    return {"cpu": torch.get_rng_state(), "cuda": (torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None)}
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--out", required=True)
+    p.add_argument("--release", default=str(ROOT / "runs" / "exports" / "codebook" / "v2.0"))
+    p.add_argument("--data", default=str(ROOT / "data" / "stack_v2"))
+    p.add_argument("--write-data", default=str(ROOT / "data" / "stack_v2_write"))
+    p.add_argument("--steps", type=int, default=0, help="optimizer steps planned; 0 = until a red line or a stop")
+    p.add_argument("--max-lessons", type=int, default=0, help="stop after this many rows taken (dry runs, tests); 0 = none")
+    p.add_argument("--accum", type=int, default=4)
+    p.add_argument("--lr", type=float, default=1e-4)
+    p.add_argument("--new-lr", type=float, default=1e-3)
+    p.add_argument("--warmup", type=int, default=375, help="optimizer steps of linear warm-up (about 1,500 lessons)")
+    p.add_argument("--horizon", type=int, default=12500, help="optimizer steps of the cosine fall (about 50,000 lessons)")
+    p.add_argument("--max-seq", type=int, default=1792, help="context plus the hole's tokens; a longer lesson is dropped as too_long")
+    p.add_argument("--r", type=int, default=64)
+    p.add_argument("--alpha", type=float, default=128)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--dry-run", action="store_true", help="no model, no card: the pipeline alone, lessons counted")
+    p.add_argument("--no-mlflow", action="store_true")
+    p.add_argument("--device", default="cuda")
+    a = p.parse_args(argv)
+    return Run(a).go()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
