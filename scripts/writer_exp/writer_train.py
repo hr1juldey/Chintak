@@ -418,7 +418,8 @@ class Run:
         if exp is None:
             mlflow.set_experiment(EXPERIMENT)
             exp = client.get_experiment_by_name(EXPERIMENT)
-        client.update_experiment(exp.experiment_id, description=DESCRIPTION)
+        # the description the page shows is the experiment's note tag (this MLflow has no update_experiment)
+        client.set_experiment_tag(exp.experiment_id, "mlflow.note.content", DESCRIPTION)
         run_id = self.prev["mlflow"] if self.prev is not None else None
         self.mrun = mlflow.start_run(run_id=run_id) if run_id else mlflow.start_run(run_name="writer.text.night1")
         (self.out / "mlflow_run.json").write_text(json.dumps({"run_id": self.mrun.info.run_id, "experiment": EXPERIMENT,
