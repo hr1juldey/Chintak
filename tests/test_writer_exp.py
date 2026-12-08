@@ -455,7 +455,9 @@ def test_corrupt_codes_breaks_only_the_band_and_only_a_share():
 
 
 def test_corrupt_readouts_is_the_exam_path_when_nothing_is_broken(rel):
-    """Rate 0 gives the exam's own readout, word for word; every code wrong gives another; the band is checked."""
+    """Rate 0 gives the exam's own readout, word for word; every code wrong gives another; the band is checked.
+    The release is read in eval mode, as load_release leaves it (an earlier test may have left this tiny one learning)."""
+    rel.model.eval()
     t = torch.from_numpy(tiny_pages(2, 10).astype(np.int64))
     n_codes, dev = rel.model.vq.embeddings[0].num_embeddings, torch.device("cpu")
     clean = G0.dictionary_readouts(rel.model, t, dev, False, 2)
