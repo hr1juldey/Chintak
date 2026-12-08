@@ -345,6 +345,29 @@ docs/handoff/evidence_2026-12-08/).
     Real run started 19:04:49 (`scratch/p1_run.sh`): soft first after the cooldown gate (the smoke ended
     19:01:07), 540 steps, 2,160 lessons, judged after 270 steps and at the end on 48 never-taught pages at
     all 48 levels; ten minutes of cooldown; then text. Expected to end about 20:35.
+54. P1, FIRST SOFT RUN, AND WHY THE PAIR WAS RESTARTED (19:11:08 to 19:46:28; 540 steps, 2,160 lessons;
+    `runs/prep/p1_soft.json`). Loss 9.91 (step 20) to 7.35 (step 540), flat at 7.2 to 7.5 from step 220 on.
+    Codes right: half 0.09 (levels 1 to 31) / 4.45 (32 to 48); final 0.04 / 4.68, all 3.78. Floor (the most
+    frequent code a level, over 576 teaching pages): 0.58 / 48.80. So the head stayed ten times under the
+    floor. The cause is arithmetic, not the input: an Adam-trained bias moves at most its learning rate a
+    step, and 540 steps at 3e-4 cannot carry a logit the several units the code frequencies need. The probe
+    as launched measured a slow head. Decision (mine, told to the owner at once): the launcher was stopped
+    before the confounded text run; the running soft run was left to finish for the record; the pair runs
+    again with the head's bias started at the log of each level's code frequencies on the teaching pages
+    (`--head-init frequencies`, head and projection at 1e-3). Two faults the unit tests could not see were
+    found on the way: the answer was passed into the scorer (caught by the first card run); a half-precision
+    body refused a full-precision latent, then a full-precision head refused half-precision states (caught by
+    the processor dry run; on the card autocast hides both). Both fixed without changing the card's
+    arithmetic. Tests 11; mutation checks 9 of 9 and 6 of 6 on a green suite; the mutation runner now
+    refuses a red suite (a red test catches every break for free). Commit c6240cf. Corrected pair started
+    19:47:39 (`scratch/p1_run2.sh`): soft from about 19:58, text from about 20:46, done about 21:25.
+55. FEED PLAN v2 (`docs/design/WRITE_FEED_PLAN_2026-12-08.md`) to the owner's rulings of 19:25: equal
+    thirds first, the language with more data dominating later; pages 50, synthetic 25, real 25; rise to
+    0.9 by step 2,000, wave over 300 steps, surprise 5 %; buffer after 15 minutes of dead network; holes
+    64, 128, 256, 512. Stock measured (dedup stack: 54 / 37 / 21 parquet files, 10.72 / 6.73 / 3.41 GB;
+    edit rows 97,049 / 29,326 / 20,750). Build order S1 to S8 and the adversarial catalogue A1 to A26
+    written. Nothing built: it waits for the owner's go and for three answers (the reading of "dominate
+    later", one lesson one weight, epochs over real-commit rows).
 
 ## 7. Kolkata (the room, #109 to #112)
 
