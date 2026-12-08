@@ -369,6 +369,26 @@ docs/handoff/evidence_2026-12-08/).
     written. Nothing built: it waits for the owner's go and for three answers (the reading of "dominate
     later", one lesson one weight, epochs over real-commit rows).
 
+56. P1, THE CORRECTED PAIR, READ WITH THE NEW JUDGE (soft 19:57:38 to 20:32:36, judged again 21:45:35 to
+    21:53:02; text 21:10:20 to 21:45:26; 48 pages never taught; floor = know only the frequencies).
+    Codes right, levels 1 to 31: soft 0.49, text 1.23, floor 0.58. Levels 32 to 48: soft 48.96, text 49.63,
+    floor 48.80. Loss of the true code (mean over levels), 1 to 31: soft 7.078, text 7.065, frequency-only
+    5.757; 32 to 48: 3.608, 3.515, 3.501. Gain over frequency-only: soft -0.891 nats (2 levels of 48 above),
+    text -0.850 (8 above). Right where the most frequent code is wrong: soft 0.03 / 1.69 %, text 0.85 / 2.97 %.
+    Level 32 alone (floor 1.28 %, frequency-only loss 6.26): soft 4.58 % (loss 6.37), text 14.14 % (loss 5.77,
+    the only level with a gain, +0.49). Training loss: soft 6.62 to 5.03, text 8.53 to 4.95, frequency-only 4.96.
+    READING: both underperform (memorised 576 pages, worse than frequency-only on new pages); text ahead on
+    every count; one real signal at level 32 on the text way. NOT established: whether 14 % is reading or a
+    lookup by token. Card time tonight about 2 h 50 min against the 1 h 30 given: two agent faults (a head
+    started at zero, 35 minutes; the module edited while a launcher waited, 35 minutes, the text arm crashed
+    at 20:53:24 and was rerun; its partial record is `runs/p1_text_freq_crashed_2053`).
+    TOOL: `p1_codes.py` judge now records the loss of the true code against frequency-only, the gain a level,
+    the hard units, and `--judge-only ADAPTER` (commit 20f04da; 12 tests; 19 breaks of 19 caught).
+    OWNER 21:50: lesson weight A (one lesson one weight); real-commit rows up to four passes; NO BUILD of the
+    pipeline now: observe the test, write the plan for the outcome, simplify it, show it, then build. Plan
+    for the outcome: `docs/design/WRITER_NEXT_PLAN_2026-12-08.md`. He also asked for more C and Rust datasets
+    in the same format from the Hub (search started 21:53).
+
 ## 7. Kolkata (the room, #109 to #112)
 
 17. THEIR ANSWER (#114, 00:43, read in full at 08:25): the sets were different files (their sha 4eb2a095, ours
