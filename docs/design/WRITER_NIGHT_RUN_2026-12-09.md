@@ -1,0 +1,98 @@
+# The first night of the TEXT path (contract, written before anything ran; 8 December 2026, 22:30)
+
+THE OWNER'S ORDER (21:58, his words): "After the data pipeline problem is already solved, execute the text path
+with some trainer code and everything. Check the pipeline, test run the pipeline slowly and steadily, then let
+it run ... figure out the circuit breakers, the actual red lines to avoid ... 2 hours 50 minutes is not enough,
+you have to use the whole night ... we have to create a resumable trainer for this ... produce metrics to track
+that actually reflect the truth, not vanity metrics ... The experiment description in the ML flow has to be
+written. Everything has to be properly documented."
+
+## 1. What runs
+
+1. Body Qwen2.5-Coder-1.5B frozen, LoRA rank 64 (fixed by the owner), a new head over the codebook (frozen v2.0).
+2. The TEXT way (P1, 8 December: text ahead of soft on every count; the only level with a gain was level 32):
+   inside the hole the body reads the tokens that the codes of the levels before k decode to, and answers
+   the codes of level k.
+3. Levels 28 to 40 taught (13 levels, one lesson one weight); all 48 levels judged, so untaught levels show too.
+4. Forms F1 to F4 and disturbances D1 to D4 from `WRITE_FEED_PLAN_2026-12-08.md` sections 5 and 6; difficulty
+   from its section 7 (clean to step 400, ramp to 0.9 by step 2,000, wave, 5 % surprise, three brakes).
+5. Sources: pages 50 (the stack, the codebook trainer's own road), synthetic edits 25 (NextCoder), real
+   commits 25 (CommitPackFT-rated, EditPackFT); languages a third each; a real-commit row may return up to
+   four passes; the copies on disk are a buffer, read only after 15 minutes of dead stream.
+
+## 2. The truth metrics (held-out, never taught; each printed beside its baseline)
+
+JUDGE PAGES: the 48 pages of P1 (16 a language), fixed for the whole run, never served by the feeder.
+REFERENCE PAGES: P1's 576 teaching pages, used for nothing but the two baselines.
+
+| metric | what it is | its baseline | why it is truth |
+|---|---|---|---|
+| T1 gain a level (nats) | frequency-only loss minus the model's loss of the true code, teacher forcing | 0 (a model that knows only how often each code occurs) | P1 read -0.85: worse than the baseline on new pages |
+| T2 hard units | codes right where the most frequent code is wrong | 0 | the frequent code scores nothing there |
+| T3 level 32 top-1 | codes right at level 32 | floor 1.28 %; the lookup-by-token table (measured at start) | P1's 14 % may be only a lookup |
+| T4 free writing | levels 28 to 40 with the body's OWN codes as the text of the next level; the hole decoded and counted against the page | teacher codes: level 40 reads 99.43 % of tokens | the product: the body writes the hole |
+| T5 data truth | served by language, source, form; repeated; from_buffer; dropped by reason; dry; impatient | repeated 0 | "it learned the same rust again and again" |
+
+The training loss is logged every 20 steps and is called what it is: a training loss.
+
+## 3. The red lines (fixed here; the trainer enforces them itself and stops cleanly)
+
+Judge at steps 250, 500, 1,000, then every 1,000 steps (about 43 minutes each). Checkpoint every 1,000 steps
+and at every stop.
+
+| line | the reading | the action |
+|---|---|---|
+| RL-1 no signal | at the step-2,000 judge fewer than 4 of the 13 taught levels have a gain above 0 | STOP |
+| RL-2 memorising | two judges in a row: training loss down by 0.10 or more and the taught band's gain not up | STOP |
+| RL-3 settled | after the band's gain first turns positive: three judges in a row each gaining under 0.02 nats | STOP |
+| RL-4 diverged | training loss above 3 times its best for 5 lines: the brake (d to 0); not back under 1.2 times within 1,000 steps | STOP |
+| RL-5 data | a row or page served twice; a judge page served; a language more than 5 points off its share over the last 2,000 lessons while every language has stock; all reservoirs empty for 15 minutes; a buffer row while the stream is up | STOP at once |
+| RL-6 machine | 83 C or more three readings in a row; 11.0 GB allocated; a loss that is not a number | STOP |
+| RL-7 clock | 14 hours of wall clock, or 09:30 IST, whichever comes first | STOP |
+
+Alert lines (written in the log and the status, never a stop): pace under 60 % of 0.55 seconds a lesson for
+30 minutes; a dry source; more than 5 % impatient lessons.
+
+WHAT MUST NOT STOP THE RUN: the three ramp brakes of the plan (hold, back by 0.2, give up for a while); one loss
+spike; Rust's real commits running dry (their share goes to Rust pages and Rust synthetic edits).
+
+WHY THESE NUMBERS: P1 reached -0.85 nats and 2 to 8 levels of 48 above the baseline with 2,160 lessons on 576
+pages. Fresh pages close the memorising road. Level 32 was already +0.49 after about 45 lessons at that level.
+So 8,000 lessons over 13 levels must show at least 4 levels above the baseline, or the lesson is wrong.
+
+## 4. WHAT COUNTS AS SUCCESS AT DAWN (written before the run)
+
+1. Not stopped by RL-1 to RL-4.
+2. The taught band's gain is above +0.10 nats, with 8 or more of its 13 levels above 0.
+3. T4 is reported with its baseline beside it, whatever it is. A number is the deliverable; a small true
+   number beats a large flattering one.
+
+## 5. Resume, control, watch
+
+1. One checkpoint file `runs/writer_v1/ckpt/state.pt`: adapters, head, optimizer, step, lesson count, the
+   random states, the feeder's positions, reservoirs, served ids, the two bags, the difficulty state.
+2. A transient user unit `w1-writer-text`; `scripts/writer_launch.sh` is the one entry point (the cron nurse
+   every 5 minutes and the boot guard call it; a STOP file holds it); `scripts/writer_ctl.sh status|stop|resume|log`.
+3. The static parts of a lesson are a pure function of (seed, lesson number): an interrupted run and an
+   uninterrupted one teach the same lessons.
+4. Reading progress: `scripts/codec_v2_progress.py --writer` (the one progress tool, extended).
+5. MLflow: experiment `chintak.writer`, its description written in the experiment; one run for the night;
+   step-indexed metrics; run-level scalars at the end only.
+
+## 6. Build order for the night (one stage one commit; a stage counts on its adversarial tests and a
+mutation check of at least 8 breaks caught in full)
+
+| stage | file | tests |
+|---|---|---|
+| S1 | `feed_sources.py` (pages through the codebook feeder; edit rows from the Hub; reservoirs; buffer rule) | A3, A4, A5, A6, A7, A21, A23 |
+| S2 | `feed_lessons.py` (F1 to F4, the mutation list, D2 to D4) | A14 to A18, A20 |
+| S3 | `feed_mixer.py` (R1 to R4, d(step), the three brakes, D1) | A8 to A13 |
+| S4 | `feed_state.py` (the one checkpoint, resume) | A1, A2, A24, A25 |
+| S5 | `feed_log.py` (the update line) | A21, A22 |
+| S6 | dry run without a model | A17, A18, A20, A26 |
+| S7 | `writer_train.py` (the loop, the judge, the red lines, checkpoints, MLflow) | A1, A13, A24 on the real loop |
+| S8 | slow test run on the card, a kill and a resume, then the night |
+
+## 7. Build log (one line a stage, newest last)
+
+(kept by the agent through the night)
