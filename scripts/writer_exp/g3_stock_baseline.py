@@ -142,8 +142,9 @@ def token_classes(tok) -> tuple[np.ndarray, np.ndarray]:
     languages' keywords excluded), and a token that is whitespace only."""
     import keyword
     words = set(keyword.kwlist) | set(getattr(keyword, "softkwlist", ())) | C_RUST_WORDS
-    word = np.zeros(int(tok.vocab_size), dtype=bool)
-    space = np.zeros(int(tok.vocab_size), dtype=bool)
+    n = max(int(tok.vocab_size), 1 + max(tok.get_added_vocab().values(), default=-1))     # the markers sit above the base vocabulary
+    word = np.zeros(n, dtype=bool)
+    space = np.zeros(n, dtype=bool)
     for i, t in enumerate(tok.convert_ids_to_tokens(list(range(int(tok.vocab_size))))):
         s = t.replace("Ġ", "").replace("Ċ", "")
         space[i] = t.strip("ĠĊ") == "" and s != t
@@ -157,8 +158,8 @@ def split_wrong(page: np.ndarray, span: DT.Span, written: list, word: np.ndarray
     outside = set(int(t) for t in np.concatenate([page[:span.a], page[span.b:]]))
     truth = np.asarray(page[span.a:span.b], dtype=np.int64)
     wrong = [int(truth[j]) for j in range(len(written)) if written[j] != truth[j]]
-    names = [t for t in wrong if word[t]]
-    return {"wrong_word": len(names), "wrong_space": int(sum(1 for t in wrong if space[t])),
+    names = [t for t in wrong if t < len(word) and word[t]]
+    return {"wrong_word": len(names), "wrong_space": int(sum(1 for t in wrong if t < len(space) and space[t])),
             "word_elsewhere": int(sum(1 for t in names if t in outside))}
 
 

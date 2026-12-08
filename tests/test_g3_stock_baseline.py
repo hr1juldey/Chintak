@@ -150,6 +150,8 @@ def test_the_split_counts_name_pieces_and_whitespace_among_the_wrong_tokens():
     assert G.split_wrong(page, span, [7, 0, 0, 0], word, space) == {"wrong_word": 2, "wrong_space": 1, "word_elsewhere": 1}, \
         "the wrong are 8 (a name, not elsewhere), 9 (whitespace) and 5 (a name, elsewhere)"
     assert G.split_wrong(page, span, [7, 8, 9, 5], word, space) == {"wrong_word": 0, "wrong_space": 0, "word_elsewhere": 0}
+    assert G.split_wrong(np.array([99, 5], dtype=np.int64), DT.Span(0, 1), [7], word, space)["wrong_word"] == 0, \
+        "a token outside the lookup tables (a marker id) is neither a name nor whitespace"
     rows = [{"wrong": 10, "wrong_word": 6, "wrong_space": 3, "word_elsewhere": 3},
             {"wrong": 5, "wrong_word": 0, "wrong_space": 0, "word_elsewhere": 0}]
     s = G.split_summary(rows)
@@ -166,7 +168,7 @@ def test_token_classes_on_the_body_s_own_tokenizer():
     tok = pytest.importorskip("transformers").AutoTokenizer.from_pretrained(B.BODY_NAME)
     word, space = G.token_classes(tok)
     tid = tok.convert_tokens_to_ids
-    assert len(word) == len(space) == int(tok.vocab_size)
+    assert len(word) == len(space) > int(tok.vocab_size), "the lookup covers the marker ids, which sit above the base vocabulary"
     assert word[tid("Ġvalue")] and word[tid("Ġfoo")], "pieces of a name"
     assert not word[tid("Ġdef")] and not word[tid("Ġreturn")], "a keyword is not a name"
     numbers = [i for i, t in enumerate(tok.convert_ids_to_tokens(list(range(int(tok.vocab_size))))) if re.fullmatch(r"Ġ?\d+", t)]
