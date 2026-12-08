@@ -125,6 +125,27 @@ def test_synthetic_rows_carry_instruction_old_new_and_an_absolute_id_then_the_so
         feed.close()
 
 
+def test_a_reader_that_read_everything_it_may_leaves_its_waiting_rows_as_stock(tmp_path):
+    """Found by the dry run of S6: readers dry with rows waiting in their reservoirs and the stock saying 0, so the
+    mixer never chose them. Waiting rows are stock; a source is empty only when they are gone too."""
+    root = tmp_path / "hub"
+    for lang in FT.LANGS:
+        next_file(root, f"{lang}.arrow", lang, 3)
+    feed = make_feed(tmp_path, root)
+    feed.start()
+    try:
+        deadline = time.time() + 10
+        while not all(r.dry for r in feed.readers if r.source == "synthetic") and time.time() < deadline:
+            time.sleep(0.05)
+        assert all(r.dry for r in feed.readers if r.source == "synthetic")
+        assert feed.stock()[("python", "synthetic")] == 3 and feed.have("python", "synthetic")
+        assert feed.dry("python", "synthetic") is False
+        drain(feed, "python", "synthetic", 10, seconds=3)
+        assert feed.stock()[("python", "synthetic")] == 0 and feed.dry("python", "synthetic")
+    finally:
+        feed.close()
+
+
 def test_a_real_commit_row_returns_in_later_passes_up_to_the_limit_and_never_more(tmp_path, monkeypatch):
     monkeypatch.setattr(FT, "MAX_PASSES", 2)
     root = tmp_path / "hub"

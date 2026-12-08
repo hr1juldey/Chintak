@@ -456,21 +456,162 @@ def show(s: dict) -> None:
     print("\nwhich tokens are wrong and how many a page carries: scripts/codec_v2_error_anatomy.py")
 
 
+# ---- the TEXT path writer (--writer) ------------------------------------------------------------------------
+WRITER_UNIT = "writer-text-v1"
+WRITER_MAX_HOURS = 14.0                 # RL-7
+TAUGHT = tuple(range(28, 41))           # the taught levels
+
+
+def read_jsonl(path: Path) -> list:
+    """Rows of a JSON-lines file, oldest first; a malformed line is skipped (a power cut can cut the last one)."""
+    out = []
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            if line.strip():
+                try:
+                    out.append(json.loads(line))
+                except ValueError:
+                    pass
+    return out
+
+
+def writer_stretch(rows: list) -> list:
+    """The update lines since the last start or resume. The run's hours only grow inside one stretch: a line
+    whose hours (or step) are not above the line before it is the first line of a new stretch."""
+    start = 0
+    for i in range(1, len(rows)):
+        if rows[i].get("step", 0) < rows[i - 1].get("step", 0) or rows[i].get("hours", 0.0) < rows[i - 1].get("hours", 0.0):
+            start = i
+    return rows[start:]
+
+
+def writer_summary(run: Path, hours: float | None = None) -> dict:
+    """The TEXT path writer's page from its own files: train.jsonl (an update line every 20 steps), judge.jsonl
+    (the judges), status.json, STOP_REASON.txt, baseline.json. Nothing is read that the run did not write;
+    only means and differences over the lines are computed here. `hours`: the window of the pace and the
+    machine readings (None = the whole stretch)."""
+    rows = read_jsonl(run / "train.jsonl")
+    judges = [r for r in read_jsonl(run / "judge.jsonl") if r.get("kind") == "judge"]
+
+    def read_json(name: str) -> dict:
+        p = run / name
+        try:
+            return json.loads(p.read_text()) if p.is_file() else {}
+        except ValueError:
+            return {}
+
+    def at(r) -> datetime | None:
+        try:
+            return datetime.strptime(str(r.get("at", ""))[:19], "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return None
+
+    status, base = read_json("status.json"), read_json("baseline.json")
+    reason_file = run / "STOP_REASON.txt"
+    stop = reason_file.read_text().strip() if reason_file.is_file() else ""
+    stretch = writer_stretch(rows)
+    last = stretch[-1] if stretch else {}
+    now = datetime.now()
+    recent = [r for r in stretch if hours is None or (at(r) and (now - at(r)).total_seconds() <= hours * 3600.0)] or stretch
+    nums = lambda xs: [x for x in xs if isinstance(x, (int, float))]  # noqa: E731  numbers only (None and NaN mean not measured)
+    temp_max = max(nums(r.get("gpu_temp") for r in recent), default=None)
+    out = {"run": str(run), "now": now.strftime("%Y-%m-%d %H:%M:%S"), "lines": len(rows), "stretch_lines": len(stretch),
+           "status": status.get("status", "no status file"), "reason": status.get("reason", ""), "stop_reason": stop,
+           "alerts": status.get("alerts", []), "red": status.get("red"),
+           "step": last.get("step", 0), "lessons": last.get("lessons", 0), "last_at": last.get("at", ""),
+           "loss": last.get("loss"), "loss_min": min(nums(r.get("loss") for r in stretch), default=None),
+           "d": last.get("d"), "pace": mean([r.get("pace") for r in recent]), "ramp": last.get("ramp", ""),
+           "hours_run": last.get("hours", 0.0), "hours_left": max(0.0, WRITER_MAX_HOURS - float(last.get("hours", 0.0) or 0.0)),
+           "gpu_temp": last.get("gpu_temp"), "gpu_temp_max": temp_max,
+           "gpu_gb": last.get("gpu_gb"), "gpu_gb_max": max(nums(r.get("gpu_gb") for r in recent), default=None),
+           "served": last.get("served", {}), "recent_shares": last.get("recent", {}), "dropped": last.get("dropped", {}),
+           "no_row": last.get("no_row", 0), "dist": last.get("dist", {}), "repeated": last.get("repeated", 0),
+           "fatal": last.get("fatal", 0), "skipped_seen": last.get("skipped_seen", 0), "net_fail": last.get("net_fail", 0),
+           "from_buffer": last.get("from_buffer", 0), "impatient": last.get("impatient", 0),
+           "reservoirs": last.get("reservoirs", {}), "dry": sorted(k for k, v in last.get("dry", {}).items() if v),
+           "baseline": {k: base.get(k) for k in ("floor32", "judge_pages", "ref_pages")} if base else {}, "judges": judges,
+           "steps_an_hour": None, "lessons_an_hour": None}
+    if len(recent) >= 2 and at(recent[0]) and at(recent[-1]):
+        span = (at(recent[-1]) - at(recent[0])).total_seconds()
+        if span > 0:
+            out["steps_an_hour"] = (recent[-1].get("step", 0) - recent[0].get("step", 0)) / (span / 3600.0)
+            out["lessons_an_hour"] = (recent[-1].get("lessons", 0) - recent[0].get("lessons", 0)) / (span / 3600.0)
+    return out
+
+
+def show_writer(s: dict) -> None:
+    sv, rs = s["served"], s["recent_shares"]
+    lang, src, form = sv.get("lang", {}), sv.get("source", {}), sv.get("form", {})
+    rl, dr, di, fr = rs.get("lang", {}), s["dropped"], s["dist"], s["reservoirs"]
+    print(f"THE WRITER   TEXT path   {s['run']}")
+    print(f"read at {s['now']}   last line {s['last_at'] or 'none'}   {s['lines']} lines, {s['stretch_lines']} this stretch")
+    print("\n1. STATE")
+    state = "running" if s["status"] == "running" else f"{s['status']}: {s['reason'] or s['stop_reason'] or 'no reason written'}"
+    print(f"  {state}")
+    print(f"  step {s['step']}   lessons taught {s['lessons']}   run so far {f(s['hours_run'], 2)} h   RL-7 (14 h) in {f(s['hours_left'], 2)} h")
+    print("\n2. SPEED   s a row taken (P1 measured 0.55 s a lesson)")
+    print(f"  pace {f(s['pace'], 3)}   steps an hour {f(s.get('steps_an_hour'), 0)}   lessons an hour {f(s.get('lessons_an_hour'), 0)}")
+    print("\n3. TRAINING LOSS   fresh lessons; it also falls while the run memorises, so judge by section 6")
+    print(f"  last {f(s['loss'], 4)}   lowest this stretch {f(s['loss_min'], 4)}   difficulty d {f(s['d'], 3)}   ramp {s['ramp']}")
+    print("\n4. SERVED SINCE THE START   percent")
+    print(f"  language   python {f(lang.get('python'))}   c {f(lang.get('c'))}   rust {f(lang.get('rust'))}"
+          f"   (last 2,000 lessons: {f(rl.get('python'))} / {f(rl.get('c'))} / {f(rl.get('rust'))})")
+    print(f"  source     pages {f(src.get('pages'))}   synthetic {f(src.get('synthetic'))}   real {f(src.get('real'))}")
+    print(f"  form       F1 fill {f(form.get('F1'))}   F2 fix-by-force {f(form.get('F2'))}   F3 edit {f(form.get('F3'))}   F4 from scratch {f(form.get('F4'))}")
+    print(f"  dropped    too long {dr.get('too_long', 0)}   page short {dr.get('page_short', 0)}   no function {dr.get('no_function', 0)}"
+          f"   no change {dr.get('no_change', 0)}   no hole {dr.get('no_hole', 0)}   no row {s['no_row']}")
+    print(f"  disturb.   surprises {di.get('surprises', 0)}   noisy codes {di.get('swaps', 0)}   wrong instruction {di.get('d2', 0)}"
+          f"   vague {di.get('d3', 0)}   noisy code {di.get('d4', 0)}")
+    print("\n5. DATA TRUTH   red line RL-5")
+    print(f"  served twice {s['repeated']}   readers died {s['fatal']}   skipped as seen {s['skipped_seen']}   net failures {s['net_fail']}"
+          f"   from buffer {s['from_buffer']}")
+    print("  waiting    " + "   ".join(f"{k} {v}" for k, v in sorted(fr.items())))
+    print(f"  dry        {', '.join(s['dry']) or 'none'}   impatient lessons {s['impatient']}")
+    print("\n6. THE JUDGES   48 pages never served; gain in nats over knowing only how often each code occurs")
+    print("  step      gain    levels above    level 32 pct (floor)    hard units pct    free writing pct (teacher)")
+    for jg in s["judges"][-12:]:
+        hard = jg.get("hard_pct") or []
+        band = mean(hard[27:40]) if len(hard) >= 48 else None
+        free = jg.get("free", {})
+        print(f"  {jg.get('step', 0):>6}   {f(jg.get('gain'), 3)}    {jg.get('above', 0)} of 13           "
+              f"{f(jg.get('level32_pct'))} ({f(jg.get('floor32'))})              {f(band, 2)}             "
+              f"{f(free.get('own_tokens_right'))} ({f(free.get('teacher_tokens_right'))})")
+    tail = s["judges"][-1].get("level_gain") if s["judges"] else None
+    if tail and len(tail) >= 48:
+        print("  gain a level at the last judge, the taught levels 28 to 40:")
+        print("   " + "  ".join(f"{k}:{tail[k - 1]:+.2f}" for k in TAUGHT))
+        print(f"  coarse levels 1 to 31 {f(mean(tail[:31]), 3)}    fine levels 32 to 48 {f(mean(tail[31:]), 3)}    all 48 {f(mean(tail), 3)}")
+    print("\n7. MACHINE")
+    print(f"  GPU {s['gpu_temp']} C (highest in the window {s['gpu_temp_max']})   {f(s['gpu_gb'], 2)} GB allocated (highest {f(s['gpu_gb_max'], 2)})")
+    print(f"\nALERTS (never a stop): {'; '.join(s['alerts']) if s['alerts'] else 'none'}")
+    print(f"RED LINE READING: {s['red'] or 'none crossed'}")
+    if s["status"] != "running":
+        print(f"STOPPED: {s['reason'] or s['stop_reason'] or 'no reason written'}")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("run", nargs="?", default=str(ROOT / "runs/codec_v2"), help="the run folder (default: the live run)")
+    ap.add_argument("run", nargs="?", default=None, help="the run folder (default: the live codebook run; with --writer the live writer run)")
     ap.add_argument("--hours", default="3", help="window for the trend and the buckets: hours, 'seg' = since the last start (default 3; 0 = all)")
     ap.add_argument("--bucket", type=float, default=30.0, help="minutes per bucket (default 30)")
     ap.add_argument("--exams", type=int, default=8, help="how many exams to list (default 8)")
     ap.add_argument("--json", action="store_true", help="print the computed numbers as JSON instead of the page")
     ap.add_argument("--fit-target", default="12-09 00:00", help="where the projection aims, 'MM-DD HH:MM' (default: the Tuesday night of the stop)")
+    ap.add_argument("--writer", action="store_true", help="read a TEXT-path writer run (train.jsonl, judge.jsonl, status.json): the writer's page")
     a = ap.parse_args(argv)
+    hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
+    if a.writer:
+        s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", hours)
+        if a.json:
+            print(json.dumps(clean(s), indent=1, allow_nan=False))
+        else:
+            show_writer(s)
+        return 0
     try:
         datetime.strptime(f"2000 {a.fit_target}", "%Y %m-%d %H:%M")
     except ValueError:
         ap.error(f"--fit-target must look like '12-09 00:00', not {a.fit_target!r}")
-    hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
-    s = summarize(Path(a.run), hours, a.bucket, a.exams, a.fit_target)
+    s = summarize(Path(a.run) if a.run else ROOT / "runs/codec_v2", hours, a.bucket, a.exams, a.fit_target)
     if a.json:
         print(json.dumps(clean(s), indent=1, allow_nan=False))
     else:

@@ -189,3 +189,68 @@ def test_projection_sets_its_pace_from_the_exams_since_the_last_start(tmp_path):
     p = P.summarize(run, None, 30, 8)["projection"]
     assert p["exams"] == 2 and p["first"] == "12-06 11:30"
     assert abs(p["langs"]["python"]["ratio"] - 0.5) < 1e-9           # the two exams after the resume: 204.8 -> 102.4 wrong a page
+
+
+# ---- the writer's page (--writer), 9 December 2026 -----------------------------------------------------------
+def ago(minutes: float) -> str:
+    from datetime import datetime, timedelta
+    return (datetime.now() - timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def write_writer_run(tmp_path):
+    """A writer run of two stretches (a resume in the middle): four update lines, then three; three judges; the last
+    line of train.jsonl cut in the middle (a power cut)."""
+    run = tmp_path / "writer"
+    run.mkdir()
+    served = {"lang": {"python": 34.0, "c": 33.0, "rust": 33.0}, "source": {"pages": 50.0, "synthetic": 25.0, "real": 25.0},
+              "form": {"F1": 25.0, "F2": 25.0, "F3": 25.0, "F4": 25.0}, "n": 0}
+    rows = []
+    plan = [(200, 20, 200, 0.2, 0.60, 6.0, 61), (180, 40, 400, 0.5, 0.58, 5.5, 62), (160, 60, 600, 0.9, 0.56, 5.2, 63), (140, 80, 800, 1.2, 0.55, 5.0, 64),
+            (50, 80, 800, 0.95, 0.57, 5.1, 65), (30, 100, 1000, 1.3, 0.55, 4.9, 66), (10, 120, 1200, 1.6, 0.54, 4.8, 67)]
+    for minutes, step, lessons, hours, pace, loss, temp in plan:
+        rows.append({"at": ago(minutes), "step": step, "lessons": lessons, "hours": hours, "pace": pace, "loss": loss, "d": 0.5,
+                     "ramp": "up", "served": {**served, "n": lessons}, "recent": served, "dropped": {"too_long": 3}, "no_row": 2,
+                     "dist": {"surprises": 10, "swaps": 40}, "repeated": 0, "fatal": 0, "skipped_seen": 5, "net_fail": 1,
+                     "from_buffer": 0, "impatient": 1, "reservoirs": {"c_real": 17, "python_pages": 0},
+                     "dry": {"real_python": 1, "real_c": 0}, "gpu_temp": temp, "gpu_gb": 6.5})
+    judges = []
+    for k, (step, gain, above, l32) in enumerate(((40, -0.8, 1, 5.0), (80, -0.5, 4, 12.0), (120, -0.2, 6, 18.0))):
+        judges.append({"kind": "judge", "step": step, "gain": gain, "above": above, "level32_pct": l32, "floor32": 1.28,
+                       "level_gain": [-1.0] * 27 + [0.5] * 13 + [-0.5] * 8, "hard_pct": [0.0] * 27 + [1.0] * 13 + [0.0] * 8,
+                       "free": {"own_tokens_right": 40.0 + k, "teacher_tokens_right": 88.5}})
+    (run / "train.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n" + '{"kind": "judge"')
+    (run / "judge.jsonl").write_text("\n".join(json.dumps(r) for r in judges) + "\n")
+    (run / "status.json").write_text(json.dumps({"status": "stopped", "reason": "", "red": None, "alerts": ["dry: real_python"]}))
+    (run / "STOP_REASON.txt").write_text("RL-7: 14 hours of wall clock\n")
+    (run / "baseline.json").write_text(json.dumps({"floor32": [1.28] * 48, "judge_pages": 48, "ref_pages": 576}))
+    return run
+
+
+def test_the_writers_page_reads_the_stretch_after_a_resume_and_the_judges(tmp_path):
+    s = P.writer_summary(write_writer_run(tmp_path))
+    assert s["lines"] == 7 and s["stretch_lines"] == 3            # hours 0.95 after 1.2: the resume begins a stretch
+    assert s["step"] == 120 and s["lessons"] == 1200
+    assert abs(s["pace"] - (0.57 + 0.55 + 0.54) / 3) < 1e-9
+    assert abs(s["steps_an_hour"] - 60.0) < 1e-6 and abs(s["lessons_an_hour"] - 600.0) < 1e-6   # 40 steps, 400 lessons in 40 minutes
+    assert abs(s["hours_left"] - 12.4) < 1e-9 and s["loss_min"] == 4.8
+    assert s["gpu_temp"] == 67 and s["gpu_temp_max"] == 67 and s["gpu_gb_max"] == 6.5
+    assert s["dry"] == ["real_python"] and s["no_row"] == 2 and s["status"] == "stopped"
+    assert [j["step"] for j in s["judges"]] == [40, 80, 120]
+    assert s["baseline"]["floor32"] == [1.28] * 48
+
+
+def test_the_writers_window_keeps_the_last_quarter_hour_only(tmp_path):
+    s = P.writer_summary(write_writer_run(tmp_path), 0.25)
+    assert abs(s["pace"] - 0.54) < 1e-9 and s["steps_an_hour"] is None    # one line in the window: no rate
+
+
+def test_the_writers_flag_prints_json_and_the_page(tmp_path, capsys):
+    run = tmp_path / "empty"
+    run.mkdir()
+    assert P.main(["--writer", str(run), "--json"]) == 0
+    s = json.loads(capsys.readouterr().out)
+    assert s["status"] == "no status file" and s["lines"] == 0 and s["step"] == 0
+    assert P.main(["--writer", str(write_writer_run(tmp_path))]) == 0
+    page = capsys.readouterr().out
+    assert "THE WRITER" in page and "STOPPED: RL-7: 14 hours of wall clock" in page
+    assert "28:+0.50" in page and "40:+0.50" in page and "3 of" not in page

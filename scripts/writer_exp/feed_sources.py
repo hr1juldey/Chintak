@@ -631,12 +631,17 @@ class Feed:
 
     # -- stock, state, log -----------------------------------------------------------------------------
     def stock(self) -> dict[tuple, int]:
-        """Rows left a (language, source): pages by bytes not yet served; edits from the readers."""
+        """Rows left a (language, source): pages by bytes not yet served; edits from the readers plus the rows
+        waiting in the reservoir. A reader that read everything it may is dry; its waiting rows are still stock
+        (the dry run of S6: three readers dry, 160 rows waiting in each, the stock said 0, the mixer never chose them)."""
         out: dict[tuple, int] = {}
         for lang in FT.LANGS:
             out[(lang, "pages")] = self._page_stock(lang)
             for source in self.repositories:
                 out[(lang, source)] = sum(self._reader_stock(r) for r in self.readers if r.lang == lang and r.source == source)
+        with self.lock:
+            for (lang, source), q in self.reservoirs.items():
+                out[(lang, source)] = out.get((lang, source), 0) + len(q)
         return out
 
     def _page_stock(self, lang: str) -> int:
