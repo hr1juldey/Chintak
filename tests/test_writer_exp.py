@@ -430,6 +430,55 @@ def test_g1_ceiling_from_readouts(rel):
     assert res["threshold"] == 0.3 and set(res["per_lang"]) == {"python", "c"}
 
 
+def test_corrupt_codes_breaks_only_the_band_and_only_a_share():
+    """A wrong code is never its own, only the band is touched, the share holds, the same seed repeats."""
+    levels = [1, 2, 4, 8]
+    idx = torch.arange(15).view(1, 15) % 16
+    big = idx.repeat(2000, 1)
+    same, info = G1.corrupt_codes(idx, levels, 1, 4, 0.0, 16, seed=3)
+    assert torch.equal(same, idx) and info["codes_changed"] == 0 and info["codes_in_band"] == 15
+    all_bad, info = G1.corrupt_codes(idx, levels, 2, 3, 1.0, 16, seed=3)
+    band = torch.tensor([False] + [True] * 6 + [False] * 8)
+    assert torch.equal(all_bad[:, ~band], idx[:, ~band])                       # levels 1 and 4 untouched
+    wrong = all_bad[:, band]
+    assert bool(((wrong != idx[:, band]) & (wrong >= 0) & (wrong < 16)).all())
+    assert info == {"levels": [2, 3], "rate": 1.0, "seed": 3, "codes_in_band": 6, "codes_changed": 6}
+    many, info = G1.corrupt_codes(big, levels, 1, 4, 1.0, 16, seed=9)       # "never its own" on a large draw
+    assert bool((many != big).all()) and info["codes_changed"] == 30_000
+    half, info = G1.corrupt_codes(big, levels, 1, 4, 0.5, 16, seed=5)
+    again, _ = G1.corrupt_codes(big, levels, 1, 4, 0.5, 16, seed=5)
+    other, _ = G1.corrupt_codes(big, levels, 1, 4, 0.5, 16, seed=6)
+    assert 0.47 < info["codes_changed"] / info["codes_in_band"] < 0.53
+    assert torch.equal(half, again) and not torch.equal(half, other)
+    with pytest.raises(SystemExit):
+        G1.corrupt_codes(idx, levels, 3, 9, 0.5, 16)
+
+
+def test_corrupt_readouts_is_the_exam_path_when_nothing_is_broken(rel):
+    """Rate 0 gives the exam's own readout, word for word; every code wrong gives another; the band is checked."""
+    t = torch.from_numpy(tiny_pages(2, 10).astype(np.int64))
+    n_codes, dev = rel.model.vq.embeddings[0].num_embeddings, torch.device("cpu")
+    clean = G0.dictionary_readouts(rel.model, t, dev, False, 2)
+    same, info = G1.corrupt_readouts(rel.model, t, dev, False, 2, rel.levels, 1, len(rel.levels), 0.0, n_codes)
+    assert torch.equal(same, clean) and info["codes_changed"] == 0 and info["codes_in_band"] == 2 * sum(rel.levels)
+    bad, info = G1.corrupt_readouts(rel.model, t, dev, False, 2, rel.levels, 1, len(rel.levels), 1.0, n_codes, seed=1)
+    assert info["codes_changed"] == info["codes_in_band"] > 0 and not torch.equal(bad, clean)
+    assert G1.parse_band("all", 7) == (1, 7) and G1.parse_band("2-5", 7) == (2, 5)
+    with pytest.raises(SystemExit):
+        G1.parse_band("5-9", 7)
+
+
+def test_g1_script_records_the_codes_it_broke(release_dir, fake_data, tmp_path):
+    """The result file says what was broken, so a broken run can never be read as a clean one."""
+    out = tmp_path / "g1_corrupt.json"
+    rc = G1.main(["--release", str(release_dir), "--data", str(fake_data), "--pages", "2", "--device", "cpu", "--batch", "2",
+                  "--corrupt", "1.0", "--corrupt-levels", "all", "--out", str(out), "--dry-run-label"])
+    assert rc == 0
+    d = json.loads(out.read_text())
+    assert d["corrupt"]["rate"] == 1.0 and d["corrupt"]["levels"] == [1, len(LEVELS)]
+    assert d["corrupt"]["codes_changed"] == d["corrupt"]["codes_in_band"] > 0
+
+
 # ---- Muon ---------------------------------------------------------------------------------------
 
 def test_muon_orthogonalizes_matrices_and_adam_takes_the_rest(rel):

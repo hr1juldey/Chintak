@@ -1,0 +1,288 @@
+{
+ "release": "v2.0",
+ "sha256": "b5020b273f24fe240479cf44181f85e10f43bc4c802647b201d6c7ea8facee3d",
+ "step": 275359,
+ "pages_per_lang": 64,
+ "corrupt": {
+  "levels": [
+   1,
+   48
+  ],
+  "rate": 0.0,
+  "seed": 0,
+  "codes_in_band": 0,
+  "codes_changed": 0
+ },
+ "per_lang": {
+  "python": {
+   "before": {
+    "tokens_right": 99.407958984375,
+    "pages_exact": 15,
+    "pages": 64
+   },
+   "after": {
+    "tokens_right": 84.503173828125,
+    "pages_exact": 0,
+    "pages": 64
+   },
+   "tokens_changed_per_page": {
+    "mean": 159.546875,
+    "max": 300
+   },
+   "g0": {
+    "all": {
+     "null": {
+      "fix_rate": 0.16752577319587628,
+      "false_fix_rate": 0.22881199680413006,
+      "n_wrong": 388,
+      "n_right": 65084,
+      "n_fixed": 65,
+      "n_false": 14892,
+      "n_selected": 15272
+     },
+     "0.1": {
+      "fix_rate": 0.16752577319587628,
+      "false_fix_rate": 0.15108167906090592,
+      "n_wrong": 388,
+      "n_right": 65084,
+      "n_fixed": 65,
+      "n_false": 9833,
+      "n_selected": 10211
+     }
+    },
+    "names": {
+     "null": {
+      "fix_rate": 0.18324607329842932,
+      "false_fix_rate": 0.2873193628266253,
+      "n_wrong": 191,
+      "n_right": 27057,
+      "n_fixed": 35,
+      "n_false": 7774,
+      "n_selected": 7961
+     },
+     "0.1": {
+      "fix_rate": 0.18324607329842932,
+      "false_fix_rate": 0.2188343127471634,
+      "n_wrong": 191,
+      "n_right": 27057,
+      "n_fixed": 35,
+      "n_false": 5921,
+      "n_selected": 6106
+     }
+    },
+    "other": {
+     "null": {
+      "fix_rate": 0.15228426395939088,
+      "false_fix_rate": 0.18718279117469167,
+      "n_wrong": 197,
+      "n_right": 38027,
+      "n_fixed": 30,
+      "n_false": 7118,
+      "n_selected": 7311
+     },
+     "0.1": {
+      "fix_rate": 0.15228426395939088,
+      "false_fix_rate": 0.10287427354248298,
+      "n_wrong": 197,
+      "n_right": 38027,
+      "n_fixed": 30,
+      "n_false": 3912,
+      "n_selected": 4105
+     }
+    },
+    "dict": {},
+    "both": {}
+   },
+   "gate": {
+    "fix_rate": 0.16752577319587628,
+    "false_fix_rate": 0.15108167906090592,
+    "go_on": false
+   }
+  },
+  "c": {
+   "before": {
+    "tokens_right": 96.38214111328125,
+    "pages_exact": 31,
+    "pages": 64
+   },
+   "after": {
+    "tokens_right": 87.628173828125,
+    "pages_exact": 0,
+    "pages": 64
+   },
+   "tokens_changed_per_page": {
+    "mean": 124.703125,
+    "max": 449
+   },
+   "g0": {
+    "all": {
+     "null": {
+      "fix_rate": 0.0071790540540540545,
+      "false_fix_rate": 0.13720207910750506,
+      "n_wrong": 2368,
+      "n_right": 63104,
+      "n_fixed": 17,
+      "n_false": 8658,
+      "n_selected": 10894
+     },
+     "0.1": {
+      "fix_rate": 0.006756756756756757,
+      "false_fix_rate": 0.09116696247464504,
+      "n_wrong": 2368,
+      "n_right": 63104,
+      "n_fixed": 16,
+      "n_false": 5753,
+      "n_selected": 7981
+     }
+    },
+    "names": {
+     "null": {
+      "fix_rate": 0.24444444444444444,
+      "false_fix_rate": 0.16850204200700117,
+      "n_wrong": 45,
+      "n_right": 27424,
+      "n_fixed": 11,
+      "n_false": 4621,
+      "n_selected": 4664
+     },
+     "0.1": {
+      "fix_rate": 0.24444444444444444,
+      "false_fix_rate": 0.12492707117852976,
+      "n_wrong": 45,
+      "n_right": 27424,
+      "n_fixed": 11,
+      "n_false": 3426,
+      "n_selected": 3469
+     }
+    },
+    "other": {
+     "null": {
+      "fix_rate": 0.002582866982350409,
+      "false_fix_rate": 0.11314461883408072,
+      "n_wrong": 2323,
+      "n_right": 35680,
+      "n_fixed": 6,
+      "n_false": 4037,
+      "n_selected": 6230
+     },
+     "0.1": {
+      "fix_rate": 0.002152389151958674,
+      "false_fix_rate": 0.06521860986547086,
+      "n_wrong": 2323,
+      "n_right": 35680,
+      "n_fixed": 5,
+      "n_false": 2327,
+      "n_selected": 4512
+     }
+    },
+    "dict": {},
+    "both": {}
+   },
+   "gate": {
+    "fix_rate": 0.006756756756756757,
+    "false_fix_rate": 0.09116696247464504,
+    "go_on": false
+   }
+  },
+  "rust": {
+   "before": {
+    "tokens_right": 99.75433349609375,
+    "pages_exact": 28,
+    "pages": 64
+   },
+   "after": {
+    "tokens_right": 87.66937255859375,
+    "pages_exact": 0,
+    "pages": 64
+   },
+   "tokens_changed_per_page": {
+    "mean": 126.484375,
+    "max": 605
+   },
+   "g0": {
+    "all": {
+     "null": {
+      "fix_rate": 0.11801242236024845,
+      "false_fix_rate": 0.17093598321875336,
+      "n_wrong": 161,
+      "n_right": 65311,
+      "n_fixed": 19,
+      "n_false": 11164,
+      "n_selected": 11320
+     },
+     "0.1": {
+      "fix_rate": 0.11801242236024845,
+      "false_fix_rate": 0.12155685872211419,
+      "n_wrong": 161,
+      "n_right": 65311,
+      "n_fixed": 19,
+      "n_false": 7939,
+      "n_selected": 8095
+     }
+    },
+    "names": {
+     "null": {
+      "fix_rate": 0.1044776119402985,
+      "false_fix_rate": 0.24805630273775747,
+      "n_wrong": 134,
+      "n_right": 27139,
+      "n_fixed": 14,
+      "n_false": 6732,
+      "n_selected": 6861
+     },
+     "0.1": {
+      "fix_rate": 0.1044776119402985,
+      "false_fix_rate": 0.19529090976086075,
+      "n_wrong": 134,
+      "n_right": 27139,
+      "n_fixed": 14,
+      "n_false": 5300,
+      "n_selected": 5429
+     }
+    },
+    "other": {
+     "null": {
+      "fix_rate": 0.18518518518518517,
+      "false_fix_rate": 0.1161060463166719,
+      "n_wrong": 27,
+      "n_right": 38172,
+      "n_fixed": 5,
+      "n_false": 4432,
+      "n_selected": 4459
+     },
+     "0.1": {
+      "fix_rate": 0.18518518518518517,
+      "false_fix_rate": 0.06913444409514828,
+      "n_wrong": 27,
+      "n_right": 38172,
+      "n_fixed": 5,
+      "n_false": 2639,
+      "n_selected": 2666
+     }
+    },
+    "dict": {},
+    "both": {}
+   },
+   "gate": {
+    "fix_rate": 0.11801242236024845,
+    "false_fix_rate": 0.12155685872211419,
+    "go_on": false
+   }
+  }
+ },
+ "overall": {
+  "before": {
+   "tokens_right": 98.51481318473816,
+   "pages_exact": 74,
+   "pages": 192
+  },
+  "after": {
+   "tokens_right": 86.60023808479309,
+   "pages_exact": 0,
+   "pages": 192
+  }
+ },
+ "threshold": 0.1,
+ "seconds": 78.73592042922974,
+ "dry_run": false
+}

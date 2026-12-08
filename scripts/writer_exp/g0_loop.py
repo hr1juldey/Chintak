@@ -214,7 +214,8 @@ def say(label: str | None, msg: str) -> None:
     print(f"{label or ''}{msg}", flush=True)
 
 
-def parse_args(argv=None, description: str = ""):
+def parse_args(argv=None, description: str = "", extra=None):
+    """The flags G0 and G1 share. `extra(parser)` adds a script's own flags."""
     p = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--release", required=True)
     p.add_argument("--data", default=str(ROOT / "data" / "stack_v2"))
@@ -227,6 +228,8 @@ def parse_args(argv=None, description: str = ""):
     p.add_argument("--body-layer", type=int, default=-1)
     p.add_argument("--no-verify", action="store_true", help="skip the sha256 check of weights.pt (never for a result)")
     p.add_argument("--dry-run-label", action="store_true", help="prefix every printed line: a dry run, not a result")
+    if extra is not None:
+        extra(p)
     return p.parse_args(argv)
 
 

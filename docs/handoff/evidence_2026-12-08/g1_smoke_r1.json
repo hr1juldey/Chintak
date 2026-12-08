@@ -1,0 +1,288 @@
+{
+ "release": "v2.0",
+ "sha256": "b5020b273f24fe240479cf44181f85e10f43bc4c802647b201d6c7ea8facee3d",
+ "step": 275359,
+ "pages_per_lang": 2,
+ "corrupt": {
+  "levels": [
+   1,
+   48
+  ],
+  "rate": 1.0,
+  "seed": 0,
+  "codes_in_band": 128958,
+  "codes_changed": 128958
+ },
+ "per_lang": {
+  "python": {
+   "before": {
+    "tokens_right": 1.3671875,
+    "pages_exact": 0,
+    "pages": 2
+   },
+   "after": {
+    "tokens_right": 2.5390625,
+    "pages_exact": 0,
+    "pages": 2
+   },
+   "tokens_changed_per_page": {
+    "mean": 757.0,
+    "max": 762
+   },
+   "g0": {
+    "all": {
+     "null": {
+      "fix_rate": 0.02130822596630327,
+      "false_fix_rate": 0.6785714285714286,
+      "n_wrong": 2018,
+      "n_right": 28,
+      "n_fixed": 43,
+      "n_false": 19,
+      "n_selected": 1514
+     },
+     "0.3": {
+      "fix_rate": 0.02130822596630327,
+      "false_fix_rate": 0.6785714285714286,
+      "n_wrong": 2018,
+      "n_right": 28,
+      "n_fixed": 43,
+      "n_false": 19,
+      "n_selected": 1514
+     }
+    },
+    "names": {
+     "null": {
+      "fix_rate": 0.0,
+      "false_fix_rate": 0.0,
+      "n_wrong": 887,
+      "n_right": 0,
+      "n_fixed": 0,
+      "n_false": 0,
+      "n_selected": 654
+     },
+     "0.3": {
+      "fix_rate": 0.0,
+      "false_fix_rate": 0.0,
+      "n_wrong": 887,
+      "n_right": 0,
+      "n_fixed": 0,
+      "n_false": 0,
+      "n_selected": 654
+     }
+    },
+    "other": {
+     "null": {
+      "fix_rate": 0.03801945181255526,
+      "false_fix_rate": 0.6785714285714286,
+      "n_wrong": 1131,
+      "n_right": 28,
+      "n_fixed": 43,
+      "n_false": 19,
+      "n_selected": 860
+     },
+     "0.3": {
+      "fix_rate": 0.03801945181255526,
+      "false_fix_rate": 0.6785714285714286,
+      "n_wrong": 1131,
+      "n_right": 28,
+      "n_fixed": 43,
+      "n_false": 19,
+      "n_selected": 860
+     }
+    },
+    "dict": {},
+    "both": {}
+   },
+   "gate": {
+    "fix_rate": 0.02130822596630327,
+    "false_fix_rate": 0.6785714285714286,
+    "go_on": false
+   }
+  },
+  "c": {
+   "before": {
+    "tokens_right": 1.953125,
+    "pages_exact": 0,
+    "pages": 2
+   },
+   "after": {
+    "tokens_right": 3.125,
+    "pages_exact": 0,
+    "pages": 2
+   },
+   "tokens_changed_per_page": {
+    "mean": 747.0,
+    "max": 751
+   },
+   "g0": {
+    "all": {
+     "null": {
+      "fix_rate": 0.023928215353938187,
+      "false_fix_rate": 0.6,
+      "n_wrong": 2006,
+      "n_right": 40,
+      "n_fixed": 48,
+      "n_false": 24,
+      "n_selected": 1494
+     },
+     "0.3": {
+      "fix_rate": 0.023928215353938187,
+      "false_fix_rate": 0.6,
+      "n_wrong": 2006,
+      "n_right": 40,
+      "n_fixed": 48,
+      "n_false": 24,
+      "n_selected": 1494
+     }
+    },
+    "names": {
+     "null": {
+      "fix_rate": 0.0,
+      "false_fix_rate": 0.0,
+      "n_wrong": 1065,
+      "n_right": 0,
+      "n_fixed": 0,
+      "n_false": 0,
+      "n_selected": 764
+     },
+     "0.3": {
+      "fix_rate": 0.0,
+      "false_fix_rate": 0.0,
+      "n_wrong": 1065,
+      "n_right": 0,
+      "n_fixed": 0,
+      "n_false": 0,
+      "n_selected": 764
+     }
+    },
+    "other": {
+     "null": {
+      "fix_rate": 0.05100956429330499,
+      "false_fix_rate": 0.6,
+      "n_wrong": 941,
+      "n_right": 40,
+      "n_fixed": 48,
+      "n_false": 24,
+      "n_selected": 730
+     },
+     "0.3": {
+      "fix_rate": 0.05100956429330499,
+      "false_fix_rate": 0.6,
+      "n_wrong": 941,
+      "n_right": 40,
+      "n_fixed": 48,
+      "n_false": 24,
+      "n_selected": 730
+     }
+    },
+    "dict": {},
+    "both": {}
+   },
+   "gate": {
+    "fix_rate": 0.023928215353938187,
+    "false_fix_rate": 0.6,
+    "go_on": false
+   }
+  },
+  "rust": {
+   "before": {
+    "tokens_right": 0.439453125,
+    "pages_exact": 0,
+    "pages": 2
+   },
+   "after": {
+    "tokens_right": 0.634765625,
+    "pages_exact": 0,
+    "pages": 2
+   },
+   "tokens_changed_per_page": {
+    "mean": 755.5,
+    "max": 757
+   },
+   "g0": {
+    "all": {
+     "null": {
+      "fix_rate": 0.004909180166912126,
+      "false_fix_rate": 0.6666666666666666,
+      "n_wrong": 2037,
+      "n_right": 9,
+      "n_fixed": 10,
+      "n_false": 6,
+      "n_selected": 1511
+     },
+     "0.3": {
+      "fix_rate": 0.004909180166912126,
+      "false_fix_rate": 0.6666666666666666,
+      "n_wrong": 2037,
+      "n_right": 9,
+      "n_fixed": 10,
+      "n_false": 6,
+      "n_selected": 1511
+     }
+    },
+    "names": {
+     "null": {
+      "fix_rate": 0.0,
+      "false_fix_rate": 0.0,
+      "n_wrong": 921,
+      "n_right": 0,
+      "n_fixed": 0,
+      "n_false": 0,
+      "n_selected": 675
+     },
+     "0.3": {
+      "fix_rate": 0.0,
+      "false_fix_rate": 0.0,
+      "n_wrong": 921,
+      "n_right": 0,
+      "n_fixed": 0,
+      "n_false": 0,
+      "n_selected": 675
+     }
+    },
+    "other": {
+     "null": {
+      "fix_rate": 0.008960573476702509,
+      "false_fix_rate": 0.6666666666666666,
+      "n_wrong": 1116,
+      "n_right": 9,
+      "n_fixed": 10,
+      "n_false": 6,
+      "n_selected": 836
+     },
+     "0.3": {
+      "fix_rate": 0.008960573476702509,
+      "false_fix_rate": 0.6666666666666666,
+      "n_wrong": 1116,
+      "n_right": 9,
+      "n_fixed": 10,
+      "n_false": 6,
+      "n_selected": 836
+     }
+    },
+    "dict": {},
+    "both": {}
+   },
+   "gate": {
+    "fix_rate": 0.004909180166912126,
+    "false_fix_rate": 0.6666666666666666,
+    "go_on": false
+   }
+  }
+ },
+ "overall": {
+  "before": {
+   "tokens_right": 1.2532551772892475,
+   "pages_exact": 0,
+   "pages": 6
+  },
+  "after": {
+   "tokens_right": 2.099609375,
+   "pages_exact": 0,
+   "pages": 6
+  }
+ },
+ "threshold": 0.3,
+ "seconds": 9.670504093170166,
+ "dry_run": true
+}

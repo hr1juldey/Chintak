@@ -233,6 +233,57 @@ docs/handoff/evidence_2026-12-08/).
     the body's size is a weak lever on this task, and nothing measured says the 1.5B is too small. The
     owner's reserve (the feeder's 20.86 GB) is a buffer against network cuts, not training data; the 19.5 GB
     quoted earlier is the compressed corpus on disk, a different thing.
+44. THE DECODER AGAINST WRONG CODES (your question on the end decoder, 16:28 to 16:45; the G1 tool with its new
+    `--corrupt` and `--corrupt-levels` flags; frozen v2.0; 192 held-out pages, 64 a language; a wrong code is
+    another code of its level, seed 0; about 80 seconds a setting; evidence `g1_dec_*.json`). The 10-layer
+    readout decoder alone:
+
+    | codes made wrong on a page | tokens right | pages exact |
+    |---|---|---|
+    | none (the exam path) | 98.51 | 74 / 192 |
+    | level 1 only (1 code) | 97.58 | 22 / 192 |
+    | levels 1 to 31, 1 % (41) | 98.49 | 73 / 192 |
+    | levels 1 to 31, 5 % (204) | 98.43 | 68 / 192 |
+    | levels 1 to 31, 20 % (816) | 97.93 | 45 / 192 |
+    | levels 1 to 31, 100 % (4,085) | 71.03 | 0 / 192 |
+    | levels 32 to 48, 1 % (174) | 97.55 | 2 / 192 |
+    | levels 32 to 48, 5 % (871) | 93.64 | 0 / 192 |
+    | levels 32 to 48, 20 % (3,478) | 80.20 | 0 / 192 |
+    | levels 32 to 48, 100 % (17,408) | 18.93 | 0 / 192 |
+
+    By language, clean: Python 99.41, C 96.38, Rust 99.75 (the front of the C set carries the known heavy pages).
+45. Reading: wrong codes in levels 1 to 31 are cheap. 816 of them cost 0.58 points, and even all 4,085 leave
+    71 % of the tokens. Wrong codes in levels 32 to 48 cost about eight times more a code at small rates
+    (0.0055 against 0.0007 points a code): 174 of them cost 0.96 points and almost every exact page. One
+    wrong code at level 1 costs 0.93 points and two thirds of the exact pages. Exact pages go first: at 5 %
+    of levels 1 to 31 the tokens lose 0.08 points and 6 exact pages go.
+46. THE OLD REPAIR RULE IS NOT A LAST CLEANER (the same runs, the stage 3 rule at its strictest listed
+    threshold 0.1): on the clean readout it changes 137 tokens a page and takes 98.51 to 86.60 (false fixes
+    15 %); at the default 0.3 on six pages it took 99.76 to 83.54. It lowers the result at every corruption
+    level (levels 32 to 48 at 5 %: 93.64 to 79.15). A cleaner at the end, if there is one, is a new part.
+47. What it decides: the end decoder is hard to break with wrong codes in levels 1 to 31 and easy to break
+    with wrong codes in levels 32 to 48. A writer may be approximate below level 32; in levels 32 to 48 one
+    wrong code in a hundred already costs a point and the exact pages. The decoder's own ceiling stands as
+    the limit of the 10-layer decoder alone: 98.51 here, 74 of 192 pages exact. Built for this: `--corrupt
+    RATE`, `--corrupt-levels LO-HI` or `all`, `--corrupt-seed N` on the G1 tool (the parser G0 and G1 share
+    takes a script's own flags through `extra`); three tests; eight mutations caught after two fixes to the
+    tests themselves (a selector that skipped the script test; a "never its own" check on six codes); the
+    card caught a device fault the processor tests could not.
+48. HOW FAR ONE READING SHOWS THE PIECE (your question whether a normal LM knows the whole way or one token
+    ahead, 15:57; scratch `lookahead_probe3.py`; Qwen2.5-Coder-1.5B, 768 held-out pages split language by
+    language 176 / 16 / 64; a straight-line translator a distance, taught on about 100,000 readings, judged
+    on about 12,000 new ones a distance; evidence `lookahead_probe3.json`):
+
+    | pieces ahead | 1 | 2 | 3 | 4 | 6 | 12 | 32 | 192 |
+    |---|---|---|---|---|---|---|---|---|
+    | anywhere, % | 85 | 14 | 5 | 3 | 2 | 2 | 2 | 2 |
+    | at a hole's start, % | 77 | 11 | 6 | 2 | 2 | 2 | 1 | 2 |
+    | floor (most common token), % | 2 | 3 | 2 | 2 | 3 | 2 | 2 | 3 |
+
+    Told the truth, the body's own answer is 84 to 87 % at every distance. Reading: one reading shows the
+    next piece, a shadow of the second, and nothing of the third that a straight line can see. It is a lower
+    bound on what the reading holds. Two earlier attempts are discarded: one let a translator with 1,152
+    readings memorise (80 % on seen pages, 1 % on new); one tested on Rust while teaching on Python and C.
 
 ## 7. Kolkata (the room, #109 to #112)
 

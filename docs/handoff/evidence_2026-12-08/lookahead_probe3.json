@@ -1,0 +1,318 @@
+{
+ "body": "Qwen/Qwen2.5-Coder-1.5B-h1536-L28-v151936-layer-1-bfloat16",
+ "hole": 256,
+ "start_check": 77.08,
+ "languages": [
+  "c",
+  "python",
+  "rust"
+ ],
+ "rows": {
+  "taught": 1056,
+  "choice": 96,
+  "new": 384
+ },
+ "curve": [
+  {
+   "d": 1,
+   "told_truth": 84.94,
+   "any_place": 84.74,
+   "any_place_seen": 84.55,
+   "hole_start": 76.82,
+   "lam": 0.01,
+   "judged": 12288,
+   "by_language": {
+    "c": 82.91,
+    "python": 84.57,
+    "rust": 86.74
+   },
+   "hole_start_by_language": {
+    "c": 73.44,
+    "python": 78.12,
+    "rust": 78.91
+   },
+   "most_common_token": 2.34
+  },
+  {
+   "d": 2,
+   "told_truth": 84.88,
+   "any_place": 14.0,
+   "any_place_seen": 27.05,
+   "hole_start": 10.68,
+   "lam": 0.001,
+   "judged": 12288,
+   "by_language": {
+    "c": 11.33,
+    "python": 13.45,
+    "rust": 17.21
+   },
+   "hole_start_by_language": {
+    "c": 7.03,
+    "python": 8.59,
+    "rust": 16.41
+   },
+   "most_common_token": 2.78
+  },
+  {
+   "d": 3,
+   "told_truth": 84.36,
+   "any_place": 5.08,
+   "any_place_seen": 15.77,
+   "hole_start": 5.73,
+   "lam": 0.001,
+   "judged": 12288,
+   "by_language": {
+    "c": 5.44,
+    "python": 3.78,
+    "rust": 6.01
+   },
+   "hole_start_by_language": {
+    "c": 6.25,
+    "python": 4.69,
+    "rust": 6.25
+   },
+   "most_common_token": 2.41
+  },
+  {
+   "d": 4,
+   "told_truth": 85.07,
+   "any_place": 3.1,
+   "any_place_seen": 12.21,
+   "hole_start": 1.56,
+   "lam": 0.001,
+   "judged": 12288,
+   "by_language": {
+    "c": 4.0,
+    "python": 2.29,
+    "rust": 3.0
+   },
+   "hole_start_by_language": {
+    "c": 3.91,
+    "python": 0.78,
+    "rust": 0.0
+   },
+   "most_common_token": 2.38
+  },
+  {
+   "d": 6,
+   "told_truth": 84.9,
+   "any_place": 2.11,
+   "any_place_seen": 8.71,
+   "hole_start": 2.08,
+   "lam": 0.1,
+   "judged": 12288,
+   "by_language": {
+    "c": 3.08,
+    "python": 1.68,
+    "rust": 1.56
+   },
+   "hole_start_by_language": {
+    "c": 0.0,
+    "python": 3.91,
+    "rust": 2.34
+   },
+   "most_common_token": 2.54
+  },
+  {
+   "d": 8,
+   "told_truth": 84.58,
+   "any_place": 2.01,
+   "any_place_seen": 5.44,
+   "hole_start": 0.52,
+   "lam": 1.0,
+   "judged": 11904,
+   "by_language": {
+    "c": 3.6,
+    "python": 1.18,
+    "rust": 1.23
+   },
+   "hole_start_by_language": {
+    "c": 0.78,
+    "python": 0.78,
+    "rust": 0.0
+   },
+   "most_common_token": 2.41
+  },
+  {
+   "d": 12,
+   "told_truth": 85.17,
+   "any_place": 2.07,
+   "any_place_seen": 7.02,
+   "hole_start": 2.08,
+   "lam": 0.1,
+   "judged": 11904,
+   "by_language": {
+    "c": 3.35,
+    "python": 1.29,
+    "rust": 1.56
+   },
+   "hole_start_by_language": {
+    "c": 2.34,
+    "python": 1.56,
+    "rust": 2.34
+   },
+   "most_common_token": 2.41
+  },
+  {
+   "d": 16,
+   "told_truth": 84.68,
+   "any_place": 2.11,
+   "any_place_seen": 6.0,
+   "hole_start": 3.39,
+   "lam": 0.1,
+   "judged": 11520,
+   "by_language": {
+    "c": 3.98,
+    "python": 1.07,
+    "rust": 1.28
+   },
+   "hole_start_by_language": {
+    "c": 6.25,
+    "python": 0.78,
+    "rust": 3.12
+   },
+   "most_common_token": 2.43
+  },
+  {
+   "d": 24,
+   "told_truth": 84.79,
+   "any_place": 1.8,
+   "any_place_seen": 4.67,
+   "hole_start": 1.3,
+   "lam": 1.0,
+   "judged": 11136,
+   "by_language": {
+    "c": 3.02,
+    "python": 1.21,
+    "rust": 1.19
+   },
+   "hole_start_by_language": {
+    "c": 1.56,
+    "python": 0.0,
+    "rust": 2.34
+   },
+   "most_common_token": 2.43
+  },
+  {
+   "d": 32,
+   "told_truth": 84.9,
+   "any_place": 1.52,
+   "any_place_seen": 2.34,
+   "hole_start": 0.52,
+   "lam": 10.0,
+   "judged": 10752,
+   "by_language": {
+    "c": 2.32,
+    "python": 1.03,
+    "rust": 1.2
+   },
+   "hole_start_by_language": {
+    "c": 0.78,
+    "python": 0.78,
+    "rust": 0.0
+   },
+   "most_common_token": 2.42
+  },
+  {
+   "d": 48,
+   "told_truth": 85.16,
+   "any_place": 2.16,
+   "any_place_seen": 4.92,
+   "hole_start": 1.82,
+   "lam": 0.1,
+   "judged": 9984,
+   "by_language": {
+    "c": 3.82,
+    "python": 1.26,
+    "rust": 1.41
+   },
+   "hole_start_by_language": {
+    "c": 3.12,
+    "python": 1.56,
+    "rust": 0.78
+   },
+   "most_common_token": 2.42
+  },
+  {
+   "d": 64,
+   "told_truth": 85.36,
+   "any_place": 1.77,
+   "any_place_seen": 3.29,
+   "hole_start": 1.3,
+   "lam": 1.0,
+   "judged": 9216,
+   "by_language": {
+    "c": 2.86,
+    "python": 1.14,
+    "rust": 1.3
+   },
+   "hole_start_by_language": {
+    "c": 3.12,
+    "python": 0.0,
+    "rust": 0.78
+   },
+   "most_common_token": 2.42
+  },
+  {
+   "d": 96,
+   "told_truth": 85.74,
+   "any_place": 1.54,
+   "any_place_seen": 5.58,
+   "hole_start": 1.3,
+   "lam": 0.01,
+   "judged": 7680,
+   "by_language": {
+    "c": 2.62,
+    "python": 0.98,
+    "rust": 1.02
+   },
+   "hole_start_by_language": {
+    "c": 1.56,
+    "python": 0.0,
+    "rust": 2.34
+   },
+   "most_common_token": 2.34
+  },
+  {
+   "d": 128,
+   "told_truth": 86.26,
+   "any_place": 1.66,
+   "any_place_seen": 5.58,
+   "hole_start": 1.3,
+   "lam": 0.001,
+   "judged": 6144,
+   "by_language": {
+    "c": 2.83,
+    "python": 0.93,
+    "rust": 1.22
+   },
+   "hole_start_by_language": {
+    "c": 3.91,
+    "python": 0.0,
+    "rust": 0.0
+   },
+   "most_common_token": 2.36
+  },
+  {
+   "d": 192,
+   "told_truth": 87.41,
+   "any_place": 1.76,
+   "any_place_seen": 4.8,
+   "hole_start": 1.82,
+   "lam": 0.1,
+   "judged": 3072,
+   "by_language": {
+    "c": 3.32,
+    "python": 0.98,
+    "rust": 0.98
+   },
+   "hole_start_by_language": {
+    "c": 3.91,
+    "python": 0.78,
+    "rust": 0.78
+   },
+   "most_common_token": 2.6
+  }
+ ],
+ "seconds": 59.4
+}
