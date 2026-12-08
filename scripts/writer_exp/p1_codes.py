@@ -88,7 +88,7 @@ class CodeHead(nn.Module):
         self.bias = nn.Parameter(torch.zeros(int(n_levels), int(n_codes)))
 
     def forward(self, h: torch.Tensor, k: int) -> torch.Tensor:
-        return F.linear(h, self.w.weight) + self.bias[k]
+        return F.linear(h.to(self.w.weight.dtype), self.w.weight) + self.bias[k]   # the head's own precision, with or without autocast
 
 
 class SoftIn(nn.Module):
@@ -128,6 +128,16 @@ def majority_codes(bank: torch.Tensor, levels: list, n_codes: int) -> torch.Tens
     return torch.stack([torch.bincount(c.reshape(-1), minlength=int(n_codes)).argmax() for c in TG.split_codes(bank, levels)])
 
 
+def init_head_bias(head: CodeHead, bank: torch.Tensor, levels: list) -> None:
+    """The head's bias a level starts at the log of the level's code frequencies over the bank (the teaching
+    pages only). Why: an Adam-trained bias moves at most its learning rate a step, so from zero a few hundred
+    steps cannot carry a logit the eight units the frequencies need (P1, 8 December: 4.45 per cent against a
+    floor of 55.79 after 270 steps). This way the head starts at the floor and learns the departures from it."""
+    with torch.no_grad():
+        for k, c in enumerate(TG.split_codes(bank, levels)):
+            head.bias[k] = torch.log(c.reshape(-1).bincount(minlength=head.n_codes).float() / c.numel() + 1e-9)
+
+
 def body_state(model, soft, way: str, ctx: torch.Tensor, hole: torch.Tensor) -> torch.Tensor:
     """The body's hidden states on [context, hole]. ctx [B, C] ids; hole [B, H] tokens (the text way) or
     [B, H, E] the cumulative latent (the soft way, projected here)."""
@@ -135,7 +145,7 @@ def body_state(model, soft, way: str, ctx: torch.Tensor, hole: torch.Tensor) -> 
         ids = torch.cat([ctx, hole], 1)
         return model.base_model(input_ids=ids, attention_mask=torch.ones(ids.shape, device=ids.device)).last_hidden_state
     emb = model.base_model.get_input_embeddings()(ctx)
-    emb = torch.cat([emb, soft(hole)], 1)
+    emb = torch.cat([emb, soft(hole).to(emb.dtype)], 1)      # the body's own precision, with or without autocast
     return model.base_model(inputs_embeds=emb, attention_mask=torch.ones(emb.shape[:2], device=emb.device)).last_hidden_state
 
 
@@ -289,6 +299,8 @@ def main(argv=None) -> int:
     p.add_argument("--accum", type=int, default=4)
     p.add_argument("--lr", type=float, default=1e-4, help="the adapters' rate")
     p.add_argument("--new-lr", type=float, default=3e-4, help="the head's and the projection's rate")
+    p.add_argument("--head-init", choices=("zero", "frequencies"), default="zero",
+                   help="the head's bias a level: zeros, or the log of the level's code frequencies on the teaching pages")
     p.add_argument("--warmup", type=int, default=20)
     p.add_argument("--r", type=int, default=64)
     p.add_argument("--alpha", type=float, default=128)
@@ -332,6 +344,8 @@ def main(argv=None) -> int:
     teach_idx, judge_idx = split_by_language(langs, a.teach_pages)
     bank = encode_bank(rel, pages, device, amp)
     judge_pages = pages[judge_idx]
+    if a.head_init == "frequencies":
+        init_head_bias(head, bank[teach_idx], levels)
     span = DT.Span((len(pages[0]) - a.hole_size) // 2, (len(pages[0]) + a.hole_size) // 2)
 
     def draw(rng: random.Random) -> dict:
@@ -344,7 +358,7 @@ def main(argv=None) -> int:
            "accum": a.accum, "lessons_planned": a.steps * a.accum, "lr": a.lr, "new_lr": a.new_lr, "warmup": a.warmup,
            "r": a.r, "alpha": a.alpha, "dropout": a.dropout, "lora_params": n_train, "lora_modules": len(loras),
            "head_params": sum(q.numel() for q in head.parameters()), "soft_params": 0 if soft is None else sum(q.numel() for q in soft.parameters()),
-           "seed": a.seed, "grad_ckpt": bool(a.grad_ckpt)}
+           "seed": a.seed, "grad_ckpt": bool(a.grad_ckpt), "head_init": a.head_init}
     print(f"{label}way {a.way}; body {cfg['body']}; LoRA {len(loras)} modules, {n_train} parameters; head {cfg['head_params']}, "
           f"projection {cfg['soft_params']}; {len(teach_idx)} pages taught, {len(judge_idx)} judged; hole {a.hole_size}; "
           f"the codes of {len(pages)} pages in {round(time.time() - t0, 1)} s", flush=True)

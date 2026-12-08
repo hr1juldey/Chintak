@@ -119,6 +119,19 @@ def test_the_soft_way_reads_the_latent_and_the_text_way_the_tokens():
     assert torch.allclose(c[0, 3], want)                            # the text way shows the body plain tokens
 
 
+def test_the_soft_way_works_on_a_half_precision_body_without_autocast():
+    """The latent is full precision, the body half: the projection's output must take the body's precision,
+    or the first layer refuses it (found by the processor dry run on 8 December)."""
+    model, soft = tiny_lm().to(torch.bfloat16), P1.SoftIn(2, WIDTH)
+    state = P1.body_state(model, soft, "soft", torch.tensor([[3, 4, 5]]), torch.randn(1, 2, 2))
+    assert state.shape == (1, 5, WIDTH) and state.dtype == torch.bfloat16 and torch.isfinite(state.float()).all()
+    text = P1.body_state(model, soft, "text", torch.tensor([[3, 4, 5]]), torch.tensor([[10, 11]]))
+    assert text.dtype == torch.bfloat16
+    logits = P1.code_logits(model, P1.CodeHead(WIDTH, N_CODES, 3), soft, "soft", torch.tensor([[3, 4, 5]]),
+                            torch.randn(1, 2, 2), torch.tensor([0, 1]), 1)
+    assert logits.shape == (1, 2, N_CODES) and torch.isfinite(logits).all()     # the scoring path end to end
+
+
 def test_the_head_reads_the_hole_not_the_context():
     """The tiny body's state at a place depends on that place's input only, so the scores of the hole's units
     must follow the hole's tokens and ignore the context's."""
@@ -176,6 +189,24 @@ def test_head_bias_belongs_to_its_level_and_the_loss_is_the_mean():
     logits = torch.tensor([[[1.0, 0.0]], [[0.0, 3.0]]])
     want = 0.5 * (-torch.log(torch.tensor([0.7310586])) - torch.log(torch.tensor([0.0474259])))
     assert abs(float(P1.lesson_loss(logits, torch.tensor([[0], [0]]))) - float(want)) < 1e-5
+
+
+def test_the_head_bias_starts_at_the_log_frequencies_of_the_teaching_pages():
+    """Levels [2, 1], three pages. Level 0 holds the codes 1,1,1,2,0,2 (three ones, two twos, a zero); level 1
+    holds 1,2,2. The bias must be the logarithm of those shares, each level its own, finite for a code never
+    seen, argmax the most frequent."""
+    head = P1.CodeHead(WIDTH, N_CODES, 2)
+    bank = torch.tensor([[1, 1, 1], [1, 2, 2], [0, 2, 2]])       # levels [2, 1]: three columns a page
+    P1.init_head_bias(head, bank, [2, 1])
+    want0 = {1: np.log(3 / 6), 2: np.log(2 / 6), 0: np.log(1 / 6)}
+    want1 = {2: np.log(2 / 3), 1: np.log(1 / 3)}
+    assert all(abs(float(head.bias[0, c]) - v) < 1e-6 for c, v in want0.items())
+    assert all(abs(float(head.bias[1, c]) - v) < 1e-6 for c, v in want1.items())
+    assert torch.isfinite(head.bias).all() and head.bias[0].argmax().item() == 1 and head.bias[1].argmax().item() == 2
+    assert float(head.bias[1, 0]) < -18.0 and float(head.bias[0, 5]) < -18.0   # codes never seen: the log of 1e-9
+    source = Path(P1.__file__).read_text()
+    assert "init_head_bias(head, bank[teach_idx], levels)" in source      # the wiring: never the judged pages
+    assert "init_head_bias(head, bank[judge_idx]" not in source
 
 
 def test_majority_code_and_the_floor():
