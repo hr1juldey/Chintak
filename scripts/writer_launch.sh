@@ -18,6 +18,11 @@ if [ -f "$OUT/STOP_REASON.txt" ] && grep -q '^RL-' "$OUT/STOP_REASON.txt"; then
   say "hold: a red line stopped this run ($(cat "$OUT/STOP_REASON.txt"))"; exit 0
 fi
 if systemctl --user is-active --quiet "$UNIT"; then exit 0; fi
+# a crash is retried from the last checkpoint, at most three times in an hour; then the run holds for the owner
+if grep -q 'CRASH' "$OUT/STOP_REASON.txt" 2>/dev/null; then
+  n=$(grep '^.* launch:' "$OUT/guard.log" 2>/dev/null | awk -v d="$(date -d '60 min ago' '+%F %T')" '$1" "$2 >= d' | wc -l)
+  if [ "${n:-0}" -ge 4 ]; then say "hold: $n launches in the last hour after a crash; the owner reads $OUT/STOP_REASON.txt"; exit 0; fi
+fi
 used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | head -1)
 if [ "${used:-0}" -gt 2500 ]; then say "gpu busy: ${used} MiB held by another program, not launching"; exit 0; fi
 if ! systemctl --user is-active --quiet codec_v2_mlflow; then

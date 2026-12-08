@@ -38,6 +38,7 @@ import shutil
 import signal
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -255,6 +256,7 @@ class Run:
         body = B.Body.load(BODY, device=self.dev, dtype=torch.bfloat16)
         self.model = body.m
         self.model.config.use_cache = False
+        self.model.train()                 # training mode switches gradient checkpointing on (the smoke run of S8: 11.3 GB and out of memory without it)
         self.loras = inject_lora(self.model, a.r, a.alpha, 0.05)
         self.model.to(self.dev)
         self.model.base_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
@@ -602,11 +604,14 @@ class Run:
         self.open_mlflow()
         try:
             self.loop()
+        except Exception as e:  # noqa: BLE001  a crash is a stop with its reason written, never a silent exit
+            self.reason = f"CRASH: {type(e).__name__}: {str(e)[:300]}"
+            traceback.print_exc()
         finally:
             self.close()
         print(f"{self.reason}; step {self.step}; {self.rec.taught} lessons taught, {self.dropped} dropped; "
               f"{round(self.hours(), 2)} h", flush=True)
-        return 3 if self.reason.startswith("RL-") else 0
+        return 3 if self.reason.startswith("RL-") else (1 if self.reason.startswith("CRASH") else 0)
 
 
 def _torch_state():
