@@ -180,6 +180,16 @@ docs/handoff/evidence_2026-12-08/).
     a sample, four pass about 68 percent of holes and eight about 90; 0.5 s a sample); (3) training on
     the samples that pass. The tool's last print loop failed after the file was written (it tried to
     print a string as a summary); fixed in the same commit, the data untouched.
+37. THE POINTER'S CEILING (the room's proposal, #123 B5; measured 11:16 to 11:25 on the 16, 32 and
+    64-token holes, 576 holes; evidence runs/prep/g3_pointer.json, copied). Of the raw body's wrong
+    hole tokens, the share whose true token stands somewhere else on the same page: 81.04 percent over
+    all (Python 79.83, C 83.17, Rust 80.51); 78, 79 and 82 percent at 16, 32 and 64 tokens. A pointer
+    that always chose the right page token would lift tokens right from 60.7 to 91.5 percent at
+    16-token holes, from 50.7 to 89.7 at 32 and from 34.9 to 88.4 at 64 (Python 32 to 86, C 49 to 91,
+    Rust 49 to 90). This is a ceiling, and a kind one: it counts every token found anywhere on the
+    page, indentation and keywords included, which the body mostly gets right unaided. The number that
+    sizes a real pointer is the same share among the wrong tokens that are identifiers; the tool keeps
+    counts, not tokens, so that split is not measured.
 
 ## 7. Kolkata (the room, #109 to #112)
 
