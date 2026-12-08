@@ -137,9 +137,12 @@ def page_loss(writer: BodyWriter, base, kv, ctx_len: torch.Tensor, ctx_valid: to
         raise ValueError("no authored unit in any level")
     total = torch.zeros((), device=level_inputs[0].device)
     right = 0
+    level_right, level_units = [], []            # per level, for the training log: where the writer learns first
     for k in range(writer.K):
         a = authored[k]
+        level_units.append(int(a.sum()))
         if not bool(a.any()):
+            level_right.append(0)
             continue
         embeds = writer.unit_embeds(level_inputs[k][:, a], k)
         h = level_pass(base, kv, ctx_len, ctx_valid, embeds, firsts[k][a])
@@ -151,8 +154,10 @@ def page_loss(writer: BodyWriter, base, kv, ctx_len: torch.Tensor, ctx_valid: to
             total = total + ce.detach()
         else:
             total = total + ce
-        right += int((logits.argmax(-1) == tgt).sum())
-    return total, {"units": units, "right": right}
+        hit = int((logits.argmax(-1) == tgt).sum())
+        right += hit
+        level_right.append(hit)
+    return total, {"units": units, "right": right, "level_right": level_right, "level_units": level_units}
 
 
 @torch.no_grad()

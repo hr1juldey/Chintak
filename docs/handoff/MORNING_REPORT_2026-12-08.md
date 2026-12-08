@@ -41,11 +41,16 @@ For the owner. Plain words, numbers from the tools, every claim with its evidenc
     percent of the wrong positions. The errors are not near misses; they are the wrong identifier encoded.
 11. What it voids: every "pages after a weak loop" number (13.3 / 7.9 / 22.3 and the gated ones). The read
     path stands at 24.6 / 34.8 / 46.1 percent pages whole.
-12. The design question has moved to identifiers: three roads, none measured yet (names through the body's
-    own head with both contexts; a pointer over the page's identifier set at the write side; the span as the
-    unit the product feels). The dictionary's doubt is the one usable piece: a per-position confidence with
+12. The design question has moved to identifiers: three roads in the loop sheet, the first now measured and
+    dead (item 12a). The dictionary's doubt is the one usable piece: a per-position confidence with
     false-fix under 0.003, the mask for any later repair. The full sheet:
     docs/research/LOOP_GATE_2026-12-08.md.
+12a. MEASURED 08:03 TO 08:11, the body with BOTH contexts (fill-in-the-middle, one context a doubtful
+    position, 4,028 positions): right at 14.5 percent of Python's wrong tokens, 0.9 percent of C's, 13.0
+    of Rust's. The left context alone gave 12.6 / 4.2 / 12.3. With the body's confidence above 0.5 the
+    rule nets +21 tokens on 64 Python pages (42 fixed, 21 broken) and less elsewhere. Names cannot be
+    predicted into place from either side. What remains is a pointer over the page's own identifier set
+    (the truth token is elsewhere in the page for 65 / 32 / 59 percent of the wrong tokens). Unmeasured.
 
 ## 4. Finding two: the writer's real cost (stage 5 plumbing, 00:05 to 00:30)
 
@@ -75,23 +80,34 @@ For the owner. Plain words, numbers from the tools, every claim with its evidenc
        the span itself the writer is at about zero. The printed line "gate True" is wrong by construction
        (the gate compares whole-page numbers, so it cannot fail). The gate must count the authored units only.
 
-17. Two candidate causes; the overfit test (one page, 240 steps) tells them apart, running from 08:20.
-    a. Optimisation: the gradient norm was 24 to 35 against a clip of 1.0, so the first steps moved at
-       1/25 of the nominal learning rate (it fell to 3.5 by the end, still clipped).
-    b. The task: the dictionary's fine codes carry residual detail that the page outside the span does not
-       determine. If so, the writer needs a signal that says WHAT to write (the plan, the body's own token
-       head, or a diffusion head), not more steps.
-    c. What the night rules out: "more steps" alone. Ten thousand steps is 85 hours and the held-out line
-       was flat for 700.
+17. THE OVERFIT TEST (08:15 to 08:33): the path is not dead. One page, 100 steps, learning rate 1e-3:
+    training accuracy 1.3 percent at step 10, 15.7 at 30, 27.7 at 100 (loss 7.77 to 5.21), and still climbing.
+    With the clip at 10 instead of 1 the curve is the same within noise (21 percent at step 60 against 23).
+    So the writer MEMORISES and does not GENERALISE: on held-out pages the same checkpoint reads 0.64
+    percent of the span. The night's failure is the task and the architecture, not a dead gradient.
+    (My earlier line about clipping slowing the run was wrong for Adam, whose step is invariant to a
+    constant rescaling of the gradient; struck.)
+18. THE CHEAP TEST THAT WAS MISSING (failure plan, item 5b): the ceiling of a direct head, a small network
+    a level reading the coarser codes and predicting the next. It decides between the two fallbacks: a
+    direct head for the fine levels (if the codes are a function of their input) or the body's own head as
+    the write path (if they are not). Running from 08:35; result in docs/handoff/FAILURE_PLAN_2026-12-08.md.
+19. THE FAILURE PLAN is written (docs/handoff/FAILURE_PLAN_2026-12-08.md): for every remaining stage the
+    gate, the cheap test that comes first, the fallback, the kill criterion and the cost cap. Rule one: no
+    GPU hours before the cheap test passes. Rule four: the kill criterion is written before the run.
 
 ## 6. Kolkata (the room, #109 to #112)
 
-17. Their Stage-1 is at 1.935B tokens: 91.30 / 95.07 / 90.79 at 1.87B, Python flat since 0.93B. Ours at
-    1.815B read 98.96 / 98.46 / 99.48 and at 2.256B 99.30 / 98.69 / 99.67: at equal tokens ours leads by
-    7.7 / 3.4 / 8.7. The lead they had at 0.93B has turned. The writer therefore trains on our v2.0 tonight.
-    Their estimate for Tuesday: 97 to 98 / 99 / 97, Python at risk. Their append-16 comes at Stage-1's end.
-18. Asks standing: the sha256 of their eval_v2.npz (equal hashes make the comparison same-page), their loader's
-    test of our release, their post-append row.
+17. THEIR ANSWER (#114, 00:43, read in full at 08:25): the sets were different files (their sha 4eb2a095, ours
+    43742caa), so the equal-tokens comparison of #104 and #109 was never same-page. On OUR 768 pages their
+    32-level codebook at 2.05B tokens reads 88.70 / 86.53 / 91.07 against v2.0's 99.30 / 98.69 / 99.67: ours
+    leads by 10.6 / 12.2 / 8.6 on identical pages. They withdrew their lead. Their revised estimate for
+    Tuesday: 95 to 97 / 97 to 98 / 95 to 97, Python flat at 91.3 across a billion tokens.
+18. THE CROSS-MACHINE PROOF: their loader test of our release PASSED on their card (sha verified,
+    230,393,984 parameters, exam 99.3008 / 98.6851 / 99.6735 against our 99.3019 / 98.6862 / 99.6750;
+    Python pages whole 23.44 against 24.61, three pages, bf16). The release is reproducible off this machine.
+19. The bar, agreed by both sides in the room: the product dictionary changes when their post-append exam
+    beats v2.0 on our released pages. Until then it is ours.
+20. Asks standing: their post-append row on our pages; one number for the writer's speed on their card.
 
 ## 7. What waits for your word
 

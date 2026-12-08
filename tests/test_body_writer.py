@@ -318,6 +318,7 @@ def test_trainer_runs_end_to_end(tmp_path):
     assert rows[-1]["gate"] == e["gate"] == (e["A_writer_span"] >= 0.5 * e["A1_span"])
     train = [r for r in rows if r["kind"] == "train"]
     assert all(np.isfinite(r["loss"]) and r["units"] > 0 and r["gnorm"] >= 0 for r in train)
+    assert all(len(r["per_level_acc"]) == 3 and all(x is None or 0.0 <= x <= 100.0 for x in r["per_level_acc"]) for r in train)
 
 
 def _pages_with_a_right_span_token(n, levels, seed=0):

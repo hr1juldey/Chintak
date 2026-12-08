@@ -151,7 +151,7 @@ def run(a, body=None, release=None, pool=None) -> dict:
     if a.train_source == "eval":
         print(label + "WARNING: training on the held-out eval pages (--train-source eval): dry runs only, never a result", flush=True)
 
-    def train_page(i_tr: int, seed: int) -> tuple[torch.Tensor, int, int]:
+    def train_page(i_tr: int, seed: int) -> tuple[torch.Tensor, dict]:
         page_idx = int(tr_idx[i_tr])
         page = pages[page_idx]
         ctx, span, authored, firsts = page_tensors(page, seed, page_idx, markers, levels)
@@ -164,7 +164,7 @@ def run(a, body=None, release=None, pool=None) -> dict:
         with autocast_ctx(device, amp):
             loss, stat = BW.page_loss(writer, base, kv, torch.tensor([len(ctx)], device=device), (~pad).to(device),
                                       inputs, teacher, authored, firsts, backward_each=True)
-        return loss, stat["units"], stat["right"]
+        return loss, stat
 
     def evaluate() -> dict:
         writer.eval()
@@ -205,20 +205,25 @@ def run(a, body=None, release=None, pool=None) -> dict:
 
     writer.train()
     hist = {"loss": [], "acc": [], "gnorm": [], "units": []}
+    lvl_right, lvl_units = np.zeros(len(levels), dtype=np.int64), np.zeros(len(levels), dtype=np.int64)
     step, n_log, t_log = 0, 0, time.time()
 
     def log_train():
         nonlocal t_log, n_log
+        per_level = [round(100 * r / u, 2) if u else None for r, u in zip(lvl_right, lvl_units)]
         row = {"kind": "train", "t": time.strftime("%Y-%m-%d %H:%M:%S"), "step": step,
                "loss": float(np.mean(hist["loss"])), "acc": float(np.mean(hist["acc"])),
                "units": int(np.sum(hist["units"])), "gnorm": float(np.mean(hist["gnorm"])), "lr": opt.param_groups[0]["lr"],
                "wall": time.time() - t_start, "steps_per_s": n_log / max(time.time() - t_log, 1e-6),
-               "pages_per_s": n_log * a.batch / max(time.time() - t_log, 1e-6)}
+               "pages_per_s": n_log * a.batch / max(time.time() - t_log, 1e-6), "per_level_acc": per_level}
         with open(out / "results.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
         print(label + f"step {step} loss {row['loss']:.4f} acc {row['acc']:.4f} units {row['units']:,} gnorm {row['gnorm']:.2f} "
-              f"lr {row['lr']:.2e} {row['steps_per_s']:.2f} steps/s {row['pages_per_s']:.2f} pages/s wall {row['wall']:.0f}s", flush=True)
+              f"lr {row['lr']:.2e} {row['steps_per_s']:.2f} steps/s {row['pages_per_s']:.2f} pages/s wall {row['wall']:.0f}s "
+              + "per level " + " ".join("-" if x is None else f"{x:.0f}" for x in per_level), flush=True)
         hist.update({"loss": [], "acc": [], "gnorm": [], "units": []})
+        lvl_right[:] = 0
+        lvl_units[:] = 0
         t_log, n_log = time.time(), 0
 
     def do_eval() -> dict:
@@ -246,11 +251,13 @@ def run(a, body=None, release=None, pool=None) -> dict:
         n_units = n_right = 0
         step_loss = 0.0
         for i_tr, seed in picked:
-            loss, units, right = train_page(i_tr, seed)
-            per_unit = loss / max(1, units)          # detached: page_loss backpropagated level by level
+            loss, stat = train_page(i_tr, seed)
+            per_unit = loss / max(1, stat["units"])      # detached: page_loss backpropagated level by level
             step_loss += float(per_unit) / a.batch
-            n_units += units
-            n_right += right
+            n_units += stat["units"]
+            n_right += stat["right"]
+            lvl_right += stat["level_right"]
+            lvl_units += stat["level_units"]
         gn = float(torch.nn.utils.clip_grad_norm_(writer.new_parameters(), a.clip))
         opt.step()
         step += 1
