@@ -70,3 +70,28 @@ def test_run_on_a_tiny_body_with_the_page_layout(monkeypatch):
     out = G.run(m, pages, ["a", "b", "c"], MARKERS, 12345)
     assert out["all"]["forced_token_acc"] == 100.0 and out["all"]["forced_exact_spans"] == 3 and out["c"]["forced_exact_spans"] == 1
     assert out["c"]["forced_token_acc"] == 100.0 and out["c"]["token_acc"] < 100.0, "the forced block and the written block are separate"
+
+
+def test_the_sweep_makes_a_hole_of_each_size_at_a_seeded_place():
+    """Catches: a hole of the wrong length, a hole that eats the page's edge, a place that is not repeatable."""
+    sizes = (16, 32, 64, 128, 256)
+    rng = DT.seeded_rng(3, 12345)
+    spans = [G.fixed_span(1024, s, rng) for s in sizes]
+    assert [s.b - s.a for s in spans] == list(sizes)
+    assert all(s.a >= 64 and s.b <= 1024 - 64 for s in spans), "true text kept on both sides"
+    assert [G.fixed_span(1024, s, DT.seeded_rng(3, 12345)) for s in sizes] != spans, "the sizes draw in turn from one page seed"
+    rng2 = DT.seeded_rng(3, 12345)                                         # the page's seed again, drawn in the same order
+    again = [G.fixed_span(1024, s, rng2) for s in sizes]
+    assert [(s.a, s.b) for s in again] == [(s.a, s.b) for s in spans], "the same page and seed give the same holes"
+
+
+def test_run_sweeps_every_size_and_blocks_the_summary_by_size():
+    m = tiny()
+    pages = np.stack([np.tile(page_batch(1, seed=4).numpy()[0], 8), np.tile(page_batch(1, seed=5).numpy()[0], 8)])
+    out = G.run(m, pages, ["a", "b"], MARKERS, 12345, [16, 32])
+    assert [r["size"] for r in out["rows"]] == [16, 32, 16, 32] and all(r["hole_tokens"] == r["size"] for r in out["rows"])
+    assert [r["page"] for r in out["rows"]] == [0, 0, 1, 1]
+    assert out["rows"][0]["span"] != out["rows"][2]["span"], "each page draws its own holes"
+    assert set(out) == {"rows", "all", "a", "b", "size_16", "size_32", "size_16_a", "size_16_b", "size_32_a", "size_32_b"}, "only the sizes asked for, each also within a language"
+    assert out["size_16"]["pages"] == 2 and out["size_16"]["hole_tokens"] == 32 and out["size_32_a"]["pages"] == 1
+    assert out["all"]["pages"] == 4 and out["a"]["pages"] == 2 and out["size_16_b"]["hole_tokens"] == 16
