@@ -98,4 +98,8 @@ mutation check of at least 8 breaks caught in full)
 
 ## 7. Build log (one line a stage, newest last)
 
-(kept by the agent through the night)
+- S3 `feed_mixer.py` 22:28: built by a helper agent; 21 tests; 30 of 30 breaks caught; tests re-run by the main agent (23:01, 50 passed with S1 and S2).
+- S2 `feed_lessons.py` 22:27: built by a helper agent; 17 tests; 17 of 17 breaks caught; 0.0017 s a lesson with the real tokenizer.
+- S1 `feed_sources.py` 23:11: 12 tests; 16 of 16 breaks caught. The tests found ten real faults before the first green: one language a file (NextCoder), the end of an arrow file, a dry source that blocked, a half-written copy read by a second reader, a full reservoir ignored when the reader went dry, a new pass starting at the old position, a new file read from the old position, a resumed reader trusting its old dry flag, a pass-2 row refused as a repeat, the consumed position not what a resume needs. Not covered by tests: the Hub mode itself (the pinned NextCoder file names, `hf_hub_download`, the buffer under `~/.cache/huggingface`); the dry run (S6) and the slow run (S8) are its first exercise.
+- S4 `feed_state.py` 23:04: 7 tests; 8 of 8 breaks caught.
+- S5 `feed_log.py` 23:12: 9 tests; 16 of 16 breaks caught.
