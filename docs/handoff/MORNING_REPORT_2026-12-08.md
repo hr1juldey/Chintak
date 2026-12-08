@@ -219,6 +219,20 @@ docs/handoff/evidence_2026-12-08/).
     removes the stock body's mistakes. The levers are each worth a part: names from the page about a third
     of the tokens; a second chance with the test's error; more of the file in view. Which of them pays
     cannot be settled on hidden pieces. It needs real repositories and real tests.
+42. A BIGGER PROVEN BODY BUYS LITTLE (Qwen2.5-Coder-3B, stock, greedy, the same 576 holes, same spans
+    checked equal; 14:40 to 14:56; evidence runs/prep/g3_stock3b.json, copied). Holes exact, percent of 192:
+
+```
+ hole        1.5B      3B       tokens right 1.5B to 3B     pieces a second 1.5B to 3B
+ 16 tokens   39.1     43.2         60.7 to 65.0                62 to 41
+ 32 tokens   25.0     29.7         50.7 to 52.9                61 to 40
+ 64 tokens   14.6     15.6         34.9 to 37.2                60 to 39
+```
+
+43. Reading: twice the body buys 4, 5 and 1 points of exact holes, at two thirds of the speed. At this scale
+    the body's size is a weak lever on this task, and nothing measured says the 1.5B is too small. The
+    owner's reserve (the feeder's 20.86 GB) is a buffer against network cuts, not training data; the 19.5 GB
+    quoted earlier is the compressed corpus on disk, a different thing.
 
 ## 7. Kolkata (the room, #109 to #112)
 
