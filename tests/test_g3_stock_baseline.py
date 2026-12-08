@@ -169,8 +169,8 @@ def test_token_classes_on_the_body_s_own_tokenizer():
     assert len(word) == len(space) == int(tok.vocab_size)
     assert word[tid("Ġvalue")] and word[tid("Ġfoo")], "pieces of a name"
     assert not word[tid("Ġdef")] and not word[tid("Ġreturn")], "a keyword is not a name"
-    numbers = [i for i, t in enumerate(tok.convert_ids_to_tokens(list(range(int(tok.vocab_size))))) if re.fullmatch(r"Ġ\d+", t)]
-    assert numbers and not any(word[i] for i in numbers[:200]), "a number is not a name"
+    numbers = [i for i, t in enumerate(tok.convert_ids_to_tokens(list(range(int(tok.vocab_size))))) if re.fullmatch(r"Ġ?\d+", t)]
+    assert len(numbers) >= 10 and not any(word[i] for i in numbers), "a number is not a name"
     assert space[tid("ĠĠĠĠ")] and space[tid("ĠĠĠĠĠĠĠĠ")], "indentation is whitespace"
     assert not space[tid("Ġvalue")], "a name is not whitespace"
     assert not word[DT.markers_from_tokenizer(tok).prefix], "a marker is not a name"
