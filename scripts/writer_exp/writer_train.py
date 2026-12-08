@@ -204,6 +204,7 @@ class Run:
         self.n = int(self.prev["n"]) if self.prev else 0
         self.taken = self.dropped = 0
         self.hours0 = float(self.prev["hours"]) if self.prev else 0.0
+        self.t_run = time.time()            # the clock of this launch (the loop moves it to its own start)
         self.last_loss: float | None = None
         self.temp_run, self.gave_up_at, self.slow_since, self.empty_since = 0, None, None, None
         self.ln: dict = {"loss": 0.0, "repeated": 0, "recent": {"lang": {"python": 33.33, "c": 33.33, "rust": 33.34}, "n": 0}, "dry": {}, "impatient": 0, "fatal": 0, "pace": 1.0, "lessons": 0}
