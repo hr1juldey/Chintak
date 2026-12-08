@@ -284,6 +284,43 @@ docs/handoff/evidence_2026-12-08/).
     next piece, a shadow of the second, and nothing of the third that a straight line can see. It is a lower
     bound on what the reading holds. Two earlier attempts are discarded: one let a translator with 1,152
     readings memorise (80 % on seen pages, 1 % on new); one tested on Rust while teaching on Python and C.
+49. TEST T1, THE RESULT (the run 17:38 to about 18:03; 300 steps, 1,200 lessons on 32 pages, LoRA only,
+    holes of 64 tokens; evidence `runs/prep/t1_think.json`, `runs/t1_think/results.jsonl`, adapter
+    `runs/t1_think/adapter.pt`):
+
+    | pages | holes | draft tokens right, % | holes exact |
+    |---|---|---|---|
+    | seen, stock, step 0 | 32 | 33.15 | 2 of 32 |
+    | seen, after 300 steps | 32 | 100.00 | 32 of 32 |
+    | new, stock, hole 64 | 30 | 44.79 | 7 of 30 |
+    | new, after 300 steps, hole 64 | 30 | 40.94 | 6 of 30 |
+    | new, after 300 steps, hole 256 | 30 | 15.38 | 1 of 30 |
+
+    A perfect draft through the codebook and back: 99.66 (decoded hole). Loss 0.63 at step 10, 0.13 at 50,
+    0.0007 at 100, 0.0009 at 160. Reading: the loop can be taught, and the trip through the codebook costs
+    0.34 points on a perfect draft. Thirty-two pages taught nothing that carries: on new pages the taught
+    body is 3.85 points worse than the stock body. One bad case: Python page 2, 2 of 64 right.
+50. READY DATA, MEASURED (your correction 17:55: no day of sample building; `hf download
+    microsoft/NextCoderDataset`, 2.6 GB in about 4 minutes; MIT licence; 381,123 rows of `prompt` and
+    `completion`, no language column). By the first code fence: C++ 51,982, C 51,376, Rust 49,299, Java
+    48,984, JavaScript 48,084, Python 45,927, Go 45,606, Kotlin 39,816. One lesson: the instruction and
+    the whole old program, then the whole new program. Lengths in Qwen tokens on 900 rows: prompt median
+    728, completion median 751, lesson median 1,511 (9 in 10 under 2,465). 76.9 % of completions fit 1,024
+    tokens; 43.1 % of lessons fit 1,400. `datasets` 5.2.0 is now in this venv (your word 18:10; four
+    packages added, nothing else moved; 44 tests pass). Seen and not taken: InstructCoder (Python only, no
+    licence field), CodeEditorBench (Apache-2.0, 7,961 tasks with test cases), CommitPackFT (real commits;
+    its instructions are called weak in the NextCoder paper, read from a search snippet), OCEData
+    (non-commercial licence).
+51. TWO TALKS READ (your order 17:55; two readers, each the whole transcript and the whole paper; their
+    notes whole in `docs/research/readall/23_*` and `24_*`; the videos were not watched frame by frame).
+    S37, NCM (42 minutes 41 seconds, Hermann Kumbong; arXiv 2610.14162): the generator is taught on clean
+    codes with a share of its given codes swapped for random ones (mean rate 0.5); inference is one pass
+    a level, nothing iterated, no early stop; the loop is in the talk only (17:32 to 19:16): re-encode
+    the text, cut the hierarchy at a level, generate on from there, as many cycles as you want; it works
+    only because of the corruption; training on the model's own mistakes "we just didn't get it to work".
+    S36, MMD (68 minutes 33 seconds, Dmitry Baranchuk; arXiv 2610.06648): a loss that makes a diffusion
+    model's samples match the reference in the feature space of a frozen model; no early stop; no
+    conversion of an autoregressive model.
 
 ## 7. Kolkata (the room, #109 to #112)
 
