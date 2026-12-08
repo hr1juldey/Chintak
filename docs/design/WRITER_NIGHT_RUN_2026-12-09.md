@@ -48,7 +48,7 @@ and at every stop.
 | RL-4 diverged | training loss above 3 times its best for 5 lines: the brake (d to 0); not back under 1.2 times within 1,000 steps | STOP |
 | RL-5 data | a row or page served twice; a judge page served; a language more than 5 points off its share over the last 2,000 lessons while every language has stock; all reservoirs empty for 15 minutes; a buffer row while the stream is up | STOP at once |
 | RL-6 machine | 83 C or more three readings in a row; 11.0 GB allocated; a loss that is not a number | STOP |
-| RL-7 clock | 14 hours of wall clock, or 09:30 IST, whichever comes first | STOP |
+| RL-7 clock | 14 hours of wall clock from the start. The 09:30 clock was taken out by the owner at 22:58: "If you are starting at around 2.30 at night hoping that there is no power cut, don't stop at 9.30, that will be useless ... Other than that, don't stop." | STOP |
 
 Alert lines (written in the log and the status, never a stop): pace under 60 % of 0.55 seconds a lesson for
 30 minutes; a dry source; more than 5 % impatient lessons.
@@ -78,6 +78,9 @@ So 8,000 lessons over 13 levels must show at least 4 levels above the baseline, 
 4. Reading progress: `scripts/codec_v2_progress.py --writer` (the one progress tool, extended).
 5. MLflow: experiment `chintak.writer`, its description written in the experiment; one run for the night;
    step-indexed metrics; run-level scalars at the end only.
+6. Reports while the owner sleeps (his order of 22:58: "Keep reporting when I am awake. Keep a cron around
+   or any alert or alarm around 9:30"): one-shot crons at 06:00 (a half-night status) and at 09:25 (the night
+   alarm with the full update) post into his chat. They read; they never stop or restart the run.
 
 ## 6. Build order for the night (one stage one commit; a stage counts on its adversarial tests and a
 mutation check of at least 8 breaks caught in full)
