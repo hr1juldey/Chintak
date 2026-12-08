@@ -402,7 +402,7 @@ class Run:
         self.model.train()
         return {"own_tokens_right": round(100.0 * float(np.mean(own_right)), 2),
                 "teacher_tokens_right": round(100.0 * float(np.mean(teach_right)), 2), "levels": list(TAUGHT),
-                "pages": len(pages), "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(c[k - 1][pick].numel()) for c in cl for k in TAUGHT)), 3),
+                "pages": len(pages), "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(c[k - 1].numel()) for c in cl for k in TAUGHT)), 3),
                 "seconds": round(time.time() - t0, 1)}
 
     # -- MLflow, checkpoint, status --------------------------------------------------------------------
@@ -628,6 +628,18 @@ class Run:
         if not self.a.dry_run:
             self.build_model()
         self.open_mlflow()
+        if self.a.judge_only:
+            # --judge-only: the judges once on the checkpoint's weights (the S8 card run crashed in free writing
+            # at step 500; the judge must be testable without training a step)
+            res = self.judge()
+            with (self.out / "judge.jsonl").open("a") as f:
+                f.write(json.dumps({"kind": "judge_only", **res, "at": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
+            print(f"JUDGE ONLY at step {self.step}: gain {res['gain']} nats, {res['above']} of 13 taught levels above 0; "
+                  f"level 32 {res['level32_pct']} against floor {res['floor32']}; free writing {res['free']['own_tokens_right']} "
+                  f"against teacher {res['free']['teacher_tokens_right']}; {res['seconds']} s", flush=True)
+            self.reason = "judge only"
+            self.close()
+            return 0
         try:
             self.loop()
         except Exception as e:  # noqa: BLE001  a crash is a stop with its reason written, never a silent exit
@@ -664,6 +676,7 @@ def main(argv=None) -> int:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--dry-run", action="store_true", help="no model, no card: the pipeline alone, lessons counted")
     p.add_argument("--no-mlflow", action="store_true")
+    p.add_argument("--judge-only", action="store_true", help="run the judges once on the checkpoint's weights, write one judge row, exit")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()

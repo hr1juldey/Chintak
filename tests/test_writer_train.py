@@ -80,6 +80,7 @@ def test_the_red_lines_by_hand():
     assert W.red_lines([], **{**none, "ln": {**CLEAN_LINE, "loss": float("nan")}}).startswith("RL-6: a loss")
     assert W.red_lines([], **{**none, "hours": 14.0}).startswith("RL-7: 14 hours")
     assert W.red_lines([], **{**none, "hours": 13.99}) is None
+    assert W.red_lines([], **{**none, "hours": 9.6}) is None and W.red_lines([], **{**none, "hours": 10.5}) is None   # no 09:30 clock
     # the 09:30 clock is gone: a run of 9 hours 20 minutes after a 02:30 start is not a stop
     assert W.red_lines([], **{**none, "hours": 9.33}) is None
 
