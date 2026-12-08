@@ -208,6 +208,17 @@ docs/handoff/evidence_2026-12-08/).
     first try. So more tries and a blind judge are not a road; anything that helps must bring information
     the body did not have. (The greedy column sits below the 192-page sweep of item 35 because these are
     the first 24 pages of each language: 22, 8 and 7 exact holes of 72.)
+40. WHAT THE WRONG PIECES ARE (the same 576 holes, 12,236 wrong tokens; 12:22 to 12:31; evidence
+    runs/prep/g3_split.json, copied). Name pieces are 43.4 percent of the wrong tokens (Python 42.0, C
+    47.2, Rust 41.3); whitespace 7.1 (9.9, 1.7, 8.8); everything else, symbols, brackets, operators,
+    numbers, keywords, 49.6. Of the wrong name pieces, the share whose true piece stands elsewhere on the
+    same page: 76.9 percent over all (Python 72.8, C 86.8, Rust 71.0). Flat across sizes (names 40, 45 and
+    43 percent at 16, 32 and 64 tokens).
+41. Reading: item 37's 81 percent counted every kind of token. A pointer over names can reach 43.4 of 76.9,
+    a third of the wrong tokens, and half the wrong tokens are not names at all. No single cheap mechanism
+    removes the stock body's mistakes. The levers are each worth a part: names from the page about a third
+    of the tokens; a second chance with the test's error; more of the file in view. Which of them pays
+    cannot be settled on hidden pieces. It needs real repositories and real tests.
 
 ## 7. Kolkata (the room, #109 to #112)
 
