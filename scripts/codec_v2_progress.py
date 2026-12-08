@@ -512,7 +512,12 @@ def writer_summary(run: Path, hours: float | None = None) -> dict:
     stretch = writer_stretch(rows)
     last = stretch[-1] if stretch else {}
     now = datetime.now()
-    recent = [r for r in stretch if hours is None or (at(r) and (now - at(r)).total_seconds() <= hours * 3600.0)] or stretch
+    recent = []
+    for r in stretch:
+        t = at(r)
+        if hours is None or (t is not None and (now - t).total_seconds() <= hours * 3600.0):
+            recent.append(r)
+    recent = recent or stretch
     nums = lambda xs: [x for x in xs if isinstance(x, (int, float))]  # noqa: E731  numbers only (None and NaN mean not measured)
     temp_max = max(nums(r.get("gpu_temp") for r in recent), default=None)
     out = {"run": str(run), "now": now.strftime("%Y-%m-%d %H:%M:%S"), "lines": len(rows), "stretch_lines": len(stretch),
@@ -531,8 +536,9 @@ def writer_summary(run: Path, hours: float | None = None) -> dict:
            "reservoirs": last.get("reservoirs", {}), "dry": sorted(k for k, v in last.get("dry", {}).items() if v),
            "baseline": {k: base.get(k) for k in ("floor32", "judge_pages", "ref_pages")} if base else {}, "judges": judges,
            "steps_an_hour": None, "lessons_an_hour": None}
-    if len(recent) >= 2 and at(recent[0]) and at(recent[-1]):
-        span = (at(recent[-1]) - at(recent[0])).total_seconds()
+    first, latest = (at(recent[0]), at(recent[-1])) if len(recent) >= 2 else (None, None)
+    if first is not None and latest is not None:
+        span = (latest - first).total_seconds()
         if span > 0:
             out["steps_an_hour"] = (recent[-1].get("step", 0) - recent[0].get("step", 0)) / (span / 3600.0)
             out["lessons_an_hour"] = (recent[-1].get("lessons", 0) - recent[0].get("lessons", 0)) / (span / 3600.0)
@@ -601,7 +607,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
     if a.writer:
-        s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", hours)
+        whours: float | None = None if a.hours == "seg" or hours is None else float(hours)
+        s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", whours)
         if a.json:
             print(json.dumps(clean(s), indent=1, allow_nan=False))
         else:
