@@ -312,7 +312,7 @@ def main(argv=None) -> int:
         mlflow.log_params({k: v for k, v in cfg.items() if isinstance(v, (int, float, str)) and not isinstance(v, bool)})
 
         def logged(name: str, when: str, res: dict) -> None:
-            evals[name] = {k: v for k, v in res.items() if k != "rows"}
+            evals[f"{when}_{name}"] = {k: v for k, v in res.items() if k != "rows"}
             show(label, name, res)
             flat = {f"{when}_{name}_{k}": v for k, v in res["text"].items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
             for k, v in (res.get("codes") or {}).items():
@@ -321,7 +321,7 @@ def main(argv=None) -> int:
             mlflow.log_metrics(flat, step=when_steps[when])
             if out_dir:
                 with (out_dir / "results.jsonl").open("a") as f:
-                    f.write(json.dumps({"kind": "eval", "when": when, "name": name, **evals[name]}) + "\n")
+                    f.write(json.dumps({"kind": "eval", "when": when, "name": name, **evals[f"{when}_{name}"]}) + "\n")
 
         when_steps = {"stock": 0, "final": a.steps}
         model.eval()
