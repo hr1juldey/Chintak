@@ -6,6 +6,7 @@ import os
 import random
 import sys
 import time
+import types
 import tracemalloc
 from pathlib import Path
 
@@ -381,3 +382,48 @@ def test_the_sources_never_load_the_datasets_library():
     source = Path(S.__file__).read_text()
     assert "load_dataset" not in source and "import datasets" not in source
     assert "os.environ" not in source
+
+
+# ---- a feeder that re-serves pages (found by the dry run of S6: 160 rows took four minutes) ------------------
+class _TrickyFeeder:
+    """A fresh page, the first page again, fresh pages, then the first page forever (a language whose stock is over)."""
+
+    def __init__(self, ctx: int):
+        self.n, self.ctx = 0, ctx
+        self.buf = {"rust": [1], "python": [], "c": []}
+        self.pulled = {"rust": 0, "python": 0, "c": 0}
+        self.road = types.SimpleNamespace(cat={"rust": [("a", 10 * S.PAGE_BYTES)], "python": [], "c": []})
+
+    def take(self, lang: str):
+        if lang != "rust":
+            return None
+        self.n += 1
+        self.pulled[lang] += 1
+        block = tuple(range(self.ctx)) if self.n in (2, 1) or self.n > 12 else (self.n,) + (0,) * (self.ctx - 1)
+        return ("stream:x", self.n, "rust", "stream", block)
+
+
+def test_a_feeder_that_re_serves_pages_is_left_at_once_and_a_long_run_of_them_ends_the_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, "PAGE_SKIP_DRY", 64)
+    pages = _TrickyFeeder(CTX)
+    feed = S.Feed(pages, S.Store(tmp_path / "t", fake_root=tmp_path / "hub"), repositories={}, poll_s=0.01)
+    feed.never = set()
+    try:
+        first = feed.take("rust", "pages", timeout=20.0)
+        second = feed.take("rust", "pages", timeout=20.0)
+        assert first.page_tokens[0] == 0 and second.page_tokens[0] == 3          # the repeat was skipped inside the call
+        assert not feed.dry("rust", "pages") and feed.stock()[("rust", "pages")] > 0   # one repeated page is not the end
+        served = [feed.take("rust", "pages", timeout=20.0) for _ in range(9)]   # pages 4 to 12
+        assert [r.page_tokens[0] for r in served] == list(range(4, 13))
+        t0 = time.time()
+        assert feed.take("rust", "pages", timeout=20.0) is None and time.time() - t0 < 2.0   # no waiting behind repeats
+        assert feed.dry("rust", "pages") and not feed.have("rust", "pages") and feed.stock()[("rust", "pages")] == 0
+        t0 = time.time()
+        assert feed.take("rust", "pages", timeout=20.0) is None and time.time() - t0 < 0.5   # dry answers at once
+        st = feed.stats()
+        assert st["repeated"] == 0 and st["c_skipped_seen"] >= 64 and feed.counts["pages_done_rust"] == 1
+        again = S.Feed(pages, S.Store(tmp_path / "t", fake_root=tmp_path / "hub"), repositories={}, poll_s=0.01)
+        again.load(feed.state())
+        assert again.dry("rust", "pages")                                          # the end survives a resume
+    finally:
+        feed.close()

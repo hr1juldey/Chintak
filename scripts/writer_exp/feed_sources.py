@@ -44,6 +44,7 @@ REPOSITORIES = {
 FENCE = re.compile(r"```([A-Za-z0-9+#]*)\n(.*?)```", re.S)
 SPELLINGS = {"py": "python"}
 RESERVOIR = 256
+PAGE_SKIP_DRY = 8192                    # already-seen pages in a row that end a language's pages (above any one file)
 PAGE_BYTES = 4096                 # a frame of 1,024 tokens is about as many bytes of source
 BIG = 10 ** 9                      # the stock of a source that has not shown its size yet
 NEXTCODER_HEAD = "Rewrite the given"
@@ -515,6 +516,8 @@ class Feed:
         self.served: dict[str, int] = collections.Counter()
         self.pending: dict[tuple, list] = {}
         self.never: set[int] = set()                 # the judge pages, by content
+        self.pages_done: set[str] = set()            # languages whose feeder only re-serves pages (stock over)
+        self.page_run: dict[str, int] = {lang: 0 for lang in FT.LANGS}     # already-seen pages in a row
         self.counts: dict[str, int] = collections.Counter()
         self.fatal: str | None = None
         self.stop = threading.Event()
@@ -560,7 +563,7 @@ class Feed:
 
     def have(self, lang: str, source: str) -> bool:
         if source == "pages":
-            return self.pages is not None and bool(self.pages.buf[lang])
+            return self.pages is not None and lang not in self.pages_done and bool(self.pages.buf[lang])
         with self.lock:
             return bool(self.reservoirs[(lang, source)])
 
@@ -568,7 +571,7 @@ class Feed:
         """True when nothing more will come from (language, source): every reader has read everything it
         may and the reservoir is empty. Pages are never dry."""
         if source == "pages":
-            return False
+            return lang in self.pages_done
         with self.lock:
             left = bool(self.reservoirs[(lang, source)])
         return not left and all(r.dry for r in self.readers if r.lang == lang and r.source == source)
@@ -579,6 +582,19 @@ class Feed:
         if self.dry(lang, source):
             return None
         deadline = time.time() + timeout
+        if source == "pages":
+            # (the dry run of S6: a feeder re-serving a page made every pages pick wait its whole timeout.) Pages are
+            # waited for only while the feeder's buffer is empty; when it holds pages and every one was served
+            # before, nothing can come of waiting.
+            while True:
+                row = self._take_now(lang, source)
+                if row is not None:
+                    return row
+                if self.dry(lang, source) or self.fatal or self.stop.is_set() or time.time() >= deadline:
+                    return None
+                if self.pages.buf[lang]:
+                    return None
+                time.sleep(min(self.poll_s, 0.1))
         while True:
             row = self._take_now(lang, source)
             if row is not None:
@@ -594,12 +610,19 @@ class Feed:
             if row is None:
                 return None
             key = row_key(row)
-            if (row.rid, row.pass_no) in self.served_ids:
-                self.counts["repeated"] += 1
+            if (row.rid, row.pass_no) in self.served_ids or key in self.seen:
+                self.counts["repeated" if (row.rid, row.pass_no) in self.served_ids else "skipped_seen"] += 1
+                if source == "pages":
+                    # the feeder re-serving a page (the dry run of S6: every pages pick then waited its whole
+                    # timeout). A long run of them ends the language's pages; one alone is only a duplicate.
+                    self.page_run[lang] += 1
+                    if self.page_run[lang] >= PAGE_SKIP_DRY:
+                        self.pages_done.add(lang)
+                        self.counts[f"pages_done_{lang}"] += 1
+                        return None
                 continue
-            if key in self.seen:
-                self.counts["skipped_seen"] += 1
-                continue
+            if source == "pages":
+                self.page_run[lang] = 0
             self.seen.add(key)
             self.served_ids.add((row.rid, row.pass_no))
             self.served[f"{lang}|{source}"] += 1
@@ -645,7 +668,7 @@ class Feed:
         return out
 
     def _page_stock(self, lang: str) -> int:
-        if self.pages is None:
+        if self.pages is None or lang in self.pages_done:
             return 0
         total = sum(sz for _, sz in self.pages.road.cat[lang]) // PAGE_BYTES
         return max(1, total - self.pages.pulled[lang])
@@ -665,7 +688,7 @@ class Feed:
         with self.lock:
             waiting = {f"{lang}|{source}": [row.rid for row in q] for (lang, source), q in self.reservoirs.items() if q}
         return {"readers": [r.state() for r in self.readers], "waiting": waiting, "served": dict(self.served),
-                "seen": sorted(self.seen)}
+                "seen": sorted(self.seen), "pages_done": sorted(self.pages_done)}
 
     def load(self, s: dict) -> None:
         if len(s["readers"]) != len(self.readers):
@@ -673,6 +696,8 @@ class Feed:
         for r, rs in zip(self.readers, s["readers"]):
             r.load(rs)
         self.seen = set(int(x) for x in s["seen"])
+        self.pages_done = set(s.get("pages_done", []))
+        self.page_run = {lang: 0 for lang in FT.LANGS}
         self.served_ids = set()
         self.served = collections.Counter({k: int(v) for k, v in s["served"].items()})
         for key, rids in s["waiting"].items():
