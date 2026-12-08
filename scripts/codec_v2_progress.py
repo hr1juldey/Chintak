@@ -583,10 +583,12 @@ def show_writer(s: dict) -> None:
               f"{f(jg.get('level32_pct'))} ({f(jg.get('floor32'))})              {f(band, 2)}             "
               f"{f(free.get('own_tokens_right'))} ({f(free.get('teacher_tokens_right'))})")
     tail = s["judges"][-1].get("level_gain") if s["judges"] else None
-    if tail and len(tail) >= 48:
+    if tail and len(tail) >= 48 and tail[27] is not None:
         print("  gain a level at the last judge, the taught levels 28 to 40:")
         print("   " + "  ".join(f"{k}:{tail[k - 1]:+.2f}" for k in TAUGHT))
-        print(f"  coarse levels 1 to 31 {f(mean(tail[:31]), 3)}    fine levels 32 to 48 {f(mean(tail[31:]), 3)}    all 48 {f(mean(tail), 3)}")
+        coarse = [g for g in tail[:27] if g is not None]
+        fine = [g for g in tail[27:] if g is not None]
+        print(f"  coarse sentinels (1, 7, 14, 21, 27) {f(mean(coarse), 3)}    taught 28 to 40 {f(mean(fine), 3)}")
     print("\n7. MACHINE")
     print(f"  GPU {s['gpu_temp']} C (highest in the window {s['gpu_temp_max']})   {f(s['gpu_gb'], 2)} GB allocated (highest {f(s['gpu_gb_max'], 2)})")
     print(f"\nALERTS (never a stop): {'; '.join(s['alerts']) if s['alerts'] else 'none'}")

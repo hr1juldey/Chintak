@@ -61,6 +61,7 @@ from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
 BODY = "Qwen/Qwen2.5-Coder-1.5B"
 TAUGHT = tuple(range(28, 41))        # 13 levels taught, one lesson one weight (the owner: A)
+JUDGE_SENTINELS = (1, 7, 14, 21, 27)  # coarse levels judged beside the taught ones (not taught: only watched)
 JUDGE_FIRST = (250, 500, 1000)       # optimizer steps of the first judges, then every 1000
 JUDGE_EVERY = 1000
 CKPT_EVERY = 1000
@@ -317,55 +318,68 @@ class Run:
         return np.stack([DT.build_context(pg, "span", self.markers, span=self.judge_span)[0] for pg in self.judge_pages]).astype(np.int64)
 
     def judge(self) -> dict:
-        """T1 to T3 on the judge pages, teacher forcing, every page in its own surroundings."""
+        """T1 to T3 on the judge pages, teacher forcing, every page in its own surroundings. The taught levels
+        and five sentinels of the coarse range are judged (1, 7, 14, 21, 27): the card run of S8 measured a
+        forward of eight pages at 1.2 s, so all 48 levels cost ten minutes a judge; eighteen cost under four."""
         import torch
+        t0 = time.time()
         self.model.eval()
         span, dev, amp = self.judge_span, self.dev, self.amp
         ctxs = self.judge_contexts()
         cl = TG.split_codes(self.bank_judge, self.levels)
-        hits, units, loss, hard, hard_n = (np.zeros(len(self.levels)) for _ in range(5))
-        for k in range(len(self.levels)):
-            z = P1.cum_latent(self.rel.model.vq, cl, k)
-            u, places = P1.unit_rows(self.levels[k], FRAME, span)
+        n = len(self.levels)
+        hits, units, loss, hard, hard_n = ([None] * n for _ in range(5))
+        for k in sorted(set(JUDGE_SENTINELS) | set(TAUGHT)):
+            j = k - 1
+            z = P1.cum_latent(self.rel.model.vq, cl, j)
+            u, places = P1.unit_rows(self.levels[j], FRAME, span)
             rows = torch.as_tensor(places, device=dev)
+            hit = un = ls = hh = hn = 0
             for s in range(0, len(self.judge_pages), 8):
                 with torch.no_grad():
                     hole = P1.hole_input(self.rel, "text", z[s:s + 8], span, dev, amp)
                     ctx = torch.as_tensor(ctxs[s:s + 8], device=dev)
                     with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
-                        scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, rows, k)
-                    tgt = cl[k][s:s + 8][:, torch.as_tensor(u, device=dev)]
+                        scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, rows, j)
+                    tgt = cl[j][s:s + 8][:, torch.as_tensor(u, device=dev)]
                     pred = scores.argmax(-1)
-                    hits[k] += int((pred == tgt).sum())
-                    units[k] += int(tgt.numel())
-                    loss[k] += float(P1.true_code_ce(scores, tgt).sum())
-                    hh, hn = P1.nonmajor_hits(pred, tgt, int(self.top[k]))
-                    hard[k] += int(hh)
-                    hard_n[k] += int(hn)
+                    hit += int((pred == tgt).sum())
+                    un += int(tgt.numel())
+                    ls += float(P1.true_code_ce(scores, tgt).sum())
+                    h1, h2 = P1.nonmajor_hits(pred, tgt, int(self.top[j]))
+                    hh += int(h1)
+                    hn += int(h2)
+            hits[j], units[j], loss[j], hard[j], hard_n[j] = hit, un, ls, hh, hn
         self.model.train()
-        ce = [float(l / max(1.0, u)) for l, u in zip(loss, units)]
+        t_levels = time.time() - t0
+        ce = [float(l / max(1.0, u)) if l is not None else None for l, u in zip(loss, units)]
         gain, above = band_gain(ce, self.ent.tolist(), TAUGHT[0], TAUGHT[-1])
         free = self.free_write()
         return {"step": self.step, "loss_before": self.last_loss, "gain": gain, "above": above,
-                "level_ce": [round(x, 3) for x in ce],
-                "level_gain": [round(float(e) - c, 3) for e, c in zip(self.ent, ce)],
-                "level_pct": [round(100.0 * h / max(1.0, u), 2) for h, u in zip(hits, units)],
-                "hard_pct": [round(100.0 * h / max(1.0, n), 3) for h, n in zip(hard, hard_n)],
-                "hard_units": [int(n) for n in hard_n],
+                "level_ce": [round(x, 3) if x is not None else None for x in ce],
+                "level_gain": [round(float(e) - c, 3) if c is not None else None for e, c in zip(self.ent, ce)],
+                "level_pct": [round(100.0 * h / max(1.0, u), 2) if h is not None else None for h, u in zip(hits, units)],
+                "hard_pct": [round(100.0 * h / max(1.0, c), 3) if h is not None else None for h, c in zip(hard, hard_n)],
+                "hard_units": [int(c) if c is not None else None for c in hard_n],
                 "level32_pct": round(100.0 * hits[31] / max(1.0, units[31]), 2), "floor32": self.floor[31],
-                "free": free, "pages": len(self.judge_pages)}
+                "free": free, "pages": len(self.judge_pages), "levels_judged": sorted(set(JUDGE_SENTINELS) | set(TAUGHT)),
+                "seconds": {"levels": round(t_levels, 1), "all": round(time.time() - t0, 1)}}
 
     def free_write(self) -> dict:
-        """T4: levels 28 to 40 with the body's OWN codes as the text of the next level; the hole decoded."""
+        """T4: levels 28 to 40 with the body's OWN codes as the text of the next level; the hole decoded. Every
+        second judge page (eight a language), so the judge stays under five minutes."""
         import torch
         from scripts.writer_exp.body import autocast_ctx
+        t0 = time.time()
         self.model.eval()
         span, dev, amp = self.judge_span, self.dev, self.amp
-        ctxs = self.judge_contexts()
-        truth = [torch.as_tensor(np.asarray(pg[span.a:span.b], dtype=np.int64), device=dev) for pg in self.judge_pages]
+        pick = slice(None, None, 2)
+        ctxs = self.judge_contexts()[pick]
+        pages = self.judge_pages[pick]
+        truth = [torch.as_tensor(np.asarray(pg[span.a:span.b], dtype=np.int64), device=dev) for pg in pages]
         own_right, teach_right, codes_right = [], [], 0
-        cl = TG.split_codes(self.bank_judge, self.levels)
-        for i in range(0, len(self.judge_pages), 4):
+        cl = [c[pick] for c in TG.split_codes(self.bank_judge, self.levels)]
+        for i in range(0, len(pages), 4):
             sl = slice(i, i + 4)
             codes = [c[sl].clone() for c in cl]
             ctx = torch.as_tensor(ctxs[sl], device=dev)
@@ -387,7 +401,9 @@ class Run:
             teach_right.append(float((teach_t == want).float().mean()))
         self.model.train()
         return {"own_tokens_right": round(100.0 * float(np.mean(own_right)), 2),
-                "teacher_tokens_right": round(100.0 * float(np.mean(teach_right)), 2), "levels": list(TAUGHT)}
+                "teacher_tokens_right": round(100.0 * float(np.mean(teach_right)), 2), "levels": list(TAUGHT),
+                "pages": len(pages), "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(c[k - 1][pick].numel()) for c in cl for k in TAUGHT)), 3),
+                "seconds": round(time.time() - t0, 1)}
 
     # -- MLflow, checkpoint, status --------------------------------------------------------------------
     def open_mlflow(self) -> None:
@@ -514,7 +530,7 @@ class Run:
               f"against floor {res['floor32']}; free writing {res['free']['own_tokens_right']} against teacher "
               f"{res['free']['teacher_tokens_right']}", flush=True)
         if self.mrun is not None:
-            self._mlf.log_metrics({f"gain_level_{k + 1}": g for k, g in enumerate(res["level_gain"])}, step=self.step)
+            self._mlf.log_metrics({f"gain_level_{k + 1}": g for k, g in enumerate(res["level_gain"]) if g is not None}, step=self.step)
             self._mlf.log_metrics({"gain_band": res["gain"], "levels_above": res["above"], "level32_pct": res["level32_pct"],
                                   "hard_pct_band": round(float(np.mean(res["hard_pct"][27:40])), 3),
                                   "free_own_tokens_right": res["free"]["own_tokens_right"],
