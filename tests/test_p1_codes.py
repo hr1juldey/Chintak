@@ -209,6 +209,23 @@ def test_the_head_bias_starts_at_the_log_frequencies_of_the_teaching_pages():
     assert "init_head_bias(head, bank[judge_idx]" not in source
 
 
+def test_entropy_loss_and_the_hard_units_by_hand():
+    """Level 0 holds the codes 1,1,1,2,0,2 and level 1 holds 1,2,2 (levels [2, 1], three pages). The entropy
+    must be the hand value, finite for a code never seen; the loss of the true code the hand value; the hard
+    units (true code not the most frequent) counted by hand for two choices of the most frequent code."""
+    bank = torch.tensor([[1, 1, 1], [1, 2, 2], [0, 2, 2]])
+    h = P1.level_entropy(bank, [2, 1], N_CODES)
+    assert abs(float(h[0]) - (-(3 / 6) * np.log(3 / 6) - (2 / 6) * np.log(2 / 6) - (1 / 6) * np.log(1 / 6))) < 1e-5
+    assert abs(float(h[1]) - (-(1 / 3) * np.log(1 / 3) - (2 / 3) * np.log(2 / 3))) < 1e-5 and torch.isfinite(h).all()
+    ce = P1.true_code_ce(torch.tensor([[[1.0, 0.0]], [[0.0, 3.0]]]), torch.tensor([[0], [1]]))
+    assert torch.allclose(ce, torch.tensor([[0.3133], [0.0486]]), atol=1e-4)   # the true codes: 0 in the first, 1 in the second
+    pred, tgt = torch.tensor([[0, 1, 2, 0]]), torch.tensor([[0, 1, 1, 2]])
+    assert P1.nonmajor_hits(pred, tgt, 0) == (1, 3)        # most frequent 0: units 1, 2, 3 are hard; unit 1 is right
+    assert P1.nonmajor_hits(pred, tgt, 1) == (1, 2)        # most frequent 1: units 0, 3 are hard; unit 0 is right
+    source = Path(P1.__file__).read_text()
+    assert 'final["level_entropy"][k] - final["level_ce"][k]' in source   # the gain: entropy minus the model's loss
+
+
 def test_majority_code_and_the_floor():
     levels = [2, 1]
     bank = torch.tensor([[1, 1, 0], [1, 2, 0], [3, 1, 2]])
