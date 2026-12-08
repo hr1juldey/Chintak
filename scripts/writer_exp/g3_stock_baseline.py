@@ -75,6 +75,15 @@ def forced_hole(base, ctx: torch.Tensor, truth: np.ndarray) -> list:
     return [int(x) for x in full[first:first + len(truth)].argmax(-1)]
 
 
+def truth_elsewhere(page: np.ndarray, span: DT.Span, written: list) -> int:
+    """Of the hole's wrong tokens, how many have their true token somewhere else on the page: the ceiling
+    of a pointer that may only copy from the page (the room's proposal, #123 and #125)."""
+    outside = set(int(t) for t in np.concatenate([page[:span.a], page[span.b:]]))
+    truth = np.asarray(page[span.a:span.b], dtype=np.int64)
+    wrong = [j for j in range(len(written)) if written[j] != truth[j]]
+    return sum(1 for j in wrong if int(truth[j]) in outside)
+
+
 def score_hole(written: list, truth: np.ndarray) -> dict:
     """Tokens right and wrong in the hole, the span exact, and the page after the splice."""
     t = np.asarray(truth, dtype=np.int64)
@@ -91,6 +100,8 @@ def summarize(rows: list) -> dict:
     return {"pages": len(rows), "hole_tokens": tok, "tokens_right": sum(r["right"] for r in rows),
             "token_acc": round(100.0 * sum(r["right"] for r in rows) / max(1, tok), 3),
             "tokens_wrong": sum(r["wrong"] for r in rows),
+            "truth_elsewhere": int(sum(r.get("elsewhere", 0) for r in rows)),
+            "truth_elsewhere_pct": round(100.0 * sum(r.get("elsewhere", 0) for r in rows) / max(1, sum(r["wrong"] for r in rows)), 2),
             "wrong_a_page_mean": round(float(np.mean([r["wrong"] for r in rows])), 3) if rows else 0.0,
             "page_acc_mean": round(float(acc.mean()), 3), "page_acc_median": round(float(np.median(acc)), 3),
             "page_acc_p25": round(float(np.percentile(acc, 25)), 3), "page_acc_p75": round(float(np.percentile(acc, 75)), 3),
@@ -113,7 +124,7 @@ def hole_row(base, page: np.ndarray, lang: str, markers: DT.Markers, span: DT.Sp
                           device=next(base.parameters()).device)
     written, t_read, t_write = greedy_hole(base, ctx, span.b - span.a)
     row = {"lang": lang, "page": i, "size": size, "span": [span.a, span.b], "read_s": round(t_read, 4),
-           "write_s": round(t_write, 4), "body_passes": int(ctx.shape[1] + span.b - span.a),
+           "write_s": round(t_write, 4),           "body_passes": int(ctx.shape[1] + span.b - span.a), "elsewhere": truth_elsewhere(page, span, written),
            **score_hole(written, page[span.a:span.b]),
            "forced": score_hole(forced_hole(base, ctx, page[span.a:span.b]), page[span.a:span.b])}
     print(f"page {i:3d} {lang:6s} hole {row['hole_tokens']:3d} tokens: written right {row['right']:3d} "

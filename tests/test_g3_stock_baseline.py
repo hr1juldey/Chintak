@@ -46,10 +46,11 @@ def test_score_and_summary_count_what_they_say():
     assert G.score_hole([5], np.array([5, 6]))["exact"] is False, "a hole written short is not exact"
     assert G.score_hole([5, 6, 7], np.array([5, 6]))["exact"] is True, "only the hole's own tokens are compared"
     rows = [{"lang": "x", "hole_tokens": 10, "right": 8, "wrong": 2, "hole_acc": 80.0, "exact": False, "read_s": 1.0, "write_s": 2.0, "body_passes": 20},
-            {"lang": "x", "hole_tokens": 10, "right": 0, "wrong": 10, "hole_acc": 0.0, "exact": False, "read_s": 1.0, "write_s": 2.0, "body_passes": 20},
-            {"lang": "x", "hole_tokens": 10, "right": 1, "wrong": 9, "hole_acc": 10.0, "exact": False, "read_s": 1.0, "write_s": 2.0, "body_passes": 20}]
+            {"lang": "x", "hole_tokens": 10, "right": 0, "wrong": 10, "hole_acc": 0.0, "exact": False, "read_s": 1.0, "write_s": 2.0, "body_passes": 20, "elsewhere": 10},
+            {"lang": "x", "hole_tokens": 10, "right": 1, "wrong": 9, "hole_acc": 10.0, "exact": False, "read_s": 1.0, "write_s": 2.0, "body_passes": 20, "elsewhere": 9}]
     s = G.summarize(rows)
     assert (s["pages"], s["hole_tokens"], s["tokens_right"], s["token_acc"], s["tokens_wrong"]) == (3, 30, 9, 30.0, 21)
+    assert (s["truth_elsewhere"], s["truth_elsewhere_pct"]) == (19, 90.48), "of 21 wrong tokens, 19 live elsewhere on the page"
     assert (s["exact_spans"], s["pages_all_wrong"], s["wrong_a_page_mean"]) == (0, 1, 7.0)
     assert (s["page_acc_mean"], s["page_acc_median"], s["page_acc_p25"], s["page_acc_p75"]) == (30.0, 10.0, 5.0, 45.0)
     assert (s["read_s_mean"], s["write_s_mean"], s["tokens_a_s_write"], s["body_passes"]) == (1.0, 2.0, 5.0, 60)
@@ -70,6 +71,15 @@ def test_run_on_a_tiny_body_with_the_page_layout(monkeypatch):
     out = G.run(m, pages, ["a", "b", "c"], MARKERS, 12345)
     assert out["all"]["forced_token_acc"] == 100.0 and out["all"]["forced_exact_spans"] == 3 and out["c"]["forced_exact_spans"] == 1
     assert out["c"]["forced_token_acc"] == 100.0 and out["c"]["token_acc"] < 100.0, "the forced block and the written block are separate"
+
+
+def test_truth_elsewhere_counts_the_wrong_tokens_that_live_elsewhere_on_the_page():
+    """Catches: counting a token that was right, and looking for the truth inside the hole itself."""
+    page = np.array([5, 6, 7, 8, 9, 5, 6, 7], dtype=np.int64)        # the hole is positions 2 to 5: 7, 8, 9, 5
+    span = DT.Span(2, 6)
+    assert G.truth_elsewhere(page, span, [7, 0, 0, 0]) == 1, "of the three wrong (8, 9, 5) only 5 lives elsewhere"
+    assert G.truth_elsewhere(page, span, [0, 0, 0, 0]) == 2, "with all wrong, 7 and 5 live elsewhere, 8 and 9 do not"
+    assert G.truth_elsewhere(page, span, [7, 8, 9, 5]) == 0, "nothing wrong, nothing to point at"
 
 
 def test_the_sweep_makes_a_hole_of_each_size_at_a_seeded_place():
