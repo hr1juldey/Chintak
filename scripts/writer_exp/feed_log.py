@@ -17,6 +17,7 @@ from pathlib import Path
 LOG = "train.log"
 JSONL = "train.jsonl"
 PACE = 0.55                 # seconds a lesson, P1's measured pace (8 December, 1,641.3 s for 2,160 lessons)
+SLOW_PACE = PACE / 0.6      # more seconds a lesson than this = slower than 60 percent of P1's speed (the alert line)
 LANGS = ("python", "c", "rust")
 SOURCES = ("pages", "synthetic", "real")
 FORMS = ("F1", "F2", "F3", "F4")
@@ -130,11 +131,13 @@ def data_red_line(ln: dict, stock_everywhere: bool, share_floor: float = 28.0) -
 
 
 def alerts(ln: dict, slow_since: float | None, now: float) -> list[str]:
-    """The alert lines (never a stop): pace, a dry source, impatient lessons. `slow_since` is when the pace
-    first fell under 60 percent of PACE in this stretch (None when it had not); 30 minutes of it alert."""
+    """The alert lines (never a stop): pace, a dry source, impatient lessons. `slow_since` is when the speed
+    first fell under 60 percent of P1's in this stretch (None when it had not); 30 minutes of it alert.
+    (Before S8 the test read it the other way round and flagged a FAST pace: a tautology, caught on the first
+    real line, 0.795 s a row.)"""
     out = []
-    if ln["pace"] < 0.6 * PACE and ln["lessons"] > 200:
-        out.append(f"pace {ln['pace']} s a lesson, under 60 percent of {PACE}")
+    if ln["pace"] > SLOW_PACE and ln["lessons"] > 200:
+        out.append(f"pace {ln['pace']} s a lesson, over {SLOW_PACE:.2f} (60 percent of P1's speed)")
     dry = [k for k, v in ln["dry"].items() if v]
     if dry:
         out.append("dry: " + ", ".join(sorted(dry)))
@@ -146,7 +149,7 @@ def alerts(ln: dict, slow_since: float | None, now: float) -> list[str]:
 
 def slow_alert(ln: dict, slow_since: float | None, now: float) -> tuple[float | None, bool]:
     """(the new slow_since, whether the pace has been slow for 30 minutes)."""
-    if ln["pace"] >= 0.6 * PACE or ln["lessons"] <= 200:
+    if ln["pace"] <= SLOW_PACE or ln["lessons"] <= 200:
         return None, False
     since = now if slow_since is None else slow_since
     return since, now - since >= 1800

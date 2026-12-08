@@ -107,11 +107,12 @@ def test_the_data_red_line_is_read_from_the_line():
 
 def test_alerts_are_written_never_stops_and_the_slow_clock_needs_thirty_minutes():
     ln = a_line(FL.Recorder())
-    pace_only = FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.3, {}, {}, {}, 0.0, "run", {})
-    assert FL.alerts(pace_only, None, 0) == ["pace 0.3 s a lesson, under 60 percent of 0.55"]
-    slow = FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.3, {"dry_real_rust": 1}, {"impatient": 40}, {}, 0.0, "run", {})
+    assert FL.alerts(FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.3, {}, {}, {}, 0.0, "run", {}), None, 0) == []   # fast
+    pace_only = FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.95, {}, {}, {}, 0.0, "run", {})
+    assert FL.alerts(pace_only, None, 0) == ["pace 0.95 s a lesson, over 0.92 (60 percent of P1's speed)"]
+    slow = FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.95, {"dry_real_rust": 1}, {"impatient": 40}, {}, 0.0, "run", {})
     texts = FL.alerts(slow, None, 0)
-    assert any(t.startswith("pace 0.3") for t in texts) and "dry: real_rust" in texts
+    assert any(t.startswith("pace 0.95") for t in texts) and "dry: real_rust" in texts
     assert any(t.startswith("impatient 8.0") for t in texts)
     assert FL.alerts(ln, None, 0) == []
     since, thirty = FL.slow_alert(slow, None, 1000.0)
