@@ -41,28 +41,72 @@ def read(base, ctx: torch.Tensor):
     return out.logits[0, -1].float(), out.past_key_values
 
 
-@torch.inference_mode()
-def greedy_hole(base, ctx: torch.Tensor, n: int) -> tuple[list, float, float]:
-    """(the n tokens the raw body writes, seconds reading, seconds writing). One pass a token."""
+def _sync():
     if torch.cuda.is_available():
         torch.cuda.synchronize()
+
+
+@torch.inference_mode()
+def _decode(base, ctx: torch.Tensor, n: int, temperature: float, top_p: float, gen) -> dict:
+    """One try: read the page once, then write n tokens, a pass a token. Greedy at temperature 0; else sampled
+    from the softmax at that temperature, cut to the top `top_p` mass. Returns the tokens, the mean
+    log-probability the body gave the tokens it wrote, and the seconds reading and writing."""
+    _sync()
     t0 = time.perf_counter()
     logits, past = read(base, ctx)
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
+    _sync()
     t1 = time.perf_counter()
-    out_tokens = []
+    out_tokens, logp = [], 0.0
     for _ in range(n):
-        nxt = int(logits.argmax(-1))
+        if temperature > 0:
+            probs = torch.softmax(logits / temperature, -1)
+            sp, si = torch.sort(probs, descending=True)
+            keep = (sp.cumsum(-1) - sp) <= top_p                # the tokens whose share comes before the cut
+            nxt = int(si[keep][torch.multinomial(sp[keep] / sp[keep].sum(), 1, generator=gen)])
+        else:
+            nxt = int(logits.argmax(-1))
+        logp += float(torch.log_softmax(logits, -1)[nxt])
         out_tokens.append(nxt)
         if len(out_tokens) == n:
             break
         res = base(input_ids=torch.tensor([[nxt]], device=ctx.device), past_key_values=past, use_cache=True)
         logits = res.logits[0, -1].float()
         past = res.past_key_values
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
-    return out_tokens, t1 - t0, time.perf_counter() - t1
+    _sync()
+    return {"tokens": out_tokens, "logp": logp / max(1, n), "read_s": t1 - t0, "write_s": time.perf_counter() - t1}
+
+
+def greedy_hole(base, ctx: torch.Tensor, n: int) -> tuple[list, float, float]:
+    """(the n tokens the raw body writes, seconds reading, seconds writing). One pass a token."""
+    t = _decode(base, ctx, n, 0.0, 1.0, None)
+    return t["tokens"], t["read_s"], t["write_s"]
+
+
+def mean_logprob_pick(tries: list) -> int:
+    """The try the body itself was most sure of: the highest mean log-probability."""
+    return max(range(len(tries)), key=lambda i: tries[i]["logp"])
+
+
+def agreement_pick(tokens: list) -> int:
+    """The try that agrees most with the others, token for token: a judge that has not seen the answer."""
+    a = np.asarray(tokens, dtype=np.int64)
+    if a.ndim != 2:
+        return 0
+    agree = (a[:, None, :] == a[None, :, :]).mean(-1).sum(1)
+    return int(agree.argmax())
+
+
+def lottery(base, ctx: torch.Tensor, truth: np.ndarray, samples: int, temperature: float, top_p: float, seed: int) -> dict:
+    """`samples` tries for one hole, and three ways of keeping one: any (what a perfect judge could reach),
+    the body's own confidence, and agreement among the tries."""
+    tries = [_decode(base, ctx, len(truth), temperature, top_p, torch.Generator(device=ctx.device).manual_seed(seed + s))
+             for s in range(samples)]
+    scores = [score_hole(t["tokens"], truth) for t in tries]
+    lp, ag = mean_logprob_pick(tries), agreement_pick([t["tokens"] for t in tries])
+    return {"best_exact": any(s["exact"] for s in scores), "best_acc": max(s["hole_acc"] for s in scores),
+            "logp_exact": scores[lp]["exact"], "logp_acc": scores[lp]["hole_acc"],
+            "agree_exact": scores[ag]["exact"], "agree_acc": scores[ag]["hole_acc"],
+            "lottery_s": round(sum(t["write_s"] for t in tries), 3)}
 
 
 @torch.inference_mode()
@@ -118,15 +162,22 @@ def fixed_span(page_len: int, size: int, rng) -> DT.Span:
     return DT.Span(a, a + size)
 
 
+LOTTERY = {"samples": 0, "temperature": 0.8, "top_p": 0.95}     # set by main: how many tries a hole, and how wild
+
+
 def hole_row(base, page: np.ndarray, lang: str, markers: DT.Markers, span: DT.Span, i: int, size: int) -> dict:
-    """One hole written by the raw body, timed and scored."""
+    """One hole written by the raw body, timed and scored; with several tries when the lottery is on."""
     ctx = torch.as_tensor(DT.build_context(page, "span", markers, span=span)[0][None], dtype=torch.long,
                           device=next(base.parameters()).device)
     written, t_read, t_write = greedy_hole(base, ctx, span.b - span.a)
     row = {"lang": lang, "page": i, "size": size, "span": [span.a, span.b], "read_s": round(t_read, 4),
-           "write_s": round(t_write, 4),           "body_passes": int(ctx.shape[1] + span.b - span.a), "elsewhere": truth_elsewhere(page, span, written),
+           "write_s": round(t_write, 4), "body_passes": int(ctx.shape[1] + span.b - span.a),
+           "elsewhere": truth_elsewhere(page, span, written),
            **score_hole(written, page[span.a:span.b]),
            "forced": score_hole(forced_hole(base, ctx, page[span.a:span.b]), page[span.a:span.b])}
+    if LOTTERY["samples"]:
+        row.update(lottery(base, ctx, page[span.a:span.b], LOTTERY["samples"], LOTTERY["temperature"],
+                           LOTTERY["top_p"], 7919 * i + 31 * size + 13))
     print(f"page {i:3d} {lang:6s} hole {row['hole_tokens']:3d} tokens: written right {row['right']:3d} "
           f"forced right {row['forced']['right']:3d}; read {t_read:.3f} s, write {t_write:.3f} s", flush=True)
     return row
@@ -151,11 +202,27 @@ def groups_of(rows: list, sizes: list) -> dict:
     return g
 
 
+def lottery_summary(rows: list) -> dict:
+    """Of the holes that got several tries: how many held an exact try (a perfect judge's reach), and how many
+    the two judges that never saw the answer kept: the body's own confidence, and agreement among the tries."""
+    rs = [r for r in rows if "best_exact" in r]
+    n, tok = max(1, len(rs)), max(1, sum(r["hole_tokens"] for r in rs))
+    return {"lottery_holes": len(rs), "greedy_exact_pct": round(100.0 * sum(r["exact"] for r in rs) / n, 2),
+            "best_exact_pct": round(100.0 * sum(r["best_exact"] for r in rs) / n, 2),
+            "logp_pick_exact_pct": round(100.0 * sum(r["logp_exact"] for r in rs) / n, 2),
+            "agree_pick_exact_pct": round(100.0 * sum(r["agree_exact"] for r in rs) / n, 2),
+            "logp_pick_token_acc": round(sum(r["logp_acc"] * r["hole_tokens"] for r in rs) / tok, 3),
+            "agree_pick_token_acc": round(sum(r["agree_acc"] * r["hole_tokens"] for r in rs) / tok, 3),
+            "lottery_s_mean": round(float(np.mean([r["lottery_s"] for r in rs])), 3) if rs else 0.0}
+
+
 def finish(rows: list) -> dict:
     """A summary with the teacher-forced figures beside the written ones."""
     s = summarize(rows)
     s["forced_token_acc"] = round(100.0 * sum(r["forced"]["right"] for r in rows) / max(1, s["hole_tokens"]), 3)
     s["forced_exact_spans"] = int(sum(r["forced"]["exact"] for r in rows))
+    if any("best_exact" in r for r in rows):
+        s.update(lottery_summary(rows))
     return s
 
 
@@ -181,8 +248,12 @@ def main(argv=None) -> int:
                    "one hole of each size a page at a seeded place; empty = the trainer's own spans")
     p.add_argument("--device", default="cuda")
     p.add_argument("--out", required=True)
+    p.add_argument("--samples", type=int, default=0, help="the lottery: tries a hole at a temperature, 0 = off")
+    p.add_argument("--temperature", type=float, default=0.8)
+    p.add_argument("--top-p", type=float, default=0.95)
     a = p.parse_args(argv)
     sizes = [int(x) for x in a.hole_sizes.split(",") if x.strip()]
+    LOTTERY.update(samples=a.samples, temperature=a.temperature, top_p=a.top_p)
     t0 = time.time()
     device = torch.device(a.device)
     body = B.Body.load(a.body, device=device, dtype=getattr(torch, a.body_dtype))
@@ -202,6 +273,11 @@ def main(argv=None) -> int:
               f"wrong a page {s['wrong_a_page_mean']}, page accuracy median {s['page_acc_median']} "
               f"(p25 {s['page_acc_p25']}, p75 {s['page_acc_p75']}), read {s['read_s_mean']} s, write {s['write_s_mean']} s, "
               f"{s['tokens_a_s_write']} tokens a second", flush=True)
+        if "best_exact_pct" in s:
+            print(f"   lottery ({s['lottery_holes']} holes): exact, one greedy try {s['greedy_exact_pct']} percent; some try of the "
+                  f"lot {s['best_exact_pct']}; kept by the body's confidence {s['logp_pick_exact_pct']}; kept by agreement "
+                  f"{s['agree_pick_exact_pct']}; tokens right by confidence {s['logp_pick_token_acc']}, by agreement "
+                  f"{s['agree_pick_token_acc']}; the lot took {s['lottery_s_mean']} s", flush=True)
     print(f"wrote {a.out} in {out['seconds']} s", flush=True)
     return 0
 

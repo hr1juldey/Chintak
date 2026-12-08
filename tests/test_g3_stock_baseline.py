@@ -82,6 +82,59 @@ def test_truth_elsewhere_counts_the_wrong_tokens_that_live_elsewhere_on_the_page
     assert G.truth_elsewhere(page, span, [7, 8, 9, 5]) == 0, "nothing wrong, nothing to point at"
 
 
+def test_the_lottery_picks_a_try_without_seeing_the_answer(monkeypatch):
+    """Catches: a best-of that needs every try exact, a pick by the lowest confidence, a pick of the try that
+    disagrees most, a pick scored against another try, a confidence average over tokens weighted by pages."""
+    order = [{"tokens": [7, 8], "logp": -0.1}, {"tokens": [7, 9], "logp": -0.9}, {"tokens": [9, 9], "logp": -0.05},
+             {"tokens": [7, 8], "logp": -0.3}]
+    calls = []
+
+    def fake(base, ctx, n, temperature, top_p, gen):
+        t = order[len(calls)]
+        calls.append(1)
+        return {**t, "read_s": 0.0, "write_s": 1.0}
+
+    monkeypatch.setattr(G, "_decode", fake)
+    out = G.lottery(None, torch.zeros((1, 1), dtype=torch.long), np.array([7, 8], dtype=np.int64), 4, 1.0, 0.9, 0)
+    assert (out["best_exact"], out["logp_exact"], out["agree_exact"]) == (True, False, True), \
+        "two of four tries exact; the most confident try is the wrong one; agreement keeps an exact one"
+    assert (out["best_acc"], out["logp_acc"], out["agree_acc"], out["lottery_s"]) == (100.0, 0.0, 100.0, 4.0)
+    tries = [{"logp": -1.0, "tokens": [1, 2, 3]}, {"logp": -0.2, "tokens": [1, 2, 4]}, {"logp": -0.7, "tokens": [1, 2, 4]},
+             {"logp": -0.1, "tokens": [9, 9, 9]}]
+    assert G.mean_logprob_pick(tries) == 3, "the body was surest of the last try"
+    assert G.agreement_pick([t["tokens"] for t in tries]) == 1, "tries 1 and 2 agree with each other fully; the first of them is kept"
+    assert G.agreement_pick([[5]]) == 0 and G.agreement_pick([5, 6]) == 0, "one try, or not a list of tries: the first"
+    base = {"read_s": 1.0, "write_s": 2.0, "body_passes": 20, "forced": {"right": 0, "exact": False}}
+    rows = [{**base, "lang": "x", "hole_tokens": 10, "right": 0, "wrong": 10, "hole_acc": 0.0, "exact": False,
+             "best_exact": True, "best_acc": 100.0, "logp_exact": False, "logp_acc": 0.0, "agree_exact": True, "agree_acc": 100.0, "lottery_s": 8.0},
+            {**base, "lang": "x", "hole_tokens": 4, "right": 0, "wrong": 4, "hole_acc": 0.0, "exact": True,
+             "best_exact": False, "best_acc": 50.0, "logp_exact": False, "logp_acc": 50.0, "agree_exact": False, "agree_acc": 0.0, "lottery_s": 3.0}]
+    s = G.finish(rows)
+    assert (s["lottery_holes"], s["greedy_exact_pct"], s["best_exact_pct"], s["logp_pick_exact_pct"],
+            s["agree_pick_exact_pct"]) == (2, 50.0, 50.0, 0.0, 50.0)
+    assert (s["logp_pick_token_acc"], s["agree_pick_token_acc"]) == (round(50.0 * 4 / 14, 3), round(100.0 * 10 / 14, 3)), \
+        "tokens, not pages, carry the weight: 10 tokens against 4; the figures are already percentages"
+    assert s["agree_pick_token_acc"] <= 100.0, "a share of tokens never passes one hundred"
+
+
+def test_the_lottery_is_repeatable_and_no_pick_beats_the_best_try():
+    """Catches: tries that ignore the seed, a try scored against another try's truth."""
+    m = tiny()
+    ctx = torch.randint(0, 250, (1, 12))
+    truth = np.array([7, 8], dtype=np.int64)
+    a = G.lottery(m, ctx, truth, samples=4, temperature=1.0, top_p=0.9, seed=5)
+    b = G.lottery(m, ctx, truth, samples=4, temperature=1.0, top_p=0.9, seed=5)
+    c = G.lottery(m, ctx, truth, samples=4, temperature=1.0, top_p=0.9, seed=6)
+    without_clock = lambda d: {k: v for k, v in d.items() if k != "lottery_s"}
+    assert without_clock(a) == without_clock(b), "the same seed gives the same lot"
+    assert without_clock(c) == without_clock(G.lottery(m, ctx, truth, samples=4, temperature=1.0, top_p=0.9, seed=6)), \
+        "another seed is repeatable too"
+    assert a["best_acc"] >= max(a["logp_acc"], a["agree_acc"]), "no judge beats the best try of the lot"
+    assert a["best_acc"] <= 100.0 and a["lottery_s"] >= 0.0
+    t0 = G._decode(m, ctx, 5, 0.0, 1.0, None)["tokens"]
+    assert t0 == G.greedy_hole(m, ctx, 5)[0] and len(G._decode(m, ctx, 5, 1.0, 0.9, torch.Generator().manual_seed(1))["tokens"]) == 5
+
+
 def test_the_sweep_makes_a_hole_of_each_size_at_a_seeded_place():
     """Catches: a hole of the wrong length, a hole that eats the page's edge, a place that is not repeatable."""
     sizes = (16, 32, 64, 128, 256)
