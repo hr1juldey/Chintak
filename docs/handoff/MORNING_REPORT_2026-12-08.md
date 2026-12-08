@@ -134,6 +134,29 @@ docs/handoff/evidence_2026-12-08/).
     product's write path and the ruling goes to you with the ceiling table. The direct-head ceiling
     (g2, 08:38) is already measured; the stock baseline on all 256 held-out pages a language is the
     measurement now running (the first 32 are the same pages, the numbers above hold).
+32. THE LONG RUN, all 256 held-out pages a language (768 pages, holes of 103 to 256 tokens, mean 180;
+    09:57 to 10:40, 43 minutes; evidence runs/prep/g3_stock256.json, copied to the evidence folder).
+    Hole tokens right: Python 12.36, C 20.40, Rust 26.74, over all 19.90 percent. Spans exact: 2, 5
+    and 33 (Rust 12.9 percent of its pages), 40 of 768 in all. Teacher-forced: 81.92 / 84.61 / 87.85,
+    84.82 over all. The spread is two-hearted: median page 6.35 percent, a quarter of the pages under
+    2.46, a quarter over 21.5; 102 pages at or above 50 percent, 70 at or above 90, 40 exact, 19 with
+    nothing right. Tokens wrong a page 144. Time a page 3.20 s (0.14 read, 3.06 write), 58.7 tokens
+    a second.
+33. Reading: on a 180-token hole the raw body is right on one token in five and exact on one page in
+    nineteen; on one page in eleven it is 90 percent right or better. Where it is right it is very
+    right. The product's edit is far smaller than these holes; the size sweep (16 to 256 tokens) is
+    the measurement that sets the bar for real edits.
+34. THE WORDS, CONFIRMED WITH KOLKATA'S AGENT (room #124 and #125, 10:42 to 10:44). The codebook is
+    the read side (ours v2.0: 48 levels, 1,024-token pages; the one in their record is our own
+    November v1: 9 levels, 48-token windows). The NCM head is the write side, and three different
+    builds carry that name in this campaign's record: pl001 of November, a separate 64M transformer
+    cross-attending to the frozen body's states, trained on the v1 codes, 62.47 percent of codes
+    right fed the truth and 8.0 writing alone, its bias never started at the prior; stage 5 of today,
+    the frozen body as the generator with 860,208 trained parameters; and two designed and never
+    trained (the 97M writer W1, a 153M head). The paper's generator is 88 to 120M trained 50,000 to
+    350,000 updates. Their 8.0 and 62.47 count codes, not tokens after readout, so they are not on our
+    token ruler. Their 8 percent is therefore not an independent track: it is this campaign's own
+    earlier era.
 
 ## 7. Kolkata (the room, #109 to #112)
 
