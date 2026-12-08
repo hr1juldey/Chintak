@@ -157,6 +157,29 @@ docs/handoff/evidence_2026-12-08/).
     350,000 updates. Their 8.0 and 62.47 count codes, not tokens after readout, so they are not on our
     token ruler. Their 8 percent is therefore not an independent track: it is this campaign's own
     earlier era.
+35. WHERE THE RAW BODY STOPS BEING EXACT. The hole-size sweep (64 pages a language, one hole of each
+    size a page at a seeded place, 960 holes, 10:42 to 11:12; evidence runs/prep/g3_sweep.json, copied).
+
+```
+ hole      tokens right       holes exact     median page    seconds
+ tokens    py / c / rust      of 192                         a hole
+ 16          48 / 62 / 72         75            69 %          0.42
+ 32          42 / 56 / 54         48            48 %          0.69
+ 64          23 / 42 / 40         28            22 %          1.23
+ 128         11 / 38 / 32         16            12 %          2.32
+ 256          8 / 25 / 19           5             5 %          4.47
+```
+
+36. Reading: the teacher-forced rate hardly moves with size (83 to 90 percent at every size), so the
+    fall is compounding alone. Halving the hole roughly doubles the chance of an exact one: 39, 25, 15,
+    8 and 3 percent of holes exact from 16 to 256 tokens. Python is the weakest language at every size
+    (27 percent of its 16-token holes exact, none at 128). A median real edit (49 tokens) sits between
+    the 32 and the 64 rows: about one hole in five comes back exact, one sample at a time. The levers,
+    by measured size: (1) a smaller hole, worth two times a halving, which is the localizer's job;
+    (2) several samples with the tests choosing (arithmetic assuming independent samples: at 25 percent
+    a sample, four pass about 68 percent of holes and eight about 90; 0.5 s a sample); (3) training on
+    the samples that pass. The tool's last print loop failed after the file was written (it tried to
+    print a string as a summary); fixed in the same commit, the data untouched.
 
 ## 7. Kolkata (the room, #109 to #112)
 

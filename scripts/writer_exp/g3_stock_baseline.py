@@ -183,7 +183,7 @@ def main(argv=None) -> int:
                 "hole_sizes": sizes, "device": a.device, "seconds": round(time.time() - t0, 1)})
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(out, indent=1))
-    keys = [k for k in out if k not in ("rows", "all")] + ["all"]
+    keys = sorted(k for k, v in out.items() if isinstance(v, dict) and k not in ("rows", "all")) + ["all"]
     for lang in sorted(keys, key=lambda k: (k != "all", k)):
         s = out[lang]
         print(f"{lang}: {s['pages']} pages, hole tokens {s['hole_tokens']}, written right {s['token_acc']} percent, "
