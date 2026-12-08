@@ -95,7 +95,47 @@ For the owner. Plain words, numbers from the tools, every claim with its evidenc
     gate, the cheap test that comes first, the fallback, the kill criterion and the cost cap. Rule one: no
     GPU hours before the cheap test passes. Rule four: the kill criterion is written before the run.
 
-## 6. Kolkata (the room, #109 to #112)
+## 6. Stock body against the writer (your order, 09:10; measured 09:44 to 09:51)
+
+The one measurement: the same held-out pages, the trainer's own spans (eval seed 12345), and the raw
+unchanged Qwen2.5-Coder-1.5B filling the hole greedily, one token at a time, the page in its memory.
+Nothing of ours in the path: no codebook, no head, no training. 32 pages a language, 96 pages.
+Evidence: runs/prep/g3_stock.json, runs/writer_v3/curve_a/results.jsonl, curve_b (copies in
+docs/handoff/evidence_2026-12-08/).
+
+22. Wall time a page: stock 3.44 s (0.15 read + 3.08 write), 60 tokens a second written, 96 pages in
+    330 s. The writer has never produced a usable page; its measured training throughput is 0.27 pages
+    a second and one evaluation costs 30 s for 18 pages.
+23. Compute: stock 1,027 body token passes a page (98,592 for the 96 pages), 5.5 minutes of GPU, and
+    that is all it will ever cost. The writer has cost 700 steps at 5 h 44 min plus two 32-minute
+    curves, about 6 h 48 min of GPU so far.
+24. Hole token accuracy: stock 12.53 / 14.04 / 20.80 percent (Python / C / Rust), 15.78 over all.
+    The writer on the same kind of span: 0.78 percent at its best curve (lr 1e-3), 0.23 (lr 3e-3),
+    about zero over the night's 700 steps. The dictionary's own codes read the same spans at 99.88.
+    The stock body is about 20 times ahead of the writer at effectively zero cost.
+25. Page accuracy spread (stock, hole only): median 6.44, quartiles 2.40 / 13.73, mean 15.55; two
+    pages entirely wrong, both C. The writer: 0 of 18 spans exact at every evaluation so far.
+26. Tokens wrong a page in the hole: stock 155.6 of about 185 hole tokens. The writer: about the
+    whole hole (0.8 percent right).
+27. Spans exact: stock 2 of 96 (both Rust, 6.3 percent of Rust pages). The writer 0 of 18; the
+    dictionary 8 of 18 on the same units.
+28. Teacher-forced read (the true text standing to the body's left, no drift): 87.64 percent over
+    all. So the stock body knows most of the hole when the truth feeds it; greedy drift pulls it to
+    15.78. The residual is the identifiers again, the same population that killed the repair loop.
+29. The two curves, read (both 60 steps of 8 pages, bias at the code prior): lr 1e-3 held-out span
+    1.05 at step 20, 0.67 at 40, 0.78 at 60; lr 3e-3 1.09, 0.07, 0.23. Whole-page "accuracy" 81.8 in
+    both is the untouched 82 percent outside the span, not a score. Gate False in both.
+30. The verdict line by line: the stock body is ahead on wall time, compute, hole accuracy, page
+    spread and spans exact, at zero cost against 6 h 48 min spent. The investment has not returned
+    on the page. What it bought instead is the diagnosis (the head's starting point) and the ceiling
+    table (FAILURE_PLAN, 5b).
+31. The kill criterion is met: two failed 30-minute curves in a row (both under the 2 percent
+    "left zero" test). Per the failure plan, the code-writing writer of this form is retired as the
+    product's write path and the ruling goes to you with the ceiling table. The direct-head ceiling
+    (g2, 08:38) is already measured; the stock baseline on all 256 held-out pages a language is the
+    measurement now running (the first 32 are the same pages, the numbers above hold).
+
+## 7. Kolkata (the room, #109 to #112)
 
 17. THEIR ANSWER (#114, 00:43, read in full at 08:25): the sets were different files (their sha 4eb2a095, ours
     43742caa), so the equal-tokens comparison of #104 and #109 was never same-page. On OUR 768 pages their
@@ -109,7 +149,7 @@ For the owner. Plain words, numbers from the tools, every claim with its evidenc
     beats v2.0 on our released pages. Until then it is ours.
 20. Asks standing: their post-append row on our pages; one number for the writer's speed on their card.
 
-## 7. What waits for your word
+## 8. What waits for your word
 
 19. Stage 4 (the plan head) on the GPU after the writer: hours, on the frozen release.
 20. The identifier road: measure the FIM proposal (the body with both contexts at the doubtful positions) on
