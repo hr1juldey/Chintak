@@ -66,10 +66,13 @@ class Recorder:
         return {name: round(100.0 * c.get(name, 0) / n, 2) if n else 0.0 for name in universe}
 
     def shares(self, rows=None) -> dict:
-        """The language, source and form shares of the last `window` lessons and since the start."""
+        """The language, source and form shares of the TAUGHT lessons among the last `window` rows. n: the rows in
+        the window, taught and dropped; taught: the taught ones. A dropped row sits in the window for n and in no
+        share (the card run of S8: shares over decisions showed thirds while C had 25 percent of the lessons taught)."""
         rows = list(self.recent) if rows is None else rows
-        return {"lang": self._shares(rows, 0, LANGS), "source": self._shares(rows, 1, SOURCES),
-                "form": self._shares(rows, 2, FORMS), "n": len(rows)}
+        taught = [r for r in rows if not r[3]]
+        return {"lang": self._shares(taught, 0, LANGS), "source": self._shares(taught, 1, SOURCES),
+                "form": self._shares(taught, 2, FORMS), "n": len(rows), "taught": len(taught)}
 
     def cumulative(self) -> dict:
         """The language, source and form shares of every taught lesson since the start, counted from the

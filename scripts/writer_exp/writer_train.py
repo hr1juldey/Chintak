@@ -420,6 +420,8 @@ class Run:
         client.update_experiment(exp.experiment_id, description=DESCRIPTION)
         run_id = self.prev["mlflow"] if self.prev is not None else None
         self.mrun = mlflow.start_run(run_id=run_id) if run_id else mlflow.start_run(run_name="writer.text.night1")
+        (self.out / "mlflow_run.json").write_text(json.dumps({"run_id": self.mrun.info.run_id, "experiment": EXPERIMENT,
+                                                              "at": time.strftime("%Y-%m-%d %H:%M:%S")}))
         if run_id is None:
             mlflow.log_params({"release": str(self.a.release), "taught": str(TAUGHT), "accum": self.a.accum, "lr": self.a.lr,
                                "new_lr": self.a.new_lr, "warmup": self.a.warmup, "horizon": self.a.horizon, "max_seq": self.a.max_seq,
@@ -485,9 +487,11 @@ class Run:
                 del self.pool[:-64]
             if not lesson.ok:
                 self.rec.lesson(lang, source, form, reason=lesson.reason)
+                self.mixer.unrecord(lang, source, form)          # a dropped row is no lesson: it counts toward no share
                 self.dropped += 1
             elif not lesson_fits(lesson, self.a.max_seq):
                 self.rec.lesson(lang, source, form, reason="too_long")
+                self.mixer.unrecord(lang, source, form)
                 self.dropped += 1
             else:
                 if self.a.max_lessons and self.taken >= self.a.max_lessons:
@@ -607,7 +611,8 @@ class Run:
         if self.mrun is not None:
             self._mlf.log_metrics({"final_step": self.step, "final_lessons": self.rec.taught, "hours": round(self.hours(), 3),
                                   "last_gain": self.hist[-1]["gain"] if self.hist else 0.0})
-            self._mlf.end_run()
+            self._mlf.end_run(status="KILLED" if self.reason.startswith("RL-") else
+                               "FAILED" if self.reason.startswith("CRASH") else "FINISHED")
 
     def go(self) -> int:
         def on_signal(signum, frame):      # noqa: ARG001
@@ -615,6 +620,11 @@ class Run:
 
         signal.signal(signal.SIGTERM, on_signal)
         signal.signal(signal.SIGINT, on_signal)
+        if self.prev is not None:
+            print(f"RESUMED from the checkpoint: step {self.step}, {self.rec.taught} lessons taught before, "
+                  f"{self.hours0:.2f} h, {len(self.hist)} judges before", flush=True)
+        else:
+            print("FRESH START", flush=True)
         if not self.a.dry_run:
             self.build_model()
         self.open_mlflow()

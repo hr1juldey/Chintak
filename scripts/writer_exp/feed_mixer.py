@@ -277,6 +277,16 @@ class Mixer:
         self.last_run = self.last_run + 1 if lang == self.last_lang else 1
         self.last_lang = lang
 
+    def unrecord(self, lang: str, source: str, form: str) -> None:
+        """Take a decision back: the row it chose could not be made into a lesson, so it counts toward no share.
+        (The card run of S8: C rows drop far more often than Python's; with decisions counted, C had 25 percent
+        of the lessons taught against Python's 38, while the log showed thirds.)"""
+        key = f"{lang}|{source}"
+        self.src[key] = max(0, self.src.get(key, 0) - 1)
+        self.forms[form] = max(0, self.forms.get(form, 0) - 1)
+        # the run of the last language stays: a dropped row is still a turn of that language, so the rule
+        # "never more than two in a row" keeps the other languages served while one keeps failing
+
     # -- the difficulty: d(step) and the three brakes ------------------------------------------------------
 
     def d_formula(self, step: int) -> float:

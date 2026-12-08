@@ -429,3 +429,24 @@ def test_same_seed_same_lessons(seed):
         r = random.Random(seed)
         return [(m.level(r), m.hole(r), m.choose(always_ready, all_stock(50), {}, r)) for _ in range(200)]
     assert run() == run()
+
+
+def test_a_dropped_lesson_is_taken_back_so_the_shares_count_lessons_taught():
+    """The card run of S8: C rows drop far more often than Python's; with decisions counted C had 25 percent of the
+    lessons taught. Here every C row is dropped: C must keep being asked until its lessons equal the others'."""
+    m = FM.Mixer(seed=1, levels=(28,))
+    stock = {(lang, source): 10 ** 6 for lang in FT.LANGS for source in FT.SOURCES}
+    taught = {lang: 0 for lang in FT.LANGS}
+    decided = 0
+    for i in range(300):
+        lang, source, form = m.choose(lambda l, s: True, stock, {}, random.Random(i))
+        decided += 1
+        if lang == "c":
+            m.unrecord(lang, source, form)
+        else:
+            taught[lang] += 1
+    c = sum(v for k, v in m.src.items() if k.startswith("c|"))
+    assert c == 0 and decided == 300                                  # nothing of C is kept
+    assert taught["python"] >= 40 and abs(taught["python"] - taught["rust"]) <= 2     # the other two alternate
+    m.unrecord("python", "pages", "F1")
+    assert sum(v for k, v in m.src.items() if k.startswith("python|")) == taught["python"] - 1   # never below what was taught

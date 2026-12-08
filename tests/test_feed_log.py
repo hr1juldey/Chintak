@@ -49,7 +49,9 @@ def test_a_dropped_lesson_counts_only_as_dropped():
     rec = FL.Recorder()
     rec.lesson("c", "real", "F3", reason="no_hole", d=0.9, surprise=True)
     assert rec.taught == 0 and dict(rec.dropped) == {"no_hole": 1} and dict(rec.dist) == {}
-    assert rec.shares()["n"] == 1 and rec.shares()["lang"]["c"] == 100.0        # it still sits in the window
+    shares = rec.shares()
+    assert shares["n"] == 1 and shares["taught"] == 0                           # it sits in the window, in no share
+    assert shares["lang"] == {"python": 0.0, "c": 0.0, "rust": 0.0}
     assert rec.cumulative()["n"] == 0 and rec.d_sum == 0.0
 
 
@@ -78,7 +80,8 @@ def test_the_line_carries_what_was_taught_not_something_else():
     rec.lesson("rust", "pages", "F1", reason="page_short")
     ln = a_line(rec)
     assert ln["step"] == 100 and ln["lessons"] == 4 and ln["loss"] == 4.2 and ln["pace"] == 0.55
-    assert ln["recent"]["lang"] == {"python": 60.0, "c": 20.0, "rust": 20.0}
+    assert ln["recent"]["lang"] == {"python": 75.0, "c": 25.0, "rust": 0.0}      # taught lessons only: the dropped rust row is in none
+    assert ln["recent"]["n"] == 5 and ln["recent"]["taught"] == 4
     assert ln["dropped"] == {"too_long": 0, "page_short": 1, "no_function": 0, "no_change": 0, "no_hole": 0}
     assert ln["dist"]["from_buffer"] == 1 and ln["from_buffer"] == 0            # the feeder's own count, not the recorder's
     assert ln["mean_d_recent"] == 0.25 and ln["skipped_seen"] == 2 and ln["reservoirs"] == {"res_python_pages": 12}
