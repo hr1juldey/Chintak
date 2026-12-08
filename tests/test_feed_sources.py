@@ -1,0 +1,362 @@
+"""Stage S1 of the write-side feeding pipeline, `scripts/writer_exp/feed_sources.py`: each test injects a
+fault, checks a hand value, or keeps a record of its own (plan v2, section 13: A2, A3, A4, A5, A7, A21, A23)."""
+from __future__ import annotations
+
+import os
+import random
+import sys
+import time
+import tracemalloc
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.ipc as ipc
+import pyarrow.parquet as pq
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts import codec_v2_data as D              # noqa: E402
+from scripts import codec_v2_train as T             # noqa: E402
+from scripts.writer_exp import feed_sources as S    # noqa: E402
+from scripts.writer_exp import feed_types as FT     # noqa: E402
+
+RATED = dict(repo="test/rated", folder="data", kind="parquet", lang="language", new="output", old="input", instr="instruction")
+NEXT = dict(repo="test/next", folder="", kind="arrow", lang=None, new="completion", old=None, instr=None)
+EDIT = dict(repo="test/edit", folder="data", kind="parquet", lang="lang", new="new_contents", old="old_contents", instr="subject")
+REPOS = {"synthetic": [NEXT], "real": [RATED, EDIT]}
+CTX = 64
+
+
+# ---- fixtures of the three datasets, as small files under a fake root ---------------------------------
+def rated_file(root: Path, name: str, rows: list[tuple[str, str, str, str]]) -> None:
+    """rows: (language, old, new, instruction)."""
+    path = root / "test--rated" / "data" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cols = list(zip(*rows))
+    pq.write_table(pa.table({"language": list(cols[0]), "input": list(cols[1]), "output": list(cols[2]),
+                             "instruction": list(cols[3])}), path, row_group_size=2)
+
+
+def next_file(root: Path, name: str, lang: str, n: int) -> None:
+    """A NextCoder-shaped arrow file: the instruction, then the old code in a fence; the new code in a fence."""
+    path = root / "test--next" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    prompt = [f"Rewrite the given {lang} program as per the following instruction.\nfix number {i}\n```{lang}\ncode {i}\n```\n"
+              for i in range(n)]
+    done = [f"```{lang}\nnew {i}\n```" for i in range(n)]
+    table = pa.table({"prompt": prompt, "completion": done})
+    with pa.OSFile(str(path), "wb") as handle:
+        with ipc.new_file(handle, table.schema) as writer:
+            writer.write_table(table, max_chunksize=4)
+
+
+def rated_rows(lang: str, n: int, tag: str) -> list[tuple[str, str, str, str]]:
+    return [(lang, f"old {tag} {i}\n", f"new {tag} {i}\n", f"do {i}") for i in range(n)]
+
+
+def make_feed(tmp_path: Path, root: Path, net_dead_s: float = 900.0, buffer: Path | None = None, repos=None, pages=None):
+    store = S.Store(tmp_path / "transit", fake_root=root, buffer=buffer)
+    return S.Feed(pages, store, net_dead_s=net_dead_s, poll_s=0.02, repositories=repos or REPOS)
+
+
+def drain(feed, lang: str, source: str, n: int, seconds: float = 20.0) -> list:
+    """Take up to n rows while they come; stop at a dry source or at `seconds`."""
+    out, deadline = [], time.time() + seconds
+    while len(out) < n and time.time() < deadline:
+        row = feed.take(lang, source, timeout=0.5)
+        if row is None and not feed.have(lang, source):
+            if all(r.dry for r in feed.readers if r.lang == lang and r.source == source):
+                break
+            continue
+        if row is not None:
+            out.append(row)
+    return out
+
+
+@pytest.fixture(autouse=True)
+def one_pass(monkeypatch):
+    monkeypatch.setattr(FT, "MAX_PASSES", 1)
+    yield
+
+
+# ---- hand values of the helpers ------------------------------------------------------------------------
+def test_nextcoder_rows_split_by_hand():
+    prompt = "Rewrite the given python program as per the following instruction.\nAdd a lock\n```python\nx = 1\n```\n"
+    assert S.split_nextcoder(prompt, "```python\nx = 2\n```") == ("Add a lock", "x = 1\n", "x = 2\n")
+    assert S.fence_language("```py\ncode") == "python" and S.fence_language("```c\nint") == "c"
+    assert S.fence_language("```cpp\nx") == "" and S.fence_language("```rust\nfn") == "rust"
+    assert S.fence_language("no fence here") == ""
+
+
+def test_parquet_rows_are_read_by_absolute_index_in_the_order_asked(tmp_path):
+    path = tmp_path / "t.parquet"
+    pq.write_table(pa.table({"n": list(range(7)), "v": [f"v{i}" for i in range(7)]}), path, row_group_size=2)
+    got = S.read_parquet_rows(path, [5, 0, 3], ["n", "v"])
+    assert [r["n"] for r in got] == [5, 0, 3] and [r["v"] for r in got] == ["v5", "v0", "v3"]
+    assert S.language_rows(path, "v", "v") == []            # the language column has no such value
+    table = pa.table({"lang": ["Python", "C", "Rust", "c", "Python"], "x": [1, 2, 3, 4, 5]})
+    pq.write_table(table, tmp_path / "l.parquet", row_group_size=2)
+    assert S.language_rows(tmp_path / "l.parquet", "lang", "c") == [1, 3]
+
+
+# ---- A5: the end of a stream, the shape of a row, the passes --------------------------------------------
+def test_synthetic_rows_carry_instruction_old_new_and_an_absolute_id_then_the_source_is_dry(tmp_path):
+    root = tmp_path / "hub"
+    for lang in FT.LANGS:
+        next_file(root, f"{lang}.arrow", lang, 3)
+    feed = make_feed(tmp_path, root)
+    feed.start()
+    try:
+        rows = drain(feed, "python", "synthetic", 5)
+        assert len(rows) == 3, [r.rid for r in rows]
+        first = rows[0]
+        assert first.rid == "synthetic|python|test--next/python.arrow|0"
+        assert (first.instruction, first.old_code, first.new_code, first.pass_no) == ("fix number 0", "code 0\n", "new 0\n", 1)
+        assert sorted(r.rid.split("|")[-1] for r in rows) == ["0", "1", "2"]
+        deadline = time.time() + 10
+        while not all(r.dry for r in feed.readers) and time.time() < deadline:
+            for lang in FT.LANGS:
+                drain(feed, lang, "synthetic", 10, seconds=2)
+        t0 = time.time()
+        assert feed.take("python", "synthetic", timeout=5) is None and time.time() - t0 < 1.0     # dry never blocks
+        assert feed.stock()[("python", "synthetic")] == 0 and feed.stats()["dry_synthetic_python"] == 1
+    finally:
+        feed.close()
+
+
+def test_a_real_commit_row_returns_in_later_passes_up_to_the_limit_and_never_more(tmp_path, monkeypatch):
+    monkeypatch.setattr(FT, "MAX_PASSES", 2)
+    root = tmp_path / "hub"
+    next_file(root, "c.arrow", "c", 1)
+    next_file(root, "rust.arrow", "rust", 1)
+    next_file(root, "python.arrow", "python", 1)
+    rated_file(root, "a.parquet", rated_rows("Python", 3, "a") + rated_rows("C", 1, "a") + rated_rows("Rust", 1, "a"))
+    feed = make_feed(tmp_path, root)
+    feed.start()
+    try:
+        mine = []
+        deadline = time.time() + 20
+        while time.time() < deadline and not all(r.dry for r in feed.readers if r.lang == "python" and r.source == "real"):
+            row = feed.take("python", "real", timeout=0.5)
+            if row is not None:
+                mine.append((row.rid, row.pass_no, row.old_code, row.new_code))
+        assert len(mine) == 6, mine                                              # three rows, two passes
+        assert sorted(p for _, p, _, _ in mine) == [1, 1, 1, 2, 2, 2]
+        assert len({(rid, p) for rid, p, _, _ in mine}) == 6 and len({(o, n) for _, _, o, n in mine}) == 3
+    finally:
+        feed.close()
+
+
+# ---- A2: the same content in two files is served once ----------------------------------------------------
+def test_a_row_planted_in_two_files_is_served_once(tmp_path):
+    root = tmp_path / "hub"
+    next_file(root, "c.arrow", "c", 1)
+    next_file(root, "rust.arrow", "rust", 1)
+    next_file(root, "python.arrow", "python", 1)
+    twin = ("Python", "old twin\n", "new twin\n", "twin")
+    rated_file(root, "a.parquet", [twin] + rated_rows("C", 1, "a") + rated_rows("Rust", 1, "a"))
+    rated_file(root, "b.parquet", rated_rows("Python", 2, "b") + [twin])
+    feed = make_feed(tmp_path, root, repos={"synthetic": [NEXT], "real": [RATED]})
+    feed.start()
+    try:
+        mine = drain(feed, "python", "real", 10, seconds=15)
+        contents = [(r.old_code, r.new_code) for r in mine]
+        assert len(mine) == 3 and len(set(contents)) == 3, mine                 # two of b, one twin: once
+        assert feed.stats()["c_skipped_seen"] >= 1 and feed.stats()["repeated"] == 0
+    finally:
+        feed.close()
+
+
+# ---- A4: a reader that is not the network stops the run with its error ----------------------------------
+def test_a_corrupt_file_stops_the_run_with_the_readers_error_while_the_others_flow(tmp_path):
+    root = tmp_path / "hub"
+    next_file(root, "python.arrow", "python", 5)
+    (root / "test--next").mkdir(parents=True, exist_ok=True)
+    (root / "test--next" / "rust.arrow").write_bytes(b"not an arrow file at all")
+    feed = make_feed(tmp_path, root, repos={"synthetic": [NEXT]})
+    feed.start()
+    try:
+        deadline = time.time() + 10
+        while (feed.fatal is None or len(feed.reservoirs[("python", "synthetic")]) < 5) and time.time() < deadline:
+            time.sleep(0.05)
+        assert feed.fatal is not None and "reader synthetic" in feed.fatal and "Arrow" in feed.fatal
+        assert feed.stats()["fatal"] == 1
+        assert "python" not in feed.fatal                                     # it was not the one that died
+        rows = drain(feed, "python", "synthetic", 5, seconds=10)
+        assert len(rows) == 5                                                   # what it read is still served
+    finally:
+        feed.close()
+
+
+# ---- A3 and A23: the buffer after fifteen minutes of a dead stream; nothing twice when the stream returns ----
+def _buffer_case(tmp_path: Path):
+    root, buffer = tmp_path / "hub", tmp_path / "buffer"
+    next_file(root, "c.arrow", "c", 1)
+    next_file(root, "rust.arrow", "rust", 1)
+    next_file(root, "python.arrow", "python", 1)
+    rated_file(root, "b.parquet", rated_rows("Python", 3, "b"))
+    good = root / "test--rated" / "data" / "a.parquet"
+    rated_file(root, "a.parquet", rated_rows("Python", 3, "a"))
+    saved = good.read_bytes()
+    good.unlink()
+    good.symlink_to(tmp_path / "nowhere.parquet")                # listed, but the stream cannot read it
+    copy = buffer / "test--rated" / "snapshots" / "rev1"
+    copy.mkdir(parents=True)
+    (copy / "a.parquet").write_bytes(saved)
+    return root, buffer, good, saved
+
+
+def test_the_buffer_is_read_only_after_fifteen_minutes_of_dead_stream(tmp_path, monkeypatch):
+    root, buffer, good, saved = _buffer_case(tmp_path)
+    clock = [1_000.0]
+    monkeypatch.setattr(S, "now", lambda: clock[0])
+    feed = make_feed(tmp_path, root, buffer=buffer, repos={"synthetic": [NEXT], "real": [RATED]})
+    feed.start()
+    try:
+        time.sleep(0.4)                                            # the stream fails again and again
+        assert feed.take("python", "real", timeout=0.0) is None
+        clock[0] += 601                                            # ten minutes and one second dead
+        time.sleep(0.2)
+        assert feed.take("python", "real", timeout=0.0) is None and feed.stats()["from_buffer"] == 0
+        clock[0] += 299                                            # fifteen minutes dead
+        rows = drain(feed, "python", "real", 3, seconds=10)
+        assert len(rows) == 3 and all(r.from_buffer for r in rows), [(r.rid, r.from_buffer) for r in rows]
+        assert all(r.rid.endswith("|a.parquet|0") or "a.parquet" in r.rid for r in rows)
+        good.unlink()
+        good.write_bytes(saved)                                    # the network is back: the next file streams
+        clock[0] += 1
+        more = drain(feed, "python", "real", 3, seconds=10)
+        assert len(more) == 3 and not any(r.from_buffer for r in more) and "b.parquet" in more[0].rid
+        assert feed.stats()["from_buffer"] == 3                   # it stopped growing when the stream returned
+    finally:
+        feed.close()
+
+
+def test_rows_served_from_the_buffer_are_skipped_when_the_stream_reaches_them(tmp_path):
+    root, buffer, good, saved = _buffer_case(tmp_path)
+    feed = make_feed(tmp_path, root, buffer=buffer, net_dead_s=0.0, repos={"synthetic": [NEXT], "real": [RATED]})
+    feed.start()
+    first = drain(feed, "python", "real", 3, seconds=10)
+    assert len(first) == 3 and all(r.from_buffer for r in first)
+    state = feed.state()
+    feed.close()
+    good.unlink()
+    good.write_bytes(saved)                                        # the stream is back and holds the same file
+    again = make_feed(tmp_path, root, buffer=buffer, repos={"synthetic": [NEXT], "real": [RATED]})
+    again.seen = set(state["seen"])                                # what a resume restores
+    again.served = __import__("collections").Counter(state["served"])
+    again.start()
+    try:
+        second = drain(again, "python", "real", 3, seconds=10)
+        served = [(r.old_code, r.new_code) for r in first] + [(r.old_code, r.new_code) for r in second]
+        assert len(second) == 3 and len(set(served)) == 6, second          # nothing twice
+        assert again.stats()["c_skipped_seen"] >= 3 and again.stats()["repeated"] == 0
+    finally:
+        again.close()
+
+
+# ---- A21: memory of the reservoirs and of the served set ------------------------------------------------
+def test_a_reservoir_never_holds_more_than_256_rows_and_the_served_set_stays_small(tmp_path):
+    root = tmp_path / "hub"
+    next_file(root, "c.arrow", "c", 1)
+    next_file(root, "rust.arrow", "rust", 1)
+    next_file(root, "python.arrow", "python", 1)
+    rated_file(root, "big.parquet", rated_rows("Python", 3000, "g"))
+    feed = make_feed(tmp_path, root, repos={"synthetic": [NEXT], "real": [RATED]})
+    feed.start()
+    try:
+        deadline = time.time() + 15
+        while time.time() < deadline and not feed.reservoirs[("python", "real")]:
+            time.sleep(0.05)
+        time.sleep(0.5)
+        assert len(feed.reservoirs[("python", "real")]) <= 256
+        assert len(drain(feed, "python", "real", 5, seconds=10)) == 5
+        assert len(feed.reservoirs[("python", "real")]) <= 256
+    finally:
+        feed.close()
+    tracemalloc.start()
+    seen = set()
+    for i in range(200_000):
+        seen.add(S.content_key("old", f"new {i}") * 4)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert peak / 200_000 * 1_000_000 < 150_000_000, f"{peak / 200_000:.0f} bytes a key"
+
+
+# ---- pages: one language at a time through the codebook feeder, never a judge page --------------------
+def _pages(tmp_path: Path):
+    hub = tmp_path / "stack"
+    rnd = random.Random(3)
+    for lang in FT.LANGS:
+        for f in range(2):
+            docs = [f"int f{f}_{d}(void) {{\n" + "".join(f"  return {100000 * f + 1000 * d + k};\n" for k in range(rnd.randint(30, 60))) + "}\n"
+                    for d in range(12)]
+            path = hub / "data" / lang / f"data-{f:05d}-of-00002.parquet"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            pq.write_table(pa.table({"content": docs}), path)
+
+    def feeder():
+        return D.Feeder(D.Road(D.catalog(fake_root=str(hub)), 1), D.Fetcher("fake", str(hub)), T.ByteTok(), CTX,
+                        tmp_path / "transit", tmp_path / "dedup", tmp_path / "ledger.jsonl", lookahead=4, low=1,
+                        net_dead_s=100000.0, disk_floor_gb=0.0, sep_id=0, poll_s=0.05)
+    return feeder
+
+
+def test_pages_come_one_language_at_a_time_and_a_judge_page_is_never_served(tmp_path):
+    feeder = _pages(tmp_path)
+    pages = feeder()
+    feed = make_feed(tmp_path, tmp_path / "hub", repos={}, pages=pages)
+    pages.start()
+    try:
+        rows = drain(feed, "rust", "pages", 4, seconds=20)
+        assert len(rows) == 4 and all(r.lang == "rust" and r.source == "pages" and len(r.page_tokens) == CTX for r in rows)
+        assert pages.pulled["rust"] == 4 and pages.pulled["python"] == 0
+        assert all(r.rid.startswith("pages|rust|") for r in rows)
+    finally:
+        feed.close()
+        pages.stop.set()
+    judge = rows[0]
+    pages2 = feeder()
+    feed2 = make_feed(tmp_path, tmp_path / "hub", repos={}, pages=pages2)
+    feed2.never.add(S.page_key(judge.page_tokens))
+    pages2.start()
+    try:
+        again = drain(feed2, "rust", "pages", 4, seconds=20)
+        assert S.page_key(again[0].page_tokens) != S.page_key(judge.page_tokens)       # the same first page, blocked
+        assert feed2.stats()["c_judge_page_blocked"] == 1 and feed2.stats()["repeated"] == 0
+    finally:
+        feed2.close()
+        pages2.stop.set()
+
+
+# ---- A1 at the source: a resume serves nothing twice and loses nothing ------------------------------------
+def test_a_resume_serves_nothing_twice_and_loses_nothing(tmp_path):
+    root = tmp_path / "hub"
+    next_file(root, "c.arrow", "c", 40)
+    next_file(root, "rust.arrow", "rust", 40)
+    next_file(root, "python.arrow", "python", 60)
+    feed = make_feed(tmp_path, root, repos={"synthetic": [NEXT]})
+    feed.start()
+    before = drain(feed, "python", "synthetic", 45, seconds=20)
+    waiting = [row.rid for row in feed.reservoirs[("python", "synthetic")]]
+    state = feed.state()
+    feed.close()
+    assert len(before) == 45 and len(waiting) > 0
+    again = make_feed(tmp_path, root, repos={"synthetic": [NEXT]})
+    again.load(state)
+    again.start()
+    try:
+        after = drain(again, "python", "synthetic", 100, seconds=20)
+        ids = [r.rid for r in before] + [r.rid for r in after]
+        assert len(ids) == 60 and len(set(ids)) == 60, (len(ids), len(set(ids)))       # all the rows, once
+        assert after[:len(waiting)] and [r.rid for r in after[:len(waiting)]] == waiting   # the waiting ones first
+    finally:
+        again.close()
+
+
+# ---- A7: never the datasets library's loader -----------------------------------------------------------
+def test_the_sources_never_load_the_datasets_library():
+    source = Path(S.__file__).read_text()
+    assert "load_dataset" not in source and "import datasets" not in source
+    assert "os.environ" not in source

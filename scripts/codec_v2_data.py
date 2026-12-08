@@ -516,6 +516,16 @@ class Feeder:
             self.dry[want] += 1
         return max(ready, key=lambda l: deficit[l])
 
+    def take(self, lang: str):
+        """The next block of ONE language, for a mixer that chooses the language itself (the write side,
+        8 December 2026). None when that language's buffer is empty. Counted exactly like a served block."""
+        with self.lock:
+            if not self.buf[lang]:
+                return None
+            item = self.buf[lang].popleft()
+            self._served(item)
+        return item
+
     def _served(self, item) -> None:
         """Count one served block against its file. Called under self.lock."""
         self.pulled[item[2]] += 1
