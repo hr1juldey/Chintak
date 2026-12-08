@@ -402,7 +402,8 @@ class Run:
         self.model.train()
         return {"own_tokens_right": round(100.0 * float(np.mean(own_right)), 2),
                 "teacher_tokens_right": round(100.0 * float(np.mean(teach_right)), 2), "levels": list(TAUGHT),
-                "pages": len(pages), "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(c[k - 1].numel()) for c in cl for k in TAUGHT)), 3),
+                "pages": len(pages),
+                "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(cl[k - 1].numel()) for k in TAUGHT)), 3),
                 "seconds": round(time.time() - t0, 1)}
 
     # -- MLflow, checkpoint, status --------------------------------------------------------------------
@@ -628,20 +629,20 @@ class Run:
         if not self.a.dry_run:
             self.build_model()
         self.open_mlflow()
-        if self.a.judge_only:
-            # --judge-only: the judges once on the checkpoint's weights (the S8 card run crashed in free writing
-            # at step 500; the judge must be testable without training a step)
-            res = self.judge()
-            with (self.out / "judge.jsonl").open("a") as f:
-                f.write(json.dumps({"kind": "judge_only", **res, "at": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
-            print(f"JUDGE ONLY at step {self.step}: gain {res['gain']} nats, {res['above']} of 13 taught levels above 0; "
-                  f"level 32 {res['level32_pct']} against floor {res['floor32']}; free writing {res['free']['own_tokens_right']} "
-                  f"against teacher {res['free']['teacher_tokens_right']}; {res['seconds']} s", flush=True)
-            self.reason = "judge only"
-            self.close()
-            return 0
         try:
-            self.loop()
+            if self.a.judge_only:
+                # the judges once on the checkpoint's weights (the S8 card run crashed in free writing at step 500;
+                # a judge must be testable without training a step)
+                res = self.judge()
+                with (self.out / "judge.jsonl").open("a") as f:
+                    f.write(json.dumps({"kind": "judge_only", **res, "at": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
+                print(f"JUDGE ONLY at step {self.step}: gain {res['gain']} nats, {res['above']} of 13 taught levels above 0; "
+                      f"level 32 {res['level32_pct']} against floor {res['floor32']}; free writing "
+                      f"{res['free']['own_tokens_right']} against teacher {res['free']['teacher_tokens_right']}; "
+                      f"own codes equal to the teacher's {res['free']['codes_right_pct']} percent; {res['seconds']} s", flush=True)
+                self.reason = "judge only"
+            else:
+                self.loop()
         except Exception as e:  # noqa: BLE001  a crash is a stop with its reason written, never a silent exit
             self.reason = f"CRASH: {type(e).__name__}: {str(e)[:300]}"
             traceback.print_exc()
