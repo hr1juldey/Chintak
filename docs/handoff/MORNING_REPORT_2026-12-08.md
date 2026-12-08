@@ -321,6 +321,30 @@ docs/handoff/evidence_2026-12-08/).
     S36, MMD (68 minutes 33 seconds, Dmitry Baranchuk; arXiv 2610.06648): a loss that makes a diffusion
     model's samples match the reference in the feature space of a frozen model; no early stop; no
     conversion of an autoregressive model.
+52. STAGE 0 OF THE WRITE-SIDE PROBE (18:50:18 to 18:50:49; `scratch/p0_trunc.py`; frozen v2.0; 48 held-out
+    pages, 16 a language; the codebook's own codes; decoded from the first k levels only). Levels given
+    (units) and tokens right: 8 (20) 6.95; 20 (346) 10.42; 28 (2,087) 38.76; 31 (4,085) 65.79, 0 of 48
+    pages exact (python 68.35, c 60.13, rust 68.88); 32 (5,109) 88.57, 0 exact; 36 (9,205) 96.56, 1 exact;
+    40 (13,301) 99.43, 8 exact; 44 (17,397) 99.72, 18 exact; 47 (20,469) 99.75, 19 exact. Reading: the first
+    31 levels carry 4,085 units (19 per cent) and decode to little text; the first 1,024-unit level lifts
+    the text to 88.6 per cent. So "decoded coarse text" is mostly wrong tokens until level 32. Correction:
+    levels 1 to 31 hold 4,085 units and 32 to 48 hold 17,408 (the 5,109 and 16,384 split I gave earlier was
+    wrong; 5,109 is the count through level 32). A loop that returns to a coarse level cannot decode its way
+    back to text in this codebook before about level 36. Peak 9.42 GB.
+53. P1 BUILT AND LAUNCHED (`scripts/writer_exp/p1_codes.py`, 419 lines; `tests/test_p1_codes.py`, 9 tests;
+    commit 43a7ab2). The first test inside the system: the body reads the page around a 256-token hole and,
+    in the hole, the levels before k, then answers with level k's codes for the units touching the hole.
+    Two ways: `soft` (a learned projection of the cumulative latent, NCM's input) and `text` (the readout's
+    tokens). LoRA rank 64 (196 modules, 73,859,072 parameters), head 6,480,064, projection 591,360 (soft
+    only). Mutation check 9 of 9 caught (unit places off by one, boundary unit, one level too many, a
+    context token dropped, one bias for all levels, summed loss, rarest code as floor, head reading the
+    context, language split); the first smoke on the card caught one fault the tests had missed (the
+    answer passed into the scorer): fixed, and a test added for the whole teaching path. Smoke: 68 s a way,
+    0.7 s a lesson, peak 9.72 GB. A referee fact from the smoke: the most frequent code of a level alone
+    gets 55.79 per cent of the fine-level units (levels 32 to 48) and 1.05 of levels 1 to 31 in the hole.
+    Real run started 19:04:49 (`scratch/p1_run.sh`): soft first after the cooldown gate (the smoke ended
+    19:01:07), 540 steps, 2,160 lessons, judged after 270 steps and at the end on 48 never-taught pages at
+    all 48 levels; ten minutes of cooldown; then text. Expected to end about 20:35.
 
 ## 7. Kolkata (the room, #109 to #112)
 
