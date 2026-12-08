@@ -1,0 +1,162 @@
+"""The stock baseline (owner's order, 8 December 2026): the raw, unchanged body fills the same holes the
+writer is trained on, so the cost of what we ADD is seen against what the body already does.
+
+Every evaluation page is the trainer's own (the first --pages a language, the evaluation seed, the page
+index gives the span, data.sample_span). The body gets the page with the span removed, in the page's own
+fill-in-the-middle layout (prefix, left, suffix, right, middle), and writes the span greedily, one token at
+a time, with the page in its memory. Nothing of ours is in the path: no codebook, no head, no training.
+
+Measured a page: seconds to read (the first pass over the context), seconds to write (one pass a token),
+body token passes (read plus write: the compute), tokens right in the hole, tokens wrong, the span exact,
+and the page after the splice (the truth outside the hole, the body's text inside). Also the teacher-forced
+read: the body's own guess at every hole token when the true text stands to its left (one pass): what
+greedy writing would score if it never drifted.
+
+    HF_HUB_OFFLINE=1 uv run python scripts/writer_exp/g3_stock_baseline.py --pages 32 --out runs/prep/g3_stock.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.writer_exp import body as B        # noqa: E402
+from scripts.writer_exp import data as DT       # noqa: E402
+
+
+@torch.inference_mode()
+def read(base, ctx: torch.Tensor):
+    """The first pass: the page with the hole, through the body once. Returns (logits for the first hole token,
+    the memory). ctx: [1, T] on the body's device."""
+    out = base(input_ids=ctx, use_cache=True)
+    return out.logits[0, -1].float(), out.past_key_values
+
+
+@torch.inference_mode()
+def greedy_hole(base, ctx: torch.Tensor, n: int) -> tuple[list, float, float]:
+    """(the n tokens the raw body writes, seconds reading, seconds writing). One pass a token."""
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    logits, past = read(base, ctx)
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+    t1 = time.perf_counter()
+    out_tokens = []
+    for _ in range(n):
+        nxt = int(logits.argmax(-1))
+        out_tokens.append(nxt)
+        if len(out_tokens) == n:
+            break
+        res = base(input_ids=torch.tensor([[nxt]], device=ctx.device), past_key_values=past, use_cache=True)
+        logits = res.logits[0, -1].float()
+        past = res.past_key_values
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+    return out_tokens, t1 - t0, time.perf_counter() - t1
+
+
+@torch.inference_mode()
+def forced_hole(base, ctx: torch.Tensor, truth: np.ndarray) -> list:
+    """The body's guess at every hole token when the TRUE hole text stands to its left (teacher forced), one
+    pass over the context and the hole."""
+    ids = torch.cat([ctx, torch.as_tensor(np.asarray(truth[:-1], dtype=np.int64), device=ctx.device)[None]], 1)
+    full = base(input_ids=ids, use_cache=False).logits[0].float()
+    first = ctx.shape[1] - 1                      # the middle's position predicts hole token 0; each hole token the next
+    return [int(x) for x in full[first:first + len(truth)].argmax(-1)]
+
+
+def score_hole(written: list, truth: np.ndarray) -> dict:
+    """Tokens right and wrong in the hole, the span exact, and the page after the splice."""
+    t = np.asarray(truth, dtype=np.int64)
+    w = np.asarray(written[:len(t)], dtype=np.int64)
+    right = int((w == t).sum())
+    return {"hole_tokens": int(len(t)), "right": right, "wrong": int(len(t) - right),
+            "hole_acc": 100.0 * right / max(1, len(t)), "exact": bool(len(w) == len(t) and right == len(t))}
+
+
+def summarize(rows: list) -> dict:
+    """Token accuracy over all holes, the per-page accuracy's spread, the exact spans, tokens wrong a page."""
+    acc = np.array([r["hole_acc"] for r in rows]) if rows else np.array([0.0])
+    tok = sum(r["hole_tokens"] for r in rows)
+    return {"pages": len(rows), "hole_tokens": tok, "tokens_right": sum(r["right"] for r in rows),
+            "token_acc": round(100.0 * sum(r["right"] for r in rows) / max(1, tok), 3),
+            "tokens_wrong": sum(r["wrong"] for r in rows),
+            "wrong_a_page_mean": round(float(np.mean([r["wrong"] for r in rows])), 3) if rows else 0.0,
+            "page_acc_mean": round(float(acc.mean()), 3), "page_acc_median": round(float(np.median(acc)), 3),
+            "page_acc_p25": round(float(np.percentile(acc, 25)), 3), "page_acc_p75": round(float(np.percentile(acc, 75)), 3),
+            "exact_spans": int(sum(r["exact"] for r in rows)), "pages_all_wrong": int((acc == 0).sum()),
+            "read_s_mean": round(float(np.mean([r["read_s"] for r in rows])), 4) if rows else 0.0,
+            "write_s_mean": round(float(np.mean([r["write_s"] for r in rows])), 4) if rows else 0.0,
+            "tokens_a_s_write": round(tok / max(1e-9, sum(r["write_s"] for r in rows)), 2) if rows else 0.0,
+            "body_passes": int(sum(r["body_passes"] for r in rows))}
+
+
+def run(base, pages: np.ndarray, langs: list, markers: DT.Markers, seed: int) -> dict:
+    rows = []
+    for i, page in enumerate(np.asarray(pages, dtype=np.int64)):
+        span = DT.sample_span(len(page), DT.seeded_rng(i, seed))
+        ctx = torch.as_tensor(DT.build_context(page, "span", markers, span=span)[0][None], dtype=torch.long,
+                              device=next(base.parameters()).device)
+        written, t_read, t_write = greedy_hole(base, ctx, span.b - span.a)
+        row = {"lang": langs[i], "span": [span.a, span.b], "read_s": round(t_read, 4), "write_s": round(t_write, 4),
+               "body_passes": int(ctx.shape[1] + span.b - span.a), **score_hole(written, page[span.a:span.b]),
+               "forced": score_hole(forced_hole(base, ctx, page[span.a:span.b]), page[span.a:span.b])}
+        rows.append(row)
+        print(f"page {i:3d} {langs[i]:6s} hole {row['hole_tokens']:3d} tokens: written right {row['right']:3d} "
+              f"forced right {row['forced']['right']:3d}; read {t_read:.3f} s, write {t_write:.3f} s", flush=True)
+    out: dict = {"rows": rows}
+    for lang in sorted(set(langs)):
+        out[lang] = summarize([r for r in rows if r["lang"] == lang])
+        out[lang]["forced_token_acc"] = round(100.0 * sum(r["forced"]["right"] for r in rows if r["lang"] == lang)
+                                              / max(1, out[lang]["hole_tokens"]), 3)
+        out[lang]["forced_exact_spans"] = int(sum(r["forced"]["exact"] for r in rows if r["lang"] == lang))
+    out["all"] = summarize(rows)
+    out["all"]["forced_token_acc"] = round(100.0 * sum(r["forced"]["right"] for r in rows) / max(1, out["all"]["hole_tokens"]), 3)
+    out["all"]["forced_exact_spans"] = int(sum(r["forced"]["exact"] for r in rows))
+    return out
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--body", default=B.BODY_NAME)
+    p.add_argument("--body-dtype", default="bfloat16")
+    p.add_argument("--data", default=str(ROOT / "data" / "stack_v2"))
+    p.add_argument("--pages", type=int, default=32, help="held-out pages a language (the trainer's own selection)")
+    p.add_argument("--eval-seed", type=int, default=12345, help="the trainer's default: the same spans")
+    p.add_argument("--device", default="cuda")
+    p.add_argument("--out", required=True)
+    a = p.parse_args(argv)
+    t0 = time.time()
+    device = torch.device(a.device)
+    body = B.Body.load(a.body, device=device, dtype=getattr(torch, a.body_dtype))
+    from transformers import AutoTokenizer
+    markers = DT.markers_from_tokenizer(AutoTokenizer.from_pretrained(a.body))
+    pages, langs = DT.eval_pages_array(DT.load_eval_pages(a.data), a.pages)
+    out = run(body.m, pages, langs, markers, a.eval_seed)
+    out.update({"body": body.tag, "dtype": a.body_dtype, "pages_a_language": a.pages, "eval_seed": a.eval_seed,
+                "device": a.device, "seconds": round(time.time() - t0, 1)})
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(out, indent=1))
+    for lang in sorted(set(langs)) + ["all"]:
+        s = out[lang]
+        print(f"{lang}: {s['pages']} pages, hole tokens {s['hole_tokens']}, written right {s['token_acc']} percent, "
+              f"forced right {s['forced_token_acc']}, spans exact {s['exact_spans']} (forced {s['forced_exact_spans']}), "
+              f"wrong a page {s['wrong_a_page_mean']}, page accuracy median {s['page_acc_median']} "
+              f"(p25 {s['page_acc_p25']}, p75 {s['page_acc_p75']}), read {s['read_s_mean']} s, write {s['write_s_mean']} s, "
+              f"{s['tokens_a_s_write']} tokens a second", flush=True)
+    print(f"wrote {a.out} in {out['seconds']} s", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
