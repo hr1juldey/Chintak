@@ -190,6 +190,24 @@ docs/handoff/evidence_2026-12-08/).
     page, indentation and keywords included, which the body mostly gets right unaided. The number that
     sizes a real pointer is the same share among the wrong tokens that are identifiers; the tool keeps
     counts, not tokens, so that split is not measured.
+38. SEVERAL TRIES DO NOT HELP (the lottery: 8 sampled tries a hole at temperature 1.0, top-p 0.95, 24
+    held-out pages a language, holes of 16, 32 and 64 tokens, 216 holes, 11:51 to 12:17; evidence
+    runs/prep/g3_lottery.json, copied). Holes exact, percent of 72:
+
+```
+ hole        one greedy try    some try of 8    kept by confidence    kept by agreement
+ 16 tokens        30.6              38.9              29.2                  27.8
+ 32 tokens        11.1              15.3              11.1                   9.7
+ 64 tokens         9.7              11.1              11.1                   9.7
+```
+
+39. Reading: eight tries buy 8 points on a 3-line hole and one point on a 10-line one. The arithmetic in
+    item 36 assumed tries that fail in different ways (four tries at 25 percent would pass 68 percent of
+    holes); measured, they fail the same way. The body's mistakes are systematic, not dice. The two judges
+    that never saw the answer (its own confidence, agreement among the tries) keep nothing better than the
+    first try. So more tries and a blind judge are not a road; anything that helps must bring information
+    the body did not have. (The greedy column sits below the 192-page sweep of item 35 because these are
+    the first 24 pages of each language: 22, 8 and 7 exact holes of 72.)
 
 ## 7. Kolkata (the room, #109 to #112)
 

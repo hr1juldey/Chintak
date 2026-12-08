@@ -2,9 +2,12 @@
 (checked against the library's generator and against a pass a prefix), and the scoring and the summary count
 what they say they count."""
 import numpy as np
+import pytest
+import re
 import torch
 from transformers import Qwen2Config, Qwen2ForCausalLM
 
+from scripts.writer_exp import body as B
 from scripts.writer_exp import data as DT
 from scripts.writer_exp import g3_stock_baseline as G
 from test_body_writer import MARKERS, page_batch
@@ -133,6 +136,44 @@ def test_the_lottery_is_repeatable_and_no_pick_beats_the_best_try():
     assert a["best_acc"] <= 100.0 and a["lottery_s"] >= 0.0
     t0 = G._decode(m, ctx, 5, 0.0, 1.0, None)["tokens"]
     assert t0 == G.greedy_hole(m, ctx, 5)[0] and len(G._decode(m, ctx, 5, 1.0, 0.9, torch.Generator().manual_seed(1))["tokens"]) == 5
+
+
+def test_the_split_counts_name_pieces_and_whitespace_among_the_wrong_tokens():
+    """Catches: a split over all hole tokens instead of the wrong ones, a name whose truth is looked for inside
+    the hole, keywords counted as names, a share over the wrong tokens instead of the name pieces."""
+    word = np.zeros(12, dtype=bool)
+    word[[5, 8]] = True                                      # 5 and 8 are name pieces
+    space = np.zeros(12, dtype=bool)
+    space[9] = True                                          # 9 is whitespace
+    page = np.array([5, 6, 7, 8, 9, 5, 6, 7], dtype=np.int64)   # the hole is positions 2 to 5: 7, 8, 9, 5
+    span = DT.Span(2, 6)
+    assert G.split_wrong(page, span, [7, 0, 0, 0], word, space) == {"wrong_word": 2, "wrong_space": 1, "word_elsewhere": 1}, \
+        "the wrong are 8 (a name, not elsewhere), 9 (whitespace) and 5 (a name, elsewhere)"
+    assert G.split_wrong(page, span, [7, 8, 9, 5], word, space) == {"wrong_word": 0, "wrong_space": 0, "word_elsewhere": 0}
+    rows = [{"wrong": 10, "wrong_word": 6, "wrong_space": 3, "word_elsewhere": 3},
+            {"wrong": 5, "wrong_word": 0, "wrong_space": 0, "word_elsewhere": 0}]
+    s = G.split_summary(rows)
+    assert (s["wrong_tokens"], s["wrong_word_pct"], s["wrong_space_pct"], s["word_elsewhere_pct"]) == (15, 40.0, 20.0, 50.0), \
+        "6 of 15 wrong tokens are names and 3 whitespace; 3 of the 6 names live elsewhere"
+    base = {"lang": "x", "hole_tokens": 10, "right": 5, "wrong": 5, "hole_acc": 50.0, "exact": False, "read_s": 1.0, "write_s": 2.0,
+            "body_passes": 20, "forced": {"right": 9, "exact": False}}
+    s = G.finish([{**base, "wrong_word": 4, "wrong_space": 1, "word_elsewhere": 2}])
+    assert (s["wrong_word_pct"], s["word_elsewhere_pct"]) == (80.0, 50.0), "the split reaches the group summary"
+
+
+def test_token_classes_on_the_body_s_own_tokenizer():
+    """Catches: keywords counted as names, whitespace tokens not seen, digits counted as names."""
+    tok = pytest.importorskip("transformers").AutoTokenizer.from_pretrained(B.BODY_NAME)
+    word, space = G.token_classes(tok)
+    tid = tok.convert_tokens_to_ids
+    assert len(word) == len(space) == int(tok.vocab_size)
+    assert word[tid("Ġvalue")] and word[tid("Ġfoo")], "pieces of a name"
+    assert not word[tid("Ġdef")] and not word[tid("Ġreturn")], "a keyword is not a name"
+    numbers = [i for i, t in enumerate(tok.convert_ids_to_tokens(list(range(int(tok.vocab_size))))) if re.fullmatch(r"Ġ\d+", t)]
+    assert numbers and not any(word[i] for i in numbers[:200]), "a number is not a name"
+    assert space[tid("ĠĠĠĠ")] and space[tid("ĠĠĠĠĠĠĠĠ")], "indentation is whitespace"
+    assert not space[tid("Ġvalue")], "a name is not whitespace"
+    assert not word[DT.markers_from_tokenizer(tok).prefix], "a marker is not a name"
 
 
 def test_the_sweep_makes_a_hole_of_each_size_at_a_seeded_place():

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -128,6 +129,50 @@ def truth_elsewhere(page: np.ndarray, span: DT.Span, written: list) -> int:
     return sum(1 for j in wrong if int(truth[j]) in outside)
 
 
+C_RUST_WORDS = frozenset("""auto break case char const continue default do double else enum extern float for goto if inline int long
+register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while NULL bool true false
+fn impl let mut pub crate mod use match trait type where unsafe ref move as dyn box vec println format u8 u16 u32 u64 u128 usize
+i8 i16 i32 i64 i128 isize f32 f64 f128 str String Vec Option Some None Result Ok Err Self""".split())
+
+CLASSES: dict[str, np.ndarray | None] = {"word": None, "space": None}     # set by main from the body's tokenizer
+
+
+def token_classes(tok) -> tuple[np.ndarray, np.ndarray]:
+    """(word, space) over the vocabulary: a token that is a piece of a name (letters, digits or underscore, the
+    languages' keywords excluded), and a token that is whitespace only."""
+    import keyword
+    words = set(keyword.kwlist) | set(getattr(keyword, "softkwlist", ())) | C_RUST_WORDS
+    word = np.zeros(int(tok.vocab_size), dtype=bool)
+    space = np.zeros(int(tok.vocab_size), dtype=bool)
+    for i, t in enumerate(tok.convert_ids_to_tokens(list(range(int(tok.vocab_size))))):
+        s = t.replace("Ġ", "").replace("Ċ", "")
+        space[i] = t.strip("ĠĊ") == "" and s != t
+        word[i] = bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", s)) and s not in words
+    return word, space
+
+
+def split_wrong(page: np.ndarray, span: DT.Span, written: list, word: np.ndarray, space: np.ndarray) -> dict:
+    """Of the hole's wrong tokens: how many are pieces of names, how many whitespace, and how many of the name
+    pieces have their true piece somewhere else on the page: the size of a pointer over names."""
+    outside = set(int(t) for t in np.concatenate([page[:span.a], page[span.b:]]))
+    truth = np.asarray(page[span.a:span.b], dtype=np.int64)
+    wrong = [int(truth[j]) for j in range(len(written)) if written[j] != truth[j]]
+    names = [t for t in wrong if word[t]]
+    return {"wrong_word": len(names), "wrong_space": int(sum(1 for t in wrong if space[t])),
+            "word_elsewhere": int(sum(1 for t in names if t in outside))}
+
+
+def split_summary(rows: list) -> dict:
+    """The wrong tokens of a group: what share are name pieces, what share whitespace, and of the name pieces
+    what share live elsewhere on the page."""
+    w = max(1, sum(r["wrong"] for r in rows))
+    nw = max(1, sum(r["wrong_word"] for r in rows))
+    return {"wrong_tokens": int(sum(r["wrong"] for r in rows)),
+            "wrong_word_pct": round(100.0 * sum(r["wrong_word"] for r in rows) / w, 2),
+            "wrong_space_pct": round(100.0 * sum(r["wrong_space"] for r in rows) / w, 2),
+            "word_elsewhere_pct": round(100.0 * sum(r["word_elsewhere"] for r in rows) / nw, 2)}
+
+
 def score_hole(written: list, truth: np.ndarray) -> dict:
     """Tokens right and wrong in the hole, the span exact, and the page after the splice."""
     t = np.asarray(truth, dtype=np.int64)
@@ -170,9 +215,11 @@ def hole_row(base, page: np.ndarray, lang: str, markers: DT.Markers, span: DT.Sp
     ctx = torch.as_tensor(DT.build_context(page, "span", markers, span=span)[0][None], dtype=torch.long,
                           device=next(base.parameters()).device)
     written, t_read, t_write = greedy_hole(base, ctx, span.b - span.a)
+    word, space = CLASSES["word"], CLASSES["space"]
+    split = split_wrong(page, span, written, word, space) if word is not None and space is not None else {}
     row = {"lang": lang, "page": i, "size": size, "span": [span.a, span.b], "read_s": round(t_read, 4),
            "write_s": round(t_write, 4), "body_passes": int(ctx.shape[1] + span.b - span.a),
-           "elsewhere": truth_elsewhere(page, span, written),
+           "elsewhere": truth_elsewhere(page, span, written), **split,
            **score_hole(written, page[span.a:span.b]),
            "forced": score_hole(forced_hole(base, ctx, page[span.a:span.b]), page[span.a:span.b])}
     if LOTTERY["samples"]:
@@ -223,6 +270,8 @@ def finish(rows: list) -> dict:
     s["forced_exact_spans"] = int(sum(r["forced"]["exact"] for r in rows))
     if any("best_exact" in r for r in rows):
         s.update(lottery_summary(rows))
+    if any("wrong_word" in r for r in rows):
+        s.update(split_summary(rows))
     return s
 
 
@@ -258,7 +307,9 @@ def main(argv=None) -> int:
     device = torch.device(a.device)
     body = B.Body.load(a.body, device=device, dtype=getattr(torch, a.body_dtype))
     from transformers import AutoTokenizer
-    markers = DT.markers_from_tokenizer(AutoTokenizer.from_pretrained(a.body))
+    tok = AutoTokenizer.from_pretrained(a.body)
+    markers = DT.markers_from_tokenizer(tok)
+    CLASSES["word"], CLASSES["space"] = token_classes(tok)
     pages, langs = DT.eval_pages_array(DT.load_eval_pages(a.data), a.pages)
     out = run(body.m, pages, langs, markers, a.eval_seed, sizes)
     out.update({"body": body.tag, "dtype": a.body_dtype, "pages_a_language": a.pages, "eval_seed": a.eval_seed,
@@ -273,6 +324,9 @@ def main(argv=None) -> int:
               f"wrong a page {s['wrong_a_page_mean']}, page accuracy median {s['page_acc_median']} "
               f"(p25 {s['page_acc_p25']}, p75 {s['page_acc_p75']}), read {s['read_s_mean']} s, write {s['write_s_mean']} s, "
               f"{s['tokens_a_s_write']} tokens a second", flush=True)
+        if "wrong_word_pct" in s:
+            print(f"   wrong tokens {s['wrong_tokens']}: name pieces {s['wrong_word_pct']} percent, whitespace {s['wrong_space_pct']} percent; "
+                  f"of the name pieces {s['word_elsewhere_pct']} percent live elsewhere on the page", flush=True)
         if "best_exact_pct" in s:
             print(f"   lottery ({s['lottery_holes']} holes): exact, one greedy try {s['greedy_exact_pct']} percent; some try of the "
                   f"lot {s['best_exact_pct']}; kept by the body's confidence {s['logp_pick_exact_pct']}; kept by agreement "
