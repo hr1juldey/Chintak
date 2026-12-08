@@ -170,6 +170,7 @@ def run(a, body=None, release=None, pool=None) -> dict:
         writer.eval()
         t0 = time.time()
         right_w, right_1, exact_w, exact_1, level_rows = [], [], 0, 0, []
+        span_w, span_1, span_exact_w = [], [], 0          # the authored span only: the number the gate reads
         for i, page in enumerate(eval_pages):
             ctx, span, authored, firsts = page_tensors(page, a.eval_seed, int(i), markers, levels)
             ids, pad = padded_contexts([ctx], markers.pad)
@@ -189,12 +190,18 @@ def run(a, body=None, release=None, pool=None) -> dict:
             right_1.append(float(r1.float().mean()))
             exact_w += int(rw.all())
             exact_1 += int(r1.all())
+            sw, s1 = rw[span.a:span.b], r1[span.a:span.b]
+            span_w.append(float(sw.float().mean()))
+            span_1.append(float(s1.float().mean()))
+            span_exact_w += int(sw.all())
             level_rows.append(level_hits(codes, teacher, authored))
         a_w, a_1 = 100 * float(np.mean(right_w)), 100 * float(np.mean(right_1))
+        a_ws, a_1s = 100 * float(np.mean(span_w)), 100 * float(np.mean(span_1))
         per_level = [100 * float(np.nanmean(col)) if not all(np.isnan(x) for x in col) else None
                      for col in zip(*level_rows)]
         return {"A_writer": a_w, "A1": a_1, "exact_writer": exact_w, "exact_A1": exact_1, "pages": len(eval_pages),
-                "per_level_acc": per_level, "gate": bool(a_w >= GATE_FRACTION * a_1), "eval_seconds": time.time() - t0}
+                "A_writer_span": a_ws, "A1_span": a_1s, "span_exact_writer": span_exact_w,
+                "per_level_acc": per_level, "gate": bool(a_ws >= GATE_FRACTION * a_1s), "eval_seconds": time.time() - t0}
 
     writer.train()
     hist = {"loss": [], "acc": [], "gnorm": [], "units": []}
@@ -220,8 +227,9 @@ def run(a, body=None, release=None, pool=None) -> dict:
         row = {"kind": "eval", "t": time.strftime("%Y-%m-%d %H:%M:%S"), "step": step, "wall": time.time() - t_start, **e}
         with open(out / "results.jsonl", "a") as f:
             f.write(json.dumps(row, default=str) + "\n")
-        print(label + f"eval step {step}: A_writer {e['A_writer']:.2f} A1 {e['A1']:.2f} (percent tokens right); "
-              f"exact writer {e['exact_writer']}/{e['pages']} A1 {e['exact_A1']}/{e['pages']}; gate {e['gate']}; "
+        print(label + f"eval step {step}: ON THE SPAN (the gate's number): writer {e['A_writer_span']:.2f} dictionary {e['A1_span']:.2f} "
+              f"(percent tokens right), spans exact {e['span_exact_writer']}/{e['pages']}; gate {e['gate']}; whole page writer "
+              f"{e['A_writer']:.2f} A1 {e['A1']:.2f}, exact {e['exact_writer']}/{e['pages']} A1 {e['exact_A1']}/{e['pages']}; "
               f"per level " + " ".join("-" if x is None else f"{x:.0f}" for x in e["per_level_acc"])
               + f"; {e['eval_seconds']:.0f}s", flush=True)
         torch.save({"writer": writer.state_dict(), "step": step, "levels": levels, "release": rel.name,

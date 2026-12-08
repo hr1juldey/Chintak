@@ -315,6 +315,58 @@ def test_trainer_runs_end_to_end(tmp_path):
     assert rows[0]["stage"] == "5 body-writer, tied head" and rows[0]["writer_params"] == H * E + 3 * H + 3 * V + 3
     assert (tmp_path / "ckpt.pt").exists()
     assert 0.0 <= e["A_writer"] <= 100.0 and 0.0 < e["A1"] <= 100.0 and len(e["per_level_acc"]) == 3
-    assert rows[-1]["gate"] == e["gate"] == (e["A_writer"] >= 0.5 * e["A1"])
+    assert rows[-1]["gate"] == e["gate"] == (e["A_writer_span"] >= 0.5 * e["A1_span"])
     train = [r for r in rows if r["kind"] == "train"]
     assert all(np.isfinite(r["loss"]) and r["units"] > 0 and r["gnorm"] >= 0 for r in train)
+
+
+def _pages_with_a_right_span_token(n, levels, seed=0):
+    """n pages where the fake dictionary gets at least one token right INSIDE the span (evaluation seed, page
+    index 0..n-1), so the span gate has something to compare against."""
+    codec, found = FakeCodec(), []
+    for k in range(1500):
+        page = page_batch(1, seed=100 + k).numpy()[0]
+        span = DT.sample_span(len(page), DT.seeded_rng(len(found), seed))
+        pt = torch.as_tensor(page[None], dtype=torch.long)
+        idx, _ = TG.teacher_codes(codec, pt)
+        t1 = TG.readout_tokens(codec, TG.codes_to_z_q(codec.vq, TG.split_codes(idx, levels), levels))
+        if bool(TG.tokens_right(t1, pt)[0][span.a:span.b].any()):
+            found.append(page)
+        if len(found) == n:
+            return np.stack(found), codec
+    raise AssertionError("no page with a right span token in 1,500 tries")
+
+
+def _eval_with_z(replace, tmp_path, monkeypatch, eval_pages, codec):
+    """The trainer's evaluation with the free decode REPLACED: replace(teacher, authored, vq, levels) gives the
+    writer's reconstruction. The dictionary's own numbers stay the trainer's."""
+    torch.manual_seed(0)
+    cfg = Qwen2Config(vocab_size=257, hidden_size=H, num_hidden_layers=2, num_attention_heads=4,
+                      num_key_value_heads=2, intermediate_size=64, max_position_embeddings=512, rope_theta=10000.0)
+    body = Body(Qwen2ForCausalLM(cfg).eval())
+    monkeypatch.setattr(BW, "free_codes", lambda writer, base, kv, cl, cv, vq, teacher, authored, firsts, levels:
+                        ([t.clone() for t in teacher], replace(teacher, authored, vq, levels)))
+    pages = page_batch(6, seed=5).numpy()
+    a = TB.parse_args(["--release", "fake", "--out", str(tmp_path), "--steps", "1", "--batch", "2", "--log-every", "1",
+                       "--eval-every", "1", "--eval-seed", "0", "--device", "cpu", "--no-verify", "--markers", "250,251,252,253",
+                       "--dry-run-label"])
+    return TB.run(a, body=body, release=FakeRelease(codec), pool=(pages, ["stack"] * 6, np.arange(6), eval_pages))
+
+
+def test_the_gate_reads_the_span_not_the_untouched_rest_of_the_page(tmp_path, monkeypatch):
+    """Catches: the gate on whole-page numbers (the run of 8 December printed gate True for a writer that wrote
+    nothing right: the 82 percent of the page outside the span carried it)."""
+    eval_pages, codec = _pages_with_a_right_span_token(2, LEVELS)
+
+    def the_dictionary(teacher, authored, vq, levels):
+        return TG.codes_to_z_q(vq, teacher, levels)
+
+    def blank_on_the_span(teacher, authored, vq, levels):       # right outside the span, a fixed token inside it
+        z = TG.codes_to_z_q(vq, teacher, levels)
+        z[:, authored[-1]] = 0
+        return z
+
+    good = _eval_with_z(the_dictionary, tmp_path / "good", monkeypatch, eval_pages, codec)
+    assert good["A_writer_span"] == good["A1_span"] > 0 and good["gate"] is True
+    bad = _eval_with_z(blank_on_the_span, tmp_path / "bad", monkeypatch, eval_pages, codec)
+    assert bad["A_writer_span"] < 0.5 * bad["A1_span"] and bad["gate"] is False, "the span is wrong: the gate must fail"
