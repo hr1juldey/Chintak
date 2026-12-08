@@ -8,11 +8,16 @@ goal. Nothing here was trained. Tags: [measured] our instrument's number; [code]
 
 ## 1. Q1. Undertrained, and too small
 
-- [code] Stage 5 as built: a tied head of 0.86M, a bridge of 0.59M, bias and temperature 3.23M: 4.68M new
-  weights over a frozen body. 700 steps at 8 pages: 5,600 page visits. Then two curves of 60 steps.
+- [code] Stage 5 as built: the frozen body IS the generator. Trained on top of it 860,208 parameters in
+  all (the run headers: `writer_params` 860208): a projection from the codebook's 384 into the body's
+  1,536 (590k), level tags (74k), a bias a level (197k), a temperature a level. The code head is the
+  projection's transpose and owns no weights. 700 steps at 8 pages: 5,600 page visits. Then two curves
+  of 60 steps. (An earlier line of mine said 4.68M from a plan row that counts the tied head twice and a
+  3.23M block the build does not have; the run's number is the truth.)
 - [paper] NCM: the generator is a separate transformer of 88 to 120M (12 blocks, width 768), trained
   50,000 to 350,000 updates at batch 256 to 2,048 sequences: 12.8 million to 717 million sequence
-  visits (NCM_DEEP_DIVE section 1). Against ours: 2,286 times to 128,000 times more schooling.
+  visits (NCM_DEEP_DIVE section 1). Against ours: 2,286 times to 128,000 times more schooling, and a
+  trained part about 116 times smaller at the paper's 100M.
 - [code] Our own specification for the XTX (WRITER_EXPERIMENT_V2, readall 11x): the writer is 97M at
   width 768, 12 layers; gate G2 is 10,000 steps at batch 16: 160,000 page visits, still 80 times under
   the paper's smallest budget; 27 card hours there.
