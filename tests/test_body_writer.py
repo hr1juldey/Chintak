@@ -371,3 +371,27 @@ def test_the_gate_reads_the_span_not_the_untouched_rest_of_the_page(tmp_path, mo
     assert good["A_writer_span"] == good["A1_span"] > 0 and good["gate"] is True
     bad = _eval_with_z(blank_on_the_span, tmp_path / "bad", monkeypatch, eval_pages, codec)
     assert bad["A_writer_span"] < 0.5 * bad["A1_span"] and bad["gate"] is False, "the span is wrong: the gate must fail"
+
+
+def test_the_bias_starts_at_the_log_prior_and_the_untrained_writer_predicts_the_common_code():
+    """Catches: a bias left at zeros (the night's writer never reached the marginal: 4.6 percent against the
+    prior's 55.6 at the 16 full levels in 700 steps) and a prior counted or normalised wrongly."""
+    torch.manual_seed(0)
+    codec = FakeCodec()
+    rel = FakeRelease(codec)
+    pages = page_batch(6, seed=5).numpy()
+    cfg = Qwen2Config(vocab_size=257, hidden_size=H, num_hidden_layers=2, num_attention_heads=4,
+                      num_key_value_heads=2, intermediate_size=64, max_position_embeddings=512, rope_theta=10000.0)
+    body = Body(Qwen2ForCausalLM(cfg).eval())
+    writer = BW.BodyWriter.from_release(rel, body.m.model.embed_tokens.weight[MARKERS.middle])
+    prior = TB.bias_to_prior(writer, codec, pages, LEVELS, "cpu", batch=4)
+    idx, _ = TG.teacher_codes(codec, torch.as_tensor(pages, dtype=torch.long))
+    teacher = TG.split_codes(idx, LEVELS)
+    assert prior[0] > 10.0, "the fake dictionary has a common code at the coarse level"
+    with torch.no_grad():
+        writer.log_temp.fill_(-30.0)            # the distance term off: the prediction is the bias's argmax
+    for k, t in enumerate(teacher):
+        c = torch.bincount(t.reshape(-1), minlength=writer.V).float()
+        assert torch.allclose(writer.bias.data[k], torch.log((c + 0.5) / (c.sum() + 0.5 * writer.V)))
+        assert prior[k] == pytest.approx(100 * c.max().item() / c.sum().item())
+        assert bool((writer.code_logits(torch.randn(2, 4, H), k).argmax(-1) == c.argmax()).all())

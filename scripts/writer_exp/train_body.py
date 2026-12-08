@@ -55,6 +55,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--warmup", type=int, default=500)
     p.add_argument("--wd", type=float, default=0.1)
     p.add_argument("--clip", type=float, default=1.0)
+    p.add_argument("--bias-prior-pages", type=int, default=0,
+                   help="start the head's bias at each level's log code frequency over this many training pages (0: zeros)")
+    p.add_argument("--log-temp-init", type=float, default=0.0, help="the head's log temperature at the start (0: temperature 1)")
     p.add_argument("--data", default=str(ROOT / "data" / "stack_v2"))
     p.add_argument("--train-source", choices=("stack", "eval"), default="stack",
                    help="stack: The Stack pages, every tenth held out; eval: the held-out set (dry runs only)")
@@ -105,6 +108,28 @@ def level_hits(codes: list, teacher: list, authored: list) -> list:
             for c, t, m in zip(codes, teacher, authored)]
 
 
+@torch.no_grad()
+def count_codes(counts: list, teacher: list) -> None:
+    for k, t in enumerate(teacher):
+        counts[k] += torch.bincount(t.reshape(-1).cpu(), minlength=len(counts[k]))
+
+
+@torch.no_grad()
+def bias_to_prior(writer: BW.BodyWriter, model, pages: np.ndarray, levels: list, device, batch: int = 16) -> list:
+    """The head's per-class bias starts at each level's log code frequency over these pages (counts smoothed by
+    one half): the untrained writer then already predicts the most common code. On 8 December the most common
+    code covered 55 percent of the units at the 16 full levels, and the night's writer, starting from zeros,
+    reached 4.6 percent there in 700 steps. Returns the prior accuracy a level (percent)."""
+    V, counts = writer.V, [torch.zeros(writer.V, dtype=torch.long) for _ in levels]
+    for i in range(0, len(pages), batch):
+        x = torch.as_tensor(np.asarray(pages[i:i + batch], dtype=np.int64), device=device)
+        idx, _ = TG.teacher_codes(model, x)
+        count_codes(counts, TG.split_codes(idx, levels))
+    logp = torch.stack([torch.log((c.float() + 0.5) / (c.sum() + 0.5 * V)) for c in counts])
+    writer.bias.data.copy_(logp.to(writer.bias.device))
+    return [float(100 * c.max() / max(1, int(c.sum()))) for c in counts]
+
+
 def run(a, body=None, release=None, pool=None) -> dict:
     """The training loop. body: None loads the body; a Body is used as is. pool: (pages, langs, train_idx,
     eval_pages) overriding the data source (tests, dry runs). Returns the last evaluation."""
@@ -136,18 +161,26 @@ def run(a, body=None, release=None, pool=None) -> dict:
     eval_pages = pool[3] if pool else DT.eval_pages_array(DT.load_eval_pages(a.data), a.eval_pages)[0]
     items = DT.TrainItems(len(tr_idx), "span", a.span_seeds)
     rng = random.Random(a.seed)
+    prior_acc = bias_to_prior(writer, model, pages[tr_idx[:a.bias_prior_pages]], levels, device) if a.bias_prior_pages else None
+    if a.log_temp_init:
+        with torch.no_grad():
+            writer.log_temp.fill_(a.log_temp_init)
     eval_langs = []
     header = {"kind": "header", "t": time.strftime("%Y-%m-%d %H:%M:%S"), "release": rel.name, "sha256": rel.sha256,
               "release_step": rel.step, "release_exam": (rel.exam or {}).get("token_acc"), "git": git_sha(),
               "stage": "5 body-writer, tied head", "args": vars(a), "levels": levels, "units_per_page": sum(levels),
               "writer_params": n_params, "train_pages": int(len(tr_idx)), "pool_pages": int(len(pages)),
               "train_source": a.train_source, "eval_pages": int(len(eval_pages)), "body": body.tag,
-              "device": str(device), "amp": amp, "torch": torch.__version__, "dry_run": bool(a.dry_run_label)}
+              "device": str(device), "amp": amp, "torch": torch.__version__, "dry_run": bool(a.dry_run_label),
+              "bias_prior_pages": int(a.bias_prior_pages), "log_temp_init": float(a.log_temp_init), "prior_acc": prior_acc}
     with open(out / "results.jsonl", "a") as f:
         f.write(json.dumps(header, default=str) + "\n")
     print(label + f"release {rel.name} sha256 {rel.sha256} step {rel.step}; writer {n_params:,} new params; "
           f"train pages {len(tr_idx)} of pool {len(pages)}; eval pages {len(eval_pages)}; device {device} "
           f"amp {amp}; body {body.tag}", flush=True)
+    if prior_acc:
+        print(label + f"bias at the log prior over {a.bias_prior_pages} pages; log temperature {a.log_temp_init}; "
+              "the prior's own accuracy a level (percent): " + " ".join(f"{x:.0f}" for x in prior_acc), flush=True)
     if a.train_source == "eval":
         print(label + "WARNING: training on the held-out eval pages (--train-source eval): dry runs only, never a result", flush=True)
 

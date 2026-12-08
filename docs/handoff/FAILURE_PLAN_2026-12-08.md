@@ -26,7 +26,23 @@ GPU hours before its cheap test passes. A failed gate costs its line's fallback,
      MEASURED 08:15 to 08:33: 27.7 percent at step 100 (clip 1), 21 percent at step 60 with clip 10. PASSES:
      the path can fit; its fault is not a dead gradient.
   b. the ceiling of a direct head (10 min, g2_direct_head.py): a small network a level reads the coarser codes
-     and predicts the next. Running from 08:35. Decides between the two fallback rows below.
+     and predicts the next. MEASURED 08:33 to 08:38 on 180 training and 96 held-out pages (a lower bound: four
+     epochs at the full levels). Held-out, by level group:
+     - coarse geometric, levels 0 to 23: 2 to 7 percent against a prior of 0.6 to 9. The coarse code is
+       CONTENT: not a function of the unit's coarse input. Only a model that has read the page can guess it,
+       and it is a guess: generation, not transcription.
+     - levels 24 to 31 (the fine geometric): rising from 6.9 to 43.9 percent, the prior under 2.
+     - the 16 full levels, 32 to 47: 55.6 percent in all, and the prior alone is 52.0. Levels 32 to 35 learn
+       from their input (16 to 20 percent against 2 to 7); levels 36 to 47 equal their prior (50 to 79 percent
+       of the units take one code there).
+     The night's writer, teacher forced on held-out pages, read 17.7 percent at the geometric levels and 4.6 at
+     the full levels. So at the full levels it sits twelve times under a plain network that has only learned
+     the marginal: THE FAULT IS THE HEAD'S STARTING POINT, not a dead path. The fix under test from 08:41: the
+     head's bias starts at each level's log code frequency (bias_to_prior, 200 pages) and its temperature at 3.
+  THE CONSEQUENCE FOR THE METRIC: from here the writer is judged in two halves. WRITE is the 32 geometric
+  codes: content, generated, judged like language (loss on held-out coarse codes, then sample quality), never
+  by exact match to a hidden span. TRANSCRIBE is the 16 full codes given the coarse ones: a function to get
+  right, judged by accuracy against the dictionary's own codes, target 95 percent or more.
   c. a 30-minute curve: 60 steps of 8 pages at the chosen learning rate, held-out span accuracy every 20 steps.
      Passes only if the held-out number has LEFT ZERO by step 60.
 - Kill criterion: held-out span accuracy under 2 percent after 3 GPU-hours at the best configuration, or two
