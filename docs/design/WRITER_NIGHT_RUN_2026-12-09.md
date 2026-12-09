@@ -43,9 +43,9 @@ and at every stop.
 | line | the reading | the action |
 |---|---|---|
 | RL-1 no signal | at the step-2,000 judge fewer than 4 of the 13 taught levels have a gain above 0 | STOP |
-| RL-2 memorising | two judges in a row: training loss down by 0.10 or more and the taught band's gain not up | STOP |
+| RL-2 memorising | two judges in a row: training loss (the mean of the last 200 steps at each judge, from 9 Dec) down by 0.10 or more and the taught band's gain not up | STOP |
 | RL-3 settled | after the band's gain first turns positive: three judges in a row each gaining under 0.02 nats | STOP |
-| RL-4 diverged | training loss above 3 times its best for 5 lines: the brake (d to 0); not back under 1.2 times within 1,000 steps | STOP |
+| RL-4 collapsed | read again on 9 Dec (see the build log): the last 200 steps cost over 1.5 times the 200 before them, five checks in a row: the brake (d to 0); not back under 1.2 times that window within 1,000 steps | STOP |
 | RL-5 data | a row or page served twice; a judge page served; a language more than 5 points off its share over the last 2,000 lessons while every language has stock; all reservoirs empty for 15 minutes; a buffer row while the stream is up | STOP at once |
 | RL-6 machine | 83 C or more three readings in a row; 11.0 GB allocated; a loss that is not a number | STOP |
 | RL-7 clock | 14 hours of wall clock from the start. The 09:30 clock was taken out by the owner at 22:58: "If you are starting at around 2.30 at night hoping that there is no power cut, don't stop at 9.30, that will be useless ... Other than that, don't stop." | STOP |
@@ -114,3 +114,20 @@ mutation check of at least 8 breaks caught in full)
 - S8, crash at step 500 (01:26:58): free writing's own-code count read its pages twice. The stop went as designed: reason written, checkpoint saved, exit 1. `--judge-only` added to test a judge without training.
 - S8, judge only, step 500 (01:37:59): gain +0.026 nats, 4 of 13 taught levels above 0; level 32 at 25.74 against 1.28; free writing 16.89 against 99.22; 5.37 percent of the body's own codes equal the teacher's. The judge takes 4.4 minutes (levels 3.3, free writing 1.2). 17 of 17 breaks of the red lines caught on a green suite.
 - THE NIGHT: launched 01:48:17 as unit `writer-text-v1`, a fresh start; MLflow run 9ffd1309 in `chintak.writer`; nurse in crontab every 5 minutes and after a reboot; checkpoints every 250 steps (about 11 minutes, because of the cuts). RL-7 ends it by 15:48. The 06:00 and 09:25 crons report; a one-shot cron at 16:05 reads the result and writes the handoff.
+- THE NIGHT'S RECORD (01:48 to 07:30:42: 5.70 h, step 6,620, 26,515 lessons taught, 1,163 steps an hour). The judges, gain in nats over the taught band, levels above 0, level 32 against its floor of 1.28, free writing:
+  step 250: -0.181, 1 of 13, 9.00, 12.60. Step 500: -0.011, 3 of 13, 23.55, 15.69. Step 1,000: +0.220, 9 of 13, 31.99, 19.79.
+  Step 2,000: +0.332, 8 of 13, 34.68, 19.56. Step 3,000: +0.461, 10 of 13, 36.08, 20.48. Step 4,000: +0.520, 9 of 13, 39.73, 19.91.
+  Step 5,000: +0.568, 10 of 13, 39.89, 19.53. Step 6,000: +0.644, 10 of 13, 44.86, 20.67. The gain rose at every judge; free writing has stood near 20 since step 1,000.
+  Data truth: served twice 0, readers died 0, net failures 0, from buffer 0; languages 33.35 / 33.35 / 33.29; sources 50.00 / 25.00 / 25.00; forms 25 each. Card 69 C, 5.02 GB.
+- THE STOP, 07:30:42, RL-4 (the brake gave up and did not recover within 1,000 steps). What the record says (`--ramp` on the progress tool):
+  1. The brake compared every line's loss with the lowest line ever seen (1.1357, at step 5,300). By that line 205 of the 331 lines were "too hard".
+  2. Two hard checks in a row took the ramp back by 0.2 each time, with no way back up: five backs (steps 1,400, 2,000, 3,600, 4,400, 5,000) put d at 0 from step 3,600 (04:59) to the end.
+  3. So the disturbances were off for the last 3,000 steps of the night. The judges climbed all the same.
+  4. The give-up at 5,600 (06:39) could not end: recovery asked for a line under 1.36, and a line's loss moves with the levels it drew (2.4 to 6.4 at one difficulty).
+  5. The model was not collapsing. The stop was the brake's reading, not the training's.
+- READ AGAIN, 08:20 to 08:45 (commit 4d7cb49; 27 mixer tests; 9 of 9 breaks caught on a green suite):
+  1. The brake now compares the last 200 steps (the mean of 10 lines) with the 200 before them. Too hard: over 1.5 times. The reference stands while a reading stays hard and after a give-up; recovery: the last lines under 1.2 times it.
+  2. The night's own 331 lines, read again this way, are one healthy run: no back, no hold, no give-up. The same lines with every loss doubled from step 4,000 give up at step 5,000 and never recover. A rise of 30 percent is not a collapse.
+  3. The judges now record the mean of the last 200 steps as the training loss before them (RL-2 read two single lines before).
+  4. `--ramp-restart` (the control's `restart-ramp`, the owner's word): on a resume the ramp starts over from the checkpoint's step. d begins at 0 and rises again; the brake's readings are forgotten; what was served is kept. A checkpoint of the first brake loads.
+- STILL OPEN: the pace alert speaks once at every judge (it counts the judge's minutes; alert only). The ramp's offset has no way back up: by the plan as written; to debate with the owner.
