@@ -95,6 +95,7 @@ def test_the_training_red_lines_can_be_turned_off_and_the_machine_ones_stay():
     assert W.red_lines(low, **none).startswith("RL-1") and W.red_lines(low, **off) is None
     memo = hist_of((1000, 5.0, -0.5, 2), (2000, 4.5, -0.6, 5))
     assert W.red_lines(memo, **none).startswith("RL-2") and W.red_lines(memo, **off) is None
+    assert W.red_lines(hist_of((1000, 5.0, -0.5, 2), (2000, 4.94, -0.6, 5)), **none) is None   # loss down 0.06: under the line's 0.10
     settled = hist_of((1000, 5.0, 0.10, 6), (2000, 4.5, 0.11, 6), (3000, 4.4, 0.12, 6), (4000, 4.3, 0.13, 6))
     assert W.red_lines(settled, **none).startswith("RL-3") and W.red_lines(settled, **off) is None
     assert W.red_lines([], **{**none, "gave_up_steps": 1000}).startswith("RL-4")
