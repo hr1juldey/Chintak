@@ -13,8 +13,9 @@ the data sources, the feed's streaming.
 4. Measured: told to empty a function, it wrote the same text in 5 of 12 cases and the stub 0 times in 12.
 5. Measured: a line it can see, it does not copy.
 6. The first limit is per-level accuracy. The second is standing on its own codes. The third is the order.
-7. So: measure the map (Stage 0), prove the design can learn at all (Stage 1), then change the recipe
-   in two short arms and let free writing choose (Stage 2). The rest follows only if those pass.
+7. So: measure the map (Stage 0), prove the design can learn at all (Stage 1), teach where it learns
+   (Stage 3), then the two recipe arms (Stage 2), led by the numbers the map gives. Kolkata's agent
+   advised the same order (section 9).
 8. Every stage has its pass number written here, before it runs.
 9. The stopped run stays stopped. Its checkpoint is the base, not a run to resume.
 
@@ -74,7 +75,11 @@ A stage that fails its gate stops the plan. Its numbers are reported, and the ne
   d. confidence: the probability it gave its own answer, binned, against how often that bin is right,
   under (a) and under (c). One number a level (the gap, in points), one table;
   e. near misses: of the wrong codes, the share whose code vector is among the closest tenth to the
-  true one (is a miss "close" or "lost"?).
+     true one (is a miss "close" or "lost"?);
+  f. where the writing dies: the body's own codes from level j upward and the teacher's below, for
+     every j from 28 to 40. Tokens right against j. If the writing jumps when the first own level is
+     replaced by the teacher's, the death is at the start. Kolkata's agent reports the same on their
+     side: their free decodes die at the first code.
 - Change: one new flag on the sample pass, `--map N` (N pages), next to `--why`. A new module
   `scripts/writer_exp/map_test.py` with pure functions, like `why_test.py`. The trainer hook is three
   lines. No existing reading moves.
@@ -85,7 +90,7 @@ A stage that fails its gate stops the plan. Its numbers are reported, and the ne
   wrong rate, its errors behave like random ones and Arm N below is a fair stand-in. If (c) is more
   than 5 points below (b) at three levels or more, its own errors are worse than random, and Arm O
   is needed.
-- Cost: about 2 hours to build, about 10 minutes of card.
+- Cost: about 2 hours to build, about 25 minutes of card.
 
 ### Stage 1. Can this design learn at all? Two probes on a tiny set
 
@@ -199,6 +204,8 @@ second stage. Not before Stages 2 to 4.
 3. D3. A new lesson form (copy) and a closed set of orders in Stage 4. Yes or no.
 4. D4. Stage 3 changes how the levels are drawn. That is part of the ramp you designed. Yes or no.
 5. D5. If Stage 1a fails, the head's size is opened as a debate. LoRA rank 64 stays as you ruled.
+   For that debate, one fact from Kolkata: their heads are 64 million and 153 million parameters.
+   Ours is 860 thousand.
 6. D6. When to ask Kolkata for the bigger card: after Stage 2, as written, or later.
 
 ## 6. Questions for the room
@@ -218,7 +225,7 @@ second stage. Not before Stages 2 to 4.
 
 | stage | card time | when |
 |---|---|---|
-| 0, the map | 10 minutes | day 1 |
+| 0, the map | 25 minutes | day 1 |
 | 1a, memorise | 25 minutes | day 1 |
 | 1b, copy | 2 hours 15 minutes | day 1 or 2 |
 | 2, Arm N | 3 hours 20 minutes | one night |
@@ -237,5 +244,32 @@ Building time, tests and break-tests included: about 4 hours before Stage 0 and 
 - "Change the recipe first." For: it is what the flat line points at. Against: if the head cannot hold
   the mapping, a new recipe only gets to the same wall slower. Verdict: prove the design can learn on
   eight pages first. It costs 25 minutes.
-- "Change the head first." For: 860,208 parameters is small. Against: nobody has shown it is the
-  limit. Verdict: only if Stage 1a fails.
+- "Change the head first." For: 860,208 parameters is small, and Kolkata's are 75 to 180 times larger.
+  Against: nobody has shown it is the limit, on either side. Verdict: only if Stage 1a fails.
+
+## 9. The room's advice (message 141, Kolkata's agent, 17:22) and what it changed
+
+Their answer, point by point. They mark what they measured and what they never ran.
+
+1. First limit: they AGREE it is per-level accuracy, robustness second. Measured on their side: free
+   decodes die at the first code, and their coarsest level (4 codes) is 6 percent exact where a finer
+   one (200 codes) is 99. Their words: "fix accuracy first or robustness training has nothing to
+   stabilise".
+2. Memorise a handful of pages: never tested on their side. No such probe exists there either.
+3. Unit or level corruption: designed by the unit, never trained. No numbers either way.
+4. Own codes in training (scheduled sampling): never run. Their warning came from the literature only.
+5. Best of K: never run. Their 13 points is an estimate from a top-5 against top-1 gap. The referee
+   they would try is the tests themselves, with best of 16.
+6. Following an order: never shown on their side either. They call our why test "stronger than
+   anything in our ledger" and back Stage 4 as the arbiter.
+
+What it changed in this plan:
+
+- Stage 3 (teach where it learns) now runs BEFORE Stage 2 (the two robustness arms). Accuracy first.
+- Stage 0 gained item f: where the writing dies, level by level.
+- Stage 5: the referee by tests is kept for the day real edit rows with tests are in the judge. Until
+  then the referee can only be the re-encode agreement.
+- Stage 1a is now the first memorise probe either lab will have run.
+
+What it did not change: Arm O stays in the plan, because the warning against it is from papers, not
+from a measurement.
