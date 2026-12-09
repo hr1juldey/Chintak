@@ -67,6 +67,7 @@ from scripts.writer_exp import show_sample as SH            # noqa: E402
 from scripts.writer_exp import targets as TG                # noqa: E402
 from scripts.writer_exp import why_test as WT               # noqa: E402
 from scripts.writer_exp import map_test as MT
+from scripts.writer_exp import memorise_test as MEM
 from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
 BODY = "Qwen/Qwen2.5-Coder-1.5B"
@@ -232,6 +233,7 @@ class Run:
         self.show = int(getattr(a, "show", 0))          # the debugging flag --show: pages a judge writes as text (0 = off)
         self.why = int(getattr(a, "why", 0))            # the debugging flag --why: broken functions written under four orders (0 = off)
         self.map = int(getattr(a, "map", 0))            # the debugging flag --map: the map, on this many of the free writing's pages (0 = off)
+        self.mem = int(getattr(a, "memorise", 0))       # the flag --memorise: Check 2, teach this many pages and read them (0 = off)
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -602,6 +604,142 @@ class Run:
                 "first_wrong": keep["first"], "verdicts": v, "bar": bar, "void": void, "html": str(html),
                 "harness": {"teacher_diff": diff, "free_diff": free_diff}, "path": str(path), "seconds": round(time.time() - t0, 1)}
 
+    # -- Check 2, memorise (the flag --memorise N) -----------------------------------------------------------------
+    def card_guard(self) -> str | None:
+        """Read the card once (the log line's own reading): its heat counted in a row, its memory. The machine's red line
+        when one is crossed, else None."""
+        temp, self.gb = gpu_reading(self.dev)
+        self.temp_run = self.temp_run + 1 if temp is not None and temp >= 83 else 0
+        return MEM.machine_stop(self.temp_run, self.gb, self.last_loss or 0.0)
+
+    def memorise_hard(self, given, ctx, span) -> dict:
+        """Check 2, reading (a) on one page: a level -> [hard units right, hard units], with the teacher's codes in front.
+        No gradient is kept."""
+        out = {}
+        for k in TAUGHT:
+            own, _, u = self.score_level(given, k, ctx, span)
+            h1, h2 = P1.nonmajor_hits(own, given[k - 1][:, u], int(self.top[k - 1]))
+            out[k] = [h1, h2]
+        return out
+
+    def memorise_read(self, pages) -> dict:
+        """Check 2's two readings on its pages, no gradient kept. (a) The teacher's codes in front: the hard units right at
+        every taught level, the pages pooled. (b) The same page written free (`write_one`): the tokens right in its hole."""
+        import torch
+
+        from scripts.writer_exp.body import autocast_ctx
+
+        self.model.eval()
+        hard, right, total, rows = {k: [0, 0] for k in TAUGHT}, 0, 0, []
+        for lesson, lang, source, form in pages:
+            span = lesson.span if isinstance(lesson.span, DT.Span) else DT.Span(int(lesson.span[0]), int(lesson.span[1]))
+            frame = torch.as_tensor(pad_frame(lesson.page, self.pad_id)[None], device=self.dev)
+            with torch.no_grad(), autocast_ctx(self.dev, self.amp):
+                idx, _ = TG.teacher_codes(self.rel.model, frame)
+            given = TG.split_codes(idx, self.levels)
+            ctx = torch.as_tensor(np.asarray(lesson.ctx, dtype=np.int64)[None], device=self.dev)
+            one = self.memorise_hard(given, ctx, span)
+            hard = {k: [hard[k][0] + one[k][0], hard[k][1] + one[k][1]] for k in TAUGHT}
+            read, _ = self.write_one(lesson.page, lesson.ctx, span)
+            truth = np.asarray(lesson.page, dtype=np.int64)[span.a:span.b]
+            hit = int((np.asarray(read[:len(truth)]) == truth).sum())
+            right, total = right + hit, total + len(truth)
+            rows.append({"lang": str(lang), "source": str(source), "form": str(form),                         "hole": len(truth),
+                         "tokens_right": round(100.0 * hit / max(1, len(truth)), 2)})
+        self.model.train()
+        return {"hard": hard, "free": [right, total], "per_page": rows}
+
+    def memorise_teach(self, pages) -> dict:
+        """Check 2's teaching: the plan's lessons in order, clean. The loop's own step: `a.accum` lessons a step, the clip at
+        1.0, the learning rate `lr_at` gives at this step, the optimizer the checkpoint carried. Every LOG_EVERY steps the
+        card is read and a machine red line stops the check. Returns the lessons taught, the steps, the loss by pass and
+        the learning rates met."""
+        import torch
+        a, step0 = self.a, self.step
+        order = MEM.plan(len(pages), TAUGHT, MEM.PASSES, MEM.SEED)
+        a_pass = len(pages) * len(TAUGHT)
+        sums: dict = {}
+        taught, first, last = 0, None, None
+        for i, (p, k, pas) in enumerate(order):
+            with torch.autocast(self.dev.type, dtype=torch.bfloat16, enabled=self.amp):
+                loss = self.teach_one(pages[p][0], k, ())
+            if not torch.isfinite(loss):
+                self.last_loss = float("nan")
+                self.stop, self.reason = True, MEM.machine_stop(self.temp_run, self.gb, float(loss.item()))
+                break
+            taught += 1
+            (loss / a.accum).backward()
+            sums[pas] = sums.get(pas, 0.0) + float(loss.item())
+            del loss
+            if (i + 1) % a.accum:
+                continue
+            self.step += 1
+            self.lr_now = lr_at(self.step, a.warmup, a.lr, a.horizon)
+            lr_new = lr_at(self.step, a.warmup, a.new_lr, a.horizon)
+            _set_lrs(self.opt, (self.lr_now, lr_new))
+            last = (self.lr_now, lr_new)
+            first = first or last
+            self.grad_norm = round(float(torch.nn.utils.clip_grad_norm_(self.trainables, 1.0)), 3)
+            self.opt.step()
+            self.opt.zero_grad(set_to_none=True)
+            crossed = self.card_guard() if self.step % LOG_EVERY == 0 else None
+            if crossed:
+                self.stop, self.reason = True, crossed
+                break
+        first = first or (lr_at(step0 + 1, a.warmup, a.lr, a.horizon), lr_at(step0 + 1, a.warmup, a.new_lr, a.horizon))
+        last = last or first
+        return {"taught": taught, "steps": self.step - step0,
+                "loss_by_pass": [round(sums.get(p, 0.0) / a_pass, 4) for p in range(MEM.PASSES)],
+                "lr": {"adapters": [first[0], last[0]], "head": [first[1], last[1]]},
+                "stopped": (self.reason if self.stop else None)}
+
+    def memorise(self) -> dict:
+        """Check 2, memorise (the flag --memorise N): N lessons through the trainer's own door, read, taught clean at every
+        taught level for MEM.PASSES passes, read again. One row under "memorise" in judge.jsonl and one page in
+        <out>/examples. It moves no judge and no reading of the run it runs in."""
+        t0 = time.time()
+        pages, empty = [], 0
+        while len(pages) < self.mem and not self.stop:
+            one = self.take_lesson()
+            empty = empty + 1 if one is None else 0
+            if one is None and empty > MEM.EMPTY_TRIES:
+                self.stop, self.reason = True, "memorise: the feed gave no lesson"
+                break
+            if one is None:
+                continue
+            lesson, lang, source, form, _, swaps, d, surprise, d2, d3, d4 = one
+            self.rec.lesson(lang, source, form, "", d, surprise, len(swaps), d2, d3, d4, lesson.from_buffer)
+            pages.append((lesson, lang, source, form))
+        res = {"step0": self.step, "step": self.step, "n_pages": len(pages), "taught": 0, "steps": 0,
+               "stopped": (self.reason if self.stop else None), "before": None, "after": None, "verdict": None,
+               "loss_by_pass": [], "lr": None}
+        if pages:
+            self.status("running", memorise=f"{len(pages)} pages, reading before")
+            res["before"] = self.memorise_read(pages)
+        if pages and not self.stop:
+            self.status("running", memorise=f"{len(pages)} pages, teaching")
+            res.update(self.memorise_teach(pages))
+            res["step"] = self.step
+        if pages and not self.stop:
+            res["after"] = self.memorise_read(pages)
+            res["verdict"] = MEM.verdict(res["after"]["hard"], res["after"]["free"], TAUGHT)
+        res["groups"] = {k: int(self.levels[k - 1]) for k in TAUGHT}
+        res["pages"] = [{"i": i, **row, "before": row["tokens_right"],
+                         "after": (res["after"]["per_page"][i]["tokens_right"] if res["after"] else None)}
+                        for i, row in enumerate((res["before"] or {"per_page": []})["per_page"])]
+        res["seconds"] = round(time.time() - t0, 1)
+        path = MEM.write(self.out, res["step0"], MEM.text_page(res))
+        res["path"] = str(path)
+        with (self.out / "judge.jsonl").open("a") as f:
+            f.write(json.dumps({"kind": "memorise", **res, "at": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
+        said = ("VERDICT: " + ("PASS" if res["verdict"]["pass"] else "FAIL")) if res["verdict"] else f"STOPPED: {res['stopped']}"
+        bef, aft = res["before"], res["after"]                     # the tokens right free on these pages: the movement is the story
+        before_free = f"{100.0 * bef['free'][0] / max(1, bef['free'][1]):.2f}" if bef else "none"
+        after_free = f"{100.0 * aft['free'][0] / max(1, aft['free'][1]):.2f}" if aft else "none"
+        print(f"the flag --memorise took {len(pages)} page(s), taught {res['taught']} lessons in {res['steps']} steps; "
+              f"{said}; tokens right free on these pages {after_free} of 100 (before: {before_free}); {path}", flush=True)
+        return res
+
     def fill_raw(self, ctx, n):
         """The raw body alone, for the map's bar: a judge page's own context, written greedily for the n tokens of its
         hole, with every LoRA scale at zero while it writes (each scale goes back after)."""
@@ -935,6 +1073,9 @@ class Run:
                     w = res["why"]
                     print(f"        the flag --why tested {w['functions']} function(s): hears {w['hears']}, faint {w['faint']}, deaf {w['deaf']}; {w['path']}", flush=True)
                 self.reason = "judge only"
+            elif self.mem:
+                self.memorise()                 # Check 2 (the flag --memorise N): it keeps a guard's own reason when one stops it
+                self.reason = self.reason if self.stop else "memorise check"
             else:
                 self.loop()
         except Exception as e:  # noqa: BLE001  a crash is a stop with its reason written, never a silent exit
@@ -945,6 +1086,12 @@ class Run:
         print(f"{self.reason}; step {self.step}; {self.rec.taught} lessons taught, {self.dropped} dropped; "
               f"{round(self.hours(), 2)} h", flush=True)
         return 3 if self.reason.startswith("RL-") else (1 if self.reason.startswith("CRASH") else 0)
+
+
+def _set_lrs(opt, lrs) -> None:
+    """The learning rates of the optimizer's groups, in order (the loop sets the adapters' and the head's this way)."""
+    for g, lr in zip(opt.param_groups, lrs, strict=True):
+        g["lr"] = lr
 
 
 def _torch_state():
@@ -992,6 +1139,10 @@ def main(argv=None) -> int:
                    help="debugging: at a judge, the map on this many of the free writing's pages (the teacher's, random and own "
                         "codes below a level, where the writing dies, the raw body on the same holes) in <out>/examples; "
                         "0 = off, it trains nothing and moves no reading")
+    p.add_argument("--memorise", type=_count, default=0,
+                   help="Check 2 (plan section 10.4): take this many lessons, teach each at all 13 taught levels for 15 passes with "
+                        "clean lessons, read them before and after (hard units with the teacher's codes in front, the pages written "
+                        "free), write one row under 'memorise' and one page in <out>/examples; 0 = off. Run it on a COPY of a run")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()

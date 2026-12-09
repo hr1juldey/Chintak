@@ -1,0 +1,270 @@
+"""Check 2, MEMORISE (the flag --memorise N): the tests. Every test is named for the fault it forbids.
+
+Plan: docs/design/WRITER_RECIPE_PLAN_2026-12-09.md, section 10.4. The pass numbers were written at 18:00, the open
+choices at 22:05, both before any number of this check existed.
+"""
+from __future__ import annotations
+
+import inspect
+import json
+import re
+from itertools import pairwise
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import torch
+from test_show_sample import fake_trainer
+
+from scripts.writer_exp import memorise_test as MEM
+from scripts.writer_exp import writer_train as W
+from scripts.writer_exp.t1_think import lr_at
+
+LEVELS = list(range(28, 41))
+PASS_WORDS = ("95 of 100", "90 of 100")
+
+
+# ---- the order of the lessons ---------------------------------------------------------------------------------------
+
+
+def test_the_plan_teaches_every_page_at_every_level_once_a_pass():
+    order = MEM.plan(8, LEVELS, passes=2, seed=3)
+    assert len(order) == 2 * 8 * 13 == 208
+    wanted = sorted((i, k) for i in range(8) for k in LEVELS)
+    assert [sorted((i, k) for i, k, p in order if p == 0), sorted((i, k) for i, k, p in order if p == 1)] == [wanted, wanted]
+    assert [p for _, _, p in order] == sorted(p for _, _, p in order)        # pass after pass, never mixed
+    spread = MEM.plan(8, LEVELS, passes=1)
+    assert [sorted(i for i, _, _ in spread[j:j + 8]) for j in (0, 8)] == [list(range(8))] * 2   # the fullest pages first: every page once in every eight
+
+
+def test_the_plan_never_gives_one_page_twice_in_a_row_and_the_seed_decides_the_order():
+    order = MEM.plan(8, LEVELS, passes=3, seed=3)
+    assert all(a[0] != b[0] for a, b in pairwise(order))                     # across the passes too
+    assert MEM.plan(8, LEVELS, passes=3, seed=3) == order
+    assert MEM.plan(8, LEVELS, passes=3, seed=4) != order
+    one = MEM.plan(1, LEVELS, passes=1)                                      # one page cannot help but repeat: every level once
+    assert sorted(k for _, k, _ in one) == LEVELS and len(one) == 13
+    assert MEM.PASSES == 15 and MEM.SEED == 20261209 and (MEM.HARD_NEED, MEM.TOKENS_NEED) == (95.0, 90.0)
+
+
+# ---- the verdict, by the numbers written first ------------------------------------------------------------------------
+
+
+def hard_of(pct: float, units: int = 200) -> dict:
+    return {k: [round(units * pct / 100.0), units] for k in LEVELS}
+
+
+def test_pass_needs_every_taught_level_at_ninety_five_and_ninety_tokens_free():
+    v = MEM.verdict(hard_of(100.0), [900, 1000], LEVELS)
+    assert v["pass"] and v["levels_short"] == [] and v["levels_unread"] == [] and v["free_pct"] == 90.0
+    hard = hard_of(100.0)
+    hard[32] = [189, 200]                                                    # 94.5 at one level: not every level
+    v = MEM.verdict(hard, [900, 1000], LEVELS)
+    assert not v["pass"] and v["levels_short"] == [32] and v["hard_pct"][32] == 94.5
+    hard[32] = [190, 200]                                                    # exactly 95.0: the written number, passed
+    assert MEM.verdict(hard, [900, 1000], LEVELS)["pass"]
+    assert not MEM.verdict(hard_of(100.0), [899, 1000], LEVELS)["pass"]      # 89.9 of 100 tokens free: not enough
+    hard = hard_of(100.0)
+    hard[28] = [100, 200]                                                    # the first taught level short: seen, like any other
+    assert MEM.verdict(hard, [900, 1000], LEVELS)["levels_short"] == [28]
+
+
+def test_a_level_without_a_hard_unit_is_named_and_neither_passed_nor_failed():
+    hard = hard_of(100.0)
+    hard[40] = [0, 0]
+    v = MEM.verdict(hard, [950, 1000], LEVELS)
+    assert v["pass"] and v["levels_unread"] == [40] and v["hard_pct"][40] is None
+    v = MEM.verdict({k: [0, 0] for k in LEVELS}, [950, 1000], LEVELS)
+    assert not v["pass"] and sorted(v["levels_unread"]) == LEVELS            # nothing read is never a pass
+
+
+def test_the_machine_guards_are_the_trainer_s_own_words():
+    assert MEM.machine_stop(2, 5.0, 1.0) is None and MEM.machine_stop(0, 10.99, 1.0) is None
+    assert MEM.machine_stop(3, 5.0, 1.0) == "RL-6: 83 C or more three readings in a row"
+    assert MEM.machine_stop(0, 11.0, 1.0) == "RL-6: 11.00 GB allocated"
+    assert MEM.machine_stop(0, 5.0, float("nan")) == "RL-6: a loss that is not a number"
+    source = inspect.getsource(W.red_lines)                                 # the trainer's own words and thresholds, pinned
+    assert "RL-6: 83 C or more three readings in a row" in source and "RL-6: a loss that is not a number" in source
+    assert 'f"RL-6: {gb:.2f} GB allocated"' in source and "temp_run >= 3" in source and "gb >= 11.0" in source
+
+
+def test_the_flat_flags_hold_the_recipe_s_peak_and_the_tail_is_a_fifth_of_it():
+    assert lr_at(10001, MEM.FLAT[0], 1e-4, MEM.FLAT[1]) == pytest.approx(1e-4, rel=1e-6)
+    assert lr_at(10390, MEM.FLAT[0], 1e-3, MEM.FLAT[1]) == pytest.approx(1e-3, rel=1e-6)
+    assert 1.5e-5 < lr_at(10000, 375, 1e-4, 12500) < 2.5e-5                   # the checkpoint's own place on the tail
+
+
+# ---- the one page ----------------------------------------------------------------------------------------------------
+
+
+def result_of(before, after, passes=(3.2, 1.1), **more):
+    res = {"step": 10390, "step0": 10000, "steps": 390, "taught": 1560, "seconds": 1500.0, "n_pages": 8,
+           "pages": [{"i": 0, "lang": "python", "source": "fresh", "form": "plain", "hole": 120,
+                      "before": before["per_page"][0]["tokens_right"],
+                      "after": after["per_page"][0]["tokens_right"] if after else None}],
+           "groups": {k: k for k in LEVELS}, "before": before, "after": after, "loss_by_pass": list(passes),
+           "lr": {"adapters": [1e-4, 1e-4], "head": [1e-3, 1e-3]}, "stopped": None, "verdict": None}
+    if after is not None:
+        res["verdict"] = MEM.verdict(after["hard"], after["free"], LEVELS)
+    return dict(res, **more)
+
+
+def readings(hard_pct, tokens_right):
+    return {"hard": hard_of(hard_pct), "free": [tokens_right, 1000],
+            "per_page": [{"lang": "python", "source": "fresh", "form": "plain", "hole": 120, "tokens_right": float(tokens_right / 10)}]}
+
+
+def test_the_page_shows_the_verdict_both_readings_the_loss_by_pass_and_no_clock():
+    res = result_of(readings(10.0, 200), readings(97.0, 930))
+    page = MEM.text_page(res)
+    assert page == MEM.text_page(result_of(readings(10.0, 200), readings(97.0, 930)))
+    for word in ("CHECK 2, MEMORISE", "VERDICT: PASS", *PASS_WORDS, "step 10390", "390 steps", "1560 lessons", "8 pages",
+                 "97.0", "10.0", "93.0", "20.0", "3.2", "1.1", "level 28", "level 40", "no swapped level", "seed 20261209",
+                 "1e-04", "1e-03", "BEFORE", "AFTER"):
+        assert word in page, word
+    assert re.search(r"\d\d:\d\d", page) is None                            # the page carries no clock of its own
+    bad = result_of(readings(10.0, 200), readings(10.0, 200))
+    assert "VERDICT: FAIL" in MEM.text_page(bad) and "level 28" in MEM.text_page(bad)
+
+
+def test_a_stopped_check_says_so_and_gives_no_verdict():
+    res = result_of(readings(10.0, 200), None, stopped="RL-6: 83 C or more three readings in a row")
+    page = MEM.text_page(res)
+    assert "VERDICT" not in page and "AFTER" not in page and "STOPPED: RL-6: 83 C" in page and "BEFORE" in page
+
+
+# ---- the walk itself, on the fakes -----------------------------------------------------------------------------------
+
+
+def memorised_run(monkeypatch, n=3, passes=2, right=False, temp=40, loss_value=1.5, learn=False):
+    """The REAL `memorise` on fakes. `n` lessons come through a fake `take_lesson` (a page of 16 tokens, the hole the middle
+    8, every hole token 30: what the fake readout gives when the body's codes are the teacher's). A fake `teach_one` writes
+    down what it was asked and gives a loss that flows into one parameter. The readings are the REAL `memorise_read`
+    on the fakes of `fake_trainer`. `right`: the body's own codes are the teacher's from the start. `learn`: they are wrong
+    until the first lesson is taught."""
+    run = fake_trainer(monkeypatch, own_wrong=not right)
+    run.top, run.n_codes, run.mem, run.step = list(range(48)), 50, n, 10000
+    run.stop, run.reason, run.temp_run, run.gb, run.last_loss = False, "", 0, 0.0, None
+    state = {"wrong": not right}
+
+    def logits(model, head, soft, way, ctx, hole, rows, j):
+        own = (j + 8) % 50 if state["wrong"] else j + 1
+        out = torch.zeros(hole.shape[0], len(rows), 50)
+        out[:, :, own] = 1.0
+        return out
+
+    monkeypatch.setattr(W.P1, "code_logits", logits)
+    events, calls = [], {"steps": 0}
+    page = np.arange(16) + 100
+    page[4:12] = 30
+    lessons = [SimpleNamespace(page=page.copy(), ctx=np.zeros(8, dtype=np.int64), span=(4, 12), from_buffer=False) for _ in range(n)]
+    queue = [(ls, "python", "fresh", "plain", 28, (), 0.0, False, False, False, False) for ls in lessons]
+    run.take_lesson = lambda: (events.append("take"), queue.pop(0))[1] if queue else None
+    param = torch.nn.Parameter(torch.zeros(1))
+    run.trainables = [param]
+
+    def teach(lesson, k, swaps):
+        events.append(("teach", id(lesson), k, tuple(swaps), torch.is_grad_enabled()))
+        state["wrong"] = False if learn else state["wrong"]
+        return param.sum() * 0.0 + loss_value
+
+    run.teach_one = teach
+    run.opt = SimpleNamespace(param_groups=[{"lr": 0.0}, {"lr": 0.0}],
+                              step=lambda: calls.__setitem__("steps", calls["steps"] + 1), zero_grad=lambda set_to_none=True: None)
+    run.a = SimpleNamespace(accum=4, warmup=1, lr=1e-4, new_lr=1e-3, horizon=10 ** 9)
+    run.rec = SimpleNamespace(lesson=lambda *x, **kw: events.append("record"), taught=0)
+    monkeypatch.setattr(W, "gpu_reading", lambda dev: (temp, 5.0))
+    monkeypatch.setattr(W.TG, "teacher_codes", lambda model, frame: (None, None))
+    monkeypatch.setattr(MEM, "PASSES", passes)
+    real_read, seen = run.memorise_read, []
+
+    def read(pages):
+        seen.append(len([e for e in events if e != "read" and not isinstance(e, str) and e[0] == "teach"]))
+        events.append("read")
+        return real_read(pages)
+
+    run.memorise_read = read
+    run.seen = seen
+    return run, lessons, events, calls
+
+
+def test_the_check_teaches_every_page_at_every_level_clean_and_reads_before_and_after(monkeypatch, tmp_path):
+    run, lessons, events, calls = memorised_run(monkeypatch, n=3, passes=2)
+    run.out = tmp_path
+    run.top[39] = 40                                                       # at level 40 the true code IS the most common one: nothing hard there
+    res = run.memorise()
+    taught = [e for e in events if not isinstance(e, str) and e[0] == "teach"]
+    assert len(taught) == 78 == res["taught"] and all(e[3] == () for e in taught)        # 3 pages x 13 levels x 2 passes, no swapped level
+    assert [(e[1], e[2]) for e in taught] == [(id(lessons[i]), k) for i, k, _ in MEM.plan(3, LEVELS, passes=2, seed=MEM.SEED)]
+    assert all(e[4] for e in taught)                                                     # a lesson keeps its gradient
+    assert calls["steps"] == 19 == res["steps"] == run.step - 10000                      # 78 lessons, 4 a step
+    assert res["lr"] == {"adapters": [pytest.approx(1e-4, rel=1e-6)] * 2, "head": [pytest.approx(1e-3, rel=1e-3)] * 2}
+    assert run.opt.param_groups == [{"lr": pytest.approx(1e-4, rel=1e-6)}, {"lr": pytest.approx(1e-3, rel=1e-3)}]
+    assert run.seen == [0, 78]                                                           # read before the first lesson and after the last
+    assert [e for e in events if e == "read"] == ["read", "read"] and events.index("read") < next(
+        i for i, e in enumerate(events) if not isinstance(e, str))
+    assert res["before"]["hard"][28] == [0, 576] and res["after"]["hard"][39] == [0, 576]   # a wrong body: nothing right, before or after
+    assert res["before"]["hard"][40] == [0, 0] and res["after"]["hard"][40] == [0, 0]     # easy units are left out of the hard count
+    assert res["before"]["free"] == [0, 24] and res["after"]["free"] == [0, 24]
+    assert res["loss_by_pass"] == [1.5, 1.5] and res["steps"] == 19 and res["n_pages"] == 3
+    assert res["verdict"]["pass"] is False and res["verdict"]["levels_short"] == LEVELS[:-1], res["verdict"]
+    assert res["verdict"]["levels_unread"] == [40] and res["stopped"] is None
+    row = json.loads((tmp_path / "judge.jsonl").read_text().strip().splitlines()[-1])
+    assert row["kind"] == "memorise" and row["verdict"]["pass"] is False and row["taught"] == 78
+    text = Path(res["path"]).read_text()
+    assert text.startswith("CHECK 2, MEMORISE") and "VERDICT: FAIL" in text
+    assert torch.is_grad_enabled() and run.modes[-1] == "train"                          # the caller's setting is given back
+
+
+def test_a_body_that_holds_the_pages_passes_on_the_written_numbers(monkeypatch, tmp_path):
+    run, *_ = memorised_run(monkeypatch, n=3, passes=2, right=True)
+    run.out = tmp_path
+    res = run.memorise()
+    assert res["after"]["hard"][28] == [576, 576] and res["after"]["free"] == [24, 24]
+    assert res["verdict"]["pass"] and res["verdict"]["free_pct"] == 100.0
+    assert "VERDICT: PASS" in Path(res["path"]).read_text()
+
+
+def test_the_check_sees_learning_and_judges_the_after_numbers(monkeypatch, tmp_path):
+    run, *_ = memorised_run(monkeypatch, n=3, passes=2, learn=True)
+    run.out = tmp_path
+    res = run.memorise()
+    assert res["before"]["hard"][28] == [0, 576] and res["before"]["free"] == [0, 24]        # wrong at the checkpoint
+    assert res["after"]["hard"][28] == [576, 576] and res["after"]["free"] == [24, 24]       # right after the lessons
+    assert res["verdict"]["pass"] and res["pages"][0]["before"] == 0.0 and res["pages"][0]["after"] == 100.0
+
+
+def test_a_hot_gpu_stops_the_check_and_no_verdict_is_given(monkeypatch, tmp_path):
+    monkeypatch.setattr(W, "LOG_EVERY", 1)
+    run, _, _, calls = memorised_run(monkeypatch, n=3, passes=2, temp=84)
+    run.out = tmp_path
+    res = run.memorise()
+    assert res["stopped"] == "RL-6: 83 C or more three readings in a row" and res["verdict"] is None and res["after"] is None
+    assert 0 < res["taught"] < 78 and calls["steps"] == 3 and run.stop
+    assert "STOPPED: RL-6: 83 C" in Path(res["path"]).read_text()
+
+
+def test_a_loss_that_is_not_a_number_stops_the_check_at_once(monkeypatch, tmp_path):
+    run, _, _, calls = memorised_run(monkeypatch, n=3, passes=2, loss_value=float("nan"))
+    run.out = tmp_path
+    res = run.memorise()
+    assert res["stopped"] == "RL-6: a loss that is not a number" and res["taught"] == 0 and calls["steps"] == 0
+
+
+def test_a_feed_that_gives_no_lesson_stops_the_check_instead_of_waiting_for_ever(monkeypatch, tmp_path):
+    run, *_ = memorised_run(monkeypatch, n=3, passes=2)
+    run.out, run.mem = tmp_path, 3
+    monkeypatch.setattr(MEM, "EMPTY_TRIES", 5)
+    run.take_lesson = lambda: None
+    res = run.memorise()
+    assert res["stopped"] == "memorise: the feed gave no lesson" and res["taught"] == 0 and run.stop
+
+
+def test_the_flag_memorise_reaches_the_run_and_a_missing_flag_means_off():
+    assert 'self.mem = int(getattr(a, "memorise", 0))' in inspect.getsource(W.Run.__init__)
+    source = inspect.getsource(W.Run.go)
+    assert "elif self.mem:" in source and "self.memorise()" in source and "self.loop()" in source
+    for bad in ("two", "-1"):
+        with pytest.raises(SystemExit):
+            W.main(["--out", "unused", "--memorise", bad])
