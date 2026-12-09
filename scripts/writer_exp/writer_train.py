@@ -202,6 +202,12 @@ class Run:
         self.pool: list[str] = []
         self.step = int(self.prev["step"]) if self.prev else 0
         self.n = int(self.prev["n"]) if self.prev else 0
+        if self.prev is not None and a.ramp_restart:
+            # the owner's word after a red line: the ramp starts over from this step (the first night's brake had
+            # pushed d to 0 and left it there); what the lessons were served and the judges' history are kept
+            self.mixer.restart_ramp(self.step)
+            print(f"RAMP RESTARTED at step {self.step}: d begins at 0 and rises again; the brake's readings are forgotten",
+                  flush=True)
         self.taken = self.dropped = 0
         self.hours0 = float(self.prev["hours"]) if self.prev else 0.0
         self.t_run = time.time()            # the clock of this launch (the loop moves it to its own start)
@@ -356,7 +362,8 @@ class Run:
         ce = [float(l / max(1.0, u)) if l is not None else None for l, u in zip(loss, units)]
         gain, above = band_gain(ce, self.ent.tolist(), TAUGHT[0], TAUGHT[-1])
         free = self.free_write()
-        return {"step": self.step, "loss_before": self.last_loss, "gain": gain, "above": above,
+        recent = self.mixer.recent_loss()            # the mean of the last 200 steps: one line's loss moves with its levels
+        return {"step": self.step, "loss_before": recent if recent is not None else self.last_loss, "gain": gain, "above": above,
                 "level_ce": [round(x, 3) if x is not None else None for x in ce],
                 "level_gain": [round(float(e) - c, 3) if c is not None else None for e, c in zip(self.ent, ce)],
                 "level_pct": [round(100.0 * h / max(1.0, u), 2) if h is not None else None for h, u in zip(hits, units)],
@@ -423,6 +430,8 @@ class Run:
         client.set_experiment_tag(exp.experiment_id, "mlflow.note.content", DESCRIPTION)
         run_id = self.prev["mlflow"] if self.prev is not None else None
         self.mrun = mlflow.start_run(run_id=run_id) if run_id else mlflow.start_run(run_name="writer.text.night1")
+        if run_id and self.a.ramp_restart:
+            mlflow.log_param("ramp_restart_step", self.step)      # a new key: the run keeps its first parameters
         (self.out / "mlflow_run.json").write_text(json.dumps({"run_id": self.mrun.info.run_id, "experiment": EXPERIMENT,
                                                               "at": time.strftime("%Y-%m-%d %H:%M:%S")}))
         if run_id is None:
@@ -680,6 +689,8 @@ def main(argv=None) -> int:
     p.add_argument("--dry-run", action="store_true", help="no model, no card: the pipeline alone, lessons counted")
     p.add_argument("--no-mlflow", action="store_true")
     p.add_argument("--judge-only", action="store_true", help="run the judges once on the checkpoint's weights, write one judge row, exit")
+    p.add_argument("--ramp-restart", action="store_true",
+                   help="on a resume: start the ramp over from the checkpoint's step (d begins at 0 and rises again; the brake's readings are forgotten)")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()

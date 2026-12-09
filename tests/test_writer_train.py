@@ -163,6 +163,25 @@ def test_the_dry_run_teaches_from_every_source_and_language_and_serves_nothing_t
     assert rows2[-1]["repeated"] == 0 and rows2[-1]["served"]["n"] > served["n"]
     second = torch_seen(out)
     assert len(second) >= len(first) and first <= second              # the served set only grows: nothing twice
+    # a resume by the owner's word (--ramp-restart) from a checkpoint of the first brake: given up, pushed to 0,
+    # no windows (the first night's). The ramp starts over: the give-up and the offset are gone, d begins at 0
+    import torch
+    ck = out / "ckpt" / "state.pt"
+    whole = torch.load(ck, map_location="cpu", weights_only=False)     # the file wraps the run's state under "state"
+    whole["state"]["mixer"].update({"gave_up": True, "offset": -1.0, "holding": True, "hard_run": 0})
+    for key in ("losses", "hard_ref", "seen_step"):
+        whole["state"]["mixer"].pop(key, None)
+    torch.save(whole, ck)
+    was = whole["state"]["step"]
+    W.main(["--out", str(out), "--dry-run", "--max-lessons", "20", "--no-mlflow", "--ramp-restart", "--data", str(ROOT / "data" / "stack_v2"),
+            "--write-data", str(tmp_path / "wd")])
+    rows3 = [json.loads(x) for x in (out / "train.jsonl").read_text().splitlines()]
+    after = torch.load(ck, map_location="cpu", weights_only=False)["state"]["mixer"]
+    assert rows3[-1]["repeated"] == 0 and rows3[-1]["ramp"] == "run" and rows3[-1]["d"] < 0.05
+    assert after["gave_up"] is False and after["offset"] == 0.0 and after["holding"] is False
+    assert after["held_steps"] == was - 400 and after["losses"] == []    # the clock begins at the clean steps; no line yet
+    third = torch_seen(out)
+    assert len(third) >= len(second) and second <= third
 
 
 def torch_seen(out: Path) -> set:

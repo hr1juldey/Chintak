@@ -24,7 +24,8 @@ from scripts.writer_exp import feed_types as FT
 BACK_BY = 0.2                      # plan 7.6 b: the ramp goes back by 0.2 ...
 BACK_AFTER, HOLD_CHECKS = 2, 2     # ... after two "too hard" checks in a row, and holds for two checks
 GIVE_UP_AFTER = 5                  # plan 7.6 c: five "too hard" checks in a row
-HARD_FACTOR, BACK_FACTOR = 1.5, 1.2  # above 1.5 x the best is too hard; back under 1.2 x the best resumes
+HARD_FACTOR, BACK_FACTOR = 1.5, 1.2  # 200 steps costing over 1.5 x the 200 before them is too hard; under 1.2 x again resumes
+WINDOW = 10                         # the brake reads means over 10 lines (200 steps): one line's loss moves with the levels it drew
 SETTLED_AFTER = 3                  # plan 7.6 a: three checks in a row gaining less than epsilon
 SOURCE_SHARE = {"pages": 0.5, "synthetic": 0.25, "real": 0.25}                   # plan R1b
 FORMS_OF = {"pages": ("F1", "F2"), "synthetic": ("F3", "F4"), "real": ("F3", "F4")}  # plan section 5.1
@@ -167,6 +168,7 @@ class Mixer:
         self.src, self.forms = {}, {}
         self.last_lang, self.last_run, self.impatient = None, 0, 0
         self.best, self.hard_run, self.settle_run = None, 0, 0
+        self.losses, self.hard_ref, self.seen_step = [], None, None     # the brake's two windows, its reference, the last line read
         self.offset, self.hold_left = 0.0, 0
         self.gave_up, self.holding = False, False
         self.hold_from, self.held_steps = 0, 0
@@ -312,16 +314,33 @@ class Mixer:
         The trainer calls it at every log line with the mean training loss of the line, and at judge steps also
         with the held-out gain (nats) of the taught band; heldout_gain is None elsewhere. Returns the ramp state
         after the call: "run", "hold", "back" (this call took the ramp back by 0.2) or "gave_up"."""
-        self._see(train_loss)
+        if step != self.seen_step:               # a judge step calls twice: a line's loss is read once
+            self._see(train_loss)
+            self.seen_step = step
         self.ramp = self._ramp_state()
         if step % self.brake_every == 0 and step > self.brake_after:
             self.ramp = self._check(train_loss, heldout_gain, step)
         return self.ramp
 
     def _see(self, loss) -> None:
-        """The best loss is the smallest seen, on every line, awake or not."""
-        if loss is not None:
-            self.best = loss if self.best is None else min(self.best, loss)
+        """Every line's loss, awake or not: the last two windows are what the brake reads; the smallest ever seen
+        is kept for the record only. (The first night compared each line with that smallest: 205 of its 331 lines
+        were "too hard", the ramp was pushed to 0 by step 3,600, and RL-4 stopped the run at step 6,620 while its
+        judges were still climbing. A line's loss moves with the levels it drew, so a line is compared with no
+        line: 200 steps are compared with the 200 steps before them.)"""
+        if loss is None:
+            return
+        self.best = loss if self.best is None else min(self.best, loss)
+        self.losses = (self.losses + [float(loss)])[-2 * WINDOW:]
+
+    def recent_loss(self) -> float | None:
+        """The mean loss of the last lines, at most one window: what the trainer's judges record as the
+        training loss before them (one line's loss moves with the levels it drew; ten lines hold every level)."""
+        return self._recent() if self.losses else None
+
+    def _recent(self) -> float:
+        """The mean loss of the last lines, at most one window."""
+        return sum(self.losses[-WINDOW:]) / len(self.losses[-WINDOW:])
 
     def _check(self, loss, gain, step: int) -> str:
         """One brake check; returns the ramp state it leaves."""
@@ -336,10 +355,16 @@ class Mixer:
         return state
 
     def _too_hard(self, loss):
-        """Plan 7.6 b: the training loss above 1.5 times its best; None when there is nothing to read."""
-        if loss is None or self.best is None:
+        """Plan 7.6 b, read again on 9 December: the mean loss of the last 10 lines (200 steps) over 1.5 times
+        the mean of the 10 lines before them. A reading that is not hard starts the next one from the window
+        before it; while a reading stays hard (and after a give-up) the reference stands where that reading
+        began, so a jump is still a jump when the window has moved into it. None before two whole windows."""
+        if len(self.losses) < 2 * WINDOW:
             return None
-        return loss > HARD_FACTOR * self.best
+        if self.hard_run == 0 and not self.gave_up:
+            self.hard_ref = sum(self.losses[:WINDOW]) / WINDOW
+        ref = self.hard_ref if self.hard_ref is not None else self._recent()
+        return self._recent() > HARD_FACTOR * ref
 
     def _brakes(self, step: int, loss) -> str:
         """The three brakes in order of urgency: give up, hold, back."""
@@ -367,10 +392,11 @@ class Mixer:
         self.gave_up, self.hold_left, self.hard_run = True, 0, 0
 
     def _recover(self, step: int, loss) -> str:
-        """Out of a give-up when the loss is back under 1.2 times its best; the offset stays where it was."""
-        if loss is None or self.best is None or loss >= BACK_FACTOR * self.best:
+        """Out of a give-up when the last lines cost under 1.2 times the window before the jump; the offset stays
+        where it was. A state saved by the first brake (no reference) leaves the give-up at once."""
+        if self.hard_ref is not None and self.losses and self._recent() >= BACK_FACTOR * self.hard_ref:
             return "gave_up"
-        self.gave_up = False
+        self.gave_up, self.hard_run = False, 0
         return "hold" if self.settled else "run"
 
     def _ramp_state(self) -> str:
@@ -390,6 +416,16 @@ class Mixer:
             self.hold_from, self.holding = step - self.held_steps, True
             return
         self.held_steps, self.holding = step - self.hold_from, False
+
+    def restart_ramp(self, step: int) -> None:
+        """Start the ramp over at `step`, by the owner's word after a red line: every brake reading is forgotten
+        (the give-up, the hard run, the holds, the offset, the losses) and the ramp's clock is set so that d
+        begins at 0 and rises again as it did at the start. What the lessons were served is kept."""
+        self.losses, self.hard_ref, self.seen_step = [], None, None
+        self.best, self.hard_run, self.settle_run = None, 0, 0
+        self.offset, self.hold_left, self.gave_up, self.holding = 0.0, 0, False, False
+        self.hold_from, self.held_steps = 0, int(step) - int(self.clean_steps)
+        self.ramp, self.checks = "run", 0
 
     # -- the disturbances: D1 to D4 ------------------------------------------------------------------------
 
@@ -430,6 +466,7 @@ class Mixer:
             "src": dict(self.src), "forms": dict(self.forms),
             "last_lang": self.last_lang, "last_run": self.last_run, "impatient": self.impatient,
             "best": self.best, "hard_run": self.hard_run, "settle_run": self.settle_run,
+            "losses": list(self.losses), "hard_ref": self.hard_ref, "seen_step": self.seen_step,
             "offset": self.offset, "hold_left": self.hold_left, "gave_up": self.gave_up,
             "holding": self.holding, "hold_from": self.hold_from, "held_steps": self.held_steps,
             "ramp": self.ramp, "checks": self.checks,
@@ -450,6 +487,8 @@ class Mixer:
         self.src, self.forms = dict(s["src"]), dict(s["forms"])
         self.last_lang, self.last_run, self.impatient = s["last_lang"], s["last_run"], s["impatient"]
         self.best, self.hard_run, self.settle_run = s["best"], s["hard_run"], s["settle_run"]
+        # a checkpoint of the first brake (before 9 December) has no windows and no reference
+        self.losses, self.hard_ref, self.seen_step = list(s.get("losses", [])), s.get("hard_ref"), s.get("seen_step")
         self.offset, self.hold_left = s["offset"], s["hold_left"]
         self.gave_up, self.holding = s["gave_up"], s["holding"]
         self.hold_from, self.held_steps = s["hold_from"], s["held_steps"]
