@@ -267,7 +267,7 @@ def test_the_ramp_page_reads_the_brake_as_it_read_itself(tmp_path, capsys):
         rows.append({"at": ago(100 - step / 60.0), "step": step, "lessons": step * 4, "hours": step / 1000.0,
                      "loss": loss, "d": d, "ramp": state})
     (run / "train.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
-    s = P.writer_summary(run, None, ramp=True)["ramp"]
+    s = P.writer_summary(run, None, ramp=True)["ramp_history"]
     assert s["lines"] == 7 and s["lowest"]["loss"] == 1.0 and s["lowest"]["step"] == 60
     assert s["over"] == 4                       # 3.0, 3.5, 3.6 and 3.7 are over 1.5; 5.0, 4.0 and 1.0 were never over the lowest before them
     assert s["too_hard_line"] == 1.5 and s["recover_line"] == 1.2
@@ -278,7 +278,8 @@ def test_the_ramp_page_reads_the_brake_as_it_read_itself(tmp_path, capsys):
     assert P.main(["--writer", str(run), "--ramp"]) == 0
     page = capsys.readouterr().out
     assert "8. THE RAMP" in page and "4 of 7" in page and "H" in page.split("H = too hard:")[1].split("\n")[0]
-    assert P.writer_summary(run, None).get("ramp") is None and P.ramp_summary([])["lines"] == 0
+    assert P.writer_summary(run, None).get("ramp_history") is None and P.ramp_summary([])["lines"] == 0
+    assert P.writer_summary(run, None, ramp=True)["ramp"] == "gave_up"      # the state of the last line keeps its own key
 
 
 def test_the_ramp_page_holds_the_mixers_brake_numbers():

@@ -601,7 +601,7 @@ def writer_summary(run: Path, hours: float | None = None, ramp: bool = False) ->
            "baseline": {k: base.get(k) for k in ("floor32", "judge_pages", "ref_pages")} if base else {}, "judges": judges,
            "steps_an_hour": None, "lessons_an_hour": None}
     if ramp:
-        out["ramp"] = ramp_summary(rows)
+        out["ramp_history"] = ramp_summary(rows)
     first, latest = (at(recent[0]), at(recent[-1])) if len(recent) >= 2 else (None, None)
     if first is not None and latest is not None:
         span = (latest - first).total_seconds()
@@ -683,7 +683,7 @@ def main(argv=None) -> int:
         else:
             show_writer(s)
             if a.ramp:
-                show_ramp(s["ramp"])
+                show_ramp(s["ramp_history"])
         return 0
     try:
         datetime.strptime(f"2000 {a.fit_target}", "%Y %m-%d %H:%M")
