@@ -504,7 +504,7 @@ from the checkpoint, in its own folder, the training red lines off and the machi
   variables known"). This supersedes the line just above: Check 3 runs after the control, whatever the
   control reads. The control's movement is then one more variable in the report, read beside Check 3's
   own movement, not a gate.
-- HOW IT RUNS (written 10 December at 00:40, before the launch).
+- HOW IT RUNS (written 10 December at about 00:26, before the launch at 00:30:07).
   - D8, A (the owner's letter, 10 December at about 00:30: "Do this as A"). The learning rate is the recipe's
     peak, held flat, as Check 2 ran: adapters 1e-4 and head 1e-3 from the first step
     (`--warmup 1 --horizon 1000000000`). Every training check uses the same, so against the control one thing
@@ -527,6 +527,32 @@ from the checkpoint, in its own folder, the training red lines off and the machi
 hole, from one pass of the body. The only thing that changes against the control.
 - GATE (the same for Checks 3, 4 and 5): free writing up 8 points or more over its three judges, each
   judge above the one before, and the teacher-forced gain not more than 0.10 nats under its start.
+- HOW IT RUNS (written 10 December at 00:35, before the build).
+  - Where "the authors' way" comes from: the NCM paper's recipe (docs/research/NCM_DEEP_DIVE.md, section 1):
+    all levels are trained teacher-forced in one pass, with clean labels. The corruption of the conditioning
+    is their other half. That is Check 4, not this one.
+  - The lesson (the switch --one-pass, off unless asked): the body reads the hole ONCE, as the levels below
+    the taught band decode it (levels 1 to 27: exactly what the first taught level's lesson reads today).
+    From that one pass the head answers the codes of all 13 taught levels, 28 to 40. The labels are the
+    teacher's codes, clean. The loss is the mean of the 13 level losses (one lesson, one weight).
+  - What it changes against the control: every lesson now teaches every level, where the control's lesson
+    teaches one level drawn by exposure. The body's work a lesson is the same, one pass, so the card time is
+    the same. The head's work a lesson is 13 readings instead of one (small).
+  - What it gives up: inside the hole the body never reads the finer levels' text. Levels 29 to 40 are
+    answered from the coarse sketch alone. At the judge the model still writes level by level on its own
+    codes, as before. So the judge's free writing reads two things at once: better first codes, and heads
+    for the fine levels used on richer input than they were taught on. Both are this check's variables.
+  - Disturbances: a lesson's swapped levels are applied only below the taught band, the ones this pass
+    reads. A swapped level inside the band would only dirty a label, and the authors keep labels clean.
+  - Everything else is the control's: D8's rate held flat, 3,000 steps past the checkpoint (--steps 13000),
+    --red-lines machine, a judge-only pass first, the judges at 250, 500, 1,000, 2,000 and 3,000, a fresh
+    copy under runs/checks/onepass, seed 0.
+  - D9: it runs after the control, whatever the control reads.
+  - The gate is read by scripts/writer_exp/onepass_test.py: free at 3,000 minus free at step 0 is 8 or more;
+    free at 1,000, 2,000 and 3,000, each above the one before; the gain at 3,000 not more than 0.10 nats
+    under the gain at step 0. PASS when all three hold. FAIL when the readings are there and one does not.
+    NOT READ when a reading is missing. The page shows the control's readings beside.
+  - Cost: about 3 hours of card.
 
 **Check 4, NOISE THE AUTHORS' WAY.** About 3 hours of card. Single random codes below the taught level,
 a share a level that falls from the coarse levels to the fine, instead of whole levels swapped.

@@ -252,6 +252,7 @@ class Run:
         self.mem_passes = int(getattr(a, "memorise_passes", MEM.PASSES))   # --memorise-passes: the passes over its pages (15 unless asked)
         self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
         self.red_lines = str(getattr(a, "red_lines", "all"))                # --red-lines machine: the checks' control (RL-1 to RL-4 unread)
+        self.one_pass = bool(getattr(a, "one_pass", False))                 # --one-pass: Check 3's lesson, all 13 levels from one pass
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -353,6 +354,39 @@ class Run:
         with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
             scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, torch.as_tensor(places, device=dev), k - 1)
         return P1.lesson_loss(scores, given[k - 1][:, torch.as_tensor(units, device=dev)])
+
+    def teach_all(self, lesson, swaps: tuple):
+        """Check 3's lesson, the one pass: the body reads the hole ONCE, as the levels below the taught band decode it
+        (what the first taught level's lesson reads), and the head answers the codes of all 13 taught levels from that
+        one pass. The labels are the teacher's codes, clean. The loss is the mean of the 13 level losses."""
+        import torch
+
+        from scripts.writer_exp.body import autocast_ctx
+        dev, amp = self.dev, self.amp
+        frame = torch.as_tensor(pad_frame(lesson.page, self.pad_id)[None], device=dev)
+        with autocast_ctx(dev, amp), torch.no_grad():
+            idx, _ = TG.teacher_codes(self.rel.model, frame)
+        given = [c.clone() for c in TG.split_codes(idx, self.levels)]
+        ctx = torch.as_tensor(np.asarray(lesson.ctx, dtype=np.int64)[None], device=dev)
+        for lv in swaps:
+            if lv < TAUGHT[0]:                             # only a level this pass reads can be disturbed: the labels stay clean
+                given[lv - 1] = torch.randint(0, self.n_codes, given[lv - 1].shape, device=dev)
+        span = DT.Span(*lesson.span)
+        with autocast_ctx(dev, amp), torch.no_grad():
+            z = P1.cum_latent(self.rel.model.vq, given, TAUGHT[0] - 1)
+            hole = TG.readout_tokens(self.rel.model, z[:, span.a:span.b])
+        losses = []
+        with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
+            state = P1.body_state(self.model, None, "text", ctx, hole)
+            for k in TAUGHT:
+                units, places = P1.unit_rows(self.levels[k - 1], FRAME, span)
+                scores = self.head(state[:, ctx.shape[1] + torch.as_tensor(places, device=dev)], k - 1)
+                losses.append(P1.lesson_loss(scores, given[k - 1][:, torch.as_tensor(units, device=dev)]))
+        return torch.stack(losses).mean()
+
+    def teach(self, lesson, level: int, swaps: tuple):
+        """One lesson's loss: Check 3's one pass when the switch asks for it, the night run's one level otherwise."""
+        return self.teach_all(lesson, swaps) if self.one_pass else self.teach_one(lesson, level, swaps)
 
     @property
     def judge_span(self) -> DT.Span:
@@ -1040,7 +1074,7 @@ class Run:
                     self.log_line()
                 continue
             with torch.autocast(self.dev.type, dtype=torch.bfloat16, enabled=self.amp):
-                loss = self.teach_one(lesson, level, swaps)
+                loss = self.teach(lesson, level, swaps)
             if not torch.isfinite(loss):
                 self.last_loss = float("nan")
                 self.stop, self.reason = True, "RL-6: a loss that is not a number"
@@ -1203,6 +1237,9 @@ def main(argv=None) -> int:
     p.add_argument("--red-lines", choices=("all", "machine"), default="all",
                    help="machine: the red lines on the training itself (RL-1 to RL-4) are not read; the data, machine and "
                         "clock ones stay (the checks' control)")
+    p.add_argument("--one-pass", action="store_true",
+                   help="Check 3 (plan section 10.4): one lesson teaches all 13 taught levels of a hole from one pass of the "
+                        "body, on the hole as the levels below the taught band decode it. Off, a lesson teaches one level")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()
