@@ -25,13 +25,18 @@ if grep -q 'CRASH' "$OUT/STOP_REASON.txt" 2>/dev/null; then
 fi
 used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | head -1)
 if [ "${used:-0}" -gt 2500 ]; then say "gpu busy: ${used} MiB held by another program, not launching"; exit 0; fi
+# The owner's word after a red line: a file named RAMP_RESTART makes this one launch start the ramp over
+# (--ramp-restart). It is used once and removed after the launch, so a relaunch after a power cut resumes plainly.
+EXTRA=""
+[ -f "$OUT/RAMP_RESTART" ] && EXTRA="--ramp-restart"
 if ! systemctl --user is-active --quiet codec_v2_mlflow; then
   systemd-run --user --unit=codec_v2_mlflow -p MemoryMax=4G --collect --working-directory="$ROOT" \
     /bin/bash -c "$UV run mlflow ui --backend-store-uri sqlite:///runs/mlflow.db --host 127.0.0.1 --port 5020 >> $OUT/mlflow_ui.log 2>&1"
   say "mlflow page started on :5020"
 fi
-say "launch: gpu ${used:-?} MiB in use before start, $( [ -f "$OUT/ckpt/state.pt" ] && echo resuming || echo fresh start )"
+say "launch: gpu ${used:-?} MiB in use before start, $( [ -n "$EXTRA" ] && echo 'the ramp starts over, ' )$( [ -f "$OUT/ckpt/state.pt" ] && echo resuming || echo fresh start )"
 systemd-run --user --unit="$UNIT" -p MemoryMax=40G --collect --working-directory="$ROOT" \
   --setenv=PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
   --setenv=CUDA_VISIBLE_DEVICES=0 --setenv=MLFLOW_DISABLE_AGENT_HINT=1 \
-  /bin/bash -c "echo \"=== \$(date '+%F %T') launch\" >> $LOG; $UV run python scripts/writer_exp/writer_train.py --out $OUT >> $LOG 2>&1; echo EXIT=\$? >> $LOG"
+  /bin/bash -c "echo \"=== \$(date '+%F %T') launch\" >> $LOG; $UV run python scripts/writer_exp/writer_train.py --out $OUT $EXTRA >> $LOG 2>&1; echo EXIT=\$? >> $LOG" \
+  && rm -f "$OUT/RAMP_RESTART"
