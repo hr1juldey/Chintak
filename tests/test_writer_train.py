@@ -3,6 +3,7 @@ the dry run of the whole pipeline without a model on a fake Hub (plan v2: A17, A
 level; the real loop's kill-and-resume is S8 on the card)."""
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import random
@@ -83,6 +84,35 @@ def test_the_red_lines_by_hand():
     assert W.red_lines([], **{**none, "hours": 9.6}) is None and W.red_lines([], **{**none, "hours": 10.5}) is None   # no 09:30 clock
     # the 09:30 clock is gone: a run of 9 hours 20 minutes after a 02:30 start is not a stop
     assert W.red_lines([], **{**none, "hours": 9.33}) is None
+
+
+def test_the_training_red_lines_can_be_turned_off_and_the_machine_ones_stay():
+    """The switch --red-lines machine (the checks' control): RL-1 to RL-4 are not read; data, machine and clock lines are."""
+    none = {"ln": CLEAN_LINE, "temp_run": 0, "gb": 6.0, "stock_everywhere": True, "empty_minutes": 0.0,
+            "gave_up_steps": 0, "hours": 1.0}
+    off = {**none, "training": False}
+    low = hist_of((2000, 4.0, -0.2, 3))
+    assert W.red_lines(low, **none).startswith("RL-1") and W.red_lines(low, **off) is None
+    memo = hist_of((1000, 5.0, -0.5, 2), (2000, 4.5, -0.6, 5))
+    assert W.red_lines(memo, **none).startswith("RL-2") and W.red_lines(memo, **off) is None
+    settled = hist_of((1000, 5.0, 0.10, 6), (2000, 4.5, 0.11, 6), (3000, 4.4, 0.12, 6), (4000, 4.3, 0.13, 6))
+    assert W.red_lines(settled, **none).startswith("RL-3") and W.red_lines(settled, **off) is None
+    assert W.red_lines([], **{**none, "gave_up_steps": 1000}).startswith("RL-4")
+    assert W.red_lines([], **{**off, "gave_up_steps": 1000}) is None                  # RL-4 is a training red line
+    assert W.red_lines(memo, **{**none, "training": True}).startswith("RL-2")         # off, the walk is the old one
+    assert W.red_lines([], **{**off, "ln": {**CLEAN_LINE, "repeated": 1}}).startswith("RL-5: 1 row")
+    assert W.red_lines([], **{**off, "empty_minutes": 15.0}).startswith("RL-5: every reservoir")
+    assert W.red_lines([], **{**off, "temp_run": 3}).startswith("RL-6: 83 C")
+    assert W.red_lines([], **{**off, "gb": 11.0}).startswith("RL-6: 11.00 GB")
+    assert W.red_lines([], **{**off, "ln": {**CLEAN_LINE, "loss": float("nan")}}).startswith("RL-6: a loss")
+    assert W.red_lines([], **{**off, "hours": 14.0}).startswith("RL-7: 14 hours")
+    assert W.red_lines([], **{**off, "hours": 13.99}) is None
+
+
+def test_the_red_lines_switch_is_off_unless_asked_and_is_read_where_the_loop_reads_the_red_lines():
+    assert 'self.red_lines = str(getattr(a, "red_lines", "all"))' in inspect.getsource(W.Run.__init__)
+    assert 'training=self.red_lines != "machine"' in inspect.getsource(W.Run.crossed)
+    assert '"--red-lines", choices=("all", "machine"), default="all"' in inspect.getsource(W.main)
 
 
 # ---- the dry run: the whole pipeline on a fake Hub, no model ---------------------------------------------

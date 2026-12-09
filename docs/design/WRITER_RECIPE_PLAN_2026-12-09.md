@@ -499,6 +499,24 @@ checkpoint.
 from the checkpoint, in its own folder, the training red lines off and the machine ones kept.
 - It must stay flat: free writing within 3 points of 21 at steps 1,000, 2,000 and 3,000.
 - If it moves, no training check can be read, and the control is reported first.
+- HOW IT RUNS (written 10 December at 00:40, before the launch).
+  - D8, A (the owner's letter, 10 December at about 00:30: "Do this as A"). The learning rate is the recipe's
+    peak, held flat, as Check 2 ran: adapters 1e-4 and head 1e-3 from the first step
+    (`--warmup 1 --horizon 1000000000`). Every training check uses the same, so against the control one thing
+    changes: the lesson. What was put to him: today's schedule is nearly spent. At step 10,000 it gives a fifth
+    of the peak (1.9e-5), and from step 12,500 a tenth for good. A check run on it could fail from the rate,
+    not from a wrong idea. The night run stays the second reference: free writing at 21 for 10,000 steps on
+    its own schedule.
+  - The run is the trainer's own loop, nothing added. A fresh copy of the checkpoint under `runs/checks/control`.
+  - `--steps 13000`. The loop counts steps from the night's start, so 3,000 past the checkpoint is 13,000.
+  - `--red-lines machine`: RL-1 to RL-4 are not read. RL-5 (data), RL-6 (the card, a loss that is not a
+    number) and RL-7 (14 hours) stay. The switch is "all" unless asked for: off, the walk is the night run's.
+  - A judge-only pass on the copy first: the reading at step 0, on the checkpoint's own weights. It saves the
+    copy's checkpoint again at close; the weights do not move.
+  - Judges at 250, 500, 1,000, 2,000 and 3,000 steps since the start (the trainer's own places). The three that
+    decide are 1,000, 2,000 and 3,000.
+  - The page: `scripts/writer_exp/control_test.py` reads the judge rows and writes it: FLAT, MOVED or NOT READ.
+  - Cost: about 3 hours 15 minutes of card (3,000 steps, five judges, one judge-only pass).
 
 **Check 3, ONE PASS (the authors' way).** About 3 hours of card. One lesson teaches all 13 levels of a
 hole, from one pass of the body. The only thing that changes against the control.

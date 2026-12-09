@@ -111,9 +111,11 @@ def memorise_readings(res: dict) -> list[dict]:
 
 
 def red_lines(hist: list[dict], ln: dict, temp_run: int, gb: float, stock_everywhere: bool, empty_minutes: float,
-              gave_up_steps: int, hours: float) -> str | None:
+              gave_up_steps: int, hours: float, training: bool = True) -> str | None:
     """The first red line crossed, as a text starting with its name; None when the run may go on.
-    `hist` is the judge history in order, each {step, loss_before, gain, above}; `ln` the last update line."""
+    `hist` is the judge history in order, each {step, loss_before, gain, above}; `ln` the last update line.
+    `training` False (the switch --red-lines machine, the checks' control): RL-1 to RL-4 are not read; the data,
+    the machine and the clock lines still are."""
     data = FL.data_red_line(ln, stock_everywhere)
     if data is not None:
         return data
@@ -126,6 +128,12 @@ def red_lines(hist: list[dict], ln: dict, temp_run: int, gb: float, stock_everyw
     loss = ln.get("loss")
     if loss is None or not math.isfinite(float(loss)):
         return "RL-6: a loss that is not a number"
+    crossed = training_red_lines(hist, gave_up_steps) if training else None
+    return crossed or (f"RL-7: {MAX_HOURS:.0f} hours of wall clock" if hours >= MAX_HOURS else None)
+
+
+def training_red_lines(hist: list[dict], gave_up_steps: int) -> str | None:
+    """RL-1 to RL-4, the red lines on the training itself (the switch --red-lines machine leaves them unread)."""
     if hist:
         two = next((h for h in hist if h["step"] >= 2000), None)
         if two is not None and two["above"] < 4:
@@ -141,8 +149,6 @@ def red_lines(hist: list[dict], ln: dict, temp_run: int, gb: float, stock_everyw
                 return "RL-3: three judges in a row gaining under 0.02 nats after the band first turned positive"
     if gave_up_steps >= 1000:
         return "RL-4: the brake gave up (d to 0) and did not recover within 1,000 steps"
-    if hours >= MAX_HOURS:
-        return f"RL-7: {MAX_HOURS:.0f} hours of wall clock"
     return None
 
 
@@ -245,6 +251,7 @@ class Run:
         self.mem = int(getattr(a, "memorise", 0))       # the flag --memorise: Check 2, teach this many pages and read them (0 = off)
         self.mem_passes = int(getattr(a, "memorise_passes", MEM.PASSES))   # --memorise-passes: the passes over its pages (15 unless asked)
         self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
+        self.red_lines = str(getattr(a, "red_lines", "all"))                # --red-lines machine: the checks' control (RL-1 to RL-4 unread)
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -918,7 +925,8 @@ class Run:
     def crossed(self) -> str | None:
         empty_min = (time.time() - self.empty_since) / 60.0 if self.empty_since is not None else 0.0
         gave_up = self.step - self.gave_up_at if self.gave_up_at is not None else 0
-        return red_lines(self.hist, self.ln, self.temp_run, self.gb, stock_ok(self.feed), empty_min, gave_up, self.hours())
+        return red_lines(self.hist, self.ln, self.temp_run, self.gb, stock_ok(self.feed), empty_min, gave_up, self.hours(),
+                         training=self.red_lines != "machine")
 
     # -- the loop --------------------------------------------------------------------------------------
     def take_lesson(self):
@@ -1192,6 +1200,9 @@ def main(argv=None) -> int:
                    help="with --memorise: the passes over its pages (15 unless asked; the extension of 9 December ran 45)")
     p.add_argument("--memorise-every", type=int, default=0,
                    help="with --memorise: read the pages again after every Rth pass on the way (0 = no reading on the way)")
+    p.add_argument("--red-lines", choices=("all", "machine"), default="all",
+                   help="machine: the red lines on the training itself (RL-1 to RL-4) are not read; the data, machine and "
+                        "clock ones stay (the checks' control)")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()
