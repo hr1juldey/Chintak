@@ -65,6 +65,7 @@ from scripts.writer_exp import feed_lessons as LS           # noqa: E402
 from scripts.writer_exp import p1_codes as P1               # noqa: E402
 from scripts.writer_exp import show_sample as SH            # noqa: E402
 from scripts.writer_exp import targets as TG                # noqa: E402
+from scripts.writer_exp import why_test as WT               # noqa: E402
 from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
 BODY = "Qwen/Qwen2.5-Coder-1.5B"
@@ -228,6 +229,7 @@ class Run:
         self.gb = 0.0
         self.judge_set = set(judge_steps(a.steps or 10 ** 9))
         self.show = int(getattr(a, "show", 0))          # the debugging flag --show: pages a judge writes as text (0 = off)
+        self.why = int(getattr(a, "why", 0))            # the debugging flag --why: broken functions written under four orders (0 = off)
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -387,6 +389,8 @@ class Run:
                 "seconds": {"levels": round(t_levels, 1), "all": round(time.time() - t0, 1)}}
         if show is not None:
             res["show"] = self.show_file(show)       # the flag --show: the text file it wrote (it judges nothing)
+        if self.why:
+            res["why"] = self.why_test()             # the flag --why: does the instruction move the writing? (it judges nothing)
         return res
 
     def free_write(self, show: SH.Show | None = None) -> dict:
@@ -435,6 +439,52 @@ class Run:
                 "pages": len(pages),
                 "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(cl[k - 1].numel()) for k in TAUGHT)), 3),
                 "seconds": round(time.time() - t0, 1)}
+
+    def write_one(self, page, ctx, span):
+        """The body writing ONE page with ONE context: its own codes level after level (TAUGHT), the hole's tokens
+        read out, and its level-TAUGHT[0] codes at the hole's units (its outline). The same walk as `free_write`,
+        one page at a time; used by the flag --why. `span` is a Span or a pair (a, b)."""
+        import torch
+        from scripts.writer_exp.body import autocast_ctx
+        dev, amp = self.dev, self.amp
+        span = span if isinstance(span, DT.Span) else DT.Span(int(span[0]), int(span[1]))   # the cases carry (a, b)
+        frame = torch.as_tensor(pad_frame(page, self.pad_id)[None], device=dev)
+        with torch.no_grad(), autocast_ctx(dev, amp):
+            idx, _ = TG.teacher_codes(self.rel.model, frame)
+        codes = [c.clone() for c in TG.split_codes(idx, self.levels)]
+        ctx_t = torch.as_tensor(np.asarray(ctx, dtype=np.int64)[None], device=dev)
+        outline = None
+        for k in range(TAUGHT[0], TAUGHT[-1] + 1):
+            with torch.no_grad():                                            # as `free_write`: a writing pass keeps no gradient
+                z = P1.cum_latent(self.rel.model.vq, codes, k - 1)
+                hole = P1.hole_input(self.rel, "text", z, span, dev, amp)
+                u, places = P1.unit_rows(self.levels[k - 1], FRAME, span)
+                with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
+                    scores = P1.code_logits(self.model, self.head, None, "text", ctx_t, hole, torch.as_tensor(places, device=dev), k - 1)
+                own = scores.argmax(-1)
+                codes[k - 1][:, torch.as_tensor(u, device=dev)] = own
+            if k == TAUGHT[0]:
+                outline = own[0].cpu().numpy().copy()
+        with torch.no_grad(), autocast_ctx(dev, amp):
+            tokens = TG.readout_tokens(self.rel.model, P1.cum_latent(self.rel.model.vq, codes, TAUGHT[-1])[:, span.a:span.b])
+        read = tokens[0].cpu().numpy()
+        return read, outline
+
+    def why_test(self) -> dict:
+        """The flag --why: N broken functions a language from the judge pages, each written under four orders
+        (why_test.py). Returns the counts and the file it wrote. It judges nothing: a reading is not moved."""
+        t0 = time.time()
+        self.model.eval()
+        found, skipped = WT.cases(self.maker, self.judge_pages, self.judge_langs, self.why, random.Random(0), self.pad_id)
+        decode = lambda ids, t=self.tok: t.decode([int(x) for x in ids], skip_special_tokens=False)
+        outs = WT.write_all(self.write_one, found)
+        results = [WT.finish(c, outs[i * len(WT.VARIANTS):(i + 1) * len(WT.VARIANTS)], decode) for i, c in enumerate(found)]
+        self.model.train()
+        text = WT.file_text(self.step, time.strftime("%Y-%m-%d %H:%M:%S"), results, skipped)
+        path = WT.write(self.out, self.step, text)
+        out = WT.summary(results)
+        out.update({"skipped": skipped, "path": str(path), "seconds": round(time.time() - t0, 1)})
+        return out
 
     def show_file(self, show: SH.Show) -> dict:
         """The flag --show: the pages `free_write` kept, as one text file in <out>/examples. It judges nothing and
@@ -596,6 +646,9 @@ class Run:
               f"{res['free']['teacher_tokens_right']}", flush=True)
         if res.get("show"):
             print(f"        the flag --show wrote {res['show']['pages']} page(s) as text: {res['show']['path']}", flush=True)
+        if res.get("why"):
+            w = res["why"]
+            print(f"        the flag --why tested {w['functions']} function(s): hears {w['hears']}, faint {w['faint']}, deaf {w['deaf']}; {w['path']}", flush=True)
         if self.mrun is not None:
             self._mlf.log_metrics({f"gain_level_{k + 1}": g for k, g in enumerate(res["level_gain"]) if g is not None}, step=self.step)
             self._mlf.log_metrics({"gain_band": res["gain"], "levels_above": res["above"], "level32_pct": res["level32_pct"],
@@ -704,6 +757,9 @@ class Run:
                       f"own codes equal to the teacher's {res['free']['codes_right_pct']} percent; {res['seconds']} s", flush=True)
                 if res.get("show"):
                     print(f"        the flag --show wrote {res['show']['pages']} page(s) as text: {res['show']['path']}", flush=True)
+                if res.get("why"):
+                    w = res["why"]
+                    print(f"        the flag --why tested {w['functions']} function(s): hears {w['hears']}, faint {w['faint']}, deaf {w['deaf']}; {w['path']}", flush=True)
                 self.reason = "judge only"
             else:
                 self.loop()
@@ -755,6 +811,9 @@ def main(argv=None) -> int:
     p.add_argument("--show", type=_count, default=0,
                    help="debugging: at a judge, write this many of the free-writing pages as text (NCM codes read out) "
                         "in <out>/examples; 0 = off, and it changes no reading")
+    p.add_argument("--why", type=_count, default=0,
+                   help="debugging: at a judge, write this many broken functions a language under four orders (fix, empty, "
+                        "no instruction, plain fill) in <out>/examples and count deaf, faint, hears; 0 = off, no reading moved")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()
