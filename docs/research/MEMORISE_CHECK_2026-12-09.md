@@ -8,6 +8,9 @@ tokens (130 short of the 90). The loss was still falling at the last pass. By th
 at 22:32, before any number was seen, that reads as "not enough teaching": the verdict stays FAIL, and
 an extension is the owner's decision.
 
+**Extended the same night (the owner's word at 22:55: prove it either way). With 45 passes the same 8
+pages PASS both numbers, first at pass 40: VERDICT PASS, PROOF WORKS. Section 8 has the readings.**
+
 **What it decides.** The head (6,488,064 parameters, counted from the saved weights; an earlier draft of
 the plan said 860,208, the number of the 8 December design) and the adapters can hold 8 pages. "Too small a
 head" is not the cause of the night run's flat free writing.
@@ -129,7 +132,8 @@ not fit". An extension (more passes) is the owner's decision; none was started.
 - It does not say the night run would have reached 90 free on new pages with more steps. The pages
   here were taught 15 times each.
 - It does not say where clean lessons stop. Whether 30 passes bring the free writing to 90, or it
-  settles under it, is unmeasured.
+  settles under it, is unmeasured here. The extension measured it: section 8 (90 is crossed at pass
+  40; free writing sits on a plateau of 85 to 90 from pass 20).
 - It is one run, 8 pages, one seed, one order. The two short levels are within 2 points of the bar.
 - The 8 pages were the first 8 the feed gave at that moment; they are not a sample chosen for anything.
 
@@ -143,3 +147,64 @@ not fit". An extension (more passes) is the owner's decision; none was started.
   `scripts/writer_exp/writer_train.py` (`--memorise N`), tests `tests/test_memorise_test.py`
   (15 tests; 29 deliberate breaks, all caught).
 - The night run `runs/writer_v1`: untouched, stopped since 11:55:44 at step 10,000.
+
+## 8. The extension: 45 passes, a reading every five (closed 10 December at 00:12)
+
+The owner's word (9 December, 22:55): "extend the check so that you have definitely proved that it
+works or not". The rules went into the plan at 22:54 (commit a696775), before the build (51bd11e) and
+before any of its numbers. A new run from a fresh copy of the same untouched checkpoint, under
+`runs/checks/memorise45/`. Nothing else changed, and the feed gave the same 8 pages (languages,
+sources, forms and holes identical). 45 passes: 4,680 lessons, 1,170 steps. Readings before the first
+step, after every fifth pass, and after the last.
+
+**Verdict: PASS. Proof: WORKS, first at pass 40.** After pass 40 and again after pass 45, all 13 taught
+levels are at 95 or more of 100 hard units with the teacher's codes in front, and the pages written free
+reach 90 of 100 tokens.
+
+| after pass | levels at 95, of 13 | tokens free, of 100 | the pass's loss |
+|---|---|---|---|
+| before | | 25.67 | |
+| 5 | 0 | 44.22 | 1.3271 |
+| 10 | 6 | 80.63 | 0.3755 |
+| 15 | 10 | 80.84 | 0.1717 |
+| 20 | 13 | 88.88 | 0.1132 |
+| 25 | 13 | 87.58 | 0.0727 |
+| 30 | 13 | 84.93 | 0.0551 |
+| 35 | 13 | 86.88 | 0.0476 |
+| 40 | 13 | 90.62 | 0.0441 |
+| 45 | 13 | 90.27 | 0.0462 |
+
+The bar is 2,072 tokens of 2,302. After pass 40: 2,086 (14 over). After pass 45: 2,078 (6 over).
+
+Readings:
+
+1. **Proven: the adapters and the head hold 8 pages.** Both numbers are met, at pass 40 and again at
+   45. Hard units with the teacher's codes in front: 98.74 to 99.68 at twelve levels, 96.36 at level
+   40. "Too small a head" is not the cause of the night run's flat free writing.
+2. **Two clocks.** Teacher-forced accuracy is finished by pass 20 (13 of 13 levels, none short after).
+   Free writing reaches 85 to 89 by pass 20 and then stays on a plateau for 20 passes: 88.88, 87.58,
+   84.93, 86.88, 90.62, 90.27. It crosses 90 at pass 40 by 0.62 points and at 45 by 0.27.
+3. **The loss has stopped predicting free writing.** From pass 20 to pass 45 the loss fell from 0.1132
+   to 0.0462 and is floored (its last three passes are 13.4 percent above the three before, inside
+   0.040 to 0.055). Free writing moved 1.39 points over the same passes, with a dip to 84.93.
+4. **One page stays low.** Page 1, a real C page of 128 tokens, reads 71.09 free after 45 passes. The
+   other seven read 86.02 to 96.36. Page 7, also a real C page of 128 tokens, reads 89.06: the page
+   matters, not the kind.
+5. **What the first run's FAIL was.** The reading rule called it "not enough teaching" and the extension
+   agrees: the same loss by pass (36.7 percent under at pass 15, against 36.3 percent in the first
+   run), and the free reading did go on to 90, twenty-five passes later.
+6. **What it does not say.** This is memorisation: the pages were taught 45 times each. It does not say
+   how to make free writing reach 90 on pages it has never seen, which is the night run's question and
+   the next checks' (Check 3 first). Getting 8 pages here took 4,680 lessons. The night run spent
+   40,080 lessons, each page seen once at each of its levels' exposures, and stood at 21 free.
+
+Clock: launched 23:10:50 (the waiter found the card at 1,120 MiB), the page written 00:12:05, closed
+00:12:10. The check's own body took 3,634.6 seconds (60 minutes 35 seconds); launch to close 61 minutes
+20 seconds.
+
+Files: the page `runs/checks/memorise45/examples/memorise_step_10000_001205.txt`; the row (kind
+`memorise`, with `readings`, `first_pass` and `proof`) in `runs/checks/memorise45/judge.jsonl`; the log
+`runs/checks/memorise45.log`. The switches `--memorise-passes` and `--memorise-every` in
+`scripts/writer_exp/writer_train.py`, the proof rule in `scripts/writer_exp/memorise_test.py`
+(`midpoints`, `first_pass`, `proof`); 29 tests in `tests/test_memorise_test.py`, 28 deliberate breaks
+of the extension, all caught. The night run `runs/writer_v1` was not touched.

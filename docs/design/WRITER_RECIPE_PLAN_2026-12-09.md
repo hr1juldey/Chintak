@@ -473,6 +473,27 @@ checkpoint.
     - Launch: a fresh copy under `runs/checks/memorise45`,
       `--memorise 8 --memorise-passes 45 --memorise-every 5 --warmup 1 --horizon 1000000000 --no-mlflow`.
       Cost: about 60 minutes of teaching and 13 of readings.
+    - RESULT OF THE EXTENSION (run 23:10:50 to 00:12:10; code 51bd11e; from a fresh copy of the same
+      checkpoint; the feed gave the same 8 pages): **VERDICT: PASS. PROOF: WORKS, first at pass 40.**
+      - Readings on the way (levels at 95, of 13; tokens free, of 100; the pass's loss):
+        before: 25.67 free. Pass 5: 0 of 13; 44.22; 1.3271. Pass 10: 6 of 13; 80.63; 0.3755.
+        Pass 15: 10 of 13; 80.84; 0.1717. Pass 20: 13 of 13; 88.88; 0.1132. Pass 25: 13 of 13;
+        87.58; 0.0727. Pass 30: 13 of 13; 84.93; 0.0551. Pass 35: 13 of 13; 86.88; 0.0476.
+        Pass 40: 13 of 13; 90.62 PASS; 0.0441. Pass 45: 13 of 13; 90.27 PASS; 0.0462.
+      - Free at the end: 2,078 of 2,302 tokens (90.27). The bar is 2,072: six tokens over the line.
+      - Hard units after, of 100, levels 28 to 40: 99.68, 99.15, 99.12, 99.18, 99.38, 99.12, 99.33,
+        99.17, 99.49, 99.42, 98.74, 98.92, 96.36.
+      - Pages after, free: 96.36, 71.09, 86.02, 88.71, 92.67, 88.10, 93.57, 89.06. Page 1 (a real C
+        page of 128 tokens) is the one page under 85.
+      - Cost: 1,170 steps; 3,634.6 seconds for the check itself; 61 minutes 20 seconds from launch to close.
+      - Proven: the adapters and the head hold 8 pages at both numbers. The head is not too small.
+      - Seen beyond the proof: with the teacher's codes in front, every level is at 95 by pass 20. Free
+        writing reaches 85 to 89 by pass 20 and then stays on a plateau for 20 passes (84.93 to 90.62).
+        It crosses 90 at pass 40 by 0.62 points (14 tokens) and at 45 by 0.27 (6 tokens). In those 20
+        passes the loss fell from 0.1132 to 0.0462 and free writing moved 1.39 points. The loss has
+        stopped predicting free writing.
+      - The loss is floored: its last three passes are 13.4 percent above the three before (0.04 to 0.05).
+      - Note: docs/research/MEMORISE_CHECK_2026-12-09.md, section 8.
 
 **Check 0, THE CONTROL (runs before every training check).** Today's recipe, unchanged, 3,000 steps
 from the checkpoint, in its own folder, the training red lines off and the machine ones kept.
