@@ -451,7 +451,7 @@ checkpoint.
     measured: pages it has never seen, and where more passes stop.
     Note: docs/research/MEMORISE_CHECK_2026-12-09.md.
   - EXTENSION (the owner's word, 9 December at 22:55: "extend the check so that you have definitely proved that
-    it works or not"). Written at 23:00, before the build and before any of its numbers.
+    it works or not"). Written at 22:54 (commit a696775), before the build and before any of its numbers.
     - A new run from a FRESH copy of the untouched checkpoint, not from tonight's end state: one starting state,
       the same discipline as every check. The pages are again the first 8 lessons the trainer's door gives. Whether
       they are tonight's 8 is not assumed; the page says a page's language, source, form and hole.
@@ -466,7 +466,8 @@ checkpoint.
       pages to 90 on their own codes.
     - If no reading passes and the free reading is still climbing at 45 passes, neither is proven. The page says
       so, and the owner decides.
-    - A line every pass in the log (the pass, its mean loss, the seconds), so "how long?" is read, not guessed.
+    - A line every pass in the log (the pass and its mean loss). The seconds are not on the line: nothing tested them,
+      so they were removed in the build rather than kept untested.
     - Switches: `--memorise-passes N` (15 unless asked) and `--memorise-every R` (0, no middle reading, unless
       asked). Off, the walk is tonight's, step for step.
     - Launch: a fresh copy under `runs/checks/memorise45`,

@@ -101,6 +101,15 @@ def band_gain(ce: list, entropy: list, lo: int, hi: int) -> tuple[float, int]:
     return round(sum(gains) / len(gains), 3), sum(1 for g in gains if g > 0.0)
 
 
+def memorise_readings(res: dict) -> list[dict]:
+    """Check 2's readings in order: before the first step (pass 0), those taken on the way, the last one (with the
+    final verdict and the last pass's loss)."""
+    first = [{"pass": 0, **res["before"]}] if res.get("before") else []
+    last = ([{"pass": res["passes"], **res["after"], "verdict": res["verdict"], "loss": (res["loss_by_pass"] or [0.0])[-1]}]
+            if res.get("after") else [])
+    return first + list(res.get("readings") or []) + last
+
+
 def red_lines(hist: list[dict], ln: dict, temp_run: int, gb: float, stock_everywhere: bool, empty_minutes: float,
               gave_up_steps: int, hours: float) -> str | None:
     """The first red line crossed, as a text starting with its name; None when the run may go on.
@@ -234,6 +243,8 @@ class Run:
         self.why = int(getattr(a, "why", 0))            # the debugging flag --why: broken functions written under four orders (0 = off)
         self.map = int(getattr(a, "map", 0))            # the debugging flag --map: the map, on this many of the free writing's pages (0 = off)
         self.mem = int(getattr(a, "memorise", 0))       # the flag --memorise: Check 2, teach this many pages and read them (0 = off)
+        self.mem_passes = int(getattr(a, "memorise_passes", MEM.PASSES))   # --memorise-passes: the passes over its pages (15 unless asked)
+        self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -656,10 +667,12 @@ class Run:
         the learning rates met."""
         import torch
         a, step0 = self.a, self.step
-        order = MEM.plan(len(pages), TAUGHT, MEM.PASSES, MEM.SEED)
+        passes, mids = self.mem_passes, set(MEM.midpoints(self.mem_passes, self.mem_every))
+        order = MEM.plan(len(pages), TAUGHT, passes, MEM.SEED)
         a_pass = len(pages) * len(TAUGHT)
         sums: dict = {}
         taught, first, last = 0, None, None
+        readings, owed = [], 0                             # `owed`: a pass whose last lesson is taught, its end not yet dealt with
         for i, (p, k, pas) in enumerate(order):
             with torch.autocast(self.dev.type, dtype=torch.bfloat16, enabled=self.amp):
                 loss = self.teach_one(pages[p][0], k, ())
@@ -671,6 +684,7 @@ class Run:
             (loss / a.accum).backward()
             sums[pas] = sums.get(pas, 0.0) + float(loss.item())
             del loss
+            owed = pas + 1 if (i + 1) % a_pass == 0 else owed      # a pass's last lesson: its end is dealt with at the next step
             if (i + 1) % a.accum:
                 continue
             self.step += 1
@@ -686,16 +700,39 @@ class Run:
             if crossed:
                 self.stop, self.reason = True, crossed
                 break
+            done = self.memorise_pass_end(pages, owed, owed in mids, sums, a_pass) if owed else None
+            owed = 0
+            if done:
+                readings.append(done)
+        if owed and not self.stop:                           # the last pass ended between two steps: its line is still written
+            self.memorise_pass_end(pages, owed, False, sums, a_pass)
         first = first or (lr_at(step0 + 1, a.warmup, a.lr, a.horizon), lr_at(step0 + 1, a.warmup, a.new_lr, a.horizon))
         last = last or first
-        return {"taught": taught, "steps": self.step - step0,
-                "loss_by_pass": [round(sums.get(p, 0.0) / a_pass, 4) for p in range(MEM.PASSES)],
+        return {"taught": taught, "steps": self.step - step0, "passes": passes, "readings": readings,
+                "loss_by_pass": [round(sums.get(p, 0.0) / a_pass, 4) for p in range(passes)],
                 "lr": {"adapters": [first[0], last[0]], "head": [first[1], last[1]]},
                 "stopped": (self.reason if self.stop else None)}
 
+    def memorise_pass_end(self, pages, number: int, read: bool, sums: dict, a_pass: int) -> dict | None:
+        """The end of pass `number` (0: none is owed): a line in the log (the pass and its mean loss), and when `read`
+        says so the pages read on the way: the same two readings, with the verdict by the numbers written first.
+        Returns the reading, or None when none was asked."""
+        if not number:
+            return None
+        loss = sums.get(number - 1, 0.0) / a_pass
+        one, said = None, ""
+        if read:
+            one = {**self.memorise_read(pages), "pass": number, "loss": round(loss, 4)}
+            one["verdict"] = MEM.verdict(one["hard"], one["free"], TAUGHT)
+            said = (f"; read: {one['verdict']['free_pct']:.2f} of 100 tokens free, "
+                    f"{len(TAUGHT) - len(one['verdict']['levels_short'])} of {len(TAUGHT)} levels at {MEM.HARD_NEED:g}")
+        print(f"[memorise] pass {number}/{self.mem_passes}: loss {loss:.4f}{said}", flush=True)
+        return one
+
     def memorise(self) -> dict:
         """Check 2, memorise (the flag --memorise N): N lessons through the trainer's own door, read, taught clean at every
-        taught level for MEM.PASSES passes, read again. One row under "memorise" in judge.jsonl and one page in
+        taught level for `self.mem_passes` passes (read again after every `self.mem_every`th pass on the way), read a
+        last time. One row under "memorise" in judge.jsonl and one page in
         <out>/examples. It moves no judge and no reading of the run it runs in."""
         t0 = time.time()
         pages, empty = [], 0
@@ -710,7 +747,8 @@ class Run:
             lesson, lang, source, form, _, swaps, d, surprise, d2, d3, d4 = one
             self.rec.lesson(lang, source, form, "", d, surprise, len(swaps), d2, d3, d4, lesson.from_buffer)
             pages.append((lesson, lang, source, form))
-        res = {"step0": self.step, "step": self.step, "n_pages": len(pages), "taught": 0, "steps": 0,
+        res = {"step0": self.step, "step": self.step, "n_pages": len(pages), "taught": 0, "steps": 0, "passes": self.mem_passes,
+               "readings": [], "first_pass": None, "proof": None,
                "stopped": (self.reason if self.stop else None), "before": None, "after": None, "verdict": None,
                "loss_by_pass": [], "lr": None}
         if pages:
@@ -727,6 +765,9 @@ class Run:
         res["pages"] = [{"i": i, **row, "before": row["tokens_right"],
                          "after": (res["after"]["per_page"][i]["tokens_right"] if res["after"] else None)}
                         for i, row in enumerate((res["before"] or {"per_page": []})["per_page"])]
+        res["readings"] = memorise_readings(res)
+        res["first_pass"] = MEM.first_pass(res["readings"]) if res["verdict"] else None
+        res["proof"] = MEM.proof(res["readings"], res["passes"]) if res["verdict"] else None
         res["seconds"] = round(time.time() - t0, 1)
         path = MEM.write(self.out, res["step0"], MEM.text_page(res))
         res["path"] = str(path)
@@ -738,8 +779,10 @@ class Run:
         bef, aft = res["before"], res["after"]                     # the tokens right free on these pages: the movement is the story
         before_free = f"{100.0 * bef['free'][0] / max(1, bef['free'][1]):.2f}" if bef else "none"
         after_free = f"{100.0 * aft['free'][0] / max(1, aft['free'][1]):.2f}" if aft else "none"
-        print(f"the flag --memorise took {len(pages)} page(s), taught {res['taught']} lessons in {res['steps']} steps; "
-              f"{said}; tokens right free on these pages {after_free} of 100 (before: {before_free}); {path}", flush=True)
+        proven = f"; PROOF: {res['proof']['proof']}" if res["proof"] else ""
+        print(f"the flag --memorise took {len(pages)} page(s), taught {res['taught']} lessons in {res['steps']} steps over "
+              f"{res['passes']} passes; {said}{proven}; tokens right free on these pages {after_free} of 100 "
+              f"(before: {before_free}); {path}", flush=True)
         return res
 
     def fill_raw(self, ctx, n):
@@ -1145,6 +1188,10 @@ def main(argv=None) -> int:
                    help="Check 2 (plan section 10.4): take this many lessons, teach each at all 13 taught levels for 15 passes with "
                         "clean lessons, read them before and after (hard units with the teacher's codes in front, the pages written "
                         "free), write one row under 'memorise' and one page in <out>/examples; 0 = off. Run it on a COPY of a run")
+    p.add_argument("--memorise-passes", type=int, default=MEM.PASSES,
+                   help="with --memorise: the passes over its pages (15 unless asked; the extension of 9 December ran 45)")
+    p.add_argument("--memorise-every", type=int, default=0,
+                   help="with --memorise: read the pages again after every Rth pass on the way (0 = no reading on the way)")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()

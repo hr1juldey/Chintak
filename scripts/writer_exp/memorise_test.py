@@ -98,6 +98,44 @@ def loss_reading(loss_by_pass, falling=FALLING, floored=FLOORED):
     return {"early": round(early, 4), "late": round(late, 4), "under": under, "reading": reading}
 
 
+SETTLED = 1.0                                 # the free reading has settled when each of its last two steps is under this many points
+
+
+def midpoints(passes, every):
+    """The passes (counted from 1) after which the pages are also read on the way. None when `every` is 0; never the
+    last pass, which has its own reading."""
+    return list(range(every, passes, every)) if every > 0 else []
+
+
+def first_pass(readings):
+    """The first pass count after which a reading passes both numbers; None when none does."""
+    return min((r["pass"] for r in readings if r.get("verdict") and r["verdict"]["pass"]), default=None)
+
+
+def proof(readings, passes, step=SETTLED):
+    """What the readings prove, by the rule written in the plan before the numbers (9 December at 22:54). WORKS: a
+    reading passes both numbers. DOES NOT WORK BY THIS RECIPE: none passes at the last pass and the free reading has
+    settled, each of its last two steps under `step` point. NEITHER PROVEN: none passes and it is still climbing.
+    NOT READ: fewer than three readings, and none passing."""
+    first = first_pass(readings)
+    free = [100.0 * r["free"][0] / r["free"][1] for r in readings if r.get("free") and r["free"][1]]
+    moves = [round(b - a, 2) for a, b in zip(free[-3:-1], free[-2:], strict=True)] if len(free) >= 3 else []
+    words = ("WORKS" if first is not None else "NOT READ" if len(free) < 3 else
+             "DOES NOT WORK BY THIS RECIPE" if all(m < step for m in moves) else "NEITHER PROVEN")
+    return {"proof": words, "first_pass": first, "moves": moves, "passes": passes}
+
+
+def proof_line(p: dict) -> str:
+    """One line: what the readings prove, in the plan's words."""
+    first = p.get("first_pass")
+    if first is not None:
+        return f"PROOF: WORKS (the first reading that passes both numbers is after pass {first})."
+    moves = p.get("moves") or []
+    return (f"PROOF: {p['proof']}" + ("" if not moves else
+            f" (no reading passes at pass {p.get('passes')}; the free reading moved "
+            f"{' and '.join(f'{m:+.2f}' for m in moves)} over its last two steps)."))
+
+
 def _two(x) -> str:
     return "none" if x is None else f"{x:.2f}"
 
@@ -138,8 +176,24 @@ def text_page(res: dict) -> str:
         out += ["", "The pages, written free:"]
         out += [f"page {p['i']}: {p['lang']}, {p['source']}, {p['form']}; hole {p['hole']} tokens; "
                 f"before {_two(p['before'])}, after {_two(p.get('after'))} of 100." for p in res["pages"]]
+    out += _reading_lines(res)
     out += _loss_lines(res["loss_by_pass"])
     return "\n".join(out) + "\n"
+
+
+def _reading_lines(res: dict) -> list[str]:
+    """The readings on the way, a line a reading, then the proof. Nothing when there is only one reading."""
+    readings = [r for r in res.get("readings") or [] if r.get("verdict")]
+    if len(readings) < 2:
+        return []
+    out = ["", "The readings on the way:"]
+    for r in readings:
+        vd = r["verdict"]
+        n = len(vd["hard_pct"])
+        out.append(f"after pass {r['pass']}: {n - len(vd['levels_short']) - len(vd['levels_unread'])} of {n} levels at "
+                   f"{HARD_NEED:g}; free {vd['free_pct']:.2f} of 100; the pass's loss {r.get('loss') or 0.0:.4f}"
+                   + (" PASS." if vd["pass"] else "."))
+    return out + ([proof_line(res["proof"])] if res.get("proof") else [])
 
 
 def _loss_lines(loss_by_pass) -> list[str]:
