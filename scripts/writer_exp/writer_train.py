@@ -16,6 +16,12 @@ JUDGES (the first 16 pages a language of the codebook's eval set: the same 48 as
   T4  free writing: levels 28 to 40 with the body's own codes as the text of the next level; the hole is
       decoded and its tokens counted against the page, beside the same count with the teacher's codes.
 
+--show N (debugging; off by default; plan: docs/design/SHOW_FLAG_2026-12-09.md): at a judge, N of the
+free-writing pages are also written as TEXT in <out>/examples: the page around the hole, what the body
+wrote on its own codes, the same page read out after levels 32, 36 and 40, the truth, and the teacher's
+codes read out. It judges nothing and changes no reading. Run it from a COPY of the run folder with
+--judge-only: that pass writes STOP_REASON.txt where it runs, and a reason without RL- lets the nurse start.
+
 RED LINES RL-1 to RL-7 (contract section 3) are read by `red_lines`, a pure function. The trainer stops
 cleanly on the first one: checkpoint, STOP_REASON.txt, status.json, exit code 3 (the launcher reads the
 reason and does not start the run again by itself).
@@ -26,6 +32,7 @@ run (never a fresh start). A judge page in the served set stops the run (A25).
 
     CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 uv run python scripts/writer_exp/writer_train.py --out runs/writer_v1
     CUDA_VISIBLE_DEVICES=""   HF_HUB_OFFLINE=1 uv run python scripts/writer_exp/writer_train.py --out runs/writer_dry --dry-run --max-lessons 600
+    (debugging, from a copy of a run folder)  uv run python scripts/writer_exp/writer_train.py --out runs/writer_show --judge-only --show 3 --no-mlflow
 """
 from __future__ import annotations
 
@@ -56,6 +63,7 @@ from scripts.writer_exp import feed_sources as SRC          # noqa: E402
 from scripts.writer_exp import feed_mixer as MX             # noqa: E402
 from scripts.writer_exp import feed_lessons as LS           # noqa: E402
 from scripts.writer_exp import p1_codes as P1               # noqa: E402
+from scripts.writer_exp import show_sample as SH            # noqa: E402
 from scripts.writer_exp import targets as TG                # noqa: E402
 from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
@@ -155,6 +163,7 @@ def gpu_reading(dev) -> tuple[int | None, float]:
     if dev.type != "cuda":
         return None, 0.0
     import subprocess
+
     import torch
     try:
         t = int(subprocess.check_output(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
@@ -182,6 +191,7 @@ class Run:
         pages, langs = DT.eval_pages_array(DT.load_eval_pages(a.data), 192 + 16)
         teach_idx, judge_idx = P1.split_by_language(langs, 192)
         self.judge_pages, self.ref_pages = pages[judge_idx], pages[teach_idx]
+        self.judge_langs = [str(langs[i]) for i in judge_idx]       # a language a judge page (the --show file names it)
         self.never = {SRC.page_key(np.asarray(pg, dtype=np.int32)) for pg in pages}     # all 624 eval pages
         self.prev = FS.load(self.out / "ckpt" / "state.pt")
         if self.prev is not None:
@@ -217,6 +227,7 @@ class Run:
         self.ln: dict = {"loss": 0.0, "repeated": 0, "recent": {"lang": {"python": 33.33, "c": 33.33, "rust": 33.34}, "n": 0}, "dry": {}, "impatient": 0, "fatal": 0, "pace": 1.0, "lessons": 0}
         self.gb = 0.0
         self.judge_set = set(judge_steps(a.steps or 10 ** 9))
+        self.show = int(getattr(a, "show", 0))          # the debugging flag --show: pages a judge writes as text (0 = off)
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -362,9 +373,10 @@ class Run:
         t_levels = time.time() - t0
         ce = [float(l / max(1.0, u)) if l is not None else None for l, u in zip(loss, units)]
         gain, above = band_gain(ce, self.ent.tolist(), TAUGHT[0], TAUGHT[-1])
-        free = self.free_write()
+        show = SH.Show(self.show, self.judge_span, self.pad_id, TAUGHT) if self.show else None
+        free = self.free_write(show)
         recent = self.mixer.recent_loss()            # the mean of the last 200 steps: one line's loss moves with its levels
-        return {"step": self.step, "loss_before": recent if recent is not None else self.last_loss, "gain": gain, "above": above,
+        res = {"step": self.step, "loss_before": recent if recent is not None else self.last_loss, "gain": gain, "above": above,
                 "level_ce": [round(x, 3) if x is not None else None for x in ce],
                 "level_gain": [round(float(e) - c, 3) if c is not None else None for e, c in zip(self.ent, ce)],
                 "level_pct": [round(100.0 * h / max(1.0, u), 2) if h is not None else None for h, u in zip(hits, units)],
@@ -373,11 +385,16 @@ class Run:
                 "level32_pct": round(100.0 * hits[31] / max(1.0, units[31]), 2), "floor32": self.floor[31],
                 "free": free, "pages": len(self.judge_pages), "levels_judged": sorted(set(JUDGE_SENTINELS) | set(TAUGHT)),
                 "seconds": {"levels": round(t_levels, 1), "all": round(time.time() - t0, 1)}}
+        if show is not None:
+            res["show"] = self.show_file(show)       # the flag --show: the text file it wrote (it judges nothing)
+        return res
 
-    def free_write(self) -> dict:
+    def free_write(self, show: SH.Show | None = None) -> dict:
         """T4: levels 28 to 40 with the body's OWN codes as the text of the next level; the hole decoded. Every
-        second judge page (eight a language), so the judge stays under five minutes."""
+        second judge page (eight a language), so the judge stays under five minutes. `show` (the flag --show)
+        only looks: it chooses its pages here and keeps what this walk already made; no reading changes."""
         import torch
+
         from scripts.writer_exp.body import autocast_ctx
         t0 = time.time()
         self.model.eval()
@@ -385,6 +402,8 @@ class Run:
         pick = slice(None, None, 2)
         ctxs = self.judge_contexts()[pick]
         pages = self.judge_pages[pick]
+        if show is not None:
+            show.choose(pages, [self.judge_langs[i] for i in range(len(self.judge_pages))[pick]])
         truth = [torch.as_tensor(np.asarray(pg[span.a:span.b], dtype=np.int64), device=dev) for pg in pages]
         own_right, teach_right, codes_right = [], [], 0
         cl = [c[pick] for c in TG.split_codes(self.bank_judge, self.levels)]
@@ -408,6 +427,8 @@ class Run:
                 teach_t = TG.readout_tokens(self.rel.model, P1.cum_latent(self.rel.model.vq, [c[sl] for c in cl], TAUGHT[-1])[:, span.a:span.b])
             own_right.append(float((own_t == want).float().mean()))
             teach_right.append(float((teach_t == want).float().mean()))
+            if show is not None:
+                show.keep(sl, pages[sl], own_t, teach_t, codes)
         self.model.train()
         return {"own_tokens_right": round(100.0 * float(np.mean(own_right)), 2),
                 "teacher_tokens_right": round(100.0 * float(np.mean(teach_right)), 2), "levels": list(TAUGHT),
@@ -415,11 +436,32 @@ class Run:
                 "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(cl[k - 1].numel()) for k in TAUGHT)), 3),
                 "seconds": round(time.time() - t0, 1)}
 
+    def show_file(self, show: SH.Show) -> dict:
+        """The flag --show: the pages `free_write` kept, as one text file in <out>/examples. It judges nothing and
+        draws nothing: the codes are read out as the walk left them, under no gradient."""
+        import torch
+
+        from scripts.writer_exp.body import autocast_ctx
+        dev, amp = self.dev, self.amp
+
+        def cum(rows, level):                       # one page's latent from its codes, the whole page
+            return P1.cum_latent(self.rel.model.vq, [r[None] for r in rows], level)
+
+        def readout(latent):
+            return TG.readout_tokens(self.rel.model, latent)
+
+        with torch.no_grad(), autocast_ctx(dev, amp):
+            text = show.build(self.step, time.strftime("%Y-%m-%d %H:%M:%S"),
+                              lambda ids: self.tok.decode(ids, skip_special_tokens=False), cum, readout)
+        path = SH.write(self.out, self.step, text)
+        return {"path": str(path), "pages": len(show.kept)}
+
     # -- MLflow, checkpoint, status --------------------------------------------------------------------
     def open_mlflow(self) -> None:
         if self.a.no_mlflow or self.a.dry_run:
             return
         import mlflow
+
         from src.tracking import git_sha
         mlflow.set_tracking_uri(f"sqlite:///{ROOT / 'runs' / 'mlflow.db'}")
         client = mlflow.tracking.MlflowClient()
@@ -552,6 +594,8 @@ class Run:
         print(f"step {self.step}: gain {res['gain']} nats, {res['above']} of 13 taught levels above 0; level 32 {res['level32_pct']} "
               f"against floor {res['floor32']}; free writing {res['free']['own_tokens_right']} against teacher "
               f"{res['free']['teacher_tokens_right']}", flush=True)
+        if res.get("show"):
+            print(f"        the flag --show wrote {res['show']['pages']} page(s) as text: {res['show']['path']}", flush=True)
         if self.mrun is not None:
             self._mlf.log_metrics({f"gain_level_{k + 1}": g for k, g in enumerate(res["level_gain"]) if g is not None}, step=self.step)
             self._mlf.log_metrics({"gain_band": res["gain"], "levels_above": res["above"], "level32_pct": res["level32_pct"],
@@ -658,6 +702,8 @@ class Run:
                       f"level 32 {res['level32_pct']} against floor {res['floor32']}; free writing "
                       f"{res['free']['own_tokens_right']} against teacher {res['free']['teacher_tokens_right']}; "
                       f"own codes equal to the teacher's {res['free']['codes_right_pct']} percent; {res['seconds']} s", flush=True)
+                if res.get("show"):
+                    print(f"        the flag --show wrote {res['show']['pages']} page(s) as text: {res['show']['path']}", flush=True)
                 self.reason = "judge only"
             else:
                 self.loop()
@@ -674,6 +720,14 @@ class Run:
 def _torch_state():
     import torch
     return {"cpu": torch.get_rng_state(), "cuda": (torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None)}
+
+
+def _count(s: str) -> int:
+    """An argparse type: a whole number of pages, 0 or more (a negative is refused, never read as 0)."""
+    n = int(s)
+    if n < 0:
+        raise argparse.ArgumentTypeError(f"{s}: a count of pages is 0 or more")
+    return n
 
 
 def main(argv=None) -> int:
@@ -698,6 +752,9 @@ def main(argv=None) -> int:
     p.add_argument("--judge-only", action="store_true", help="run the judges once on the checkpoint's weights, write one judge row, exit")
     p.add_argument("--ramp-restart", action="store_true",
                    help="on a resume: start the ramp over from the checkpoint's step (d begins at 0 and rises again; the brake's readings are forgotten)")
+    p.add_argument("--show", type=_count, default=0,
+                   help="debugging: at a judge, write this many of the free-writing pages as text (NCM codes read out) "
+                        "in <out>/examples; 0 = off, and it changes no reading")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()
