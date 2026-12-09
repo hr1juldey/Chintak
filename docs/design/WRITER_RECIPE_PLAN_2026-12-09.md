@@ -399,6 +399,29 @@ checkpoint.
   100 tokens right when it writes those 8 pages free.
 - FAIL: it cannot memorise 8 pages. Then no amount of data will do. The plan stops and the head goes
   to debate (its size: 860,208 parameters for 13 levels of 4,096 codes).
+- Written 9 December at 22:05, before the build and before any number: what the lines above leave open.
+  - The pages: the first N lessons the trainer's own door gives. Language, source and form are written on the page.
+  - Clean lessons: the teacher's codes below the level, no swapped level, no surprise. This is a capacity
+    question. A FAIL must be able to mean only "the head, the hole's input or the loss cannot hold 8 pages".
+  - The learning rate is the recipe's own peak, held flat (launch flags `--warmup 1 --horizon 1000000000`:
+    1e-4 for the adapters, 1e-3 for the head). Why, measured: the checkpoint sits on the cosine's tail
+    (`lr_at` gives 1.9e-5 at step 10,000), and 390 steps at a fifth of the peak would make a FAIL
+    unreadable: "cannot memorise", or "was not allowed to move". A PASS means: they can hold 8 pages when
+    allowed to move at the recipe's own peak. The optimizer state, the batch (4 lessons a step) and the
+    clip (1.0) are the loop's own.
+  - The order: 15 passes. A pass is the 8 pages at the 13 levels, once each, in a seeded order (seed
+    20261209) that never gives one page twice in a row. 1,560 lessons, 390 steps.
+  - Two readings, taken twice, before the first step and after the last. (a) The teacher's codes in front:
+    hard units right at each of the 13 levels, the 8 pages pooled. (b) The same pages written free (its own
+    codes from 28 to 40): tokens right, pooled over the 8 holes, and a page at a time.
+  - PASS, as written at 18:00: 95 of 100 hard units or more at every taught level, and 90 of 100 tokens or
+    more free. A level with no hard unit on these pages cannot be read: it is named on the page and left
+    out of the verdict, neither passed nor failed.
+  - Guards kept: a loss that is not a number, the card's heat (83 C three readings in a row, read every 20
+    steps) and its memory (11 GB) stop the check. The training red lines are not read: RL-2 is true again
+    on any resume by design, and this check has no judge history of its own.
+  - The run: a fresh copy of the untouched checkpoint under `runs/checks/memorise/`, launched
+    `--memorise 8 --warmup 1 --horizon 1000000000 --no-mlflow`, when the card is free.
 
 **Check 0, THE CONTROL (runs before every training check).** Today's recipe, unchanged, 3,000 steps
 from the checkpoint, in its own folder, the training red lines off and the machine ones kept.
