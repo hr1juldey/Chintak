@@ -3,6 +3,8 @@ every number is checked against what was written, so each test can fail. The mut
 bucket with itself) fails the third test; a segment splitter that ignores the uptime clock fails the fourth."""
 import json
 
+import pytest
+
 from scripts import codec_v2_progress as P
 
 
@@ -314,3 +316,150 @@ def test_the_ramp_page_holds_the_mixers_brake_numbers():
     m = FM.Mixer()
     assert P.HARD_FACTOR == FM.HARD_FACTOR and P.BACK_FACTOR == FM.BACK_FACTOR
     assert P.BRAKE_EVERY == m.brake_every and P.BRAKE_AFTER == m.brake_after
+
+
+# ---- the writer's curve (--curve), 9 December 2026: the owner's "curve fitting and predictions" for this run --------
+def test_a_straight_line_is_called_straight_and_read_exactly():
+    steps = [1000 * k for k in range(1, 9)]
+    fit = P.fit_curve(steps, [20.0 + 0.5 * s / 1000 for s in steps])
+    assert fit["best"]["kind"] == "straight" and abs(fit["best"]["a"] - 20.0) < 1e-9 and abs(fit["best"]["b"] - 5e-4) < 1e-12
+    assert fit["best"]["rmse"] < 1e-9 and abs(P.curve_at(fit["best"], 20000) - 30.0) < 1e-9
+
+
+def test_a_log_curve_is_found_and_read_forward():
+    import math
+    steps = [250, 500, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000]
+    fit = P.fit_curve(steps, [0.22 + 0.3 * math.log(s / 1000) for s in steps])
+    assert fit["best"]["kind"] == "log" and abs(fit["best"]["b"] - 0.3) < 1e-9
+    assert abs(P.curve_at(fit["best"], 25000) - (0.22 + 0.3 * math.log(25))) < 1e-9
+
+
+def test_a_curve_that_flattens_is_called_bend_with_its_ceiling():
+    import math
+    steps = [1000 * k for k in range(1, 11)]
+    fit = P.fit_curve(steps, [0.9 * (1 - math.exp(-s / 4000)) for s in steps])
+    assert fit["best"]["kind"] == "bend" and abs(fit["best"]["tau"] - 4000) / 4000 < 0.05     # the grid's nearest value
+    assert abs(fit["best"]["asymptote"] - 0.9) < 0.01 and fit["best"]["rmse"] < 0.01      # a ceiling is only as good as the grid
+    assert abs(P.curve_at(fit["best"], 10 ** 9) - 0.9) < 0.01
+
+
+def test_a_falling_line_never_gets_the_bend_curve():
+    fit = P.fit_curve([1000 * k for k in range(1, 9)], [5.0 - 0.1 * k for k in range(8)])
+    assert fit["best"]["kind"] == "straight" and fit["all"]["bend"] is None
+
+
+def test_too_little_or_no_spread_gives_no_curve():
+    assert P.fit_curve([], []) is None
+    assert P.fit_curve([1000], [0.5]) is None
+    assert P.fit_curve([1000, 1000, 1000], [0.1, 0.2, 0.3]) is None            # the same step three times
+    assert P.fit_curve([0, 1000, 2000], [0.1, 0.2, 0.3])["best"]["n"] == 2       # step 0 has no logarithm: left out
+    assert P.fit_curve([1000, 2000, 3000, 4000], [0.1, None, 0.3, float("nan")])["best"]["n"] == 2
+
+
+def test_the_bend_curve_needs_five_points_and_earns_its_third_parameter():
+    few = P.fit_curve([1000, 2000, 3000, 4000], [0.1, 0.4, 0.6, 0.7])
+    assert few["all"]["bend"] is None and few["best"]["kind"] == "log"
+    nearly = P.fit_curve([1000 * k for k in range(1, 11)], [0.1 * k + 0.001 * (-1) ** k for k in range(1, 11)])
+    assert nearly["best"]["kind"] == "straight"                                # a whisker of noise does not buy the bend
+
+
+def test_noisy_points_do_not_buy_the_bend_curve():
+    fit = P.fit_curve([1000 * k for k in range(1, 8)], [-0.11, 0.0, 0.29, 0.32, 0.49, 0.84, 0.76])   # found by a search, 9 December
+    assert fit["best"]["kind"] == "straight" and fit["all"]["bend"]["sse"] < fit["all"]["straight"]["sse"]   # less raw error, less earned
+
+
+def test_the_typical_miss_is_the_root_of_the_mean_squared_miss():
+    noise = [0.3, -0.3, -0.3, 0.3, 0.3, -0.3, -0.3, 0.3]                        # symmetric, so the line itself does not tilt
+    fit = P.fit_curve([1000 * k for k in range(1, 9)], [0.1 * k + noise[k - 1] for k in range(1, 9)])
+    assert fit["best"]["kind"] == "straight" and abs(fit["best"]["rmse"] - 0.3) < 1e-9
+
+
+def judges_on(gain, level32, free, n=10, first=1000, gap=1000):
+    return [{"kind": "judge", "step": first + gap * k, "gain": gain(first + gap * k), "level32_pct": level32(first + gap * k),
+             "free": {"own_tokens_right": free(first + gap * k)}} for k in range(n)]
+
+
+def test_the_lines_are_read_to_the_step_where_the_clock_ends():
+    import math
+    js = judges_on(lambda s: 0.3 * math.log(s / 1000), lambda s: 5.0 + 3.0 * (s - 1000) / 1000, lambda s: 12.0 + (s - 1000) / 1000)
+    fit = P.writer_fit(js, 10500, 1000.0, 10.0, now=P.datetime(2026, 12, 9, 11, 30))
+    assert fit["end_step"] == 20500 and fit["end_at"] == "12-09 21:30"
+    gain, l32, free = (fit["lines"][k] for k in ("gain", "level32", "free"))
+    assert gain["kind"] == "log" and abs(gain["at_end"] - 0.3 * math.log(20.5)) < 1e-9
+    assert l32["kind"] == "straight" and abs(l32["at_end"] - (5.0 + 3.0 * 19.5)) < 1e-6
+    assert abs(free["at_end"] - (12.0 + 19.5)) < 1e-6 and gain["judges"] == 10
+    assert gain["how_sure"] == "fairly sure" and gain["give_or_take"] < 1e-6 and gain["ceiling"] is None
+    reach = gain["reaches"][0]
+    assert reach["target"] == 1.0 and abs(reach["step"] - 1000 * math.exp(1 / 0.3)) < 0.01 and reach["far"]
+    assert reach["clock"] == "12-10 05:01 if the run went on"                      # 17.53 h after 11:30 at 1,000 steps an hour
+    assert l32["reaches"][0]["target"] == 75.0 and abs(l32["reaches"][0]["step"] - 24333.333) < 0.01 and l32["reaches"][0]["far"]
+    assert [r["target"] for r in free["reaches"]] == [30.0, 50.0]
+    assert abs(free["reaches"][0]["step"] - 19000) < 1e-6 and not free["reaches"][0]["far"] and free["reaches"][1]["far"]
+
+
+def test_a_line_that_flattens_says_so_and_never_promises_what_its_ceiling_forbids():
+    import math
+    js = judges_on(lambda s: 0.9 * (1 - math.exp(-s / 4000)), lambda s: 80.0 * (1 - math.exp(-s / 3000)), lambda s: 25.0 * (1 - math.exp(-s / 2500)))
+    fit = P.writer_fit(js, 10500, 1000.0, 10.0)
+    gain = fit["lines"]["gain"]
+    assert gain["kind"] == "bend" and abs(gain["ceiling"] - 0.9) < 0.01 and abs(gain["at_end"] - 0.894) < 0.01
+    assert gain["reaches"][0]["step"] is None and gain["reaches"][0]["clock"] is None       # 1.00 is above the ceiling
+    assert fit["lines"]["free"]["reaches"][0]["step"] is None                               # the ceiling is 25: 30 is never reached
+    assert fit["lines"]["free"]["how_sure"] == "fairly sure"
+
+
+def test_a_line_whose_last_judge_fell_off_its_curve_is_called_shaky():
+    def gain(s):                                       # on a straight line until 9,000, then the last judge falls to a fifth
+        return 0.1 * s / 1000 if s <= 9000 else 0.2
+    fit = P.writer_fit(judges_on(gain, lambda s: 1.0 * s / 1000, lambda s: 2.0 * s / 1000), 10500, 1000.0, 5.0)
+    assert fit["lines"]["gain"]["how_sure"] == "shaky" and fit["lines"]["level32"]["how_sure"] == "fairly sure"
+
+
+def test_the_nights_free_writing_line_is_called_shaky_not_given_a_promise():
+    steps = [250, 500, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000]          # the judges of 9 December, as measured
+    free = [12.60, 15.69, 19.79, 19.56, 20.48, 19.91, 19.53, 20.67, 21.57, 20.77, 22.15]
+    js = [{"kind": "judge", "step": s, "gain": 0.0, "level32_pct": 0.0, "free": {"own_tokens_right": v}} for s, v in zip(steps, free)]
+    line = P.writer_fit(js, 10500, 984.0, 5.73)["lines"]["free"]
+    assert line["now"] == 22.15 and line["give_or_take"] > line["rmse"]                # the curves disagree by more than the miss
+    assert line["how_sure"] == "shaky" and "log" in line["others"] and line["at_end"] < line["now"]
+
+
+def test_without_a_pace_there_is_no_end_step_and_no_judge_no_curve():
+    fit = P.writer_fit(judges_on(lambda s: 0.1 * s / 1000, lambda s: 80.0 * s / 1000, lambda s: 0.1 * s / 1000), 5000, None, 5.0)
+    assert fit["end_step"] is None and fit["lines"]["gain"]["at_end"] is None and fit["lines"]["gain"]["kind"] == "straight"
+    assert fit["lines"]["level32"]["now"] == 800.0 and fit["lines"]["level32"]["reaches"] == []   # already past its targets: nothing promised
+    empty = P.writer_fit([], 100, 1000.0, 5.0)
+    assert empty["end_step"] == 5100 and all(empty["lines"][k]["judges"] == 0 and empty["lines"][k]["kind"] is None for k in empty["lines"])
+    assert empty["lines"]["gain"]["how_sure"] == "too few judges" and empty["lines"]["gain"]["reaches"] == []
+
+
+def test_a_judge_without_a_value_is_left_out_of_that_line_only():
+    js = judges_on(lambda s: 0.1 * s / 1000, lambda s: 0.1 * s / 1000, lambda s: 0.1 * s / 1000)
+    js[4]["gain"], js[6]["free"] = None, {}
+    fit = P.writer_fit(js, 10500, 1000.0, 5.0)
+    assert (fit["lines"]["gain"]["judges"], fit["lines"]["level32"]["judges"], fit["lines"]["free"]["judges"]) == (9, 10, 9)
+    assert fit["lines"]["gain"]["now"] == 1.0 and fit["lines"]["free"]["now"] == 1.0
+
+
+def test_the_fit_flag_adds_section_eight_and_nothing_changes_without_it(tmp_path, capsys):
+    run = write_writer_run(tmp_path)
+    assert P.main(["--writer", str(run), "--json"]) == 0
+    assert "fit" not in json.loads(capsys.readouterr().out)
+    assert P.main(["--writer", str(run)]) == 0
+    assert "CURVE AND PREDICTION" not in capsys.readouterr().out
+    assert P.main(["--writer", str(run), "--curve", "--json"]) == 0
+    s = json.loads(capsys.readouterr().out)
+    gain = s["fit"]["lines"]["gain"]
+    assert gain["kind"] == "straight" and gain["judges"] == 3 and gain["how_sure"] == "too few judges"
+    assert s["fit"]["end_step"] == 864 and s["fit"]["end_at"]                       # 60 steps an hour over the stretch, 12.4 h left
+    assert P.main(["--writer", str(run), "--curve"]) == 0
+    page = capsys.readouterr().out
+    assert "8. CURVE AND PREDICTION" in page and "too few judges" in page and "at about step 864" in page
+    assert "at the end 5.380, give or take 0.000" in page                          # -0.8 + 0.3 x (864 - 40) / 40, an exact line
+    with pytest.raises(SystemExit) as stopped:
+        P.main(["--curve", str(run)])                                                 # the flag goes with --writer
+    assert stopped.value.code == 2 and "--curve goes with --writer" in capsys.readouterr().err
+    empty = tmp_path / "empty2"
+    empty.mkdir()
+    assert P.main(["--writer", str(empty), "--curve", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["fit"]["lines"]["gain"]["judges"] == 0

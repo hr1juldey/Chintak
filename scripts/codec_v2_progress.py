@@ -6,6 +6,7 @@
     uv run python scripts/codec_v2_progress.py runs/codec_v2_ab/mini24 # another run folder
     uv run python scripts/codec_v2_progress.py --json > progress.json  # the same numbers for a program
     uv run python scripts/codec_v2_progress.py --fit-target "12-09 00:00"   # where the exam curve points by then (default: that Tuesday night)
+    uv run python scripts/codec_v2_progress.py --writer --curve         # the writer's page and section 8: each judge line's fitted curve and prediction
 
 Reads <run>/results.jsonl (one "train" row every few minutes, one "eval" row per exam). Prints, in narrow lines:
 NOW (the latest row), READING (the gist in four lines, with flags), EXAMS (held-out, change since the previous exam),
@@ -559,11 +560,12 @@ def show_ramp(rs: dict) -> None:
         print(f"  {str(t['at'])[11:16]}  {t['step']:>6}  {f(t['loss'], 3):>7}  {f(t['d'], 3):>5}   {t['ramp']}")
 
 
-def writer_summary(run: Path, hours: float | None = None, ramp: bool = False) -> dict:
+def writer_summary(run: Path, hours: float | None = None, ramp: bool = False, fit: bool = False) -> dict:
     """The TEXT path writer's page from its own files: train.jsonl (an update line every 20 steps), judge.jsonl
     (the judges), status.json, STOP_REASON.txt, baseline.json. Nothing is read that the run did not write;
     only means and differences over the lines are computed here. `hours`: the window of the pace and the
-    machine readings (None = the whole stretch). `ramp`: also the ramp's history (ramp_summary)."""
+    machine readings (None = the whole stretch). `ramp`: also the ramp's history (ramp_summary). `fit`: also
+    the judges' curves and their prediction (writer_fit), under "fit"."""
     rows = read_jsonl(run / "train.jsonl")
     judges = [r for r in read_jsonl(run / "judge.jsonl") if r.get("kind") == "judge"]
 
@@ -618,6 +620,8 @@ def writer_summary(run: Path, hours: float | None = None, ramp: bool = False) ->
         if span > 0:
             out["steps_an_hour"] = (recent[-1].get("step", 0) - recent[0].get("step", 0)) / (span / 3600.0)
             out["lessons_an_hour"] = (recent[-1].get("lessons", 0) - recent[0].get("lessons", 0)) / (span / 3600.0)
+    if fit:
+        out["fit"] = writer_fit(judges, out["step"], out["steps_an_hour"], out["hours_left"], now)
     return out
 
 
@@ -673,6 +677,179 @@ def show_writer(s: dict) -> None:
         print(f"STOPPED: {s['reason'] or s['stop_reason'] or 'no reason written'}")
 
 
+# ---- the writer's curve (--curve), 9 December 2026: the judges' lines fitted and read forward ----------------------
+FAMILIES = ("straight", "log", "bend")                        # simplest first: a tie goes to the simpler curve
+PARAMS = {"straight": 2, "log": 2, "bend": 3}
+TAUS = tuple(200.0 * 1.04 ** k for k in range(142))             # the bend curve's turn, in steps: 200 to about 49,000
+BEND_MIN = 5                                                  # points before the bend curve may spend its third parameter
+TARGETS = {"gain": (1.0,), "level32": (75.0, 90.0), "free": (30.0, 50.0)}
+UNITS = {"gain": "nats", "level32": "percent", "free": "percent"}
+LABELS = {"gain": "GAIN", "level32": "LEVEL 32 RIGHT", "free": "FREE WRITING"}
+DIGITS = {"gain": 3, "level32": 1, "free": 2}
+SHAPES = {"straight": "straight (a + b x step)", "log": "log (a + b x ln step)", "bend": "bend (rises, then settles)"}
+
+
+def linfit(pts) -> dict | None:
+    """Least squares y = a + b x over (x, y) points: a, b and the sum of squared misses; None with fewer than two
+    points or no spread in x."""
+    n = len(pts)
+    if n < 2:
+        return None
+    mx, my = mean([x for x, _ in pts]), mean([y for _, y in pts])
+    den = sum((x - mx) ** 2 for x, _ in pts)
+    if den <= 0.0:
+        return None
+    b = sum((x - mx) * (y - my) for x, y in pts) / den
+    a = my - b * mx
+    return {"a": a, "b": b, "sse": sum((y - a - b * x) ** 2 for x, y in pts), "n": n}
+
+
+def _bend(pts) -> dict | None:
+    """The best bend curve y = a + b exp(-s / tau) over the TAUS grid; None when no tau gives a rising curve (b < 0)."""
+    best = None
+    for tau in TAUS:
+        fit = linfit([(math.exp(-s / tau), y) for s, y in pts])
+        if fit is not None and fit["b"] < 0.0 and (best is None or fit["sse"] < best["sse"]):
+            best = {**fit, "tau": tau}
+    return best
+
+
+def _sigma2(fit: dict, params: int) -> float:
+    """The residual variance: the squared misses over the degrees left. An exact fit leaves none."""
+    free = fit["n"] - params
+    return fit["sse"] if free <= 0 else fit["sse"] / free
+
+
+def _curve(kind: str, fit: dict) -> dict:
+    return {"kind": kind, "a": fit["a"], "b": fit["b"], "tau": fit.get("tau"), "n": fit["n"], "sse": fit["sse"],
+            "rmse": math.sqrt(fit["sse"] / fit["n"]), "asymptote": fit["a"] if kind == "bend" else None}
+
+
+def _pairs(steps, ys) -> list:
+    """(step, value) pairs with a positive step and a number for a value; anything else is left out."""
+    return [(float(s), float(y)) for s, y in zip(steps, ys)
+            if isinstance(s, (int, float)) and s > 0 and isinstance(y, (int, float)) and not (isinstance(y, float) and math.isnan(y))]
+
+
+def fit_curve(steps, ys) -> dict | None:
+    """The best of three curves through the judges' (step, value): straight (a + b s), log (a + b ln s) and bend
+    (a + b exp(-s / tau), b below 0: it rises and settles toward a). A step that is not a positive number, or a value
+    that is missing or not a number, is left out. The winner has the least residual variance (_sigma2), so the bend
+    curve must earn its third parameter with BEND_MIN points; a tie goes to the simpler curve. None when nothing fits."""
+    pts = _pairs(steps, ys)
+    out = {"straight": linfit(pts), "log": linfit([(math.log(s), y) for s, y in pts]),
+           "bend": _bend(pts) if len(pts) >= BEND_MIN else None}
+    out = {k: v for k, v in out.items() if v is not None}
+    if not out:
+        return None
+    best = min(FAMILIES, key=lambda k: _sigma2(out[k], PARAMS[k]) if k in out else float("inf"))
+    return {"best": _curve(best, out[best]), "all": {k: _curve(k, out[k]) if out.get(k) else None for k in FAMILIES}}
+
+
+def curve_at(fit: dict, step: float) -> float:
+    """A curve's value at a step (a step above 0: the log curve has no value at 0)."""
+    if fit["kind"] == "straight":
+        return fit["a"] + fit["b"] * step
+    if fit["kind"] == "log":
+        return fit["a"] + fit["b"] * math.log(step)
+    return fit["a"] + fit["b"] * math.exp(-step / fit["tau"])
+
+
+def reach_step(fit: dict, target: float):
+    """The first step at which a curve reaches a value above its last one; None when it never does (a line that does
+    not rise, or a ceiling below the target)."""
+    a, b = fit["a"], fit["b"]
+    if fit["kind"] == "straight":
+        return (target - a) / b if b > 0 else None
+    if fit["kind"] == "log":
+        return math.exp((target - a) / b) if b > 0 else None
+    return -fit["tau"] * math.log((target - a) / b) if b < 0 and 0 < (target - a) / b < 1 else None
+
+
+def _reach(best: dict, target: float, last_step: float, step_now, steps_an_hour, now) -> dict:
+    """Where a curve reaches one target: the step, whether that is far (more than twice the last judged step) and,
+    with a pace, the clock time."""
+    step = reach_step(best, target)
+    clock = (now + timedelta(hours=(step - step_now) / steps_an_hour)).strftime("%m-%d %H:%M") + " if the run went on" if step is not None and steps_an_hour and step >= step_now else None
+    return {"target": target, "step": step, "far": step is not None and step > 2.0 * last_step, "clock": clock}
+
+
+def _line_fit(name: str, steps, ys, step_now, end, steps_an_hour, now) -> dict:
+    """One judge line with its best curve, read to `end` (None: no end step known). The give-or-take is the wider of the
+    curve's own miss and half the gap between the curves that fit about as well. The line is called fairly sure when
+    its last judge sits on its curve, those curves disagree by no more than the curve's own miss, and there are
+    BEND_MIN judges or more; else shaky."""
+    pts = _pairs(steps, ys)
+    line = {"name": name, "unit": UNITS[name], "now": pts[-1][1] if pts else None, "judges": len(pts), "kind": None,
+            "rmse": None, "ceiling": None, "at_end": None, "give_or_take": None, "others": {}, "how_sure": "too few judges",
+            "reaches": []}
+    fit = fit_curve(steps, ys)
+    if fit is None:
+        return line
+    best = fit["best"]
+    rivals = [c for c in fit["all"].values() if c and c["rmse"] <= 2.0 * max(best["rmse"], 1e-12)]
+    at_end = [curve_at(c, end) for c in rivals] if end else []
+    spread = (max(at_end) - min(at_end)) / 2 if len(at_end) >= 2 else 0.0
+    tol = max(2.0 * best["rmse"], 1e-9 * max(1.0, abs(line["now"])))
+    on_curve = abs(pts[-1][1] - curve_at(best, pts[-1][0])) <= tol and spread <= max(best["rmse"], 1e-12)
+    line.update(kind=best["kind"], rmse=best["rmse"], ceiling=best["asymptote"], give_or_take=max(best["rmse"], spread),
+                at_end=None if not end else curve_at(best, end),
+                others={c["kind"]: curve_at(c, end) for c in rivals if c["kind"] != best["kind"]} if end else {},
+                how_sure=("too few judges" if best["n"] < BEND_MIN else "fairly sure" if on_curve else "shaky"))
+    line["reaches"] = [_reach(best, t, pts[-1][0], step_now, steps_an_hour, now) for t in TARGETS[name] if t > line["now"]]
+    return line
+
+
+def writer_fit(judges: list, step_now, steps_an_hour, hours_left, now=None) -> dict:
+    """The judges' three lines (gain, level 32, free writing), each with its curve, read to the step where the run's
+    clock ends. The pace is the run's own (steps an hour over the stretch); with no pace there is no end step, and
+    the curves are still shown."""
+    now = now or datetime.now()
+    end = step_now + steps_an_hour * hours_left if steps_an_hour else None
+    cols = {"gain": [j.get("gain") for j in judges], "level32": [j.get("level32_pct") for j in judges],
+            "free": [(j.get("free") or {}).get("own_tokens_right") for j in judges]}
+    return {"end_step": None if end is None else round(end),
+            "end_at": None if end is None else (now + timedelta(hours=hours_left)).strftime("%m-%d %H:%M"),
+            "steps_an_hour": steps_an_hour, "hours_left": hours_left,
+            "lines": {name: _line_fit(name, [j.get("step") for j in judges], ys, step_now, end, steps_an_hour, now)
+                      for name, ys in cols.items()}}
+
+
+def show_fit(ft: dict) -> None:
+    """Section 8: the judges' lines with their curves, read to the end of the run's clock."""
+    print("\n8. CURVE AND PREDICTION   a curve fitted to the judges and read forward: a reading, not a promise")
+    if ft["end_step"] is None:
+        print("  the end step is not known yet (no pace in this window); the curves are still shown")
+    else:
+        print(f"  the clock ends in {f(ft['hours_left'], 2)} h, at about step {ft['end_step']} (that is {ft['end_at']}), at {f(ft['steps_an_hour'], 0)} steps an hour")
+    for ln in ft["lines"].values():
+        print("\n".join(_fit_lines(ln)))
+
+
+def _fit_lines(ln: dict) -> list:
+    """The lines of one judge line: its curve, its value at the end, how sure, and what it reaches when."""
+    nd = DIGITS[ln["name"]]
+    out = [f"  {LABELS[ln['name']]} ({ln['unit']})", f"    now {f(ln['now'], nd)}   judges {ln['judges']}"]
+    if ln["kind"] is None:
+        return out + ["    too few judges for a curve"]
+    out.append(f"    curve: {SHAPES[ln['kind']]}   typical miss {f(ln['rmse'], nd)}")
+    if ln["at_end"] is not None:
+        out.append(f"    at the end {f(ln['at_end'], nd)}, give or take {f(ln['give_or_take'], nd)}")
+        others = ", ".join(f"the {k} curve says {f(v, nd)}" for k, v in ln["others"].items())
+        out += [f"    {others}"] if others else []
+    if ln["ceiling"] is not None:
+        out.append(f"    this curve flattens: it settles near {f(ln['ceiling'], nd)}")
+    out.append(f"    {ln['how_sure']}")
+    return out + [f"    reaches {f(r['target'], nd)} {(_where(r))}" + ("   (far: a long read past the judges)" if r["far"] else "")
+                  for r in ln["reaches"]]
+
+
+def _where(r: dict) -> str:
+    if r["step"] is None:
+        return "never on this curve"
+    return f"at about step {round(r['step'])}" + (f" ({r['clock']})" if r["clock"] else "")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("run", nargs="?", default=None, help="the run folder (default: the live codebook run; with --writer the live writer run)")
@@ -683,18 +860,23 @@ def main(argv=None) -> int:
     ap.add_argument("--fit-target", default="12-09 00:00", help="where the projection aims, 'MM-DD HH:MM' (default: the Tuesday night of the stop)")
     ap.add_argument("--writer", action="store_true", help="read a TEXT-path writer run (train.jsonl, judge.jsonl, status.json): the writer's page")
     ap.add_argument("--ramp", action="store_true", help="with --writer: also the ramp's history, the brake read as it read itself")
+    ap.add_argument("--curve", action="store_true", help="with --writer: also section 8, a curve fitted to each judge line and read to the end of the run's clock")
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
     if a.writer:
         whours: float | None = None if a.hours == "seg" or hours is None else float(hours)
-        s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", whours, a.ramp)
+        s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", whours, a.ramp, a.curve)
         if a.json:
             print(json.dumps(clean(s), indent=1, allow_nan=False))
         else:
             show_writer(s)
             if a.ramp:
                 show_ramp(s["ramp_history"])
+            if a.curve:
+                show_fit(s["fit"])
         return 0
+    if a.curve:
+        ap.error("--curve goes with --writer")
     try:
         datetime.strptime(f"2000 {a.fit_target}", "%Y %m-%d %H:%M")
     except ValueError:
