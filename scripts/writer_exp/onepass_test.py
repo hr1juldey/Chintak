@@ -25,6 +25,8 @@ from scripts.writer_exp.control_test import frees, judges_of
 UP = 8.0                 # free writing must rise this many points of 100 from step 0 to the last judge
 GAIN_LOSS = 0.10         # the teacher-forced gain may fall this many nats under its start, no more
 STEPS = (1000, 2000, 3000)   # the three judges that decide, in steps since the run's start
+COARSE = (28, 32)        # the first levels written: one body pass reads the sketch and answers these
+FINE = (33, 40)          # the finer levels, written on the model's own codes below
 WHY = {"up": "the free writing did not rise 8", "rising": "a judge was not above the one before",
        "gain": "the gain fell more than 0.10 under its start"}
 
@@ -36,6 +38,28 @@ def gains(rows: list[dict]) -> dict:
         return {}
     step0 = int(judges[0]["step"])
     return {int(r["step"]) - step0: float(r["gain"]) for r in judges if r.get("gain") is not None}
+
+
+def band(rows: list[dict], which: str) -> dict:
+    """The body's own codes equal to the teacher's (of 100) over one band of levels, by step since the run's first judge
+    row. Empty for a run whose judge rows do not carry the counts by level."""
+    first, last = COARSE if which == "coarse" else FINE
+    judges = judges_of(rows)
+    if not judges:
+        return {}
+    step0 = int(judges[0]["step"])
+    out = {}
+    for r in judges:
+        free = r.get("free") or {}
+        pct = free.get("level_codes_right_pct")
+        if pct:
+            mine = [p for k, p in zip(free["levels"], pct) if first <= k <= last]
+            out[int(r["step"]) - step0] = round(sum(mine) / len(mine), 2)
+    return out
+
+
+def _said(x) -> str:
+    return "not read" if x is None else f"{x:.2f}"
 
 
 def verdict(free: dict, gain: dict, up: float = UP, loss: float = GAIN_LOSS, steps=STEPS) -> dict:
@@ -77,6 +101,10 @@ def text_page(rows: list[dict], v: dict, control: list[dict] | None = None) -> s
     step0 = int(judges[0]["step"]) if judges else 0
     out += [f"Free writing rose {rise} of 100 tokens from step 0 to step {STEPS[-1]}; the gain moved {moved} nats.",
             "", "The judges (steps since the run's start):", *(_line(r, step0) for r in judges)]
+    coarse, fine = band(rows, "coarse"), band(rows, "fine")
+    if 0 in coarse:
+        out += ["", "The body's own codes equal to the teacher's, of 100, by band:"]
+        out += [f"  step {s}: coarse {_said(coarse.get(s))}; fine {_said(fine.get(s))}" for s in (0, STEPS[-1])]
     cf = frees(control or [])
     if control is not None:
         said = "; ".join(f"step {s}: {cf[s]:.2f}" for s in sorted(cf))

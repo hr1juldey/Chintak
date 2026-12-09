@@ -469,6 +469,7 @@ class Run:
             show.choose(pages, [self.judge_langs[i] for i in range(len(self.judge_pages))[pick]])
         truth = [torch.as_tensor(np.asarray(pg[span.a:span.b], dtype=np.int64), device=dev) for pg in pages]
         own_right, teach_right, codes_right = [], [], 0
+        per_level = {k: [0, 0] for k in TAUGHT}       # the body's own codes equal to the teacher's: [right, units], a level
         cl = [c[pick] for c in TG.split_codes(self.bank_judge, self.levels)]
         for i in range(0, len(pages), 4):
             sl = slice(i, i + 4)
@@ -484,7 +485,10 @@ class Run:
                         scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, torch.as_tensor(places, device=dev), k - 1)
                     own = scores.argmax(-1)
                     codes[k - 1][:, torch.as_tensor(u, device=dev)] = own
-                    codes_right += int((own == cl[k - 1][sl][:, torch.as_tensor(u, device=dev)]).sum())
+                    hits = int((own == cl[k - 1][sl][:, torch.as_tensor(u, device=dev)]).sum())
+                    codes_right += hits
+                    per_level[k][0] += hits
+                    per_level[k][1] += int(own.numel())
             with torch.no_grad(), autocast_ctx(dev, amp):
                 own_t = TG.readout_tokens(self.rel.model, P1.cum_latent(self.rel.model.vq, codes, TAUGHT[-1])[:, span.a:span.b])
                 teach_t = TG.readout_tokens(self.rel.model, P1.cum_latent(self.rel.model.vq, [c[sl] for c in cl], TAUGHT[-1])[:, span.a:span.b])
@@ -497,6 +501,7 @@ class Run:
                 "teacher_tokens_right": round(100.0 * float(np.mean(teach_right)), 2), "levels": list(TAUGHT),
                 "pages": len(pages),
                 "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(cl[k - 1].numel()) for k in TAUGHT)), 3),
+                "level_codes_right_pct": [round(100.0 * per_level[k][0] / max(1, per_level[k][1]), 2) for k in TAUGHT],
                 "seconds": round(time.time() - t0, 1)}
 
     def score_level(self, given, k, ctx, span):

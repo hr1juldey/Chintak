@@ -552,7 +552,11 @@ hole, from one pass of the body. The only thing that changes against the control
     free at 1,000, 2,000 and 3,000, each above the one before; the gain at 3,000 not more than 0.10 nats
     under the gain at step 0. PASS when all three hold. FAIL when the readings are there and one does not.
     NOT READ when a reading is missing. The page shows the control's readings beside.
-  - Cost: about 3 hours of card.
+  - The page also reads the body's own codes against the teacher's by band, coarse (28 to 32) and fine (33 to
+    40), at step 0 and at 3,000 (the room's advice, #158: "Check 3 should read L28-32 on own codes separately
+    from finer levels"). The judge keeps that count by level from here on (`free.level_codes_right_pct`). It is
+    a reading beside the gate, not part of it. The control's rows were written before the count existed.
+  - Cost: about 3 hours of card, after a 20-step smoke and a judge-only pass.
 
 **Check 4, NOISE THE AUTHORS' WAY.** About 3 hours of card. Single random codes below the taught level,
 a share a level that falls from the coarse levels to the fine, instead of whole levels swapped.

@@ -109,9 +109,32 @@ def test_the_gate_needs_eight_up_judges_that_rise_and_the_gain_kept():
     assert unread["verdict"] == "NOT READ" and unread["missing"] == [0, 3000]
 
 
+def test_the_judge_keeps_its_own_codes_by_level_so_coarse_and_fine_can_be_read_apart(monkeypatch):
+    from test_show_sample import fake_trainer
+    run = fake_trainer(monkeypatch, n_pages=12, own_wrong=False)
+    right = W.P1.code_logits
+
+    def coarse_right_only(model, head, soft, way, ctx, hole, rows, j):
+        out = right(model, head, soft, way, ctx, hole, rows, j)
+        if j + 1 > 32:                                   # levels 33 to 40: the body's own code is wrong there
+            out = torch.zeros_like(out)
+            out[:, :, (j + 8) % 50] = 1.0
+        return out
+
+    monkeypatch.setattr(W.P1, "code_logits", coarse_right_only)
+    free = run.free_write(None)
+    assert free["level_codes_right_pct"] == [100.0] * 5 + [0.0] * 8     # levels 28 to 32 right, 33 to 40 wrong
+    assert free["codes_right_pct"] < 50.0                                # the old whole number still counts every level
+    row = {"kind": "judge", "step": 10000, "free": {"own_tokens_right": 21.0, "levels": list(range(28, 41)),
+                                                  "level_codes_right_pct": [90.0] * 5 + [40.0] * 8}}
+    assert O.band([row], "coarse") == {0: 90.0} and O.band([row], "fine") == {0: 40.0}
+    assert O.band([{"kind": "judge", "step": 10000, "free": {"own_tokens_right": 21.29}}], "coarse") == {}   # an older row
+
+
 def test_the_page_shows_the_gate_the_judges_and_the_control_beside(tmp_path, capsys):
     def row(step, free, kind="judge", gain=0.745):
-        return {"kind": kind, "step": step, "free": {"own_tokens_right": free}, "gain": gain, "above": 11,
+        return {"kind": kind, "step": step, "free": {"own_tokens_right": free, "levels": list(range(28, 41)),
+                                                    "level_codes_right_pct": [90.0] * 5 + [40.0] * 8}, "gain": gain, "above": 11,
                 "level32_pct": 49.4, "floor32": 1.28}
 
     judge, control, out = tmp_path / "judge.jsonl", tmp_path / "control.jsonl", tmp_path / "onepass.txt"
@@ -123,6 +146,7 @@ def test_the_page_shows_the_gate_the_judges_and_the_control_beside(tmp_path, cap
     text = out.read_text()
     assert "VERDICT: PASS" in text and "Free writing rose 8.20 of 100 tokens" in text
     assert "step 3000: 29.50 of 100 tokens free" in text and "the gain moved +0.355 nats" in text
+    assert "step 0: coarse 90.00; fine 40.00" in text and "step 3000: coarse 90.00; fine 40.00" in text
     assert "The control read: step 0: 21.29; step 1000: 21.40; step 3000: 21.50 of 100 tokens free." in text
     assert "One pass against the control at 3000 steps: 29.50 against 21.50, 8.00 between them." in text
     assert "VERDICT: PASS" in capsys.readouterr().out
