@@ -213,6 +213,7 @@ class Run:
         self.t_run = time.time()            # the clock of this launch (the loop moves it to its own start)
         self.last_loss: float | None = None
         self.temp_run, self.gave_up_at, self.slow_since, self.empty_since = 0, None, None, None
+        self.pause_s = 0.0                 # the trainer's own pauses since the last line (a judge, a checkpoint): not the pipe's time
         self.ln: dict = {"loss": 0.0, "repeated": 0, "recent": {"lang": {"python": 33.33, "c": 33.33, "rust": 33.34}, "n": 0}, "dry": {}, "impatient": 0, "fatal": 0, "pace": 1.0, "lessons": 0}
         self.gb = 0.0
         self.judge_set = set(judge_steps(a.steps or 10 ** 9))
@@ -514,9 +515,15 @@ class Run:
                 return None
         return None
 
+    def paused(self, work) -> None:
+        """Run a pause of the trainer's own (a judge, a checkpoint) and keep its seconds out of the pace."""
+        t0 = time.time()
+        work()
+        self.pause_s += time.time() - t0
+
     def log_line(self) -> None:
         now = time.time()
-        pace = (now - self.t_log) / max(1, self.n - self.n_log)
+        pace = FL.pace(now - self.t_log, self.pause_s, self.n - self.n_log)
         temp, self.gb = gpu_reading(self.dev) if not self.a.dry_run else (None, 0.0)
         self.temp_run = self.temp_run + 1 if temp is not None and temp >= 83 else 0
         sizes = reservoir_sizes(self.feed)
@@ -535,7 +542,7 @@ class Run:
             self._mlf.log_metrics({"train_loss": self.ln["loss"], "pace_s": self.ln["pace"], "d": self.ln["d"],
                                   "gpu_temp": self.ln["gpu_temp"] or 0, "grad_norm": self.grad_norm, "repeated": self.ln["repeated"],
                                   "from_buffer": self.ln["from_buffer"], "gpu_gb": self.ln["gpu_gb"]}, step=self.step)
-        self.t_log, self.n_log = now, self.n
+        self.t_log, self.n_log, self.pause_s = now, self.n, 0.0
 
     def run_judge(self) -> None:
         res = self.judge()
@@ -556,7 +563,7 @@ class Run:
         import torch
         a = self.a
         self.t_run = time.time()
-        self.t_log, self.n_log = self.t_run, self.n
+        self.t_log, self.n_log, self.pause_s = self.t_run, self.n, 0.0
         self.grad_norm, self.lr_now = 0.0, 0.0
         losses: list[float] = []
         max_steps = a.steps or 10 ** 9
@@ -600,14 +607,14 @@ class Run:
                     self.stop, self.reason = True, crossed
                     break
             if self.step in self.judge_set:
-                self.run_judge()
+                self.paused(self.run_judge)
                 self.mixer.brake(self.step, self.last_loss, self.hist[-1]["gain"])
                 crossed = self.crossed()
                 if crossed:
                     self.stop, self.reason = True, crossed
                     break
             if self.step % CKPT_EVERY == 0:
-                self.checkpoint()
+                self.paused(self.checkpoint)
         if a.dry_run and self.rec.taught:
             self.log_line()
 

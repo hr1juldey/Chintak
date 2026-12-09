@@ -7,6 +7,8 @@ import sys
 import tracemalloc
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.writer_exp import feed_log as FL    # noqa: E402
@@ -123,6 +125,27 @@ def test_alerts_are_written_never_stops_and_the_slow_clock_needs_thirty_minutes(
     assert FL.slow_alert(slow, since, 2799.0) == (1000.0, False)
     assert FL.slow_alert(slow, since, 2800.0) == (1000.0, True)
     assert FL.slow_alert(ln, since, 2800.0) == (None, False)                     # the pace is back
+
+
+def test_the_pace_leaves_the_trainers_own_pauses_out():
+    """The pace is the pipeline's speed: the seconds a row took to arrive and be taught. What the trainer itself
+    paused for (a judge, a checkpoint) is not the pipeline's doing. Before 9 December the judge's minutes were
+    counted: the line after every judge read 1.6 to 2.5 seconds a lesson and the slow-pipe alert spoke eight times
+    in one night for a pipe that was never slow (median 0.396)."""
+    assert FL.pace(100.0, 0.0, 50) == pytest.approx(2.0)          # the old reading: a judge inside the window
+    assert FL.pace(100.0, 60.0, 50) == pytest.approx(0.8)         # the same window, the judge's 60 seconds left out
+    assert FL.pace(8.0, 0.0, 20) == pytest.approx(0.4)            # an ordinary line
+    assert FL.pace(5.0, 9.0, 4) == 0.0 and FL.pace(5.0, 0.0, 0) == 0.0      # never negative, never a division by nothing
+
+
+def test_the_line_carries_the_brakes_own_reading():
+    """What the brake read at that line (from 9 December): its runs of hard and calm checks, the flat judges in a
+    row, the checks still held, the ramp's offset. A mixer that says nothing reads as all zero."""
+    ln = FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.3, {}, {"impatient": 0, "hard_run": 2, "calm_run": 0, "settle_run": 1,
+                                                               "hold_left": 2, "offset": -0.2, "gave_up": False}, {}, 0.8, "back", {})
+    assert ln["brake"] == {"hard_run": 2, "calm_run": 0, "settle_run": 1, "hold_left": 2, "offset": -0.2, "gave_up": False}
+    old = FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.3, {}, {}, {}, 0.5, "run", {})
+    assert old["brake"] == {"hard_run": 0, "calm_run": 0, "settle_run": 0, "hold_left": 0, "offset": 0.0, "gave_up": False}
 
 
 def test_lines_are_appended_as_json_and_as_words_and_the_state_round_trips(tmp_path):

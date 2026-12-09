@@ -105,6 +105,9 @@ def line(rec: Recorder, step: int, lessons: int, seconds: float, loss: float, pa
     out = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "step": int(step), "lessons": int(lessons),
            "seconds": round(float(seconds), 1), "pace": round(float(pace), 3), "loss": round(float(loss), 4),
            "d": round(float(d), 3), "ramp": ramp,
+           "brake": {"hard_run": int(mixer.get("hard_run", 0)), "calm_run": int(mixer.get("calm_run", 0)),      # what the brake read
+                     "settle_run": int(mixer.get("settle_run", 0)), "hold_left": int(mixer.get("hold_left", 0)),  # at this line
+                     "offset": round(float(mixer.get("offset", 0.0)), 3), "gave_up": bool(mixer.get("gave_up", False))},
            "served": rec.cumulative(), "recent": recent,
            "dropped": {k: int(rec.dropped.get(k, 0)) for k in REASONS},
            "dist": dict(rec.dist),
@@ -131,6 +134,13 @@ def data_red_line(ln: dict, stock_everywhere: bool, share_floor: float = 28.0) -
             return "RL-5: language " + ", ".join(low) + " more than 5 points under its third (" + \
                    ", ".join(f"{lang} {ln['recent']['lang'][lang]}" for lang in low) + ")"
     return None
+
+
+def pace(seconds: float, paused: float, rows: int) -> float:
+    """Seconds a row took, with the trainer's own pauses left out (a judge, a checkpoint): the pipeline's speed, not
+    the clock's. Before 9 December a judge's minutes were counted, and the slow-pipe alert spoke once at every judge.
+    No rows: 0."""
+    return max(0.0, float(seconds) - float(paused)) / int(rows) if rows > 0 else 0.0
 
 
 def alerts(ln: dict, slow_since: float | None, now: float) -> list[str]:

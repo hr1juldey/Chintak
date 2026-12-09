@@ -165,18 +165,99 @@ def test_a11_one_costly_line_moves_nothing_a_jump_of_two_checks_backs_the_ramp_a
     cost is back the ramp runs on from where it stopped, 400 steps behind."""
     m = FM.Mixer(surprise_rate=0.0)
     fresh = FM.Mixer(surprise_rate=0.0)
-    got = drive(m, lines_of([(1400, 1400, 3.0), (1760, 2240, 3.0)], stop=2800))
+    got = drive(m, lines_of([(1400, 1400, 3.0), (1760, 2240, 3.0)], stop=2600))
     state = {step: s for step, s, _ in got}
     assert (state[1200], state[1400], state[1800]) == ("run", "run", "run")    # the spike, and the first hard check: nothing moves
-    assert (state[2000], state[2200], state[2400], state[2600], state[2800]) == ("back", "hold", "hold", "run", "run")
+    assert (state[2000], state[2200], state[2400], state[2600]) == ("back", "hold", "hold", "run")
     d = {step: value for step, _, value in got}
     assert d[1400] == pytest.approx(0.788, abs=1e-3) == fresh.d_at(1400)    # the spike moved nothing
     assert d[1800] == pytest.approx(fresh.d_at(1800))                       # one hard check moves nothing
     assert d[2000] == pytest.approx(fresh.d_at(2000) - 0.2) == pytest.approx(0.8, abs=1e-3)
     assert d[2200] == pytest.approx(0.8, abs=1e-3) and d[2400] == pytest.approx(0.8, abs=1e-3)    # held: no further back
     assert d[2600] == pytest.approx(0.7, abs=1e-3) and m.state()["offset"] == pytest.approx(-0.2)
-    assert d[2800] == pytest.approx(0.527, abs=1e-3)          # the clock resumed 400 steps behind: curve(2,400) = 0.727, less 0.2
-    assert m.disturbances(2800, 10, "F1", random.Random(0))[0] == pytest.approx(0.527, abs=1e-3)    # the lesson sees it
+    assert m.disturbances(2600, 10, "F1", random.Random(0))[0] == pytest.approx(0.7, abs=1e-3)    # the lesson sees it
+
+
+def test_a14_the_ramp_climbs_back_to_its_curve_three_calm_checks_after_a_back():
+    """The owner's rule of 9 December: the ramp has to climb up and climb down. A jump that goes away takes the
+    ramp back by 0.2 (two checks held). Three calm checks later (600 steps in which no 200 steps cost over 1.5
+    times the 200 before them) it climbs back by 0.2 and holds two checks there. One climb undoes one back, and
+    the ramp never stands above its own curve."""
+    m = FM.Mixer(surprise_rate=0.0)
+    fresh = FM.Mixer(surprise_rate=0.0)
+    got = drive(m, lines_of([(1760, 2240, 3.0)], stop=3200))
+    state = {step: s for step, s, _ in got}
+    assert (state[2000], state[2200], state[2400], state[2600]) == ("back", "hold", "hold", "run")
+    assert (state[2800], state[3000], state[3200]) == ("climb", "hold", "hold")
+    assert state[2780] == "run" and state[3180] == "hold"
+    d = {step: value for step, _, value in got}
+    assert m.state()["offset"] == 0.0                                            # back on its curve, not above it
+    assert d[2780] == pytest.approx(fresh.d_at(2780 - 400) - 0.2, abs=1e-6)      # the clock 400 steps behind, less one back
+    assert d[2800] == pytest.approx(fresh.d_at(2400), abs=1e-6)                  # the climb gives back exactly the 0.2
+    assert d[3000] == pytest.approx(d[2800], abs=1e-6) and d[3200] == pytest.approx(d[2800], abs=1e-6)   # held there
+
+
+def test_a15_a_wall_gives_up_nothing_climbs_until_the_cost_is_back_then_it_climbs_again():
+    """A jump that stays is a wall: back, two checks held, give-up at the fifth hard check. Nothing climbs while the
+    brake has given up (every lesson is drawn at d = 0). When the easy lessons bring the cost back the ramp runs
+    with its offset of -0.2, and climbs back by 0.2 three calm checks later."""
+    m = FM.Mixer()
+    got = drive(m, lines_of([(2020, 3000, 5.0)], stop=4200))
+    state = {step: s for step, s, _ in got}
+    assert (state[2400], state[3000], state[3200], state[3400], state[3600]) == ("back", "gave_up", "run", "run", "run")
+    assert (state[3800], state[4000], state[4200]) == ("climb", "hold", "hold")
+    d = {step: value for step, _, value in got}
+    assert state[3180] == "gave_up" and d[3180] == 0.0                            # no climb out of a give-up
+    assert m.state()["offset"] == 0.0
+
+
+def test_a16_no_climb_while_the_judges_are_flat_a_gain_lets_it_climb():
+    """After a back, three flat judges in a row settle the score (plan 7.6 a): the ramp holds and does not climb,
+    however calm the cost is. A judge that gains again ends the hold, and the ramp climbs back at that check."""
+    rows = [(step, loss, 0.5 if step >= 3200 else 0.0) for step, loss, _ in lines_of([(1760, 2240, 3.0)], stop=3400)]
+    m = FM.Mixer()
+    state, offs = {}, {}
+    for step, loss, gain in rows:
+        state[step] = m.brake(step, loss, gain)
+        if step in (3000, 3200):
+            offs[step] = m.state()["offset"]
+    assert (state[2000], state[2200], state[2400], state[2600], state[2800], state[3000]) == \
+        ("back", "hold", "hold", "hold", "hold", "hold")
+    assert offs[3000] == pytest.approx(-0.2) and state[3180] == "hold"           # calm for 600 steps: still no climb
+    assert state[3200] == "climb" and offs[3200] == 0.0 and state[3400] == "hold"
+
+
+def test_a17_two_backs_are_climbed_back_one_at_a_time():
+    """Two walls in a row take the ramp to -0.4. It climbs back one step at a time, 0.2 each, 600 steps apart,
+    and stops at its curve."""
+    m = FM.Mixer()
+    offs, states = {}, {}
+    for step, loss, _ in lines_of([(2020, 2400, 5.0), (2840, 3400, 5.0)], stop=4800):
+        states[step] = m.brake(step, loss, None)
+        if step in (3800, 4200, 4800):
+            offs[step] = m.state()["offset"]
+    assert (states[2400], states[3200], states[4000], states[4600]) == ("back", "back", "climb", "climb")
+    assert offs[3800] == pytest.approx(-0.4) and offs[4200] == pytest.approx(-0.2) and offs[4800] == 0.0
+    assert max(offs.values()) <= 0.0
+    # the same road through a checkpoint taken at 3,800 (two calm checks counted, the ramp at -0.4): the climb comes
+    # at the same steps
+    again, resumed = FM.Mixer(), FM.Mixer()
+    for step, loss, _ in lines_of([(2020, 2400, 5.0), (2840, 3400, 5.0)], stop=3800):
+        again.brake(step, loss, None)
+    assert again.state()["calm_run"] == 2 and again.state()["offset"] == pytest.approx(-0.4)
+    resumed.load(json.loads(json.dumps(again.state())))
+    got = [resumed.brake(step, loss, None) for step, loss, _ in lines_of([], stop=4800) if step > 3800]
+    assert got[9] == "climb" and got[39] == "climb" and resumed.state()["offset"] == 0.0     # steps 4,000 and 4,600
+
+
+def test_a18_one_hard_check_starts_the_calm_count_over():
+    """Three calm checks means three in a row. One hard check in between (the cost jumped, and the next check did
+    not follow) starts the count over: the ramp does not climb on the heels of a jump."""
+    m = FM.Mixer()
+    got = drive(m, lines_of([(2020, 2400, 5.0), (2820, 3000, 3.0)], stop=3800))
+    state = {step: s for step, s, _ in got}
+    assert (state[2400], state[2800], state[3000], state[3200], state[3400], state[3600], state[3800]) == \
+        ("back", "hold", "run", "run", "run", "climb", "hold")
 
 
 def test_a12_a_flat_heldout_score_before_step_1000_never_holds():
@@ -247,9 +328,10 @@ def test_restart_ramp_starts_the_ramp_over_and_keeps_what_was_served():
         m.brake(step, loss, None)
     m._record("python", "pages", "F1")
     assert m.gave_up and m.offset < 0 and m.losses
+    m.calm_run = 4
     m.restart_ramp(6620)
     s = m.state()
-    assert s["gave_up"] is False and s["offset"] == 0.0 and s["losses"] == [] and s["hard_ref"] is None
+    assert s["gave_up"] is False and s["offset"] == 0.0 and s["losses"] == [] and s["hard_ref"] is None and s["calm_run"] == 0
     assert s["src"] == {"python|pages": 1}                             # the lessons served are kept
     assert m.d_at(6620) == 0.0 and m.d_at(6620 + 1600) == pytest.approx(1.0)    # 0 at the clean steps, 1.0 at its own step 2,000
     assert m.brake(6640, 4.0, None) == "run"                   # nothing to read before two windows
@@ -261,10 +343,11 @@ def test_a_checkpoint_of_the_first_brake_loads_and_leaves_its_give_up_at_the_fir
     for step, loss, _ in lines_of([(2020, 3020, 5.0)], stop=3020):
         old.brake(step, loss, None)
     saved = old.state()
-    for key in ("losses", "hard_ref", "seen_step"):                     # what the first night's checkpoint holds
+    for key in ("losses", "hard_ref", "seen_step", "calm_run"):            # what the first night's checkpoint holds
         del saved[key]
     m = FM.Mixer()
     m.load(saved)
+    assert m.calm_run == 0                                                 # a count it never had starts at zero
     assert m.gave_up and m.losses == [] and m.hard_ref is None and m.d_at(3020) == 0.0
     assert m.brake(3040, 4.0, None) == "gave_up"                       # the brake reads at checks only
     assert m.brake(3200, 4.0, None) == "run"                           # no reference: out at once, whatever the loss

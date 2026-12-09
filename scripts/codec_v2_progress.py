@@ -490,11 +490,12 @@ BRAKE_EVERY, BRAKE_AFTER = 200, 1000     # a brake check every 200th step after 
 
 
 def ramp_summary(rows: list, every: int = 10) -> dict:
-    """The ramp's own history from the update lines, read as the mixer read them at the time: the brake compares a
-    line's loss with the lowest line up to that line. Says which line was the lowest, how many lines were over the
-    too-hard line, the brake checks (every 200th step after 1,000), the stretches of one ramp state with their
-    mean loss and difficulty, and a short table (every `every`-th line, the first line of every state, the lowest).
-    (The first night stopped on RL-4 while its judges were still climbing: the question was what the brake saw.)"""
+    """The ramp's own history from the update lines, read as the brake read them at the time. From 9 December every
+    line carries the brake's own reading (runs of hard and calm checks, flat judges, hold left, offset): it is
+    printed at the brake checks (every 200th step after 1,000). The first night's lines carry none: for them (and
+    for the record) each line is compared with the lowest line before it, as that brake did. Also the stretches of
+    one ramp state with their mean loss and difficulty, and a short table (every `every`-th line, the first line of
+    every state, the lowest)."""
     live = [r for r in rows if isinstance(r.get("loss"), (int, float))]
     out = {"lines": len(live), "lowest": None, "over": 0, "too_hard_line": None, "recover_line": None,
            "checks": [], "states": [], "table": []}
@@ -510,7 +511,7 @@ def ramp_summary(rows: list, every: int = 10) -> dict:
         hard = loss > HARD_FACTOR * best
         out["over"] += int(hard)
         if step % BRAKE_EVERY == 0 and step > BRAKE_AFTER:
-            out["checks"].append({"step": step, "hard": hard})
+            out["checks"].append({"step": step, "hard": hard, "ramp": state, "own": r.get("brake")})
         if not out["states"] or out["states"][-1]["state"] != state:
             out["states"].append({"state": state, "from_step": step, "lines": 0, "loss": 0.0, "d": 0.0,
                                   "from_at": r.get("at", "")})
@@ -531,11 +532,20 @@ def ramp_summary(rows: list, every: int = 10) -> dict:
 
 
 def show_ramp(rs: dict) -> None:
-    print("\n8. THE RAMP   the brake compares each line with the lowest line before it")
+    print("\n8. THE RAMP   the brake compares the last 200 steps with the 200 before them (from 9 December)")
     if not rs["lines"]:
         print("  no line with a loss")
         return
     lo = rs["lowest"]
+    own = [c for c in rs["checks"] if c.get("own")]
+    if own:
+        print("  THE BRAKE'S OWN READING at its checks (the last 12): hard = hard checks in a row, calm = calm checks in a row,")
+        print("  settle = flat judges in a row (3 holds the ramp), hold = checks still held, off = the ramp's offset from its curve")
+        print("    step    ramp        hard  calm  settle  hold    off")
+        for c in own[-12:]:
+            o = c["own"]
+            print(f"  {c['step']:>6}  {c['ramp']!s:<9}  {o['hard_run']:>4}  {o['calm_run']:>4}  {o['settle_run']:>6}  {o['hold_left']:>4}  {o['offset']:>5}")
+    print("  For the record, the first night's rule (each line against the lowest line before it):")
     print(f"  lowest line {f(lo['loss'], 4)} at step {lo['step']} ({str(lo['at'])[11:16]});  too hard over "
           f"{f(rs['too_hard_line'], 2)}, recovered under {f(rs['recover_line'], 2)}")
     print(f"  lines over the too-hard line at their time: {rs['over']} of {rs['lines']}")

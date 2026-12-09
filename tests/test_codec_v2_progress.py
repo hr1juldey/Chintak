@@ -271,7 +271,7 @@ def test_the_ramp_page_reads_the_brake_as_it_read_itself(tmp_path, capsys):
     assert s["lines"] == 7 and s["lowest"]["loss"] == 1.0 and s["lowest"]["step"] == 60
     assert s["over"] == 4                       # 3.0, 3.5, 3.6 and 3.7 are over 1.5; 5.0, 4.0 and 1.0 were never over the lowest before them
     assert s["too_hard_line"] == 1.5 and s["recover_line"] == 1.2
-    assert s["checks"] == [{"step": 1200, "hard": True}]       # 80 is not past 1,000; 1,200 is a 200th step
+    assert s["checks"] == [{"step": 1200, "hard": True, "ramp": "back", "own": None}]       # 80 is not past 1,000; 1,200 is a 200th step
     assert [(t["state"], t["lines"], t["loss"], t["d"]) for t in s["states"]] == [
         ("run", 4, 3.25, 0.225), ("back", 1, 3.5, 0.9), ("hold", 1, 3.6, 0.7), ("gave_up", 1, 3.7, 0.0)]
     assert [t["step"] for t in s["table"]] == [20, 40, 60, 1200, 1220, 1240]      # every new lowest line is kept too
@@ -280,6 +280,33 @@ def test_the_ramp_page_reads_the_brake_as_it_read_itself(tmp_path, capsys):
     assert "8. THE RAMP" in page and "4 of 7" in page and "H" in page.split("H = too hard:")[1].split("\n")[0]
     assert P.writer_summary(run, None).get("ramp_history") is None and P.ramp_summary([])["lines"] == 0
     assert P.writer_summary(run, None, ramp=True)["ramp"] == "gave_up"      # the state of the last line keeps its own key
+    assert "THE BRAKE'S OWN READING" not in page                         # lines of the first night carry none: nothing invented
+
+
+def test_the_ramp_page_shows_the_brakes_own_reading_when_the_lines_carry_it(tmp_path, capsys):
+    """From 9 December every update line carries what the brake read at that line. The ramp page prints it at the
+    checks, the last twelve of them: a climb is read as three calm checks in a row, no hard check, the offset back
+    from -0.2 to 0. Fourteen checks are written: the first two must not be shown."""
+    run = tmp_path / "ramp2"
+    run.mkdir()
+    rows = [{"at": ago(100), "step": 20, "lessons": 80, "hours": 0.1, "loss": 5.0, "d": 0.0, "ramp": "run"}]
+    for k in range(14):
+        step = 1200 + 200 * k
+        last = k == 13
+        rows.append({"at": ago(100 - step / 60.0), "step": step, "lessons": step * 4, "hours": step / 1000.0, "loss": 3.0, "d": 0.9 if last else 0.7,
+                     "ramp": "climb" if last else "back",
+                     "brake": {"hard_run": 0 if last else 2, "calm_run": 3 if last else 0, "settle_run": 0, "hold_left": 2,
+                               "offset": 0.0 if last else -0.2, "gave_up": False}})
+    (run / "train.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    s = P.writer_summary(run, None, ramp=True)["ramp_history"]
+    assert [c["step"] for c in s["checks"]] == [1200 + 200 * k for k in range(14)]
+    assert s["checks"][0]["ramp"] == "back" and s["checks"][0]["own"]["hard_run"] == 2
+    assert s["checks"][13]["ramp"] == "climb" and s["checks"][13]["own"]["calm_run"] == 3 and s["checks"][13]["own"]["offset"] == 0.0
+    assert P.main(["--writer", str(run), "--ramp"]) == 0
+    page = capsys.readouterr().out
+    shown = page.split("THE BRAKE'S OWN READING")[1].split("For the record")[0]
+    assert "3800" in shown and "climb" in shown and "1600" in shown and "back" in shown
+    assert "1200" not in shown and "1400" not in shown                 # the last twelve, not the first
 
 
 def test_the_ramp_page_holds_the_mixers_brake_numbers():

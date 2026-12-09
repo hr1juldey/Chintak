@@ -27,6 +27,9 @@ GIVE_UP_AFTER = 5                  # plan 7.6 c: five "too hard" checks in a row
 HARD_FACTOR, BACK_FACTOR = 1.5, 1.2  # 200 steps costing over 1.5 x the 200 before them is too hard; under 1.2 x again resumes
 WINDOW = 10                         # the brake reads means over 10 lines (200 steps): one line's loss moves with the levels it drew
 SETTLED_AFTER = 3                  # plan 7.6 a: three checks in a row gaining less than epsilon
+CLIMB_AFTER = 3                    # the owner's rule of 9 December: the ramp has to climb up and climb down. Below its curve,
+                                   # after three calm checks in a row (600 steps with no 200 costing over HARD_FACTOR times the
+                                   # 200 before), it climbs back by one BACK_BY and holds for HOLD_CHECKS: one climb undoes one back
 SOURCE_SHARE = {"pages": 0.5, "synthetic": 0.25, "real": 0.25}                   # plan R1b
 FORMS_OF = {"pages": ("F1", "F2"), "synthetic": ("F3", "F4"), "real": ("F3", "F4")}  # plan section 5.1
 STATE_VERSION = 1
@@ -167,7 +170,7 @@ class Mixer:
         self.share_calls, self.reclocks = 0, 0
         self.src, self.forms = {}, {}
         self.last_lang, self.last_run, self.impatient = None, 0, 0
-        self.best, self.hard_run, self.settle_run = None, 0, 0
+        self.best, self.hard_run, self.settle_run, self.calm_run = None, 0, 0, 0
         self.losses, self.hard_ref, self.seen_step = [], None, None     # the brake's two windows, its reference, the last line read
         self.offset, self.hold_left = 0.0, 0
         self.gave_up, self.holding = False, False
@@ -313,7 +316,8 @@ class Mixer:
         """Plan 7.6: the three brakes, read every brake_every steps once step is past brake_after; asleep before.
         The trainer calls it at every log line with the mean training loss of the line, and at judge steps also
         with the held-out gain (nats) of the taught band; heldout_gain is None elsewhere. Returns the ramp state
-        after the call: "run", "hold", "back" (this call took the ramp back by 0.2) or "gave_up"."""
+        after the call: "run", "hold", "back" (this call took the ramp back by 0.2), "climb" (this call climbed back by
+        0.2) or "gave_up"."""
         if step != self.seen_step:               # a judge step calls twice: a line's loss is read once
             self._see(train_loss)
             self.seen_step = step
@@ -348,6 +352,7 @@ class Mixer:
         hard = self._too_hard(loss)
         if hard is not None:
             self.hard_run = self.hard_run + 1 if hard else 0
+            self.calm_run = 0 if hard else self.calm_run + 1      # calm checks in a row; one hard check starts the count over
         if gain is not None:
             self.settle_run = self.settle_run + 1 if gain < self.epsilon else 0
         state = self._brakes(step, loss)
@@ -379,24 +384,33 @@ class Mixer:
         return self._back()
 
     def _back(self) -> str:
-        """Two hard checks in a row: the ramp goes back by 0.2 and holds for two checks. Otherwise the ramp
-        holds when the score settled, and runs."""
+        """Two hard checks in a row: the ramp goes back by 0.2 and holds for two checks. Otherwise, below its curve
+        (a back it has not undone) and after three calm checks in a row, it climbs back by 0.2, never above its
+        curve, and holds for two checks there. The ramp holds when the score settled, and runs."""
         if self.hard_run >= BACK_AFTER:
             self.offset -= BACK_BY
             self.hold_left = HOLD_CHECKS
             return "back"
-        return "hold" if self.settled else "run"
+        if self.settled:
+            return "hold"
+        if self.offset < 0 and self.calm_run >= CLIMB_AFTER:
+            self.offset = min(0.0, self.offset + BACK_BY)
+            self.hold_left = HOLD_CHECKS
+            return "climb"
+        return "run"
 
     def _give_up(self) -> None:
-        """Five hard checks in a row: d is 0 until the loss is back under 1.2 times its best (plan 7.6 c)."""
-        self.gave_up, self.hold_left, self.hard_run = True, 0, 0
+        """Five hard checks in a row: d is 0 until the loss is back under 1.2 times the window before the jump
+        (plan 7.6 c, read again on 9 December)."""
+        self.gave_up, self.hold_left, self.hard_run = True, 0, 0      # calm_run is already 0: the fifth hard check set it
 
     def _recover(self, step: int, loss) -> str:
         """Out of a give-up when the last lines cost under 1.2 times the window before the jump; the offset stays
-        where it was. A state saved by the first brake (no reference) leaves the give-up at once."""
+        where it was, and climbs back as after any back (three calm checks). A state saved by the first brake (no
+        reference) leaves the give-up at once."""
         if self.hard_ref is not None and self.losses and self._recent() >= BACK_FACTOR * self.hard_ref:
             return "gave_up"
-        self.gave_up, self.hard_run = False, 0
+        self.gave_up, self.hard_run, self.calm_run = False, 0, 0
         return "hold" if self.settled else "run"
 
     def _ramp_state(self) -> str:
@@ -422,7 +436,7 @@ class Mixer:
         (the give-up, the hard run, the holds, the offset, the losses) and the ramp's clock is set so that d
         begins at 0 and rises again as it did at the start. What the lessons were served is kept."""
         self.losses, self.hard_ref, self.seen_step = [], None, None
-        self.best, self.hard_run, self.settle_run = None, 0, 0
+        self.best, self.hard_run, self.settle_run, self.calm_run = None, 0, 0, 0
         self.offset, self.hold_left, self.gave_up, self.holding = 0.0, 0, False, False
         self.hold_from, self.held_steps = 0, int(step) - int(self.clean_steps)
         self.ramp, self.checks = "run", 0
@@ -465,7 +479,7 @@ class Mixer:
             "shares": dict(self.shares), "share_calls": self.share_calls, "reclocks": self.reclocks,
             "src": dict(self.src), "forms": dict(self.forms),
             "last_lang": self.last_lang, "last_run": self.last_run, "impatient": self.impatient,
-            "best": self.best, "hard_run": self.hard_run, "settle_run": self.settle_run,
+            "best": self.best, "hard_run": self.hard_run, "settle_run": self.settle_run, "calm_run": self.calm_run,
             "losses": list(self.losses), "hard_ref": self.hard_ref, "seen_step": self.seen_step,
             "offset": self.offset, "hold_left": self.hold_left, "gave_up": self.gave_up,
             "holding": self.holding, "hold_from": self.hold_from, "held_steps": self.held_steps,
@@ -487,6 +501,7 @@ class Mixer:
         self.src, self.forms = dict(s["src"]), dict(s["forms"])
         self.last_lang, self.last_run, self.impatient = s["last_lang"], s["last_run"], s["impatient"]
         self.best, self.hard_run, self.settle_run = s["best"], s["hard_run"], s["settle_run"]
+        self.calm_run = s.get("calm_run", 0)                # a checkpoint of the first brake (9 December, morning) has none
         # a checkpoint of the first brake (before 9 December) has no windows and no reference
         self.losses, self.hard_ref, self.seen_step = list(s.get("losses", [])), s.get("hard_ref"), s.get("seen_step")
         self.offset, self.hold_left = s["offset"], s["hold_left"]

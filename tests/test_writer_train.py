@@ -184,6 +184,16 @@ def test_the_dry_run_teaches_from_every_source_and_language_and_serves_nothing_t
     assert len(third) >= len(second) and second <= third
 
 
+def test_a_trainer_pause_is_kept_out_of_the_pace():
+    """A judge and a checkpoint are the trainer's own pauses: `paused` runs them and adds their seconds to the
+    tally the next line leaves out of its pace."""
+    r = object.__new__(W.Run)
+    r.pause_s = 0.0
+    r.paused(lambda: time.sleep(0.05))
+    r.paused(lambda: time.sleep(0.02))
+    assert 0.07 <= r.pause_s < 0.5
+
+
 def torch_seen(out: Path) -> set:
     import torch
     return {int(x) for x in torch.load(out / "ckpt" / "state.pt", map_location="cpu", weights_only=False)["state"]["feed"]["seen"]}
