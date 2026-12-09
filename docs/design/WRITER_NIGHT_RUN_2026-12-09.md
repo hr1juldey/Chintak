@@ -51,10 +51,11 @@ and at every stop.
 | RL-7 clock | 14 hours of wall clock from the start. The 09:30 clock was taken out by the owner at 22:58: "If you are starting at around 2.30 at night hoping that there is no power cut, don't stop at 9.30, that will be useless ... Other than that, don't stop." | STOP |
 
 Alert lines (written in the log and the status, never a stop): pace under 60 % of 0.55 seconds a lesson for
-30 minutes; a dry source; more than 5 % impatient lessons.
+30 minutes (from 9 Dec: what the trainer itself paused for, a judge and a checkpoint, is left out of the pace);
+a dry source; more than 5 % impatient lessons. 
 
-WHAT MUST NOT STOP THE RUN: the three ramp brakes of the plan (hold, back by 0.2, give up for a while); one loss
-spike; Rust's real commits running dry (their share goes to Rust pages and Rust synthetic edits).
+WHAT MUST NOT STOP THE RUN: the three ramp brakes of the plan (hold, back by 0.2, climb back by 0.2, give up for
+a while); one loss spike; Rust's real commits running dry (their share goes to Rust pages and Rust synthetic edits).
 
 WHY THESE NUMBERS: P1 reached -0.85 nats and 2 to 8 levels of 48 above the baseline with 2,160 lessons on 576
 pages. Fresh pages close the memorising road. Level 32 was already +0.49 after about 45 lessons at that level.
@@ -130,5 +131,13 @@ mutation check of at least 8 breaks caught in full)
   2. The night's own 331 lines, read again this way, are one healthy run: no back, no hold, no give-up. The same lines with every loss doubled from step 4,000 give up at step 5,000 and never recover. A rise of 30 percent is not a collapse.
   3. The judges now record the mean of the last 200 steps as the training loss before them (RL-2 read two single lines before).
   4. `--ramp-restart` (the control's `restart-ramp`, the owner's word): on a resume the ramp starts over from the checkpoint's step. d begins at 0 and rises again; the brake's readings are forgotten; what was served is kept. A checkpoint of the first brake loads.
-- STILL OPEN: the pace alert speaks once at every judge (it counts the judge's minutes; alert only). The ramp's offset has no way back up: by the plan as written; to debate with the owner.
 - RESUMED 08:50:33 by the owner's word ("start again naa"), with `restart-ramp`: RESUMED from the checkpoint at step 6,620 (26,515 lessons, 5.70 h, 8 judges); RAMP RESTARTED: d is 0.082 at step 6,640 and 0.183 at 6,720, rising again. Same MLflow run (parameter `ramp_restart_step` = 6620); the run's note on the page says what happened and how to read it. Sources in the first 2,000 lessons after the resume: 50.13 / 25.32 / 24.55; nothing served twice. RL-7 now ends near 17:09; the trigger reads the result at 17:30.
+- THE RAMP CLIMBS BACK (09:23, commit 93fa1e6; the owner's rule at 09:05: "it has to climb up and climb down as per the design"):
+  1. Below its curve (after a back it has not undone), three calm checks in a row (600 steps in which no 200 steps cost over 1.5 times the 200 before them) climb the ramp back by 0.2, and it holds two checks there. One climb undoes one back.
+  2. It never stands above its curve. It does not climb while the judges are flat (three in a row under 0.02 nats: the ramp holds). It does not climb out of a give-up: the cost must come back first, and the three calm checks are counted from there, at the level the ramp runs.
+  3. One hard check starts the calm count over: the ramp never climbs on the heels of a jump.
+  4. Tests a14 to a18 (written first, red, then green); 13 deliberate breaks of the climb all caught; 110 tests in the touched suites.
+- THE PACE (same commit): what the trainer itself paused for (a judge, a checkpoint) is left out of the pace. The slow-pipe alert had spoken once at every judge: eight times in the night (1.14 to 2.47 seconds a lesson on the line after a judge; the median of the night 0.396). It still speaks when the pipe is slow for 30 minutes.
+- THE READING: every update line now carries what the brake read at that line (hard checks in a row, calm checks in a row, flat judges in a row, checks still held, the offset). The progress tool's ramp page prints it at the last twelve checks; the first night's rule (each line against the lowest line) is kept for the record only.
+- APPLIED LIVE: stopped at 09:23:27 by hand (checkpoint at step 7,174, 28,732 lessons, 6.24 h), the card at 50 C, resumed at 09:23:45 with the new brake. RL-7 ends near 17:10; the trigger reads the result at 17:30.
+- STILL OPEN: the two call sites of the pace (the judge and the checkpoint) have no unit test; they are verified on the live run at the first judge after the resume.
