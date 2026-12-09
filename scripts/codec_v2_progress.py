@@ -485,11 +485,75 @@ def writer_stretch(rows: list) -> list:
     return rows[start:]
 
 
-def writer_summary(run: Path, hours: float | None = None) -> dict:
+HARD_FACTOR, BACK_FACTOR = 1.5, 1.2      # feed_mixer.py's brakes: a line over 1.5 x the lowest before it is too hard
+BRAKE_EVERY, BRAKE_AFTER = 200, 1000     # a brake check every 200th step after step 1,000
+
+
+def ramp_summary(rows: list, every: int = 10) -> dict:
+    """The ramp's own history from the update lines, read as the mixer read them at the time: the brake compares a
+    line's loss with the lowest line up to that line. Says which line was the lowest, how many lines were over the
+    too-hard line, the brake checks (every 200th step after 1,000), the stretches of one ramp state with their
+    mean loss and difficulty, and a short table (every `every`-th line, the first line of every state, the lowest).
+    (The first night stopped on RL-4 while its judges were still climbing: the question was what the brake saw.)"""
+    live = [r for r in rows if isinstance(r.get("loss"), (int, float))]
+    out = {"lines": len(live), "lowest": None, "over": 0, "too_hard_line": None, "recover_line": None,
+           "checks": [], "states": [], "table": []}
+    if not live:
+        return out
+    best, lowest, last_state = None, None, None
+    for i, r in enumerate(live):
+        loss, step, state = float(r["loss"]), int(r.get("step", 0)), str(r.get("ramp", ""))
+        best = loss if best is None else min(best, loss)
+        is_lowest = lowest is None or loss < lowest["loss"]
+        if is_lowest:
+            lowest = {"loss": loss, "step": step, "at": r.get("at", "")}
+        hard = loss > HARD_FACTOR * best
+        out["over"] += int(hard)
+        if step % BRAKE_EVERY == 0 and step > BRAKE_AFTER:
+            out["checks"].append({"step": step, "hard": hard})
+        if not out["states"] or out["states"][-1]["state"] != state:
+            out["states"].append({"state": state, "from_step": step, "lines": 0, "loss": 0.0, "d": 0.0,
+                                  "from_at": r.get("at", "")})
+        st = out["states"][-1]
+        st["to_step"], st["lines"], st["at_to"] = step, st["lines"] + 1, r.get("at", "")
+        st["loss"] += loss
+        st["d"] += float(r.get("d", 0.0) or 0.0)
+        if i % every == 0 or state != last_state or is_lowest:
+            out["table"].append({"step": step, "at": r.get("at", ""), "loss": loss, "d": r.get("d"), "ramp": state})
+        last_state = state
+    for st in out["states"]:
+        st["loss"], st["d"] = round(st["loss"] / st["lines"], 3), round(st["d"] / st["lines"], 3)
+    assert lowest is not None                       # the loop ran at least once
+    out["lowest"] = lowest
+    out["too_hard_line"] = round(HARD_FACTOR * lowest["loss"], 4)
+    out["recover_line"] = round(BACK_FACTOR * lowest["loss"], 4)
+    return out
+
+
+def show_ramp(rs: dict) -> None:
+    print("\n8. THE RAMP   the brake compares each line with the lowest line before it")
+    if not rs["lines"]:
+        print("  no line with a loss")
+        return
+    lo = rs["lowest"]
+    print(f"  lowest line {f(lo['loss'], 4)} at step {lo['step']} ({str(lo['at'])[11:16]});  too hard over "
+          f"{f(rs['too_hard_line'], 2)}, recovered under {f(rs['recover_line'], 2)}")
+    print(f"  lines over the too-hard line at their time: {rs['over']} of {rs['lines']}")
+    print("  brake checks, every 200 steps after 1,000, H = too hard:   " + "".join("H" if c["hard"] else "." for c in rs["checks"]))
+    print("  state      from step   to step   lines   mean loss   mean d   began")
+    for st in rs["states"]:
+        print(f"  {st['state']:<9}  {st['from_step']:>9}   {st['to_step']:>7}   {st['lines']:>5}   "
+              f"{f(st['loss'], 3):>9}   {f(st['d'], 3):>6}   {str(st['from_at'])[11:16]}")
+    print("  time    step     loss      d   ramp")
+    for t in rs["table"]:
+        print(f"  {str(t['at'])[11:16]}  {t['step']:>6}  {f(t['loss'], 3):>7}  {f(t['d'], 3):>5}   {t['ramp']}")
+
+
+def writer_summary(run: Path, hours: float | None = None, ramp: bool = False) -> dict:
     """The TEXT path writer's page from its own files: train.jsonl (an update line every 20 steps), judge.jsonl
     (the judges), status.json, STOP_REASON.txt, baseline.json. Nothing is read that the run did not write;
     only means and differences over the lines are computed here. `hours`: the window of the pace and the
-    machine readings (None = the whole stretch)."""
+    machine readings (None = the whole stretch). `ramp`: also the ramp's history (ramp_summary)."""
     rows = read_jsonl(run / "train.jsonl")
     judges = [r for r in read_jsonl(run / "judge.jsonl") if r.get("kind") == "judge"]
 
@@ -536,6 +600,8 @@ def writer_summary(run: Path, hours: float | None = None) -> dict:
            "reservoirs": last.get("reservoirs", {}), "dry": sorted(k for k, v in last.get("dry", {}).items() if v),
            "baseline": {k: base.get(k) for k in ("floor32", "judge_pages", "ref_pages")} if base else {}, "judges": judges,
            "steps_an_hour": None, "lessons_an_hour": None}
+    if ramp:
+        out["ramp"] = ramp_summary(rows)
     first, latest = (at(recent[0]), at(recent[-1])) if len(recent) >= 2 else (None, None)
     if first is not None and latest is not None:
         span = (latest - first).total_seconds()
@@ -606,15 +672,18 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="print the computed numbers as JSON instead of the page")
     ap.add_argument("--fit-target", default="12-09 00:00", help="where the projection aims, 'MM-DD HH:MM' (default: the Tuesday night of the stop)")
     ap.add_argument("--writer", action="store_true", help="read a TEXT-path writer run (train.jsonl, judge.jsonl, status.json): the writer's page")
+    ap.add_argument("--ramp", action="store_true", help="with --writer: also the ramp's history, the brake read as it read itself")
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
     if a.writer:
         whours: float | None = None if a.hours == "seg" or hours is None else float(hours)
-        s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", whours)
+        s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", whours, a.ramp)
         if a.json:
             print(json.dumps(clean(s), indent=1, allow_nan=False))
         else:
             show_writer(s)
+            if a.ramp:
+                show_ramp(s["ramp"])
         return 0
     try:
         datetime.strptime(f"2000 {a.fit_target}", "%Y %m-%d %H:%M")

@@ -254,3 +254,35 @@ def test_the_writers_flag_prints_json_and_the_page(tmp_path, capsys):
     page = capsys.readouterr().out
     assert "THE WRITER" in page and "STOPPED: RL-7: 14 hours of wall clock" in page
     assert "28:+0.50" in page and "40:+0.50" in page and "3 of" not in page
+
+
+def test_the_ramp_page_reads_the_brake_as_it_read_itself(tmp_path, capsys):
+    """Every line is compared with the lowest line before it, as the mixer did; the checks are the 200th steps
+    after 1,000; the table keeps every tenth line, the first line of each state and the lowest line."""
+    run = tmp_path / "ramp"
+    run.mkdir()
+    rows = []
+    for step, loss, d, state in ((20, 5.0, 0.0, "run"), (40, 4.0, 0.2, "run"), (60, 1.0, 0.3, "run"), (80, 3.0, 0.4, "run"),
+                                 (1200, 3.5, 0.9, "back"), (1220, 3.6, 0.7, "hold"), (1240, 3.7, 0.0, "gave_up")):
+        rows.append({"at": ago(100 - step / 60.0), "step": step, "lessons": step * 4, "hours": step / 1000.0,
+                     "loss": loss, "d": d, "ramp": state})
+    (run / "train.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    s = P.writer_summary(run, None, ramp=True)["ramp"]
+    assert s["lines"] == 7 and s["lowest"]["loss"] == 1.0 and s["lowest"]["step"] == 60
+    assert s["over"] == 4                       # 3.0, 3.5, 3.6 and 3.7 are over 1.5; 5.0, 4.0 and 1.0 were never over the lowest before them
+    assert s["too_hard_line"] == 1.5 and s["recover_line"] == 1.2
+    assert s["checks"] == [{"step": 1200, "hard": True}]       # 80 is not past 1,000; 1,200 is a 200th step
+    assert [(t["state"], t["lines"], t["loss"], t["d"]) for t in s["states"]] == [
+        ("run", 4, 3.25, 0.225), ("back", 1, 3.5, 0.9), ("hold", 1, 3.6, 0.7), ("gave_up", 1, 3.7, 0.0)]
+    assert [t["step"] for t in s["table"]] == [20, 40, 60, 1200, 1220, 1240]      # every new lowest line is kept too
+    assert P.main(["--writer", str(run), "--ramp"]) == 0
+    page = capsys.readouterr().out
+    assert "8. THE RAMP" in page and "4 of 7" in page and "H" in page.split("H = too hard:")[1].split("\n")[0]
+    assert P.writer_summary(run, None).get("ramp") is None and P.ramp_summary([])["lines"] == 0
+
+
+def test_the_ramp_page_holds_the_mixers_brake_numbers():
+    from scripts.writer_exp import feed_mixer as FM
+    m = FM.Mixer()
+    assert P.HARD_FACTOR == FM.HARD_FACTOR and P.BACK_FACTOR == FM.BACK_FACTOR
+    assert P.BRAKE_EVERY == m.brake_every and P.BRAKE_AFTER == m.brake_after
