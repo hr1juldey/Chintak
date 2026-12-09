@@ -273,3 +273,141 @@ What it changed in this plan:
 
 What it did not change: Arm O stays in the plan, because the warning against it is from papers, not
 from a measurement.
+
+## 10. The owner's decisions and the checks as they will run (9 December, 17:40 to 19:30)
+
+This section supersedes sections 3 to 8 where they differ.
+
+### 10.1 His decisions, one a line
+
+1. D1, A. The night run stays stopped. The checkpoint of step 10,000 is the base.
+2. D2, A. Checks first, before any change to the training.
+3. D3, A. Levels are drawn by what they learn. Built only after every check is in.
+4. D4, A. Three more checks: the one-pass lesson, noise the authors' way, and the plan (levels 1 to 27).
+   His words: "properly and deterministically so that there are no confusions or no surprises".
+5. D5, A. Order lessons with fixed results, built after the copy check passes.
+6. D6, A and B. His words: "we run it and they also run it parallelly so that whoever has the better
+   compute reaches the best". Their side may run on bigger data or on a bigger model, "case to case
+   whatever fits". The parity rules are ours, written when a recipe passes.
+7. D7, the go. His words: "build and run one check at a time ... first do all the checks then you build".
+   Nothing is built of the level draw, the recipe change or the order lessons until every check has
+   reported.
+
+### 10.2 The protocol of every check
+
+1. One starting state: the checkpoint of step 10,000, on a copy. `runs/writer_v1` is never written.
+2. One seed and one test set: the judge's own pages. The same in every check.
+3. One thing changes a check. Nothing else moves.
+4. The pass number is written here, before the check runs.
+5. One short page a check: the question, the number, pass or fail.
+6. The control runs first. A training check is read against today's recipe, unchanged, for the same
+   card time, from the same checkpoint.
+7. A training check is one seed. One seed is one sample, and is reported as one.
+8. Level numbers are the trainer's: level k is the k-th level, stored at index k minus 1. Groups a
+   level: 419, 524, 655, 819 at levels 28 to 31, then 1,024 up to level 48. Every table prints the
+   groups beside the level, so two numberings cannot be confused.
+9. Results land under `runs/checks/<name>/`, one research note a check under `docs/research/`.
+
+### 10.3 What the records already say (found while planning, 9 December, 18:00 to 19:30)
+
+1. The bar, the raw body alone (8 December, 96 held-out pages, holes of 103 to 252 tokens,
+   `runs/prep/g3_stock.json`): 15.8 of 100 tokens right, greedy (python 12.5, c 14.0, rust 20.8);
+   87.6 of 100 with the true text on its left; 2 of 96 holes exact.
+   The body through codes reads 21.3 on the judge's 24 pages. It stands near the raw body. A hole of
+   250 unknowable tokens is not a ruler any generator passes.
+2. A plain small network a level, reading only the coarse vector at a unit and never the page
+   (8 December, `runs/prep/g2_direct_head.json`, other pages than the judge's: a reference, not a pair).
+3. The body beside that network at step 10,000, on the hard units (the true code is not the level's
+   most common one), in percent right:
+
+   | level | groups | most common code | plain network | the body |
+   |---|---|---|---|---|
+   | 28 | 419 | 0.55 | 9.1 | 10.5 |
+   | 29 | 524 | 0.51 | 11.4 | 13.9 |
+   | 30 | 655 | 0.50 | 13.6 | 12.3 |
+   | 31 | 819 | 0.55 | 18.3 | 16.0 |
+   | 32 | 1,024 | 1.96 | 43.9 | 49.0 |
+   | 33 | 1,024 | 1.85 | 20.3 | 12.3 |
+   | 34 | 1,024 | 2.59 | 16.4 | 7.6 |
+   | 35 | 1,024 | 5.93 | 19.9 | 5.8 |
+   | 36 | 1,024 | 6.72 | 18.6 | 8.2 |
+   | 37 | 1,024 | 48.8 | 50.3 | 0.4 |
+   | 38 | 1,024 | 50.2 | 49.4 | 0.3 |
+   | 39 | 1,024 | 50.2 | 50.4 | 0.2 |
+   | 40 | 1,024 | 55.8 | 56.6 | 0.3 |
+
+   The network's column counts every unit and the body's counts hard units only, so the body's column
+   is the stricter by 2 to 7 points at levels 33 to 36.
+
+4. How to read it:
+   - Levels 37 to 40: the body writes the most common code everywhere. Nothing is learned there.
+   - Levels 33 to 36: the body is UNDER a small network that never sees the page.
+   - Level 32: 5 points above that network. The one level where the page in front of it shows.
+   - Levels 28 to 31: level with that network.
+5. This corrects section 2, line 6: "half the lessons buy nothing" holds for levels 37 to 40, and
+   nearly so for 33 to 36.
+6. The failure plan of 8 December (`docs/handoff/FAILURE_PLAN_2026-12-08.md`) already names two of
+   these checks: the memorise test ("passes when training accuracy climbs past 15 percent") and stage
+   8's cheap test ("the same corruption on the checkpoint, 10 minutes, before training on it").
+
+### 10.4 The checks, in the order they run, with their numbers written first
+
+**Check 1, THE MAP.** No training. About 35 minutes of card.
+Question: where does the writing die, and does the body stand on its own wrong codes better or worse
+than on random ones?
+Per level 28 to 40, on the judge's pages, in percent of hard units right:
+- a. the teacher's codes below. It must equal the judge's last row within 1 point, or the map is void.
+- b. random codes below: a fourth of them, a half, all of them.
+- c. the body's own codes below (how it writes today).
+- d. the first level at which its own code leaves the teacher's, counted over pages.
+- e. its confidence against its correctness, under (a) and under (c): the gap in points a level.
+- f. tokens right in the hole when its own codes start at level j, for every j from 28 to 40, beside
+  the teacher's own reading at that level.
+- g. the raw body filling the same holes, greedy, with nothing of ours in the path (the bar, paired).
+Reading rules, written now:
+- OWN LIKE RANDOM: (c) is within 5 points of "all random" at 9 or more of the 12 levels above 28.
+  Then noise by the unit is a fair stand-in for its own errors.
+- OWN WORSE THAN RANDOM: (c) is more than 5 points under "all random" at 3 levels or more.
+  Then it has to be trained on its own codes.
+- WHERE IT DIES: the first level j where (f) loses 5 points or more against the teacher's reading.
+- CONFIDENCE LIES: the first level where the gap is 15 points or more.
+
+**Check 2, MEMORISE.** About 25 minutes of card. 8 training pages, all 13 levels, 15 passes, from the
+checkpoint.
+- PASS: 95 of 100 hard units right at every taught level with the teacher's codes in front, and 90 of
+  100 tokens right when it writes those 8 pages free.
+- FAIL: it cannot memorise 8 pages. Then no amount of data will do. The plan stops and the head goes
+  to debate (its size: 860,208 parameters for 13 levels of 4,096 codes).
+
+**Check 0, THE CONTROL (runs before every training check).** Today's recipe, unchanged, 3,000 steps
+from the checkpoint, in its own folder, the training red lines off and the machine ones kept.
+- It must stay flat: free writing within 3 points of 21 at steps 1,000, 2,000 and 3,000.
+- If it moves, no training check can be read, and the control is reported first.
+
+**Check 3, ONE PASS (the authors' way).** About 3 hours of card. One lesson teaches all 13 levels of a
+hole, from one pass of the body. The only thing that changes against the control.
+- GATE (the same for Checks 3, 4 and 5): free writing up 8 points or more over its three judges, each
+  judge above the one before, and the teacher-forced gain not more than 0.10 nats under its start.
+
+**Check 4, NOISE THE AUTHORS' WAY.** About 3 hours of card. Single random codes below the taught level,
+a share a level that falls from the coarse levels to the fine, instead of whole levels swapped.
+
+**Check 5, THE PLAN.** About 2 hours of card. Teach levels 24 to 27 (the four coarsest that have enough
+units in a hole: 214 to 419 a page) for 1,000 steps.
+- PASS: the gain over frequency above 0.5 nats at three of the four levels. Then the body can sketch.
+- FAIL: the sketch has to come from its own think draft, as the design says, and never from its codes.
+
+**Check 6, COPY.** About 2 hours 15 minutes of card. Lessons whose answer is visible in the context,
+one lesson in two, 2,000 steps.
+- PASS: 70 of 100 tokens right on held-out copy lessons written free (strong: 90, fail: under 40).
+- The oracle reading, written now: copy free writing 3 times the normal one or more means the page it
+  is shown under-informs it. One and a half times or less means it ignores what it is shown.
+
+Order on the card: 1, 2, 0, 3, 0, 4, 0, 5, 6. The control repeats before each training check because
+each starts from the same checkpoint and the card's state is not trusted between evenings.
+
+### 10.5 What is built now and what waits
+
+Built now, one at a time, each with its tests and its break-tests: the flags and modules of Checks 1
+and 2. They are switches that are off unless asked for, so nothing else in the trainer moves.
+Waits for the checks' pages: everything in 10.1, lines 3 to 5.
