@@ -499,6 +499,11 @@ checkpoint.
 from the checkpoint, in its own folder, the training red lines off and the machine ones kept.
 - It must stay flat: free writing within 3 points of 21 at steps 1,000, 2,000 and 3,000.
 - If it moves, no training check can be read, and the control is reported first.
+- D9 (the owner, 10 December at about 00:35: "You will turn and run check 3 no matter what happens to
+  check 2 or whatever control you are doing. You have to do check 2, check 3 so that we have all the
+  variables known"). This supersedes the line just above: Check 3 runs after the control, whatever the
+  control reads. The control's movement is then one more variable in the report, read beside Check 3's
+  own movement, not a gate.
 - HOW IT RUNS (written 10 December at 00:40, before the launch).
   - D8, A (the owner's letter, 10 December at about 00:30: "Do this as A"). The learning rate is the recipe's
     peak, held flat, as Check 2 ran: adapters 1e-4 and head 1e-3 from the first step
