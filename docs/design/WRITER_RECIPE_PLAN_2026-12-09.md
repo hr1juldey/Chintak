@@ -356,21 +356,27 @@ This section supersedes sections 3 to 8 where they differ.
 Question: where does the writing die, and does the body stand on its own wrong codes better or worse
 than on random ones?
 Per level 28 to 40, on the judge's pages, in percent of hard units right:
-- a. the teacher's codes below. It must equal the judge's last row within 1 point, or the map is void.
+- a. the teacher's codes below. It must equal the judge's last row within 1 point, and its own walk must equal
+  the free writing within half a point, or the map is void.
 - b. random codes below: a fourth of them, a half, all of them.
 - c. the body's own codes below (how it writes today).
 - d. the first level at which its own code leaves the teacher's, counted over pages.
 - e. its confidence against its correctness, under (a) and under (c): the gap in points a level.
 - f. tokens right in the hole when its own codes start at level j, for every j from 28 to 40, beside
-  the teacher's own reading at that level.
+  the teacher's own reading after the last level; and the running reading after each level.
 - g. the raw body filling the same holes, greedy, with nothing of ours in the path (the bar, paired).
-Reading rules, written now:
+Reading rules, written now (and made to agree with the code before the first number, 19:45):
 - OWN LIKE RANDOM: (c) is within 5 points of "all random" at 9 or more of the 12 levels above 28.
   Then noise by the unit is a fair stand-in for its own errors.
-- OWN WORSE THAN RANDOM: (c) is more than 5 points under "all random" at 3 levels or more.
-  Then it has to be trained on its own codes.
-- WHERE IT DIES: the first level j where (f) loses 5 points or more against the teacher's reading.
+- OWN WORSE THAN RANDOM: (c) is more than 5 points under "all random" at 4 levels or more.
+  Then it has to be trained on its own codes. (Four, not three: with twelve levels the two readings
+  cannot both be true.)
+- WHERE IT DIES: the first level where the running reading loses 5 points or more against the teacher's.
+- KILLERS: the levels whose own codes ALONE cost 5 points or more (tokens right with its own codes
+  from level j upward, against from j + 1 upward).
 - CONFIDENCE LIES: the first level where the gap is 15 points or more.
+Built 9 December at 19:38, commit 8a295b9: the switch `--map N` (off unless asked), `scripts/writer_exp/map_test.py`,
+22 tests, 69 deliberate breaks all caught. The run: `--judge-only --map 24` from the copy `runs/writer_show`.
 
 **Check 2, MEMORISE.** About 25 minutes of card. 8 training pages, all 13 levels, 15 passes, from the
 checkpoint.
