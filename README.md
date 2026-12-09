@@ -28,7 +28,7 @@ those codes back into exact text.
 | Body | reads and understands | tokens become meaning vectors (Qwen2.5-Coder-1.5B, frozen) | no |
 | Codebook encoder | compresses a page into codes | 1,024 tokens become 5,109 codes in 32 levels | yes, running now |
 | Readout | spells codes back into text | 5,109 codes become the 1,024 tokens again, all at once | yes, running now |
-| Writer | decides the codes of the new text | context becomes the codes of the new page, a level at a time | yes, not started |
+| Writer | decides the codes of the new text | context becomes the codes of the new page, a level at a time | yes, first night done |
 | Judge | grades the edit | the task's tests fail before the fix and must pass after | no |
 
 The 5,109 codes of a page form a pyramid. Level 1 holds one code, the gist. Level 32 holds 1,024
@@ -48,14 +48,14 @@ are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109
 5. The readout turns the new pyramid into the tokens of the new text in one pass.
 6. The new text is spliced into the file and the tests run. The verdict is pass or fail.
 
-## Where it stands (5 December 2026)
+## Where it stands (9 December 2026)
 
 | Part | State |
 |---|---|
 | Tokenizer | fixed. The Qwen2.5-Coder tokenizer was chosen over eight others by measurement: it uses 0.554 times as many tokens as GPT-2 on the same 4,000 Python files |
 | Body | fixed and frozen. Qwen2.5-Coder-1.5B. It is not trained in this stage |
-| Codebook v2 | training since 00:00 IST on 5 December 2026, 205 million parameters, about 11,000 tokens per second, one checkpoint per hour. Not converged. The first checkpoint to measure is planned for Monday 7 December |
-| Writer | not built for codebook v2. Two things are decided: it writes a page in parallel and never one token at a time, and its starting weights are borrowed from the body's top layers rather than random |
+| Codebook v2 | last measured 7 December 2026, 23:35 IST, step 8,604: token exact 99.30 / 98.69 / 99.68 percent (Python, C, Rust), whole page exact 35.2 percent, 2.26 billion tokens seen in 57.97 train hours, 8,754 tokens per second wall clock. The lane is paused while the writer trains on the same card |
+| Writer | first night done (9 December, 8.77 hours, 40,080 lessons, step 10,000): its level-32 codes 49.4 percent right, free decode 21.3 percent of tokens right. It stopped itself under rule RL-2, training loss down 0.672 while the taught band's gain did not rise; the next run follows recipe plan 10.4. Two standing decisions hold: it writes a page in parallel and never one token at a time, and its starting weights are borrowed from the body's top layers rather than random |
 | Test and training environment | SWE-rebench V2 (arXiv 2602.23866), 32,079 containerised tasks in 20 languages with pre-built Docker images, chosen on 5 December 2026 |
 
 ## Results so far
@@ -69,6 +69,10 @@ are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109
 | Codebook v2, token accuracy on held-out pages | Python 78.5%, C 78.1%, Rust 88.2% (inflated, see the note below) | Python: 256 pages, step 37,059, 304M tokens seen, 07:48 IST. C and Rust: 256 pages each, step 44,416, 364M tokens seen, 09:28 IST | `results/codec_v2_snapshot_2026-12-05.json` |
 | Codebook v2, whole page exact | Python 1.2% (3 of 256), C 5.9% (15 of 256), Rust 0.0% (0 of 256) | same | same |
 | Codebook v2 speed | about 11,000 tokens per second | RTX 3060 12 GB, bf16, micro-batch 8, 32 micro-batches per update | `runs/codec_v2/status.json` |
+| Codebook v2, token accuracy on held-out pages | Python 99.30%, C 98.69%, Rust 99.68% | step 8,604, 2.26 billion tokens seen, 57.97 train hours, 7 December 2026 23:35 IST | MLflow, chintak.codec-v2, run 311b4169 |
+| Codebook v2, whole page exact | Python 24.61%, C 34.77%, Rust 46.09% (mean 35.16%) | same | same |
+| Codebook v2, wall throughput | 8,754 tokens per second (9,462 in train) | same | same |
+| Writer, first night over codebook v2 | its level-32 codes 49.4% right; free decode 21.3% of tokens right | 8.77 hours, 40,080 lessons, step 10,000, 9 December 2026 11:55 IST, stopped by rule RL-2 | MLflow, chintak.writer, run 9ffd1309 |
 | Writer head v1 | 0 of 9 exam tasks solved, 20 of 100 texts written exactly | head over the 48-token codebook, before any reinforcement learning | `docs/research/NCM_SCALE_AND_LADDER.md` |
 
 The v1 codebook missed its own target, which is why v2 exists. V1 used 48-token windows. Only a
