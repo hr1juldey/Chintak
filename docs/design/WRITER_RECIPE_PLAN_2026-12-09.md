@@ -430,6 +430,21 @@ checkpoint.
     same copy) is the owner's decision, never the agent's. Floored: those two means within 2 percent of
     each other. That reads as "does not fit": a true fail, the plan stops. Between 2 and 5 percent: the
     page says "unclear", and the owner decides.
+  - RESULT (run 22:17:17 to 22:40:13 on 9 December, from the fresh copy; code 2b0c922; 1,560 lessons in
+    390 steps; 22 minutes 17 seconds for the check itself): VERDICT FAIL, a narrow one. Hard units right
+    with the teacher's codes in front, before and after: 28: 20.36 to 99.05; 29: 23.52 to 98.65; 30:
+    20.73 to 97.76; 31: 25.40 to 97.87; 32: 63.12 to 97.41; 33: 23.62 to 95.83; 34: 11.80 to 97.71; 35:
+    9.48 to 98.09; 36: 8.85 to 96.55; 37: 3.41 to 95.42; 38: 4.07 to 94.15; 39: 4.21 to 96.46; 40: 3.36
+    to 93.08. Levels short of 95: 38 (10 units of 1,180) and 40 (20 units of 1,011). The same 8 pages
+    written free: 26.41 to 84.36 of 100 (1,942 of 2,302 tokens; 130 short of 90). The loss by pass: 4.22
+    to 0.17; passes 13 to 15 are 36.3 percent under passes 10 to 12: STILL FALLING. By the reading rule
+    above: not enough teaching at 15 passes. The verdict stays FAIL. An extension is the owner's
+    decision; none was started.
+    Read: the head and the adapters can hold 8 pages (93 to 99 of 100 at every level in 390 steps), so
+    "too small a head" is not the cause of the flat free writing. The gap that stays is the map's: 93
+    to 99 with the teacher's codes in front, 84 on its own codes, on pages it has just learned. Not
+    measured: pages it has never seen, and where more passes stop.
+    Note: docs/research/MEMORISE_CHECK_2026-12-09.md.
 
 **Check 0, THE CONTROL (runs before every training check).** Today's recipe, unchanged, 3,000 steps
 from the checkpoint, in its own folder, the training red lines off and the machine ones kept.
