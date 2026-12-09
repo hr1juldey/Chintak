@@ -422,6 +422,14 @@ checkpoint.
     on any resume by design, and this check has no judge history of its own.
   - The run: a fresh copy of the untouched checkpoint under `runs/checks/memorise/`, launched
     `--memorise 8 --warmup 1 --horizon 1000000000 --no-mlflow`, when the card is free.
+  - Written 9 December at 22:32, while the check was running and before any of its numbers was seen:
+    how a FAIL is read (Kolkata's guard, their #150, adopted in #151). The page prints the training loss
+    of each of the 15 passes. The verdict is the pass numbers', and they do not move. The loss says which
+    kind of FAIL it is. Still falling: the mean loss of passes 13 to 15 is 5 percent or more under the
+    mean of passes 10 to 12. That reads as "not enough teaching", and an extension (more passes from the
+    same copy) is the owner's decision, never the agent's. Floored: those two means within 2 percent of
+    each other. That reads as "does not fit": a true fail, the plan stops. Between 2 and 5 percent: the
+    page says "unclear", and the owner decides.
 
 **Check 0, THE CONTROL (runs before every training check).** Today's recipe, unchanged, 3,000 steps
 from the checkpoint, in its own folder, the training red lines off and the machine ones kept.
