@@ -307,6 +307,9 @@ This section supersedes sections 3 to 8 where they differ.
    level: 419, 524, 655, 819 at levels 28 to 31, then 1,024 up to level 48. Every table prints the
    groups beside the level, so two numberings cannot be confused.
 9. Results land under `runs/checks/<name>/`, one research note a check under `docs/research/`.
+10. Every check starts from a fresh copy of the untouched checkpoint file (`runs/writer_v1/ckpt/state.pt`,
+    965,598,941 bytes, saved 11:55:43). A judge-only pass saves its copy's checkpoint again at close: the
+    weights do not move, the file does (found on 9 December, 20:24).
 
 ### 10.3 What the records already say (found while planning, 9 December, 18:00 to 19:30)
 
@@ -377,6 +380,18 @@ Reading rules, written now (and made to agree with the code before the first num
 - CONFIDENCE LIES: the first level where the gap is 15 points or more.
 Built 9 December at 19:38, commit 8a295b9: the switch `--map N` (off unless asked), `scripts/writer_exp/map_test.py`,
 22 tests, 69 deliberate breaks all caught. The run: `--judge-only --map 24` from the copy `runs/writer_show`.
+
+RESULT (9 December, 20:25; one page: `docs/research/MAP_CHECK_2026-12-09.md`). The map is not void: the
+teacher's codes read within 0.18 points of the judge's row, and its own walk reads 21.29, as the free
+writing does.
+1. It dies at level 28. One own level takes the reading from 37.32 to 29.12.
+2. Killers: levels 28 to 33. Level 32 alone costs 25.37 points.
+3. Handed the teacher's codes through level 32, the same body reads 81.72. Writing from 28 on, 21.29.
+4. Its own codes are no better than random from level 32 on, and under random at 33, 34 and 36.
+5. It is over-sure under its own codes from level 33 on (16 to 22 points), and at 37 to 40 (62 to 74).
+6. The raw body alone reads 13.13 on the same holes; through codes 21.29.
+Read: "it never stands on its own codes" is measured and is the near cause. A confidence stop cannot be
+built on this body as it is. Cost: 18 minutes 24 seconds of card for the map. Next: Check 2.
 
 **Check 2, MEMORISE.** About 25 minutes of card. 8 training pages, all 13 levels, 15 passes, from the
 checkpoint.
