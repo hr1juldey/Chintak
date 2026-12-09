@@ -592,12 +592,14 @@ class Run:
         if void:
             text = f"VOID. The teacher's codes read {diff} points from the judge's row; its own walk {free_diff} from the free writing.\n" + text
         path = MT.write(self.out, self.step, text)
+        html = path.with_name(f"{path.stem}_readable.html")          # the same map as a picture, beside its page
+        html.write_text(MT.html_page(self.step, taugh, {k: int(self.levels[k - 1]) for k in taugh}, rows, v, bar), encoding="utf-8")
         yes = lambda b: "YES" if b else "no"
         print(f"the flag --map read {len(ctxs)} pages: own like random {yes(v['own_like_random'])}, own worse than random "
               f"{yes(v['own_worse_than_random'])}, dies at {v['dies_at']}, killers {v['killers'] or 'none'}; "
-              f"raw body {bar['raw']} against codes {bar['codes']}{' VOID' if void else ''}; {path}", flush=True)
+              f"raw body {bar['raw']} against codes {bar['codes']}{' VOID' if void else ''}; {path}; the picture {html}", flush=True)
         return {"pages": len(ctxs), "levels": taugh, "groups": {k: int(self.levels[k - 1]) for k in taugh}, "rows": rows,
-                "first_wrong": keep["first"], "verdicts": v, "bar": bar, "void": void,
+                "first_wrong": keep["first"], "verdicts": v, "bar": bar, "void": void, "html": str(html),
                 "harness": {"teacher_diff": diff, "free_diff": free_diff}, "path": str(path), "seconds": round(time.time() - t0, 1)}
 
     def fill_raw(self, ctx, n):

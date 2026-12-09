@@ -33,6 +33,20 @@ RULE_NEAR_LEVELS, RULE_WORSE_LEVELS = 9, 4
 EDGES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0 + 1e-9)     # the last edge is open: a probability of one is in the last bin
 SEED = 20261209
 NAMES = ("teacher",) + tuple(f"rand_{r}" for r in RATES) + ("own",)
+COLORS = {"teacher": "#6ea8fe", "rand_0.25": "#a9b4c3", "rand_0.5": "#7b8796", "rand_1.0": "#4a5563", "own": "#ff9f43"}
+WORDS = {"teacher": "the teacher's codes below", "rand_0.25": "a fourth of the codes random",
+         "rand_0.5": "half of the codes random", "rand_1.0": "all the codes random", "own": "its own codes below"}
+CURVES = (("teacher_read", "#6ea8fe", "the teacher's codes: the hole reads"),
+          ("own_run", "#ff9f43", "its own codes from level 28: the hole reads"),
+          ("own_from", "#4dd08c", "its own codes from this level up, the teacher's below"))
+_STYLE = ("body{background:#14171c;color:#e8ecf1;font:20px/1.45 system-ui,sans-serif;margin:24px;max-width:1040px}"
+          "h1{font-size:27px;margin:0 0 6px}h2{font-size:22px;margin:28px 0 10px}h3{font-size:20px;margin:16px 0 4px;color:#dfe6ee}"
+          ".sub,.lab{color:#aab6c5}.lv{display:grid;grid-template-columns:190px 1fr 62px;align-items:center;gap:12px;margin:4px 0}"
+          ".bar{height:17px;border-radius:4px;min-width:1px}.val{text-align:right;font-variant-numeric:tabular-nums}"
+          ".leg{display:flex;flex-wrap:wrap;gap:10px 22px;margin:4px 0 10px}.leg span{display:inline-flex;align-items:center;gap:8px}"
+          ".sw{display:inline-block;width:24px;height:15px;border-radius:3px}"
+          ".say{background:#1d222b;border-left:5px solid #6ea8fe;padding:10px 14px;margin:10px 0;border-radius:4px}"
+          "svg text{fill:#aab6c5;font:15px system-ui,sans-serif}")
 
 
 def corrupt(codes, n_below, rate, gen, n_codes):
@@ -152,6 +166,79 @@ def write(out, step, text):
     return path
 
 
+def _num(x):
+    """A number for the page: plain, and `none` for nothing."""
+    return "none" if x is None else f"{x:g}"
+
+
+def _bar_row(label, color, value):
+    """One bar with its label at the left and its number at the right. A zero shows a hairline, so the row is seen."""
+    return (f'<div class="lv"><div class="lab">{label}</div><div class="bar" style="width:{max(0.4, float(value)):.2f}%;'
+            f'background:{color}"></div><div class="val">{_num(value)}</div></div>')
+
+
+def _curves(levels, rows):
+    """Three lines over the levels: where the reading of the hole stands after each level."""
+    width, height, x0, bottom = 980, 340, 52, 306
+    x = {k: x0 + i * (width - x0 - 16) / max(1, len(levels) - 1) for i, k in enumerate(levels)}
+    y = lambda v: bottom - float(v) * (bottom - 14) / 100.0
+    out = [f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="the hole reads">']
+    out += [f'<line x1="{x0}" y1="{y(t)}" x2="{width - 8}" y2="{y(t)}" stroke="#2a313c"/>'
+            f'<text x="8" y="{y(t) + 5}">{t}</text>' for t in (0, 25, 50, 75, 100)]
+    out += [f'<text x="{x[k] - 10}" y="{height - 8}">{k}</text>' for k in levels]
+    out += [f'<polyline fill="none" stroke="{c}" stroke-width="3.5" stroke-linejoin="round" points="'
+            + " ".join(f"{x[k]:.1f},{y(rows[k][key]):.1f}" for k in levels) + '"/>' for key, c, _ in CURVES]
+    legend = "".join(f'<span><i class="sw" style="background:{c}"></i>{name}</span>' for _, c, name in CURVES)
+    return f'<div class="leg">{legend}</div>' + "".join(out) + "</svg>"
+
+
+def html_page(step, levels, groups, rows, verdicts_, bar):
+    """The map as one picture on a dark page: a block a level, five bars a block; under it the hole's reading after
+    each level; then what one level's own codes cost alone; then the readings and the bar. Plain HTML and inline SVG,
+    no script, no clock. The same input gives the same page."""
+    v = verdicts_
+    head = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The map, step {step}</title>'
+            f'<style>{_STYLE}</style></head><body><h1>Check 1, the map. Step {step}.</h1>'
+            '<p class="sub">Levels 28 to 40. Of 100 hard units, how many codes are right, by what stands under the '
+            f'level. {bar["pages"]} pages, one seed. Hard: the true code is not the level\'s most common one.</p>'
+            '<div class="leg">' + "".join(f'<span><i class="sw" style="background:{COLORS[n]}"></i>{WORDS[n]}</span>' for n in NAMES)
+            + "</div>")
+    blocks = "".join(f"<h3>level {k} · {groups[k]} groups</h3>"
+                     + "".join(_bar_row("", COLORS[n], rows[k][n]) for n in NAMES) for k in levels)
+    alone = "".join(_bar_row(f"level {k}", "#ef6a6a" if v["alone"][k] >= LOST else "#5b6675", v["alone"][k]) for k in levels)
+    says = "".join(f'<div class="say">{line}</div>' for line in (
+        f"<b>Where the writing dies:</b> level {_num(v['dies_at'])}.",
+        f"<b>Levels whose own codes alone cost {LOST:g} points or more:</b> {', '.join(str(k) for k in v['killers']) or 'none'}.",
+        f"<b>Its confidence first lies at level:</b> {_num(v['confidence_lies_at'])}.",
+        (f"<b>Its own codes read like random ones:</b> {'yes' if v['own_like_random'] else 'no'} "
+         f"({v['levels_near_random']} of {len(levels) - 1} levels).")))
+    the_bar = (_bar_row("the raw body alone", "#6ea8fe", bar["raw"]) + _bar_row("the body through codes", "#ff9f43", bar["codes"])
+               + "".join(_bar_row(l, "#7b8796", x) for l, x in (bar.get("langs") or {}).items()))
+    return (head + "<h2>Codes right, by what stands under the level</h2>" + blocks
+            + "<h2>The hole reads: tokens right after each level</h2>" + _curves(levels, rows)
+            + "<h2>What one level costs when it carries its own codes</h2>" + alone
+            + "<h2>The readings</h2>" + says + "<h2>The bar: tokens right in the same holes</h2>" + the_bar + "</body></html>\n")
+
+
+def html_from_row(row):
+    """The picture of a judge row as saved. JSON turns level numbers into strings; they are turned back."""
+    m = row["map"]
+    v = dict(m["verdicts"], alone={int(k): x for k, x in m["verdicts"]["alone"].items()})
+    return html_page(row["step"], [int(k) for k in m["levels"]], {int(k): g for k, g in m["groups"].items()},
+                     {int(k): r for k, r in m["rows"].items()}, v, m["bar"])
+
+
+def main(argv=None):
+    """`python -m scripts.writer_exp.map_test JUDGE_JSONL OUT_HTML`: the picture of the last row's map."""
+    import json
+    import sys
+
+    a = sys.argv[1:] if argv is None else argv
+    row = json.loads(Path(a[0]).read_text().strip().splitlines()[-1])
+    Path(a[1]).write_text(html_from_row(row), encoding="utf-8")
+    return 0
+
+
 @contextlib.contextmanager
 def raw_body(layers):
     """Every LoRA scale at zero while the block runs, so the body is the raw one. Each scale is put back after, even
@@ -179,3 +266,7 @@ def bar(raw_fill, ctxs, pages, span, langs=None):
     names = sorted({r["lang"] for r in rows if r["lang"]})
     out["langs"] = {n: round(float(np.mean([r["raw"] for r in rows if r["lang"] == n])), 2) for n in names}
     return out
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -7,6 +7,7 @@ so much is a killer), LIE 15 points (its confidence lies there).
 from __future__ import annotations
 
 import inspect
+import json
 import re
 from pathlib import Path
 
@@ -261,6 +262,8 @@ def test_the_map_walk_reads_the_teacher_random_and_own_codes_on_the_free_writing
     assert out["verdicts"]["killers"] == [] and out["verdicts"]["dies_at"] is None
     assert rows[28]["gap_teacher"] == pytest.approx(94.74, abs=0.01) and out["verdicts"]["confidence_lies_at"] == 28   # a one-hot logit of 1 among 50 classes: 5 percent sure of codes it gets all right
     assert "CHECK 1, THE MAP" in Path(out["path"]).read_text()
+    assert Path(out["html"]).parent == Path(out["path"]).parent                    # the picture lies beside the page
+    assert "Check 1, the map. Step 10000." in Path(out["html"]).read_text(encoding="utf-8")
 
 
 def test_a_body_wrong_from_its_first_level_is_ledgered_there_and_reads_its_own_codes_at_every_level(monkeypatch, tmp_path):
@@ -352,3 +355,59 @@ def test_map_the_argument_parses_and_a_negative_is_refused(monkeypatch, tmp_path
         W.main(["--out", str(tmp_path), "--map", "-1"])
     with pytest.raises(SystemExit):
         W.main(["--out", str(tmp_path), "--map", "two"])
+
+
+# ---- the picture of the map -----------------------------------------------------------------------------------------
+
+
+BAR = {"raw": 15.8, "codes": 21.3, "pages": 6, "langs": {"python": 12.5, "c": 14.0, "rust": 20.8}}
+GROUPS = {k: k * 10 for k in LEVELS}
+
+
+def verdicts_of():
+    rows = rows_of()
+    return MT.verdicts({k: 50.0 for k in LEVELS}, {k: 7.0 for k in LEVELS}, {k: 6.0 for k in LEVELS},
+                       {k: rows[k]["teacher_read"] for k in LEVELS}, {k: rows[k]["own_run"] for k in LEVELS},
+                       {k: rows[k]["own_from"] for k in LEVELS}, 99.22, {k: rows[k]["gap_own"] for k in LEVELS}, LEVELS)
+
+
+def saved_row():
+    """A judge row's map block as JSON gives it back: every level number a string."""
+    m = {"levels": LEVELS, "groups": GROUPS, "rows": rows_of(), "verdicts": verdicts_of(), "bar": BAR, "pages": 6}
+    return json.loads(json.dumps({"step": 10000, "map": m}))
+
+
+def test_the_picture_has_a_level_a_block_five_bars_three_curves_and_no_clock():
+    page = MT.html_page(10000, LEVELS, GROUPS, rows_of(), verdicts_of(), BAR)
+    assert page.count("<h3>level ") == 13                                  # a block a level
+    assert page.count('class="bar"') == 5 * 13 + 13 + 2 + 3                 # five bars a level, one "alone" a level, the bar and its languages
+    assert page.count("<polyline") == 3                                    # the teacher's reading, its own from 28, its own from each level
+    for word in ("level 40", "400", "the raw body alone", "15.8", "21.3", "Where the writing dies:</b> level 28.", "none"):
+        assert word in page, word
+    assert "<script" not in page and re.search(r"\d\d:\d\d", page) is None  # nothing runs, nothing ticks
+    assert MT.html_page(10000, LEVELS, GROUPS, rows_of(), verdicts_of(), BAR) == page
+    v = verdicts_of()                        # the last level is a killer in this fixture (own_from is a flat 20, the teacher's 99.22)
+    assert v["killers"] == [40] and "or more:</b> 40." in page
+    assert 'background:#ef6a6a"></div><div class="val">79.22</div>' in page
+    v = dict(v, killers=[], alone={k: 1.0 for k in LEVELS})
+    quiet = MT.html_page(10000, LEVELS, GROUPS, rows_of(), v, BAR)
+    assert "or more:</b> none." in quiet and "#ef6a6a" not in quiet
+
+
+def test_a_bar_is_as_long_as_its_number_and_a_zero_shows_a_hairline():
+    page = MT.html_page(10000, LEVELS, GROUPS, rows_of(), verdicts_of(), BAR)
+    assert 'width:15.80%;background:#6ea8fe"></div><div class="val">15.8</div>' in page     # the raw body alone
+    assert 'width:21.30%;background:#ff9f43"></div><div class="val">21.3</div>' in page     # through codes
+    rows = rows_of()
+    rows[28]["teacher"] = 0.0
+    assert 'width:0.40%;background:#6ea8fe"></div><div class="val">0</div>' in MT.html_page(10000, LEVELS, GROUPS, rows, verdicts_of(), BAR)
+
+
+def test_a_saved_row_draws_the_same_picture_as_the_live_one():
+    assert MT.html_from_row(saved_row()) == MT.html_page(10000, LEVELS, GROUPS, rows_of(), verdicts_of(), BAR)
+
+
+def test_the_command_draws_the_last_row(tmp_path):
+    log, out = tmp_path / "judge.jsonl", tmp_path / "map.html"
+    log.write_text(json.dumps({"step": 9000, "map": {}}) + "\n" + json.dumps(saved_row()) + "\n")
+    assert MT.main([str(log), str(out)]) == 0 and "Step 10000" in out.read_text(encoding="utf-8")
