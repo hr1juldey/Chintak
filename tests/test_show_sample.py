@@ -250,6 +250,7 @@ def judged(run, tmp_path):
     import torch
     run.out, run.mrun, run.hist, run.step = tmp_path, None, [], 8000
     run.why = getattr(run, "why", 0)             # the flag --why off, unless the test set it
+    run.map = getattr(run, "map", 0)             # the flag --map off, unless the test set it
     run.top, run.floor, run.last_loss = [0] * 48, [0.0] * 48, 4.5
     run.ent = torch.full((48,), 5.0)
     run.mixer = SimpleNamespace(recent_loss=lambda: 4.5)

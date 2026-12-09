@@ -66,6 +66,7 @@ from scripts.writer_exp import p1_codes as P1               # noqa: E402
 from scripts.writer_exp import show_sample as SH            # noqa: E402
 from scripts.writer_exp import targets as TG                # noqa: E402
 from scripts.writer_exp import why_test as WT               # noqa: E402
+from scripts.writer_exp import map_test as MT
 from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
 BODY = "Qwen/Qwen2.5-Coder-1.5B"
@@ -230,6 +231,7 @@ class Run:
         self.judge_set = set(judge_steps(a.steps or 10 ** 9))
         self.show = int(getattr(a, "show", 0))          # the debugging flag --show: pages a judge writes as text (0 = off)
         self.why = int(getattr(a, "why", 0))            # the debugging flag --why: broken functions written under four orders (0 = off)
+        self.map = int(getattr(a, "map", 0))            # the debugging flag --map: the map, on this many of the free writing's pages (0 = off)
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -280,6 +282,7 @@ class Run:
         self.model.config.use_cache = False
         self.model.train()                 # training mode switches gradient checkpointing on (the smoke run of S8: 11.3 GB and out of memory without it)
         self.loras = inject_lora(self.model, a.r, a.alpha, 0.05)
+        self.raw_fill = self.fill_raw              # the map's bar: the raw body alone on the judge's holes
         self.model.to(self.dev)
         self.model.base_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         self.head = P1.CodeHead(self.model.base_model.get_input_embeddings().embedding_dim, n_codes, len(self.levels)).to(self.dev)
@@ -391,6 +394,8 @@ class Run:
             res["show"] = self.show_file(show)       # the flag --show: the text file it wrote (it judges nothing)
         if self.why:
             res["why"] = self.why_test()             # the flag --why: does the instruction move the writing? (it judges nothing)
+        if self.map:
+            res["map"] = self.map_pass(res)          # the flag --map: where the writing dies (it judges nothing)
         return res
 
     def free_write(self, show: SH.Show | None = None) -> dict:
@@ -439,6 +444,173 @@ class Run:
                 "pages": len(pages),
                 "codes_right_pct": round(100.0 * codes_right / max(1, sum(int(cl[k - 1].numel()) for k in TAUGHT)), 3),
                 "seconds": round(time.time() - t0, 1)}
+
+    def score_level(self, given, k, ctx, span):
+        """One reading of the body at level k with `given` codes below it: its codes, the probability it gave each, and
+        the hole's units. The same calls as `free_write`, one level. No gradient is kept."""
+        import torch
+
+        with torch.no_grad():
+            z = P1.cum_latent(self.rel.model.vq, given, k - 1)
+            hole = P1.hole_input(self.rel, "text", z, span, self.dev, self.amp)
+            u, places = P1.unit_rows(self.levels[k - 1], FRAME, span)
+            with torch.autocast(self.dev.type, dtype=torch.bfloat16, enabled=self.amp):
+                scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, torch.as_tensor(places, device=self.dev), k - 1)
+            conf, own = torch.softmax(scores.float(), -1).max(-1)
+        return own, conf, torch.as_tensor(u, device=self.dev)
+
+    def read_pct(self, codes, k, want, span):
+        """The hole's tokens right, in percent, a page at a time, reading `codes` through level k."""
+        import torch
+
+        from scripts.writer_exp.body import autocast_ctx
+
+        with torch.no_grad(), autocast_ctx(self.dev, self.amp):
+            t = TG.readout_tokens(self.rel.model, P1.cum_latent(self.rel.model.vq, codes, k)[:, span.a:span.b])
+        return [100.0 * float(x) for x in (t == want).float().mean(-1)]
+
+    def map_teacher(self, sl, ctx_all, cl_all, keep, span):
+        """The teacher's codes below, on one batch of judge pages: what the body writes over a clean page."""
+        import torch
+
+        ctx = torch.as_tensor(ctx_all[sl], device=self.dev)
+        for k in TAUGHT:
+            own, conf, u = self.score_level([c[sl] for c in cl_all], k, ctx, span)
+            tgt = cl_all[k - 1][sl][:, u]
+            keep["acc"]["teacher"][k].append(MT.hits(own, tgt, conf, int(self.top[k - 1])))
+            hard = tgt != int(self.top[k - 1])
+            keep["conf"]["teacher"][k][0] += conf[hard].tolist()
+            keep["conf"]["teacher"][k][1] += (own == tgt)[hard].tolist()
+
+    def map_random(self, given, k, ctx, gen, keep, span):
+        """Random codes below level k, a code at a time, at the three shares; the teacher's codes at and above it."""
+        for rate in MT.RATES:
+            own, conf, u = self.score_level(MT.corrupt(given, k - 1, rate, gen, self.n_codes), k, ctx, span)
+            keep["acc"][f"rand_{rate}"][k].append(MT.hits(own, given[k - 1][:, u], conf, int(self.top[k - 1])))
+
+    def map_cascade(self, given, j, ctx, want, keep, span):
+        """The body's own codes from level j upward and the teacher's below, read out after the last level. From the
+        first level on it IS today's writing: its codes, its confidence, the first level it leaves the teacher's and
+        the reading after each level are kept."""
+        first, codes = [None] * given[0].shape[0], [c.clone() for c in given]
+        for k in range(j, TAUGHT[-1] + 1):
+            own, conf, u = self.score_level(codes, k, ctx, span)
+            tgt, top = given[k - 1][:, u], int(self.top[k - 1])
+            codes[k - 1][:, u] = own
+            if j != TAUGHT[0]:
+                continue
+            hard = tgt != top
+            keep["acc"]["own"][k].append(MT.hits(own, tgt, conf, top))
+            keep["conf"]["own"][k][0] += conf[hard].tolist()
+            keep["conf"]["own"][k][1] += (own == tgt)[hard].tolist()
+            first = [f if f is not None else (k if w else None) for f, w in zip(first, (own != tgt).any(-1).tolist())]
+            keep["read"]["own"][k] += self.read_pct(codes, k, want, span)
+        keep["from"][j] += self.read_pct(codes, TAUGHT[-1], want, span)
+        if j == TAUGHT[0]:
+            for f in first:
+                keep["first"][f if f is not None else "never"] = keep["first"].get(f if f is not None else "never", 0) + 1
+
+    def map_batch(self, sl, ctxs, pages, langs, idx, cl, want, gen, keep, span):
+        """One batch of the map, on the pages the free writing reads (`idx`: their numbers among the judge's pages): the
+        teacher's reading after each level, random codes below, the body's own codes from every level upward, and the
+        raw body on the same holes."""
+        import torch
+
+        ctx, given = torch.as_tensor(ctxs[sl], device=self.dev), [c[sl] for c in cl]
+        for k in TAUGHT:
+            keep["read"]["teacher"][k] += self.read_pct(given, k, want, span)
+            self.map_random(given, k, ctx, gen, keep, span)
+        for j in TAUGHT:
+            self.map_cascade(given, j, ctx, want, keep, span)
+        filled = MT.bar(self.raw_fill, ctxs[sl], pages[sl], (span.a, span.b), langs[sl])["pages"]
+        keep["raw"] += [dict(r, judge_page=idx[sl.start + r["page"]]) for r in filled]
+
+    def map_pass(self, res: dict) -> dict:
+        """Check 1, the map (the flag --map N): N of the pages the free writing reads. Read-only: it trains nothing and
+        moves no reading. A level (28 to 40), in percent of the hard units right (the true code is not the level's most
+        common one): the teacher's codes below; random codes below at three shares; the body's own codes below. Beside
+        them the first level its own code leaves the teacher's, its confidence against its correctness, the hole's
+        tokens right when its own codes start at a level, and the raw body alone on the same holes. The teacher's codes
+        are read on EVERY judge page beside the judge's own row: more than one point apart, or its own walk more than
+        half a point from the free writing, and the map is VOID. The rules were written before any number was seen
+        (map_test.py; docs/design/WRITER_RECIPE_PLAN_2026-12-09.md, 10.4)."""
+        import torch
+
+        t0 = time.time()
+        span, taugh, pick = self.judge_span, list(TAUGHT), slice(None, None, 2)
+        ctx_all, cl_all = self.judge_contexts(), TG.split_codes(self.bank_judge, self.levels)
+        ctxs, pages = ctx_all[pick][:self.map], self.judge_pages[pick][:self.map]
+        idx = [i for i in range(len(self.judge_pages))[pick]][:self.map]      # the judge pages read, by their own numbers
+        langs = [self.judge_langs[i] for i in idx]
+        truth = [torch.as_tensor(np.asarray(pg[span.a:span.b], dtype=np.int64), device=self.dev) for pg in pages]
+        cl = [c[pick][:self.map] for c in cl_all]
+        gen = torch.Generator(device=self.dev).manual_seed(MT.SEED)
+        keep = {"acc": {n: {k: [] for k in taugh} for n in MT.NAMES},
+                "conf": {n: {k: [[], []] for k in taugh} for n in ("teacher", "own")},
+                "read": {n: {k: [] for k in taugh} for n in ("teacher", "own")}, "from": {k: [] for k in taugh},
+                "first": {}, "raw": []}
+        self.model.eval()
+        try:
+            for i in range(0, len(ctxs), 4):
+                self.map_batch(slice(i, i + 4), ctxs, pages, langs, idx, cl, torch.stack(truth[i:i + 4]), gen, keep, span)
+            for i in range(0, len(ctx_all), 8):
+                self.map_teacher(slice(i, i + 8), ctx_all, cl_all, keep, span)
+        finally:
+            self.model.train()
+
+        def mean(xs):
+            return round(float(np.mean(xs)), 2) if len(xs) else 0.0
+
+        merged = {}
+        for n, per in keep["acc"].items():
+            merged[n] = {k: MT.merge(v) for k, v in per.items()}
+        gaps = {}
+        for n, per in keep["conf"].items():
+            gaps[n] = {k: MT.gap(MT.table(*per[k])) for k in taugh}
+        rows = {}
+        for k in taugh:
+            rows[k] = {n: MT.pct(merged[n][k]["hard_right"], merged[n][k]["hard_units"]) for n in MT.NAMES}
+            rows[k].update(gap_teacher=gaps["teacher"][k], gap_own=gaps["own"][k], first_wrong=keep["first"].get(k, 0),
+                           teacher_read=mean(keep["read"]["teacher"][k]), own_run=mean(keep["read"]["own"][k]),
+                           own_from=mean(keep["from"][k]), alone=0.0)
+        teacher = {k: rows[k]["teacher"] for k in taugh}
+        v = MT.verdicts(teacher, {k: rows[k]["rand_1.0"] for k in taugh}, {k: rows[k]["own"] for k in taugh},
+                        {k: rows[k]["teacher_read"] for k in taugh}, {k: rows[k]["own_run"] for k in taugh},
+                        {k: rows[k]["own_from"] for k in taugh}, mean(keep["read"]["teacher"][TAUGHT[-1]]), gaps["own"], taugh)
+        for k in taugh:
+            rows[k]["alone"] = v["alone"][k]
+        raw = keep["raw"]
+        names = sorted({p["lang"] for p in raw})
+        bar = {"raw": mean([p["raw"] for p in raw]), "codes": rows[TAUGHT[0]]["own_from"], "pages": len(raw),
+               "langs": {n: mean([p["raw"] for p in raw if p["lang"] == n]) for n in names}, "per_page": raw}
+        judged = res.get("hard_pct") or []
+        diff = {k: round(abs(teacher[k] - judged[k - 1]), 2) for k in taugh if k - 1 < len(judged) and judged[k - 1] is not None}
+        free = res.get("free") or {}
+        free_diff = round(abs(bar["codes"] - free["own_tokens_right"]), 2) if "own_tokens_right" in free else 0.0
+        void = bool(diff and max(diff.values()) > 1.0) or free_diff > 0.5
+        text = MT.text_page(self.step, taugh, {k: int(self.levels[k - 1]) for k in taugh}, rows, keep["first"], v, bar)
+        if void:
+            text = f"VOID. The teacher's codes read {diff} points from the judge's row; its own walk {free_diff} from the free writing.\n" + text
+        path = MT.write(self.out, self.step, text)
+        yes = lambda b: "YES" if b else "no"
+        print(f"the flag --map read {len(ctxs)} pages: own like random {yes(v['own_like_random'])}, own worse than random "
+              f"{yes(v['own_worse_than_random'])}, dies at {v['dies_at']}, killers {v['killers'] or 'none'}; "
+              f"raw body {bar['raw']} against codes {bar['codes']}{' VOID' if void else ''}; {path}", flush=True)
+        return {"pages": len(ctxs), "levels": taugh, "groups": {k: int(self.levels[k - 1]) for k in taugh}, "rows": rows,
+                "first_wrong": keep["first"], "verdicts": v, "bar": bar, "void": void,
+                "harness": {"teacher_diff": diff, "free_diff": free_diff}, "path": str(path), "seconds": round(time.time() - t0, 1)}
+
+    def fill_raw(self, ctx, n):
+        """The raw body alone, for the map's bar: a judge page's own context, written greedily for the n tokens of its
+        hole, with every LoRA scale at zero while it writes (each scale goes back after)."""
+        import torch
+
+        from scripts.writer_exp import g3_stock_baseline as G3
+        from scripts.writer_exp.body import autocast_ctx
+
+        with MT.raw_body(self.loras), autocast_ctx(self.dev, self.amp):
+            written, _, _ = G3.greedy_hole(self.model, torch.as_tensor(np.asarray(ctx)[None], device=self.dev), n)
+        return written
 
     def write_one(self, page, ctx, span):
         """The body writing ONE page with ONE context: its own codes level after level (TAUGHT), the hole's tokens
@@ -814,6 +986,10 @@ def main(argv=None) -> int:
     p.add_argument("--why", type=_count, default=0,
                    help="debugging: at a judge, write this many broken functions a language under four orders (fix, empty, "
                         "no instruction, plain fill) in <out>/examples and count deaf, faint, hears; 0 = off, no reading moved")
+    p.add_argument("--map", type=_count, default=0,
+                   help="debugging: at a judge, the map on this many of the free writing's pages (the teacher's, random and own "
+                        "codes below a level, where the writing dies, the raw body on the same holes) in <out>/examples; "
+                        "0 = off, it trains nothing and moves no reading")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()
