@@ -99,7 +99,9 @@ A stage that fails its gate stops the plan. Its numbers are reported, and the ne
   - PASS: cross-entropy under 0.30 nats at every taught level, and free writing on those 8 pages
     at 90 of 100 tokens or more.
   - FAIL: it cannot memorise eight pages. Then no amount of data will do. The suspects, in order:
-    the head (860,208 parameters for 13 levels of 4,096 codes), the hole's input, the loss. A new
+    the head (6,488,064 parameters: a readout from the body's 1,536 to the 4,096 codes, and a bias with a
+    log-temperature a level, for all 48 levels; counted from the saved weights on 9 December at 22:50. The
+    first draft of this plan said 860,208, the number of the 8 December design), the hole's input, the loss. A new
     debate, with numbers. The plan stops here.
   - Cost: about 1.5 hours to build (a `--probe memorise` path on the trainer, tests first), 25 minutes
     of card.
@@ -244,7 +246,9 @@ Building time, tests and break-tests included: about 4 hours before Stage 0 and 
 - "Change the recipe first." For: it is what the flat line points at. Against: if the head cannot hold
   the mapping, a new recipe only gets to the same wall slower. Verdict: prove the design can learn on
   eight pages first. It costs 25 minutes.
-- "Change the head first." For: 860,208 parameters is small, and Kolkata's are 75 to 180 times larger.
+- "Change the head first." For: the head is small, and Kolkata's is many times larger. (This argument was
+  first written against 860,208, a wrong number: the head is 6,488,064. How small it is, and the ratio to
+  Kolkata's, must be argued again from their head's real size before this argument is used.)
   Against: nobody has shown it is the limit, on either side. Verdict: only if Stage 1a fails.
 
 ## 9. The room's advice (message 141, Kolkata's agent, 17:22) and what it changed
@@ -398,7 +402,8 @@ checkpoint.
 - PASS: 95 of 100 hard units right at every taught level with the teacher's codes in front, and 90 of
   100 tokens right when it writes those 8 pages free.
 - FAIL: it cannot memorise 8 pages. Then no amount of data will do. The plan stops and the head goes
-  to debate (its size: 860,208 parameters for 13 levels of 4,096 codes).
+  to debate (its size: 6,488,064 parameters for all 48 levels of 4,096 codes. Corrected on 9 December at
+  22:52: this line first said 860,208, the 8 December design's number).
 - Written 9 December at 22:05, before the build and before any number: what the lines above leave open.
   - The pages: the first N lessons the trainer's own door gives. Language, source and form are written on the page.
   - Clean lessons: the teacher's codes below the level, no swapped level, no surprise. This is a capacity
@@ -445,6 +450,28 @@ checkpoint.
     to 99 with the teacher's codes in front, 84 on its own codes, on pages it has just learned. Not
     measured: pages it has never seen, and where more passes stop.
     Note: docs/research/MEMORISE_CHECK_2026-12-09.md.
+  - EXTENSION (the owner's word, 9 December at 22:55: "extend the check so that you have definitely proved that
+    it works or not"). Written at 23:00, before the build and before any of its numbers.
+    - A new run from a FRESH copy of the untouched checkpoint, not from tonight's end state: one starting state,
+      the same discipline as every check. The pages are again the first 8 lessons the trainer's door gives. Whether
+      they are tonight's 8 is not assumed; the page says a page's language, source, form and hole.
+    - Unchanged: 8 pages, the 13 taught levels, clean lessons, the recipe's peak learning rate held flat, the
+      seed, the batch, the clip, the guards, and the two pass numbers (95 of 100 hard units at every taught level
+      with the teacher's codes in front, and 90 of 100 tokens free).
+    - Changed: 45 passes (4,680 lessons, 1,170 steps) instead of 15, and the pages are READ after every fifth
+      pass (5, 10, 15 and so on to 40) besides before the first step and after the last: 11 readings.
+    - IT WORKS if any reading passes both numbers. The page names the first pass count at which it does.
+    - IT DOES NOT WORK BY THIS RECIPE if no reading passes at 45 passes and the free reading has settled: each
+      of its last two steps (35 to 40, 40 to 45) under 1 point. Then clean lessons cannot bring even 8 memorised
+      pages to 90 on their own codes.
+    - If no reading passes and the free reading is still climbing at 45 passes, neither is proven. The page says
+      so, and the owner decides.
+    - A line every pass in the log (the pass, its mean loss, the seconds), so "how long?" is read, not guessed.
+    - Switches: `--memorise-passes N` (15 unless asked) and `--memorise-every R` (0, no middle reading, unless
+      asked). Off, the walk is tonight's, step for step.
+    - Launch: a fresh copy under `runs/checks/memorise45`,
+      `--memorise 8 --memorise-passes 45 --memorise-every 5 --warmup 1 --horizon 1000000000 --no-mlflow`.
+      Cost: about 60 minutes of teaching and 13 of readings.
 
 **Check 0, THE CONTROL (runs before every training check).** Today's recipe, unchanged, 3,000 steps
 from the checkpoint, in its own folder, the training red lines off and the machine ones kept.

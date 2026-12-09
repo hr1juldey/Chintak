@@ -8,7 +8,8 @@ tokens (130 short of the 90). The loss was still falling at the last pass. By th
 at 22:32, before any number was seen, that reads as "not enough teaching": the verdict stays FAIL, and
 an extension is the owner's decision.
 
-**What it decides.** The head (860,208 parameters) and the adapters can hold 8 pages. "Too small a
+**What it decides.** The head (6,488,064 parameters, counted from the saved weights; an earlier draft of
+the plan said 860,208, the number of the 8 December design) and the adapters can hold 8 pages. "Too small a
 head" is not the cause of the night run's flat free writing.
 
 **What it leaves open.** Whether more passes close the last gap, or whether clean lessons (the teacher's
