@@ -26,16 +26,18 @@ those codes back into exact text.
 |---|---|---|---|
 | Tokenizer | cuts text into tokens | characters become tokens (Qwen2.5-Coder's, 151,665 kinds) | no, fixed |
 | Body | reads and understands | tokens become meaning vectors (Qwen2.5-Coder-1.5B, frozen) | no |
-| Codebook encoder | compresses a page into codes | 1,024 tokens become 5,109 codes in 32 levels | yes, running now |
-| Readout | spells codes back into text | 5,109 codes become the 1,024 tokens again, all at once | yes, running now |
+| Codebook encoder | compresses a page into codes | 1,024 tokens become 21,493 codes in 48 levels | yes, v2.0 released |
+| Readout | spells codes back into text | 21,493 codes become the 1,024 tokens again, all at once | yes, v2.0 released |
 | Writer | decides the codes of the new text | context becomes the codes of the new page, a level at a time | yes, first night done |
 | Judge | grades the edit | the task's tests fail before the fix and must pass after | no |
 
-The 5,109 codes of a page form a pyramid. Level 1 holds one code, the gist. Level 32 holds 1,024
-codes, one per token. Each level has about a quarter more codes than the one before it, and each
-code is chosen from 4,096 possibilities. The codes per level, from the training configuration,
-are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109, 137, 171, 214,
-268, 335, 419, 524, 655, 819, 1,024.
+The 21,493 codes of a page form a pyramid. Level 1 holds one code, the gist. Level 32 holds 1,024
+codes, one per token. Each level of the ladder has about a quarter more codes than the one before
+it, and each code is chosen from 4,096 possibilities. The ladder's codes per level, from the
+training configuration, are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70,
+88, 109, 137, 171, 214, 268, 335, 419, 524, 655, 819, 1,024. Sixteen more full-page levels of
+1,024 codes each were added on 6 December at step 152,740 after a settling test passed, so a page
+is 21,493 codes in 48 levels.
 
 ## How one edit goes through the model
 
@@ -54,7 +56,7 @@ are 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 23, 29, 36, 45, 56, 70, 88, 109
 |---|---|
 | Tokenizer | fixed. The Qwen2.5-Coder tokenizer was chosen over eight others by measurement: it uses 0.554 times as many tokens as GPT-2 on the same 4,000 Python files |
 | Body | fixed and frozen. Qwen2.5-Coder-1.5B. It is not trained in this stage |
-| Codebook v2 | last measured 7 December 2026, 23:35 IST, step 8,604: token exact 99.30 / 98.69 / 99.68 percent (Python, C, Rust), whole page exact 35.2 percent, 2.26 billion tokens seen in 57.97 train hours, 8,754 tokens per second wall clock. The lane is paused while the writer trains on the same card |
+| Codebook v2 | last measured 7 December 2026, 23:35 IST, step 8,604: token exact 99.30 / 98.69 / 99.67 percent (Python, C, Rust), whole page exact 35.2 percent, 2.26 billion tokens seen in 57.97 train hours, 8,754 tokens per second wall clock. Stopped on the owner's word on 7 December at 23:34 IST and released as v2.0: the state dict, config, manifest and the held-out eval pages are on Hugging Face (riju279/chintak, folder codebook-v2), with sha256 in the card |
 | Writer | first night done (9 December, 8.77 hours, 40,080 lessons, step 10,000): its level-32 codes 49.4 percent right, free decode 21.3 percent of tokens right. It stopped itself under rule RL-2, training loss down 0.672 while the taught band's gain did not rise; the next run follows recipe plan 10.4. Two standing decisions hold: it writes a page in parallel and never one token at a time, and its starting weights are borrowed from the body's top layers rather than random |
 | Test and training environment | SWE-rebench V2 (arXiv 2602.23866), 32,079 containerised tasks in 20 languages with pre-built Docker images, chosen on 5 December 2026 |
 
