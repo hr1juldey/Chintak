@@ -268,3 +268,88 @@ def test_the_flag_memorise_reaches_the_run_and_a_missing_flag_means_off():
     for bad in ("two", "-1"):
         with pytest.raises(SystemExit):
             W.main(["--out", "unused", "--memorise", bad])
+
+
+# ---- the picture (the owner reads bars, not a table of numbers) --------------------------------------------------------
+
+MEASURED_LOSS = [4.2249, 2.9648, 2.1652, 1.6156, 1.2596, 0.9423, 0.6827, 0.5329, 0.4172, 0.3462, 0.29, 0.2463, 0.2038, 0.1872, 0.1708]
+
+
+def picture_row(short: bool = False) -> dict:
+    """A row of kind memorise in the shape the walk saves. `short`: one level and the free writing under their bars."""
+    levels = [str(k) for k in LEVELS]
+    hard = lambda pct: {k: [round(2 * pct), 200] for k in levels}                  # two units a point
+    row = {"kind": "memorise", "n_pages": 3, "step0": 10000, "step": 10039, "steps": 39, "taught": 156, "seconds": 12.5,
+           "groups": {k: 1024 for k in levels}, "before": {"hard": hard(10.0), "free": [60, 600], "per_page": []},
+           "after": {"hard": hard(98.0), "free": [540, 600], "per_page": []}, "stopped": None,
+           "pages": [{"i": i, "lang": "python", "source": "synthetic", "form": "F3", "hole": 200, "before": 10.0, "after": 90.0}
+                     for i in range(3)],
+           "loss_by_pass": list(MEASURED_LOSS), "lr": {"adapters": [1e-4, 1e-4], "head": [1e-3, 1e-3]}}
+    if short:
+        row["after"]["hard"]["40"], row["after"]["free"], row["pages"][0]["after"] = [186, 200], [510, 600], 76.59
+    row["verdict"] = MEM.verdict({int(k): v for k, v in row["after"]["hard"].items()}, row["after"]["free"], LEVELS)
+    return row
+
+
+def the_rule_says(series) -> str:
+    """The plan's word for one loss series."""
+    read = MEM.loss_reading(series)
+    assert read is not None
+    return read["reading"]
+
+
+def test_the_loss_of_the_last_passes_is_read_by_the_plan_s_rule():
+    falling = MEM.loss_reading(MEASURED_LOSS)
+    assert falling["under"] == 36.3 and falling["reading"] == "still falling"   # the run of 9 December
+    assert the_rule_says([1.0, 0.8, 0.6, 0.5, 0.4, 0.3, 0.25, 0.22, 0.21, 0.200, 0.199, 0.198, 0.197, 0.196, 0.195]) == "floored"
+    assert the_rule_says([1.0] * 9 + [0.30, 0.30, 0.30, 0.29, 0.2885, 0.287]) == "unclear"   # under 4 percent
+    assert the_rule_says([1.0] * 9 + [0.2, 0.2, 0.2, 0.2, 0.21, 0.22]) == "rising"
+    assert MEM.loss_reading([1.0, 0.5, 0.3]) is None and MEM.loss_reading([]) is None             # fewer than six passes: not read
+    assert MEM.loss_reading([1.0, 0.5, 0.3, 0.2]) is None                                       # four are not six either
+    assert the_rule_says([1.0] * 9 + [0.2, 0.2, 0.2, 0.19, 0.19, 0.19]) == "still falling"      # exactly 5 percent
+    assert the_rule_says([1.0] * 9 + [0.2, 0.2, 0.2, 0.196, 0.196, 0.196]) == "floored"          # exactly 2 percent
+    assert MEM.loss_reading([1.0, 0.5, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]) is None  # nothing to compare with
+
+
+def test_the_picture_shows_every_level_and_every_page_before_and_after():
+    row = picture_row()
+    html = MEM.html_page(row)
+    assert html.count('class="bar"') == 2 * (13 + 3) + 2                         # a level, a page, and the pages pooled
+    assert html.count("<svg") == 1 and html.count("<polyline") == 1 and "VERDICT: PASS" in html
+    assert "still falling" in html and "36.3 percent under" in html and "<script" not in html
+    assert not re.search(r"\d\d:\d\d", html)                                      # no clock: two runs compare line by line
+    assert html.count('class="mark"') == 2 * (13 + 3 + 1) and "left:95%" in html and "left:90%" in html   # the bar to reach, on every track
+    assert 'style="width:10.00%' in html and 'style="width:98.00%' in html and 'style="width:90.00%' in html  # a bar is its number
+    assert MEM.html_page(row) == html and MEM.html_page(json.loads(json.dumps(row))) == html      # the same row, the same page
+
+
+def test_a_level_or_a_page_short_of_its_bar_is_drawn_red_and_a_full_one_is_not():
+    assert MEM.html_page(picture_row()).count("#ef6a6a") == 1                   # the legend's swatch alone
+    short = MEM.html_page(picture_row(short=True))
+    assert "VERDICT: FAIL" in short and "93.0" in short and "76.59" in short and "85.0" in short
+    assert 'style="width:93.00%' in short and 'style="width:76.59%' in short       # the bar is the number, not rounded up to the bar
+    assert short.count("#ef6a6a") == 5                                             # the legend, the verdict's edge, the level's bar, the page's bar, the pooled bar
+
+
+def test_the_text_page_and_the_picture_agree_on_the_verdict_and_the_loss_reading():
+    row = picture_row(short=True)
+    text, html = MEM.text_page(row), MEM.html_page(row)
+    assert "VERDICT: FAIL" in text and "VERDICT: FAIL" in html
+    assert "still falling" in text and "still falling" in html and "36.3 percent under" in text
+
+
+def test_the_walk_writes_the_picture_beside_its_text_page(monkeypatch, tmp_path):
+    run, *_ = memorised_run(monkeypatch, n=3, passes=2)
+    run.out = tmp_path
+    res = run.memorise()
+    html = Path(str(res["path"])[:-4] + "_readable.html")
+    assert html.exists() and "Check 2, memorise" in html.read_text() and res["html"] == str(html)
+
+
+def test_the_picture_can_be_drawn_again_from_a_saved_row_without_the_gpu(tmp_path, capsys):
+    judge = tmp_path / "judge.jsonl"
+    judge.write_text(json.dumps({**picture_row(), "step": 10020}) + "\n" + json.dumps({"kind": "judge", "step": 1}) + "\n"
+                     + json.dumps(picture_row()) + "\n")                                     # an older memorise row comes first
+    out = tmp_path / "again.html"
+    assert MEM.main([str(judge), str(out)]) == 0 and MEM.html_page(picture_row()) == out.read_text()
+    assert "step 10039" in capsys.readouterr().out

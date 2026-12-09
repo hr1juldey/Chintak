@@ -730,6 +730,8 @@ class Run:
         res["seconds"] = round(time.time() - t0, 1)
         path = MEM.write(self.out, res["step0"], MEM.text_page(res))
         res["path"] = str(path)
+        res["html"] = str(path.with_name(path.stem + "_readable.html"))      # the picture beside the text page
+        Path(res["html"]).write_text(MEM.html_page(res))
         with (self.out / "judge.jsonl").open("a") as f:
             f.write(json.dumps({"kind": "memorise", **res, "at": time.strftime("%Y-%m-%d %H:%M:%S")}) + "\n")
         said = ("VERDICT: " + ("PASS" if res["verdict"]["pass"] else "FAIL")) if res["verdict"] else f"STOPPED: {res['stopped']}"
