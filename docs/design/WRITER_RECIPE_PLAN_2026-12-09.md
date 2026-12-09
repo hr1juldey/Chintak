@@ -560,6 +560,32 @@ hole, from one pass of the body. The only thing that changes against the control
 
 **Check 4, NOISE THE AUTHORS' WAY.** About 3 hours of card. Single random codes below the taught level,
 a share a level that falls from the coarse levels to the fine, instead of whole levels swapped.
+- GATE: the same as Check 3's (free writing up 8 points or more, the three judges each above the one
+  before, the teacher-forced gain not more than 0.10 nats under its start).
+- HOW IT RUNS (written 10 December at 01:05, before the build).
+  - The lesson is the CONTROL's lesson: one level a lesson, drawn by exposure, the night run's own. One
+    thing changes: how the codes the body reads are disturbed.
+  - Today (the control), D1: whole levels are swapped. A level's codes all become random, each level
+    below the taught one with probability d / 2 (d is the difficulty of the hour).
+  - Check 4, the authors' conditioning corruption as read from the paper
+    (docs/research/lit/ncm_level1_paper.md, line 25; docs/research/lit/ncm_level3_citing_and_degradation.md,
+    line 53: "linear 0.75 to 0.25, mean 0.5", their App. F.3; "level 0 skip"; "labels stay clean"): every
+    single code below the taught level is replaced, each on its own, by a random code with the share its
+    level gets. That share is 0.75 at the coarsest level and falls by a straight line to 0.25 at the
+    finest (level 48). Below the taught band (levels 1 to 27) it runs from 0.75 to 0.47. Whole levels are
+    never swapped. The label (the taught level) stays clean.
+  - What it tests: at the judge the model writes on its OWN codes, which are wrong in places. A
+    whole-level swap teaches "this level is garbage". Single-code noise teaches "this level is mostly
+    right, some codes are wrong", which is what its own codes look like. The authors call it their
+    number-one ablation, and say too much of it destroys the signal.
+  - What it does not change: one level a lesson, one pass of the body, the labels, D8's flat rate, 3,000
+    steps (--steps 13000), --red-lines machine, a judge-only pass first, the judges at 250, 500, 1,000,
+    2,000 and 3,000, seed 0, a fresh copy under runs/checks/noise.
+  - The page (scripts/writer_exp/noise_test.py) is Check 3's page with its own question: the gate, the
+    judges, the control beside, and the coarse and fine bands.
+  - Cost: about 3 hours of card, after a 20-step smoke and a judge-only pass.
+  - Not decided here: if Check 3 and Check 4 both pass, the two together (one pass WITH noise: the
+    authors' whole recipe) is a fourth arm. It is a check of its own before any long run is built on it.
 
 **Check 5, THE PLAN.** About 2 hours of card. Teach levels 24 to 27 (the four coarsest that have enough
 units in a hole: 214 to 419 a page) for 1,000 steps.

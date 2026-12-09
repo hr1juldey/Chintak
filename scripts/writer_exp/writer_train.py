@@ -72,6 +72,7 @@ from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
 BODY = "Qwen/Qwen2.5-Coder-1.5B"
 TAUGHT = tuple(range(28, 41))        # 13 levels taught, one lesson one weight (the owner: A)
+NOISE = (0.75, 0.25)                # Check 4: the authors' corruption line, a share of 0.75 at the coarsest level falling to 0.25
 JUDGE_SENTINELS = (1, 7, 14, 21, 27)  # coarse levels judged beside the taught ones (not taught: only watched)
 JUDGE_FIRST = (250, 500, 1000)       # optimizer steps of the first judges, then every 1000
 JUDGE_EVERY = 1000
@@ -253,6 +254,7 @@ class Run:
         self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
         self.red_lines = str(getattr(a, "red_lines", "all"))                # --red-lines machine: the checks' control (RL-1 to RL-4 unread)
         self.one_pass = bool(getattr(a, "one_pass", False))                 # --one-pass: Check 3's lesson, all 13 levels from one pass
+        self.noise = bool(getattr(a, "noise", False))                       # --noise: Check 4's disturbance, single random codes by a share a level
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
         self._mlf = None                # the mlflow module, when the run is open
         self.dev = None
@@ -343,8 +345,11 @@ class Run:
         with autocast_ctx(dev, amp), torch.no_grad():
             idx, _ = TG.teacher_codes(self.rel.model, frame)
         given = [c.clone() for c in TG.split_codes(idx, self.levels)]
-        for lv in swaps:
-            given[lv - 1] = torch.randint(0, self.n_codes, given[lv - 1].shape, device=dev)
+        if getattr(self, "noise", False):               # Check 4: single random codes by a share a level, never whole levels
+            given = self.noise_codes(given, k)
+        else:
+            for lv in swaps:
+                given[lv - 1] = torch.randint(0, self.n_codes, given[lv - 1].shape, device=dev)
         span = DT.Span(*lesson.span)
         with autocast_ctx(dev, amp), torch.no_grad():
             z = P1.cum_latent(self.rel.model.vq, given, k - 1)
@@ -354,6 +359,26 @@ class Run:
         with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
             scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, torch.as_tensor(places, device=dev), k - 1)
         return P1.lesson_loss(scores, given[k - 1][:, torch.as_tensor(units, device=dev)])
+
+    @staticmethod
+    def noise_share(level: int, n: int) -> float:
+        """Check 4: the share of a level's codes that a lesson replaces. A straight line from NOISE[0] at the coarsest
+        level to NOISE[1] at the finest (the authors: linear 0.75 to 0.25, mean 0.5)."""
+        return NOISE[0] + (NOISE[1] - NOISE[0]) * (level - 1) / (n - 1)
+
+    def noise_codes(self, given: list, k: int) -> list:
+        """Check 4, the authors' conditioning corruption: every GIVEN code below level k is replaced, each on its own,
+        by a random code with the share its level gets. Whole levels are never swapped. The list it is given is not
+        written into. Labels (level k and up) stay clean."""
+        import torch
+
+        out = list(given)
+        for lv in range(1, k):
+            dev = out[lv - 1].device
+            share = self.noise_share(lv, len(out))
+            out[lv - 1] = torch.where(torch.rand(out[lv - 1].shape, device=dev) < share,
+                                      torch.randint(0, self.n_codes, out[lv - 1].shape, device=dev), out[lv - 1])
+        return out
 
     def teach_all(self, lesson, swaps: tuple):
         """Check 3's lesson, the one pass: the body reads the hole ONCE, as the levels below the taught band decode it
@@ -1245,6 +1270,10 @@ def main(argv=None) -> int:
     p.add_argument("--one-pass", action="store_true",
                    help="Check 3 (plan section 10.4): one lesson teaches all 13 taught levels of a hole from one pass of the "
                         "body, on the hole as the levels below the taught band decode it. Off, a lesson teaches one level")
+    p.add_argument("--noise", action="store_true",
+                   help="Check 4 (plan section 10.4): the authors' conditioning corruption on the control's lesson. Every given code "
+                        "below the taught level is replaced on its own by a random code, a share of 0.75 at the coarsest level "
+                        "falling to 0.25 at the finest. Off, whole levels are swapped (D1)")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()

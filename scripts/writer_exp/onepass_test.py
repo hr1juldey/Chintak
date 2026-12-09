@@ -27,6 +27,9 @@ GAIN_LOSS = 0.10         # the teacher-forced gain may fall this many nats under
 STEPS = (1000, 2000, 3000)   # the three judges that decide, in steps since the run's start
 COARSE = (28, 32)        # the first levels written: one body pass reads the sketch and answers these
 FINE = (33, 40)          # the finer levels, written on the model's own codes below
+TITLE = "CHECK 3, ONE PASS."
+QUESTION = ("The question: does a lesson that teaches all 13 levels of a hole from one pass of the body move free "
+            "writing, where the control's lesson (one level a lesson) leaves it?")
 WHY = {"up": "the free writing did not rise 8", "rising": "a judge was not above the one before",
        "gain": "the gain fell more than 0.10 under its start"}
 
@@ -81,11 +84,11 @@ def _line(r: dict, step0: int) -> str:
             f"level 32 {r.get('level32_pct')} against its floor {r.get('floor32')}.")
 
 
-def text_page(rows: list[dict], v: dict, control: list[dict] | None = None) -> str:
-    """One short page: the question, the gate, the verdict, the judges, and the control's readings beside."""
-    out = ["CHECK 3, ONE PASS.",
-           ("The question: does a lesson that teaches all 13 levels of a hole from one pass of the body move free "
-            "writing, where the control's lesson (one level a lesson) leaves it?"),
+def text_page(rows: list[dict], v: dict, control: list[dict] | None = None, title: str = TITLE,
+              question: str = QUESTION) -> str:
+    """One short page: the question, the gate, the verdict, the judges, and the control's readings beside. Other checks
+    lend it with their own title and question."""
+    out = [title, question,
            (f"GATE, written before the numbers: free writing up {UP:g} points or more from step 0 to step {STEPS[-1]}, "
             f"each judge ({', '.join(map(str, STEPS))}) above the one before, and the teacher-forced gain at "
             f"{STEPS[-1]} not more than {GAIN_LOSS:g} nats under its start.")]
