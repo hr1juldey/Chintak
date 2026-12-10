@@ -1,0 +1,23 @@
+NIGHT A WRAP START 01:44:15: Option A of the owner, four measuring jobs after the chain of Checks 5 and 4
+NIGHT A START 01:44:15 (pid 26977)
+the chain of Checks 5 and 4 has ended at 01:44:15; the jobs follow
+NIGHT A EXIT=143 at 01:51:51
+NIGHT A2 WRAP START 01:51:58: the corrected chain (the waiter's busy line 2,500 MiB instead of 1,500; the first chain started nothing and was stopped at 01:51:51)
+NIGHT A START 01:51:58 (pid 52402)
+the chain of Checks 5 and 4 has ended at 01:51:58; the jobs follow
+JOB 3 launch 01:53:34 (card at 1018 MiB, 38 C): the plain body, text, holes of 256 tokens, 6 pages a language, 25 tries at temperature 1.0, at most 80 minutes
+JOB 3 EXIT=0 at 02:32:18: wrote runs/prep/g3_text256.json in 2321.9 s
+JOB lottery_gentle launch 02:38:13 (card at 936 MiB, 50 C): a copy of runs/checks/control2/ckpt/state.pt, sha256 063154a340b14b8a, equal to the original; 25 tries at temperature 0.5, top-p 0.95
+JOB lottery_gentle EXIT=0 at 03:14:47
+READ {"judge_free": 20.28, "plain": 20.28, "best8": 21.27, "best25": 22.79, "confidence": 19.91, "agreement": 20.13, "headroom": 2.51, "headroom_reading": "none", "blind": -0.15, "blind_reading": "cannot", "pages_better": 19, "tries": 24, "tries_above_their_page": 189, "seconds": 1735.0}
+judge rows: 1
+JOB lottery_onepass launch 03:25:39 (card at 1010 MiB, 37 C): a copy of runs/checks/onepass2/ckpt/state.pt, sha256 719515204a5aa847, equal to the original; 25 tries at temperature 1.0, top-p 0.95
+JOB lottery_onepass EXIT=0 at 04:04:00
+READ {"judge_free": 22.69, "plain": 22.69, "best8": 13.7, "best25": 14.53, "confidence": 10.94, "agreement": 12.65, "headroom": -8.16, "headroom_reading": "none", "blind": -10.04, "blind_reading": "cannot", "pages_better": 0, "tries": 24, "tries_above_their_page": 0, "seconds": 1838.5}
+judge rows: 1
+JOB lottery_onepass_gentle launch 04:14:53 (card at 1010 MiB, 37 C): a copy of runs/checks/onepass2/ckpt/state.pt, sha256 719515204a5aa847, equal to the original; 25 tries at temperature 0.5, top-p 0.95
+JOB lottery_onepass_gentle EXIT=0 at 04:51:09
+READ {"judge_free": 22.69, "plain": 22.69, "best8": 23.11, "best25": 24.12, "confidence": 20.74, "agreement": 20.31, "headroom": 1.43, "headroom_reading": "none", "blind": -1.95, "blind_reading": "cannot", "pages_better": 19, "tries": 24, "tries_above_their_page": 100, "seconds": 1715.7}
+judge rows: 1
+NIGHT A END 04:51:09
+NIGHT A2 EXIT=0 at 04:51:09

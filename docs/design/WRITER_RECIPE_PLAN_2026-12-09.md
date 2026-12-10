@@ -985,3 +985,69 @@ What was built and what was measured (10 December, 18:25 to 20:00)
     3's first test, on paper only.
 48. The report at 06:00: Check 4's verdict, the four jobs read by the rules above, the room's
     answers to #166, and the one page brought up to date.
+
+THE FOUR JOBS, READ FROM THEIR OWN RECORDS (the chain ended 04:51:09, all exits 0).
+
+49. JOB 3, the plain body writing text into holes of 256 tokens
+    (`runs/prep/g3_text256.json`; 18 holes, 6 a language, spans drawn by the seed; 25 tries at
+    temperature 1.0; 39 minutes).
+    - One try: 20.99 tokens right (python 14.39, c 11.52, rust 37.04). The median hole reads
+      8.98; two Rust holes are exact and carry the Rust figure.
+    - By the rule: 15 to 25 against the writer's 20.28, so LEVEL. The prediction (15 to 22)
+      held.
+    - Best of 25 by tokens 26.45: headroom 5.47, SOME (the rule: 12 or more is much, under 5
+      none). 15 of 18 holes have a better try.
+    - Confidence pick 20.18 (0.80 under), agreement pick 19.21 (1.78 under): CANNOT pick.
+    - LIMIT, important: these holes lie anywhere in the page. On the judge's own middle hole
+      the plain body alone reads 13.13 (the map of 9 December). At 256 tokens the text path is
+      level on drawn holes and behind on the judge's hole.
+50. JOB 1, the control's checkpoint drawing at 0.5 (`runs/checks/lottery_gentle`).
+    - Plain walk 20.28 = the judge's 20.28: TRUSTED.
+    - Best of 25 22.79: headroom 2.51, NONE. 189 of 600 tries stand above their page's first
+      answer; 19 of 24 pages have a better try.
+    - Confidence pick 19.91 (0.37 under), agreement pick 20.13 (0.15 under): CANNOT.
+    - Prediction "none" held. The predicted "0 tries above their page" was WRONG: 189.
+51. JOB 2, the one-pass checkpoint drawing at 1.0 (`runs/checks/lottery_onepass`).
+    - Plain walk 22.69 = the judge's 22.69: TRUSTED.
+    - Best of 25 14.53: headroom -8.16, NONE. 0 of 600 tries above. Blind -10.04: CANNOT.
+    - Prediction held.
+52. JOB 4, the one-pass checkpoint drawing at 0.5 (`runs/checks/lottery_onepass_gentle`).
+    - Plain walk 22.69: TRUSTED.
+    - Best of 25 24.12: headroom 1.43, NONE. 100 of 600 tries above; 19 of 24 pages better.
+    - Confidence pick 20.74, agreement pick 20.31: blind -1.95: CANNOT.
+    - Prediction held.
+53. READ TOGETHER.
+    - A draw at 1.0 is dead on both checkpoints: Test C -4.13 with 0 of 600 above; JOB 2
+      -8.16 with 0 of 600 above.
+    - A gentle draw at 0.5 turns the sign on both checkpoints: headroom +2.51 and +1.43, and
+      189 and 100 tries of 600 above their page's first answer. Small, but there.
+    - No blind picker sees it on any job. The pick minus the first answer, six readings (Test
+      P, Test C, JOBS 1, 2, 3 and 4). By confidence: -11.75, -7.75, -2.29, -1.95, -0.80,
+      -0.37. By agreement: -10.04, -6.48, -2.38, -1.78, -0.15, and +0.22 (Test P's text, the
+      only one above zero, on small holes).
+    - So for the writer a better answer exists among gentle draws, and the model cannot say
+      which. The missing thing is information from outside the model, as the papers say.
+    - The ceiling of WHOLE tries is small (+2.51). A merge of gentle draws code by code (keep
+      the sure codes, let the unsure ones be voted by the tries) could pass that ceiling. It is
+      not measured and needs new code: CANDIDATE TEST 24, for the owner's letter.
+54. WHAT THE NIGHT CHANGED IN THE THEORY.
+    - Withdrawn: "the text path starts better". At 256 tokens it is level on drawn holes
+      (20.99 against 20.28) and behind on the judge's hole (13.13 against 21.29).
+    - Standing: the sketch is the whole game (the first 32 levels alone read 85.43).
+    - New: a gentle draw has a little headroom for the writer, and nothing blind can pick it.
+55. Evidence: `docs/handoff/evidence_2026-12-11/` (`g3_text256.json`, the three lottery judge
+    rows, `night_a.log`).
+
+JOBS 5 AND 7: THE CURVE OF HEADROOM AGAINST THE DRAW'S TEMPERATURE.
+
+56. Added at 04:55 under the owner's night law (no idle hours; existing tools only; the class
+    of job he accepted): the same lottery at 0.75 and at 0.25, on the control's checkpoint,
+    because JOB 1's 189 of 600 is the night's one surprise. The chain ended early (04:51).
+57. THE RULES, written before any number. Trust: the plain walk must equal 20.28. Headroom: 12
+    or more much, 5 to 12 some, under 5 none. Blind picker: 3 or more works, under 3 cannot.
+    "Trying again is alive for the writer" stays NO unless a temperature gives headroom 12 or
+    more AND a blind picker 3 or more.
+58. Predictions, written first. At 0.75: headroom -1 to +2; 30 to 130 tries of 600 above their
+    page; blind -2 to 0. At 0.25: headroom +0.5 to +2; 30 to 150 above; blind -0.5 to +0.5.
+    Folders `runs/checks/lottery_075` and `runs/checks/lottery_025`; chain
+    `~/.hermes/cache/scratch/night_a3.sh`; log `runs/checks/night_a3.log`.
