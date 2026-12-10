@@ -18,7 +18,8 @@ the true coarse codes to level 32     82
 3. One lesson a page: 21 to 23. The gate was 8 points. (Check 3, fail.)
 4. The sketch taught alone, 1,000 steps: fail. Two of four levels reach the bar.
    And free writing fell from 21 to 12. (Check 5, tonight.)
-5. Noise on its own codes: running tonight. Result near 1:45. (Check 4.)
+5. Noise on its own codes: 21.29, 20.35, 19.66, 19.21. Fail. The gain over
+   frequency fell 0.745 to 0.44. (Check 4, finished 01:42.)
 6. The writer draws 25 tries: not one beats its first answer (0 of 600; 4 within
    a point). Best 16.15 against 20.28. (Test C.)
 7. The plain body writes text into a small hole, 25 tries:
@@ -51,7 +52,8 @@ pick by own confidence         feed back what it just wrote
     TALK ONLY. Not in their paper. Numbers from captions.
 14. These models were trained to be corrected. NCM's generator sees wrong codes
     in its input about half the time, with clean answers. Ours saw true codes
-    only. Check 4 is our first test of that recipe.
+    only. Check 4 was our first test of that recipe: free writing fell 21.29 to
+    19.21.
 15. No paper stops because the model feels sure. What works: stop when the
     change between two turns gets small. One paper so halves the loops, 12 to
     5, with quality held. (LoopMDM, Table 5.)
@@ -70,14 +72,15 @@ teach the sketch         the body writes TEXT       a loop; each turn
 inside the family        first; the text            brings something new
                          becomes codes
 Check 5: FAIL            better drafts exist        not measured
-Check 4: tonight         no picker yet
+Check 4: FAIL            no picker yet
 ```
 
-18. Road 1. Check 5 failed and hurt the fine writing. If Check 4 fails too, it
-    is closed at this size, unless the sketch is taught mixed with fine lessons.
+18. Road 1. Check 5 failed and hurt the fine writing. Check 4 failed too: at this
+    size the road is closed by its own rule, unless the sketch is taught mixed
+    with fine lessons.
     One offer is open: the room's recipe of this morning, lessons on the writer's
     own wrong codes, 1 or 2 lessons in 10. I asked them two hard questions on it.
-    Their answer comes at 6.
+    They have not answered yet (the room is silent since #164).
 19. Road 2. Needs no training. Its missing piece is a picker.
 20. Road 3. The papers support its shape. None tested it on code.
 
@@ -100,6 +103,17 @@ Check 4: tonight         no picker yet
 24. One letter. A: test 21, then 22. B: test 23 first. C: something else.
 25. My advice: A, then 23 in the same card time. Nothing is built before the
     letter. Then plan, tests, build, in that order.
+26. The plan of tests 21, 21b (a new one: how right must a sketch be), 22 and 23
+    is on paper, with its rules, its predictions and twelve adversarial tests:
+    `docs/design/FIRST_TESTS_ROAD2_ROAD3_PLAN_2026-12-11.md`. Its code anchors
+    and its diffs are still to be written. Nothing of it is built.
+
+## F. The night of 11 December (the owner's Option A: measure, build nothing)
+
+27. Four jobs on the free card, their rules written before any number (recipe
+    plan, section 10.10): the plain body's text in 256-token holes; the writer
+    drawing at a gentle 0.5; the one-pass checkpoint drawing at 1.0 and at 0.5.
+    Results and verdicts: recipe plan, section 10.10, and the report of 06:05.
 
 ## Where the evidence is
 - Check 5: `docs/handoff/evidence_2026-12-10/early.page.txt`, `early.judge.jsonl`.
