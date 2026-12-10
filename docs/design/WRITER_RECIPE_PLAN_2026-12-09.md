@@ -953,7 +953,7 @@ What was built and what was measured (10 December, 18:25 to 20:00)
     next run of Road 1. It is not ordered.
 43. Option A, the owner's word: measure with what exists, no new model code. Four jobs on the free
     card, in this order, each on a fresh copy, the trainer not edited.
-44. THE RULES, written at 01:50, before any job has a number. The lottery rule is section 10.8,
+44. THE RULES, written at 01:44, before any job has a number. The lottery rule is section 10.8,
     items 11 to 13.
     - Every lottery job first proves its plain walk: the row's lottery plain figure must equal the
       judge's free figure (the control's checkpoint 20.28, the one-pass checkpoint 22.69). If it
@@ -975,9 +975,12 @@ What was built and what was measured (10 December, 18:25 to 20:00)
 45. What the jobs cannot say. JOB 3's holes are the script's own, not the judge's, and there are 18
     (6 a language). JOB 1, 2 and 4 draw all 13 levels together, as Test C did. None of the four
     builds anything.
-46. The chain is `~/.hermes/cache/scratch/night_a.sh`, made from the two tested launchers. Its dry
+46. The chain is `~/.hermes/cache/scratch/night_a2.sh`, made from the two tested launchers. Its dry
     run and its reading function were checked at 01:43 on Test C's record, number for number. Log:
-    `runs/checks/night_a.log`.
+    `runs/checks/night_a.log`. Its first form (`night_a.sh`, 01:44) called the card free only
+    under 1,500 MiB; the card's idle use had risen to about 1,830 MiB, so it would have given up at
+    02:33 and run nothing. It started no job and was stopped at 01:51:51. The chain that ran uses
+    the launchers' own busy line, 2,500 MiB, and also requires that no trainer of ours is running.
 47. While the card works: the plan and the adversarial tests of Road 2's first test, then of Road
     3's first test, on paper only.
 48. The report at 06:00: Check 4's verdict, the four jobs read by the rules above, the room's
