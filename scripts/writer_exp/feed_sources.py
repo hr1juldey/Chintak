@@ -47,6 +47,7 @@ RESERVOIR = 256
 PAGE_SKIP_DRY = 8192                    # already-seen pages in a row that end a language's pages (above any one file)
 PAGE_BYTES = 4096                 # a frame of 1,024 tokens is about as many bytes of source
 BIG = 10 ** 9                      # the stock of a source that has not shown its size yet
+REPEAT_MEMORY = 64                 # names of the rows offered twice that the feed keeps for RL-5 (bounded)
 NEXTCODER_HEAD = "Rewrite the given"
 # NextCoder's arrow files hold ONE language each (measured 8 December 2026 on the first batch of every file):
 # c is file 0, python file 2, rust file 5; go, kotlin and cpp hold the others. The head of a fetched file is
@@ -513,6 +514,9 @@ class Feed:
         self.readers: list[Reader] = []
         self.seen: set[int] = set()
         self.served_ids: set = set()                    # (id, pass): a row may return in a later pass
+        self.served_at: dict = {}                       # (id, pass) -> which serving it was, since the last resume
+        self.returned = 0                               # rows returned since the last resume
+        self.repeats: collections.deque = collections.deque(maxlen=REPEAT_MEMORY)   # the last rows offered twice, by name
         self.served: dict[str, int] = collections.Counter()
         self.pending: dict[tuple, list] = {}
         self.never: set[int] = set()                 # the judge pages, by content
@@ -610,8 +614,10 @@ class Feed:
             if row is None:
                 return None
             key = row_key(row)
-            if (row.rid, row.pass_no) in self.served_ids or key in self.seen:
-                self.counts["repeated" if (row.rid, row.pass_no) in self.served_ids else "skipped_seen"] += 1
+            twice = (row.rid, row.pass_no) in self.served_ids
+            if twice or key in self.seen:
+                self.counts["repeated" if twice else "skipped_seen"] += 1
+                self.repeats.extend([self._twice(row)] if twice else [])        # RL-5 stops on this: the name says which row
                 if source == "pages":
                     # the feeder re-serving a page (the dry run of S6: every pages pick then waited its whole
                     # timeout). A long run of them ends the language's pages; one alone is only a duplicate.
@@ -625,6 +631,8 @@ class Feed:
                 self.page_run[lang] = 0
             self.seen.add(key)
             self.served_ids.add((row.rid, row.pass_no))
+            self.served_at[(row.rid, row.pass_no)] = self.returned + 1
+            self.returned += 1
             self.served[f"{lang}|{source}"] += 1
             self.counts["from_buffer"] += int(row.from_buffer)
             return row
@@ -651,6 +659,11 @@ class Feed:
             row = q.popleft()
             self.lock.notify_all()
         return row
+
+    def _twice(self, row: FT.Row) -> str:
+        """The name of a row offered again: which row, and the two moments (rows returned since the last resume)."""
+        return (f"{row.rid} pass {row.pass_no}: served at {self.served_at[(row.rid, row.pass_no)]}, "
+                f"again at {self.returned + 1}")
 
     # -- stock, state, log -----------------------------------------------------------------------------
     def stock(self) -> dict[tuple, int]:
@@ -699,6 +712,9 @@ class Feed:
         self.pages_done = set(s.get("pages_done", []))
         self.page_run = {lang: 0 for lang in FT.LANGS}
         self.served_ids = set()
+        self.served_at = {}                        # the moments count from the resume (the names of the last run are gone)
+        self.returned = 0
+        self.repeats.clear()
         self.served = collections.Counter({k: int(v) for k, v in s["served"].items()})
         for key, rids in s["waiting"].items():
             lang, source = key.split("|")
@@ -710,4 +726,5 @@ class Feed:
             res = {f"res_{lang}_{source}": len(q) for (lang, source), q in self.reservoirs.items()}
         dry = {f"dry_{r.source}_{r.lang}": int(r.dry) for r in self.readers}
         return {**res, **dry, "repeated": self.counts["repeated"], "from_buffer": self.counts["from_buffer"],
+                "repeat_rows": list(self.repeats),
                 **{f"c_{k}": v for k, v in sorted(self.counts.items())}, "fatal": int(self.fatal is not None)}

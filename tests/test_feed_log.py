@@ -110,6 +110,31 @@ def test_the_data_red_line_is_read_from_the_line():
     assert FL.data_red_line(a_line(FL.Recorder(), fatal=1), True).startswith("RL-5: a reader died")
 
 
+# ---- RL-5 names the rows it served twice (10 December: the control stopped at 30 repeats, none of them named) ---------
+def test_a_repeated_row_is_named_in_the_line_and_the_red_line_quotes_it():
+    rec = FL.Recorder()
+    names = ["real|rust|nuprl--EditPackFT-Multi/data/train-00001.parquet|431 pass 1: served at 12, again at 15",
+             "pages|c|stream:data-00002-of-00126.parquet|22740 pass 1: served at 14, again at 16"]
+    ln = a_line(rec, repeated=2, repeat_rows=names)
+    assert ln["repeated"] == 2 and ln["repeat_rows"] == names
+    text = FL.data_red_line(ln, True)
+    assert text.startswith("RL-5: 2 row(s) or page(s) served twice; first: ")
+    assert "EditPackFT-Multi/data/train-00001.parquet|431 pass 1: served at 12, again at 15" in text
+    assert "pages|c|stream:data-00002-of-00126.parquet|22740 pass 1: served at 14, again at 16" in text
+
+
+def test_the_red_line_names_three_rows_at_most_and_an_old_line_still_reads():
+    names = [f"row{i} pass 1: served at 1, again at 2" for i in range(9)]
+    text = FL.data_red_line(a_line(FL.Recorder(), repeated=9, repeat_rows=names), True)
+    assert "row0 pass" in text and "row1 pass" in text and "row2 pass" in text
+    assert "row3 pass" not in text and "row8 pass" not in text
+    assert a_line(FL.Recorder(), repeated=1)["repeat_rows"] == []                    # no feed names: an empty list, not a crash
+    old = a_line(FL.Recorder(), repeated=1)
+    del old["repeat_rows"]                                                         # a line from before the names existed
+    assert FL.data_red_line(old, True) == "RL-5: 1 row(s) or page(s) served twice"
+    assert FL.data_red_line(a_line(FL.Recorder(), repeated=0, repeat_rows=names), True) is None
+
+
 def test_alerts_are_written_never_stops_and_the_slow_clock_needs_thirty_minutes():
     ln = a_line(FL.Recorder())
     assert FL.alerts(FL.line(FL.Recorder(), 100, 500, 900, 4.0, 0.3, {}, {}, {}, 0.0, "run", {}), None, 0) == []   # fast

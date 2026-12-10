@@ -113,6 +113,7 @@ def line(rec: Recorder, step: int, lessons: int, seconds: float, loss: float, pa
            "dist": dict(rec.dist),
            "mean_d_recent": round(sum(r[4] for r in rec.recent if not r[3]) / max(1, sum(1 for r in rec.recent if not r[3])), 3),
            "repeated": int(feed.get("repeated", 0)), "from_buffer": int(feed.get("from_buffer", 0)),
+           "repeat_rows": [str(x) for x in (feed.get("repeat_rows") or [])],
            "skipped_seen": int(feed.get("c_skipped_seen", 0)), "net_fail": int(feed.get("c_net_fail", 0)),
            "fatal": int(feed.get("fatal", 0)), "reservoirs": {k: int(v) for k, v in reservoirs.items()},
            "dry": {k[len("dry_"):]: int(v) for k, v in feed.items() if k.startswith("dry_")},
@@ -125,7 +126,8 @@ def data_red_line(ln: dict, stock_everywhere: bool, share_floor: float = 28.0) -
     """RL-5's data readings on one line: a text when a red line is crossed, None otherwise. A language more
     than 5 points under its third over the last 2,000 lessons counts only while every language has stock."""
     if ln["repeated"] > 0:
-        return f"RL-5: {ln['repeated']} row(s) or page(s) served twice"
+        names = [str(x) for x in (ln.get("repeat_rows") or [])][:3]        # which rows: a line from before the names reads as before
+        return f"RL-5: {ln['repeated']} row(s) or page(s) served twice" + (f"; first: {'; '.join(names)}" if names else "")
     if ln["fatal"]:
         return "RL-5: a reader died (its error is in the status file)"
     if stock_everywhere and ln["recent"]["n"] >= 2000:

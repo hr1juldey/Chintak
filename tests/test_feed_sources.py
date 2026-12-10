@@ -427,3 +427,96 @@ def test_a_feeder_that_re_serves_pages_is_left_at_once_and_a_long_run_of_them_en
         assert again.dry("rust", "pages")                                          # the end survives a resume
     finally:
         feed.close()
+
+
+# ---- RL-5 names the rows it serves twice (10 December: the control stopped at 30 repeats, none of them named) --------
+def _quiet_feed(tmp_path):
+    return S.Feed(None, S.Store(tmp_path / "t", fake_root=tmp_path / "hub"), repositories={}, poll_s=0.01)
+
+
+def _row(n: int, pass_no: int = 1) -> FT.Row:
+    return FT.Row(rid=f"real|rust|test--edit/data/train-00001.parquet|{n}", lang="rust", source="real",
+                  old_code=f"old {n}\n", new_code=f"new {n}\n", instruction="do it", pass_no=pass_no)
+
+
+def test_a_row_served_twice_is_counted_and_named_with_both_moments(tmp_path):
+    feed = _quiet_feed(tmp_path)
+    try:
+        row = _row(431)
+        assert feed.push("real", "rust", row) and feed.push("real", "rust", row)
+        assert feed.take("rust", "real", timeout=0.2).rid == row.rid
+        assert feed.take("rust", "real", timeout=0.2) is None                       # the copy is skipped, never returned
+        st = feed.stats()
+        assert st["repeated"] == 1 and feed.counts["skipped_seen"] == 0
+        assert st["repeat_rows"] == ["real|rust|test--edit/data/train-00001.parquet|431 pass 1: served at 1, again at 2"]
+    finally:
+        feed.close()
+
+
+def test_rows_served_once_leave_the_names_empty_and_a_later_pass_is_no_repeat(tmp_path, monkeypatch):
+    monkeypatch.setattr(FT, "MAX_PASSES", 4)                                       # this module keeps every source to one pass
+    feed = _quiet_feed(tmp_path)
+    try:
+        first = _row(1)
+        assert feed.push("real", "rust", first) and feed.push("real", "rust", _row(2))
+        assert feed.push("real", "rust", _row(1, pass_no=2))                        # the same row back in a later pass
+        got = [feed.take("rust", "real", timeout=0.2) for _ in range(3)]
+        assert [(r.rid, r.pass_no) for r in got] == [(first.rid, 1), ("real|rust|test--edit/data/train-00001.parquet|2", 1), (first.rid, 2)]
+        st = feed.stats()
+        assert st["repeated"] == 0 and st["repeat_rows"] == []
+    finally:
+        feed.close()
+
+
+def test_the_names_stay_bounded_and_do_not_survive_a_resume(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, "REPEAT_MEMORY", 8)
+    feed = _quiet_feed(tmp_path)
+    try:
+        for i in range(1, 11):                       # each row once, then its copy
+            row = _row(i)
+            assert feed.push("real", "rust", row) and feed.push("real", "rust", row)
+            assert feed.take("rust", "real", timeout=0.2).rid == row.rid
+            assert feed.take("rust", "real", timeout=0.2) is None
+        st = feed.stats()
+        assert st["repeated"] == 10 and len(feed.repeats) == 8 and len(st["repeat_rows"]) == 8
+        assert st["repeat_rows"][0].endswith("|3 pass 1: served at 3, again at 4")            # the skipped copy is no serving
+        assert st["repeat_rows"][-1].endswith("|10 pass 1: served at 10, again at 11")
+        again = _quiet_feed(tmp_path)
+        again.load(feed.state())
+        assert again.stats()["repeat_rows"] == []
+        feed.load(feed.state())
+        assert feed.stats()["repeat_rows"] == [] and feed.returned == 0               # a resume inside one process starts empty too
+    finally:
+        feed.close()
+
+
+class _TwiceFeeder:
+    """A fresh page block, the same block again under the same number, then fresh blocks."""
+
+    def __init__(self, ctx: int):
+        self.n, self.ctx = 0, ctx
+        self.buf = {"rust": [1], "python": [], "c": []}
+        self.pulled = {"rust": 0, "python": 0, "c": 0}
+        self.road = types.SimpleNamespace(cat={"rust": [("a", 10 * S.PAGE_BYTES)], "python": [], "c": []})
+
+    def take(self, lang: str):
+        if lang != "rust":
+            return None
+        self.n += 1
+        self.pulled[lang] += 1
+        block = tuple(range(self.ctx)) if self.n <= 2 else (self.n,) + (0,) * (self.ctx - 1)
+        return ("stream:x", 1 if self.n <= 2 else self.n, "rust", "stream", block)
+
+
+def test_a_page_block_served_twice_is_named_with_its_file_and_block(tmp_path):
+    feed = S.Feed(_TwiceFeeder(CTX), S.Store(tmp_path / "t", fake_root=tmp_path / "hub"), repositories={}, poll_s=0.01)
+    feed.never = set()
+    try:
+        first = feed.take("rust", "pages", timeout=20.0)
+        assert first.page_tokens[0] == 0 and first.rid == "pages|rust|stream:x|1"
+        assert feed.take("rust", "pages", timeout=20.0).page_tokens[0] == 3        # the copy skipped inside the call
+        st = feed.stats()
+        assert st["repeated"] == 1
+        assert st["repeat_rows"] == ["pages|rust|stream:x|1 pass 1: served at 1, again at 2"]
+    finally:
+        feed.close()
