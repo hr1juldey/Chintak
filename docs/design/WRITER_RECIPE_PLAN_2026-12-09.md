@@ -921,3 +921,11 @@ What was built and what was measured (10 December, 18:25 to 20:00)
     texts are on disk only, in `runs/prep/talks/` (the repository is public). The numbers a
     decision rests on were read again by the parent in the paper text.
 38. The page for the road decision: `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11.md`.
+39. The room (the owner's rule: a plan goes to the room for advice before he rules on it).
+    Their #160 of 01:06 is logged: if Checks 3 and 4 both fail, lessons on the model's OWN codes
+    below the taught level, 10 to 15 percent of batches, loss only on rollouts the judge passes, a
+    ramp rule; they say its failure would point at search at decode time. My #165 (22:44) carries
+    tonight's six readings; my #166 (22:44) asks three questions: whether that recipe is starved
+    while own coarse codes are 5 of 100 right, which picker without an answer key to try first for
+    Road 2, and whether anyone knows a measured loop on code through a learned codebook. Answers
+    are read at 06:00 and carried to the owner with the page.
