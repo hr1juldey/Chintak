@@ -17,7 +17,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_show_sample import fake_trainer
+from test_show_sample import fake_trainer, judged
 
 from scripts.writer_exp import g3_stock_baseline as G
 from scripts.writer_exp import lottery_test as LT
@@ -44,12 +44,12 @@ def sharper(monkeypatch):
 
 
 def soft(monkeypatch, probs=(0.7, 0.2, 0.1), n_pages: int = 12):
-    """`fake_trainer` with a body that spreads `probs` over three codes a unit: (j + 1), (j + 8), (j + 15) mod 50."""
+    """`fake_trainer` with a body that spreads `probs` over codes a unit: (j + 1), (j + 8), (j + 15), (j + 22) mod 50."""
     run = fake_trainer(monkeypatch, n_pages=n_pages)
 
     def logits(model, head, soft_, way, ctx, hole, rows, j):
         out = torch.full((hole.shape[0], len(rows), 50), -80.0)
-        for code, p in zip((j + 1, j + 8, j + 15), probs):
+        for code, p in zip((j + 1, j + 8, j + 15, j + 22)[:len(probs)], probs):
             out[:, :, code % 50] = float(np.log(p))
         return out
 
@@ -341,3 +341,62 @@ def test_the_text_page_names_the_five_walks_the_languages_and_the_rule():
                  "agreement", "python", "c:", "12", "under 5", "3 points", "99.22"):
         assert word in text, word
     assert text.endswith("\n") and "  \n" not in text
+
+
+# ------------------------------------------------ the trainer's switch: red until the hunks land
+def test_the_flag_lottery_reaches_the_run_and_a_missing_flag_means_off():
+    import inspect
+
+    source = inspect.getsource(W.Run.__init__)
+    for line in ('self.lottery = int(getattr(a, "lottery", 0))', 'self.lottery_temperature = float(getattr(a, "lottery_temperature", 1.0))',
+                 'self.lottery_top_p = float(getattr(a, "lottery_top_p", 0.95))'):
+        assert line in source, line                     # the three arguments are read into the run; no flag, all off
+
+
+def test_off_adds_nothing_and_on_adds_the_lottery_block_without_moving_a_reading(monkeypatch, tmp_path, capsys):
+    run = soft(monkeypatch, probs=(0.7, 0.15, 0.1, 0.05), n_pages=24)
+    run.show = 0                                      # the flag --show off, as its twins are tested
+    (tmp_path / "off").mkdir()
+    off = judged(run, tmp_path / "off")
+    assert "lottery" not in off and "--lottery" not in capsys.readouterr().out
+    seen, real = [], LT.run                     # a spy: what the trainer hands the lottery
+    monkeypatch.setattr(LT, "run", lambda t, n, temperature, top_p: (seen.append((n, temperature, top_p)), real(t, n, temperature, top_p))[1])
+    run.lottery, run.lottery_temperature, run.lottery_top_p = 3, 0.0, 0.95
+    (tmp_path / "cold").mkdir()
+    cold = judged(run, tmp_path / "cold")
+    lot = cold["lottery"]
+    assert lot["samples"] == 3 and lot["pages"] == 12 and lot["tries_per_page"] == 8
+    assert lot["own_tokens_right"] == cold["free"]["own_tokens_right"]   # one row: the plain walk IS the judge's figure
+    assert all(p["logp"][1:] == p["logp"][:1] * 2 and p["right"][1:] == p["right"][:1] * 2 for p in lot["tries"])
+    assert "the flag --lottery: 12 pages, 3 tries; plain walk" in capsys.readouterr().out     # temperature 0: three plain walks
+    still = lambda row: {k: v for k, v in row.items() if k not in ("lottery", "seconds", "at")}
+    assert still(cold) == still(off)                  # nothing else in the row moved
+    run.lottery_temperature, run.lottery_top_p = 1.0, 0.9
+    (tmp_path / "hot").mkdir()
+    hot = judged(run, tmp_path / "hot")["lottery"]["tries"]
+    assert any(p["logp"][1:] != p["logp"][:1] * 2 for p in hot)          # the temperature given reaches the draw
+    assert seen == [(3, 0.0, 0.95), (3, 1.0, 0.9)]                      # and all three settings reach it as given
+
+
+def test_the_lottery_arguments_parse_and_a_negative_is_refused(monkeypatch, tmp_path):
+    seen = []
+
+    class Stub:
+        def __init__(self, a):
+            seen.append(a)
+
+        def go(self):
+            return 0
+
+    monkeypatch.setattr(W, "Run", Stub)
+    out = ["--out", str(tmp_path), "--no-mlflow"]
+    assert W.main([*out, "--lottery", "25", "--lottery-temperature", "1.5", "--lottery-top-p", "0.9"]) == 0
+    assert (seen[-1].lottery, seen[-1].lottery_temperature, seen[-1].lottery_top_p) == (25, 1.5, 0.9)
+    W.main(out)
+    assert (seen[-1].lottery, seen[-1].lottery_temperature, seen[-1].lottery_top_p) == (0, 1.0, 0.95)
+    with pytest.raises(SystemExit):
+        W.main([*out, "--lottery", "-1"])
+    with pytest.raises(SystemExit):
+        W.main([*out, "--lottery", "two"])
+    with pytest.raises(SystemExit):
+        W.main([*out, "--lottery-temperature", "hot"])

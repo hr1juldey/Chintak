@@ -260,6 +260,9 @@ class Run:
         self.show = int(getattr(a, "show", 0))          # the debugging flag --show: pages a judge writes as text (0 = off)
         self.why = int(getattr(a, "why", 0))            # the debugging flag --why: broken functions written under four orders (0 = off)
         self.map = int(getattr(a, "map", 0))            # the debugging flag --map: the map, on this many of the free writing's pages (0 = off)
+        self.lottery = int(getattr(a, "lottery", 0))    # the debugging flag --lottery: the free writing's walk this many times, the codes drawn (0 = off)
+        self.lottery_temperature = float(getattr(a, "lottery_temperature", 1.0))
+        self.lottery_top_p = float(getattr(a, "lottery_top_p", 0.95))
         self.mem = int(getattr(a, "memorise", 0))       # the flag --memorise: Check 2, teach this many pages and read them (0 = off)
         self.mem_passes = int(getattr(a, "memorise_passes", MEM.PASSES))   # --memorise-passes: the passes over its pages (15 unless asked)
         self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
@@ -499,6 +502,8 @@ class Run:
             res["why"] = self.why_test()             # the flag --why: does the instruction move the writing? (it judges nothing)
         if self.map:
             res["map"] = self.map_pass(res)          # the flag --map: where the writing dies (it judges nothing)
+        if self.lottery:
+            res["lottery"] = self.lottery_pass()     # the flag --lottery: the walk drawn N times, three keeps (it judges nothing)
         return res
 
     def free_write(self, show: SH.Show | None = None) -> dict:
@@ -922,6 +927,20 @@ class Run:
         read = tokens[0].cpu().numpy()
         return read, outline
 
+    def lottery_pass(self) -> dict:
+        """The flag --lottery: the free writing's walk once as the judge makes it and N times with the codes drawn, and
+        three ways of keeping one try (plan 10.8: by the answer key, by the writer's confidence, by agreement). It
+        trains nothing and moves no reading."""
+        from scripts.writer_exp import lottery_test as LT
+
+        s = LT.run(self, self.lottery, self.lottery_temperature, self.lottery_top_p)
+        print(f"the flag --lottery: {s['pages']} pages, {s['samples']} tries; plain walk {s['plain']}, best of "
+              f"{s['tries_per_page']} by the key {s['best8']}, best of all by the key {s['best']}; kept by confidence "
+              f"{s['confidence']}, by agreement {s['agreement']}; headroom {s['headroom']:+.2f} ({s['headroom_reading']}), "
+              f"blind picker {s['blind']:+.2f} ({s['blind_reading']}); temperature {s['temperature']}, top-p {s['top_p']}; "
+              f"{s['seconds']} s", flush=True)
+        return s
+
     def why_test(self) -> dict:
         """The flag --why: N broken functions a language from the judge pages, each written under four orders
         (why_test.py). Returns the counts and the file it wrote. It judges nothing: a reading is not moved."""
@@ -1280,6 +1299,13 @@ def main(argv=None) -> int:
                    help="debugging: at a judge, the map on this many of the free writing's pages (the teacher's, random and own "
                         "codes below a level, where the writing dies, the raw body on the same holes) in <out>/examples; "
                         "0 = off, it trains nothing and moves no reading")
+    p.add_argument("--lottery", type=_count, default=0,
+                   help="debugging: at a judge, the free writing's walk this many more times with the codes drawn, and three ways "
+                        "of keeping one try (the answer key, the writer's confidence, agreement); 0 = off, it trains nothing "
+                        "and moves no reading")
+    p.add_argument("--lottery-temperature", type=float, default=1.0,
+                   help="with --lottery: the draw's temperature (0 = the argmax, the judge's own walk)")
+    p.add_argument("--lottery-top-p", type=float, default=0.95, help="with --lottery: the draw's top-p")
     p.add_argument("--memorise", type=_count, default=0,
                    help="Check 2 (plan section 10.4): take this many lessons, teach each at all 13 taught levels for 15 passes with "
                         "clean lessons, read them before and after (hard units with the teacher's codes in front, the pages written "
