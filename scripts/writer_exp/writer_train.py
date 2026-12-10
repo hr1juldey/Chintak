@@ -162,6 +162,15 @@ def pad_frame(page, pad_id: int, n: int = FRAME) -> np.ndarray:
     return page if len(page) == n else np.concatenate([page, np.full(n - len(page), pad_id, dtype=np.int64)])
 
 
+def level_range(text: str) -> tuple:
+    """Check 5: "24-27" to the tuple (24, 25, 26, 27). Anything that is not a range inside 1 to 48 is refused."""
+    lo, _, hi = str(text).strip().partition("-")
+    first, last = int(lo), int(hi)
+    if not (1 <= first <= last <= 48):
+        raise ValueError(f"teach levels {text!r} are not a range inside 1 to 48")
+    return tuple(range(first, last + 1))
+
+
 def lesson_fits(lesson, max_seq: int) -> bool:
     """What the body reads is the context plus the hole's tokens: at most max_seq."""
     return len(lesson.ctx) + (lesson.span[1] - lesson.span[0]) <= max_seq
@@ -228,6 +237,8 @@ class Run:
             self.mixer.load(self.prev["mixer"])
             self.rec.load(self.prev["rec"])
             self.hist = list(self.prev["hist"])
+        if str(getattr(a, "teach_levels", "") or "").strip():
+            self.set_lesson_levels(level_range(a.teach_levels))     # Check 5: after the resume, so the resume does not undo it
         self.pool: list[str] = []
         self.step = int(self.prev["step"]) if self.prev else 0
         self.n = int(self.prev["n"]) if self.prev else 0
@@ -335,6 +346,19 @@ class Run:
                  "judge_pages": len(self.judge_pages), "ref_pages": len(self.ref_pages), "taught": list(TAUGHT),
                  "lora_params": sum(q.numel() for q in lora_params), "head_params": sum(q.numel() for q in self.head.parameters())}, indent=1))
 
+    @property
+    def judged(self) -> list:
+        """The levels the judge scores with the teacher's codes in front: the sentinels, the taught band, and (Check 5)
+        the levels a lesson may teach."""
+        return sorted(set(JUDGE_SENTINELS) | set(TAUGHT) | set(getattr(self, "lesson_levels", TAUGHT)))
+
+    def set_lesson_levels(self, levels: tuple) -> None:
+        """Check 5: the levels a lesson may teach. The mixer's bag is rebuilt from them, so from the next lesson every
+        level comes once in every len(levels) lessons."""
+        self.lesson_levels = tuple(levels)
+        self.mixer.levels = tuple(levels)
+        self.mixer.level_bag, self.mixer.level_pos = list(levels), 0
+
     def teach_one(self, lesson, k: int, swaps: tuple):
         """The loss of one lesson: the teacher codes of the frame, D1 swaps on the given levels, the readout's
         tokens inside the hole, the head at the units of level k that touch the hole."""
@@ -432,7 +456,7 @@ class Run:
         cl = TG.split_codes(self.bank_judge, self.levels)
         n = len(self.levels)
         hits, units, loss, hard, hard_n = ([None] * n for _ in range(5))
-        for k in sorted(set(JUDGE_SENTINELS) | set(TAUGHT)):
+        for k in self.judged:
             j = k - 1
             z = P1.cum_latent(self.rel.model.vq, cl, j)
             u, places = P1.unit_rows(self.levels[j], FRAME, span)
@@ -467,7 +491,7 @@ class Run:
                 "hard_pct": [round(100.0 * h / max(1.0, c), 3) if h is not None else None for h, c in zip(hard, hard_n)],
                 "hard_units": [int(c) if c is not None else None for c in hard_n],
                 "level32_pct": round(100.0 * hits[31] / max(1.0, units[31]), 2), "floor32": self.floor[31],
-                "free": free, "pages": len(self.judge_pages), "levels_judged": sorted(set(JUDGE_SENTINELS) | set(TAUGHT)),
+                "free": free, "pages": len(self.judge_pages), "levels_judged": self.judged,
                 "seconds": {"levels": round(t_levels, 1), "all": round(time.time() - t0, 1)}}
         if show is not None:
             res["show"] = self.show_file(show)       # the flag --show: the text file it wrote (it judges nothing)
@@ -1274,6 +1298,9 @@ def main(argv=None) -> int:
                    help="Check 4 (plan section 10.4): the authors' conditioning corruption on the control's lesson. Every given code "
                         "below the taught level is replaced on its own by a random code, a share of 0.75 at the coarsest level "
                         "falling to 0.25 at the finest. Off, whole levels are swapped (D1)")
+    p.add_argument("--teach-levels", default="",
+                   help="Check 5 (plan section 10.4): a range like 24-27. A lesson's level is drawn from those levels only "
+                        "(the sketch levels), each once in every N lessons. Off, the 13 taught levels")
     p.add_argument("--device", default="cuda")
     a = p.parse_args(argv)
     return Run(a).go()

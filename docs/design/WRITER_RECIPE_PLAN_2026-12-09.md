@@ -591,6 +591,30 @@ a share a level that falls from the coarse levels to the fine, instead of whole 
 units in a hole: 214 to 419 a page) for 1,000 steps.
 - PASS: the gain over frequency above 0.5 nats at three of the four levels. Then the body can sketch.
 - FAIL: the sketch has to come from its own think draft, as the design says, and never from its codes.
+- HOW IT RUNS (written 10 December at 01:20, before the build).
+  - The switch --teach-levels 24-27 (off unless asked: a lesson's level is drawn from the 13 taught levels).
+    On: a lesson's level is drawn from the four levels 24 to 27 only, each of them once in every four lessons
+    (the mixer's bag, the same rule R2). The lesson itself is the night run's: one level a lesson, one pass
+    of the body, D1 whole-level swaps, the label clean.
+  - The checkpoint's mixer state carries the bag of 13 levels. On a resume with the switch on, the check's
+    four levels replace it and the bag starts afresh. Named here because it departs from "a resume keeps
+    the rule" (A8).
+  - The judge scores levels 24, 25 and 26 as well, in a run with the switch on (they were not scored: the
+    sentinels are 1, 7, 14, 21 and 27). The free-writing reading stays the standard one, levels 28 to 40,
+    so it sits beside the control's. Here it is information, not the gate.
+  - Where it starts (the control's step-0 reading, 10 December at 00:36): level 27's gain is -1.52 nats,
+    under frequency. Levels 24 to 26 were not read. The taught band reads 0.745 nats as a whole.
+  - The reading (scripts/writer_exp/early_test.py): at the last judge, 1,000 steps since the start, the
+    gain over frequency of each of the four levels. PASS when it is 0.5 nats or more at three of the four.
+    FAIL when the readings are there and fewer than three reach it. NOT READ when a reading is missing.
+    The page shows each level's gain at every judge (0, 250, 500, 1,000), its hard units right, and free
+    writing beside the control's.
+  - Everything else is the control's: D8's flat rate, --steps 11000 (the loop counts from the night's
+    start), --red-lines machine, a judge-only pass first, seed 0, a fresh copy under runs/checks/early.
+  - What it does not say: a pass means the body writes the sketch levels with the teacher's codes below
+    them in front (teacher-forced). Whether it writes them right on a real page, on its own codes, is the
+    next question.
+  - Cost: about 1 hour 45 minutes of card, after a 20-step smoke and a judge-only pass.
 
 **Check 6, COPY.** About 2 hours 15 minutes of card. Lessons whose answer is visible in the context,
 one lesson in two, 2,000 steps.
