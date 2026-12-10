@@ -1,36 +1,49 @@
 # FIRST TESTS OF ROAD 2 AND ROAD 3: THE PLAN ON PAPER
 
 Night of 11 December 2026. Status: PAPER ONLY. Nothing in this file is built. The owner's
-Option A forbids new model code tonight. This plan waits for two things: the owner's letter
-(one page, item 24) and the code anchors of section 7, which must be read from the code and
-checked by me before any line is written.
+Option A forbids new model code tonight. This plan waits for the owner's letter (one page, item
+24). Then: plan, tests, build, in that order.
 
 Every number below says where it comes from. A number with no source is a prediction and is
-marked so.
+marked so. "Level k" is the judge's own numbering (writer_train.py, line 533): the writer writes
+levels 28 to 40, and the codes of level k are the tensor `codes[k - 1]` (419, 524, 655, 819
+codes, then 1024 a level). The hole is the page's middle 256 tokens, 384 to 640.
 
-## 1. The picture all three tests hang on
-
-```
-        THE SKETCH                 THE FINISH
-   the first, coarse codes   -->   the later, fine codes   -->   text
-   (five levels)                   (the rest of the band)
-
-   given TRUE  ................... 82 tokens right      (Check 1)
-   written by the writer itself .. 21 tokens right      (the control)
-```
-
-1. The writer finishes well when the sketch is true: 81.72 (teacher's codes through level 32;
-   56.35 through level 31. Check 1 of the writer recipe plan, its section starts near line 362;
-   the 82 is also on the one page, section A).
-2. The writer sketches badly: of its own coarse codes 5 of 100 equal the teacher's (the
-   control's judge rows; by level 10.83, 13.26, 8.89, 7.46, 13.69 at the first five levels).
-3. Nobody has measured what is between those two rows: a sketch that is PARTLY right.
-4. So all three tests ask one question in three ways: WHERE DOES A BETTER SKETCH COME FROM, AND
-   HOW GOOD MUST IT BE?
+## 1. What is already measured (all from our own records)
 
 ```
-TEST 21   a text draft of the plain body  --> encoded --> a sketch. How right is it?
-TEST 21b  a sketch made wrong on purpose, 10, 25, 50, 75 of 100. How right must it be?
+WHAT STANDS IN THE HOLE'S SKETCH (levels 28 to 32)    SKETCH ALONE   WRITER FINISHES
+                                                      reads          (it writes 33 to 40)
+the teacher's true codes                               85.43          81.72
+the writer's own codes                                 not read       21.29
+a text draft of the plain body, encoded                NOT MEASURED   NOT MEASURED
+a true sketch with a share of its codes made wrong     NOT MEASURED   NOT MEASURED
+```
+
+1. A TRUE sketch alone reads 85.43: the readout turns the teacher's codes through level 32
+   into text with no writing by the writer. (`docs/research/MAP_CHECK_2026-12-09.md`, table,
+   column "the hole reads: teacher", row 32.)
+2. On top of a true sketch the writer's own fine levels read 81.72. Its finishing takes 3.71
+   points away. (Same table, column "its own, from this level", row 33.)
+3. Writing the whole band itself, the writer reads 21.29. Level by level its own codes make
+   the reading worse: 29.12 after level 28, then 26.87, 25.68, 25.07, 22.28, and 21.29 at the
+   end. (Same table, column "its own, from 28".)
+4. What one level costs when it carries the writer's codes instead of the teacher's: 7.96,
+   8.71, 9.73, 8.66 for levels 28 to 31, and 25.37 for level 32. Levels 33 to 40 cost 5.67 or
+   less each. (Same table, column "alone costs".)
+5. The writer's own codes equal the teacher's on 10.83, 13.26, 8.89, 7.46 and 13.69 of 100 at
+   levels 28 to 32 in a free walk. (The control's judge row, step 10,000.)
+6. On the judge's own 256-token holes the PLAIN BODY ALONE, writing text greedily, reads 13.13
+   (python 3.81, c 30.66, rust 4.93). The same body through codes reads 21.29. (Same record,
+   lines 64 and 103 to 107.) So at the writer's hole size a text draft is BEHIND, not ahead.
+   It was ahead only in holes of 64 tokens or less (Test P: 38.6).
+7. Read: the sketch is the whole game. Levels 28 to 32 decide; the finishing adds nothing over
+   a right sketch. Every road is therefore one question: WHERE DOES A BETTER SKETCH COME FROM,
+   AND HOW RIGHT MUST IT BE?
+
+```
+TEST 21   a text draft of the plain body --> encoded --> a sketch. How right is it?
+TEST 21b  a true sketch with 10, 25, 50, 75 of 100 codes made wrong. How right must it be?
 TEST 23   the writer's own text, encoded again --> a sketch. Does a second round gain?
 TEST 22   many drafts, no answer key. Can anything pick a better one?
 ```
@@ -38,83 +51,94 @@ TEST 22   many drafts, no answer key. Can anything pick a better one?
 ## 2. Test 21: the sketch that comes from a text draft
 
 THE QUESTION. Does one text draft of the plain body, turned into codes by the frozen encoder,
-give a better sketch than the writer writes for itself? And can the writer finish it?
+give a better sketch than the writer writes for itself?
 
-THE PROCEDURE.
-5. Pages: the judge's pages, the ones Test C used (every second of the 48 unseen pages). The
-   hole is the middle 256 tokens. (To confirm against the code: section 7, anchor H.)
-6. Draft. The plain body writes the hole's text once, greedy (temperature 0), with the true
-   context around it. One draft a page.
-7. Encode. The frozen encoder reads the page with the draft in the hole and gives codes at
-   every level. Call them D.
-8. Truth. The teacher's codes of the true page. Call them T.
-9. AGREEMENT, per level: of 100 codes of D at that level, how many equal T. Reported for the
-   sketch levels and for the whole band the writer writes. Placed beside the writer's own
-   agreement at the same levels, from the judge row.
-10. THE FINISH. The writer is given D's codes at the sketch levels (as Check 1 gave it T's
-    codes) and writes the rest of its band itself. Tokens right are read as the judge reads
-    them. Call it F.
-11. Also written down for each page: the draft's tokens right, its agreement, and F. So we
-    learn whether pages with a better sketch finish better.
+THE PROCEDURE, one page (the judge's 24 pages, its hole).
+8. Draft. The raw body writes the hole's text once, greedy, with the page's true context. This
+   is the map's own bar (`Run.fill_raw`, writer_train.py line 888).
+9. Encode. The frozen encoder reads the page with the draft in the hole and gives codes at
+   every level (`TG.teacher_codes`, targets.py line 23). Call them D. The teacher's codes of the
+   true page are T.
+10. AGREEMENT. At the hole's units of levels 28 to 32: of 100 codes of D, how many equal T.
+    Placed beside the writer's own agreement (item 5).
+11. THE SKETCH ALONE. Take T. At the hole's units of levels 1 to 32 put D's codes. Read the
+    hole through level 32 with the readout, and count tokens right. Nothing is written by the
+    writer. Call it S(D). The same with T everywhere is 85.43 (item 1).
+12. THE FINISH. The same codes, then the writer writes levels 33 to 40 itself, exactly as
+    Check 1's map does (`map_cascade`, writer_train.py line 604, with j = 33). Call it F(D).
+    The same with T everywhere is 81.72.
+13. A second placing, for understanding only: D at levels 28 to 32, the teacher's below 28. It
+    lets true coarse structure of the hole leak in, so it is not used for the rule.
+14. Written down for each page: the draft's tokens right, its agreement, S(D), F(D). So we learn
+    whether pages with a better sketch read better.
+
+```
+true context | draft text      --> encoder --> D (codes of levels 1 to 48)
+                                        put D's codes at the hole's units, levels 1 to 32
+        readout through level 32  ................... S(D), the sketch alone
+        writer writes 33 to 40, readout  ............. F(D), the finish
+```
 
 THE RULE, WRITTEN BEFORE ANY NUMBER.
-12. The premise of Road 2 holds only if BOTH: the draft's agreement at the sketch levels is at
-    least three times the writer's own at the same levels, AND F is at least 5 tokens right
-    above the writer's own free writing on the same checkpoint.
-13. If the agreement is higher but F is not: a text draft carries a shape, but the writer
-    cannot use a partly right one. Then the finisher must be something else (the readout, or a
-    writer taught on partly right sketches).
-14. If the agreement is NOT higher: a text draft is no better a sketch than the writer's own
-    codes. Road 2's first step fails at this hole size.
+15. Road 2's premise holds only if BOTH: the draft's agreement at levels 28 to 32 is at least
+    three times the writer's own at the same levels, AND S(D) is at least 5 tokens right above
+    the writer's own free writing (21.29 on the control's first checkpoint).
+16. If the agreement is higher but S(D) is not: a text draft carries a shape, but too weakly.
+    Then Road 2 needs many drafts and a picker (Test 22), or a different sketch maker.
+17. If the agreement is not higher: a text draft is no better a sketch than the writer's own
+    codes, and Road 2's first step fails at this hole size.
+18. S(D) is the primary number. F(D) is read only beside it, because item 2 says the finish
+    costs points over a right sketch.
 
 MY PREDICTION, WRITTEN FIRST.
-15. The draft's agreement at the sketch levels: 15 to 30 of 100 (the writer's own: about 9).
-16. F: 20 to 30. I expect the agreement to clear the rule and F to fail it.
+19. Agreement at levels 28 to 32: 15 to 30 of 100 (the writer's own: about 11).
+20. S(D): 15 to 25. F(D): 2 under S(D) or level with it. The agreement may clear the rule; I
+    expect S(D) to fail it.
 
 WHAT IT CANNOT SAY.
-17. One draft a page, greedy. Other drafts of the same hole may be better (Test P says they
-    exist at small holes).
-18. The encoder is the frozen teacher. A better encoder would change the agreement.
-19. Pages of three languages, one hole size.
+21. One draft a page, greedy. Other drafts of the same hole may sketch better.
+22. The encoder is the frozen teacher. A different encoder would change the agreement.
+23. Three languages, one hole size, 24 pages.
 
 ## 3. Test 21b: the ladder, or how right must a sketch be
 
-THE QUESTION. The 82 was measured with a PERFECT sketch. How much of that 82 survives when the
-sketch is 90, 75, 50 or 25 of 100 right?
+THE QUESTION. The 85.43 was measured with a PERFECT sketch. How much survives when a share of
+its codes is wrong?
 
 THE PROCEDURE.
-20. Take T's codes at the sketch levels. Replace X of 100 of them, chosen at random with a
-    fixed seed, by a code drawn uniformly from the codebook. X is 0, 10, 25, 50, 75, 100.
-21. The writer is given that damaged sketch and writes the rest of its band. Tokens right for
-    each X, on the same pages.
-22. A second ladder, harder and more honest: replace X of 100 by the DRAFT's codes at those
-    places (a code from a wrong text, not a uniform draw). Only if Test 21 has been run.
+24. Take T. At the hole's units of levels 28 to 32, replace X of 100 codes, drawn at random
+    with a fixed seed, by a code drawn uniformly from the codebook. X is 0, 10, 25, 50, 75, 100.
+    Levels below 28 stay the teacher's, as in the oracle. The draw follows the rule of the
+    map's `MT.corrupt` (map_test.py line 52), restricted to the hole's units.
+25. For each X: the sketch alone reads, and the writer finishes. Both numbers.
+26. A second ladder, only if Test 21 ran: at the places Test 21 would damage, put the DRAFT's
+    codes instead of a random draw (a code from a wrong text).
 
 ```
-tokens right
- 82 |o
-    |   o            o  = the ladder
+reads
+ 85 |o
+    |   o            o  = the true sketch, a share made wrong
     |      o
     |         o
- 21 |____________o___
+ 13 |____________o___   13 = the plain body alone, for scale
     0   10  25  50  75  100   of 100 sketch codes made wrong
 ```
 
 THE RULE, WRITTEN BEFORE ANY NUMBER.
-23. The writer is a finisher of nearly right sketches only if it takes 90 of 100 right (X = 10)
-    to stand 5 or more above its own free writing.
-24. The writer is a finisher of rough sketches if X = 50 (half the sketch wrong) already stands
-    5 or more above its own free writing.
-25. Between those two: it needs a sketch of a quality written in the table, and Road 2 must
-    produce a sketch of that quality or better. Test 21 says whether a text draft can.
+27. The readout needs a NEARLY PERFECT sketch if it takes X = 10 (90 of 100 right) to stand 5
+    or more above the writer's own free writing.
+28. The readout forgives a ROUGH sketch if X = 50 already stands 5 or more above it.
+29. Between those two: the ladder says what share of right codes a sketch needs, and Road 2
+    must produce a sketch of that quality. Test 21 says whether a text draft can.
 
 MY PREDICTION, WRITTEN FIRST.
-26. X = 10: 60 to 75. X = 25: 40 to 55. X = 50: 25 to 35. X = 75: 20 to 24. X = 100: at or
-    under the writer's own free writing.
+30. X = 0: 85.43. X = 10: 55 to 70. X = 25: 30 to 45. X = 50: 18 to 26. X = 75: 13 to 19.
+    X = 100: 13 or under. The finished numbers about 3 under the alone numbers.
 
 WHAT IT CANNOT SAY.
-27. A uniform random code is one kind of wrong. A code from a wrong text is another (the second
-    ladder, 22). A code the writer itself would write is a third, and is not tested here.
+31. A uniform random code is one kind of wrong. A code from a wrong text is another (26). A
+    code the writer itself would write is a third: from level 30 on, the map says the writer's
+    own codes hurt more than random ones do.
 
 ## 4. Test 23: the loop of the NCM makers, on our pages
 
@@ -123,33 +147,33 @@ the text again, go back to a middle level, write again (talk 17:48 to 19:04; TAL
 95, 82, 75, 67 over six rounds). Does a second round gain on code pages?
 
 THE PROCEDURE, one page.
-28. Round 0. The writer writes its band, as the judge's free walk does. Its codes are read out
-    to text. Tokens right: r0. (Expected: about 21.)
-29. Re-encode. The frozen encoder reads that text and gives codes at every level.
-30. Round 1. The writer is given the re-encoded codes at the sketch levels and writes the rest
-    of its band. Read out. Tokens right: r1.
-31. Round 2. The same, from round 1's text. Tokens right: r2.
-32. Fifty pages, three rounds. Each round's agreement with the truth is also written down.
+32. Round 0. The writer writes its band, 28 to 40, as the free walk does. Its codes are read
+    out to text. Tokens right: r0. (Expected: about 21.)
+33. Re-encode. The frozen encoder reads the page with that text in the hole and gives codes at
+    every level.
+34. Round 1. The sketch alone reads (S1), and the writer finishes from that sketch (F1).
+35. Round 2. The round-1 text is encoded again: S2 and F2.
+36. All 48 judge pages, three rounds. Each round's agreement with the truth is written down too.
 
 ```
-round 0    writer writes --> codes --> text        r0
-round 1    text --> encode --> sketch --> writer --> text     r1
-round 2    text --> encode --> sketch --> writer --> text     r2
+round 0    writer writes 28 to 40 --> codes --> text             r0 = about 21
+round 1    text --> encoder --> sketch --> readout               S1   (writer finishes: F1)
+round 2    round-1 text --> encoder --> sketch --> readout       S2   (writer finishes: F2)
 ```
 
 THE RULE, WRITTEN BEFORE ANY NUMBER.
-33. The loop gains only if r1 is 5 or more above r0 AND r2 is not below r1 by more than 2.
-34. If r1 is at or below r0: re-encoding the writer's own text does not clean its sketch. The
-    loop needs a new information source (an outside checker, a different view), which is the
-    papers' own condition (one page, item 16).
+37. The loop gains only if S1 is 5 or more above r0 AND S2 is not below S1 by more than 2.
+38. If S1 is at or below r0: re-encoding the writer's own text does not clean its sketch. The
+    loop then needs information from outside the model, which is the papers' own condition (one
+    page, item 16).
 
 MY PREDICTION, WRITTEN FIRST.
-35. r0 about 21, r1 about 19 to 24, r2 within 2 of r1. No gain: the writer's text is 21 of 100
+39. r0 about 21, S1 about 15 to 22, S2 within 2 of S1. No gain: the writer's text is 21 of 100
     right, and the codes of a wrong text are a clean sketch of a wrong page.
 
 WHAT IT CANNOT SAY.
-36. Three rounds, not six. Fifty pages. One checkpoint. It does not test a loop that brings
-    information from outside the model, which is the kind the papers gained with.
+40. Three rounds, not six. One checkpoint. It does not test a loop that brings information from
+    outside the model, the kind the papers gained with.
 
 ## 5. Test 22: pickers without an answer key
 
@@ -157,98 +181,174 @@ THE QUESTION. Test P: among 25 text drafts a better one exists on 154 of 216 hol
 picked perfectly), and the body cannot pick it (confidence 36.3, agreement 38.8, against 38.6
 for the first answer). Is there ANY picker that needs no answer key?
 
-WHAT MUST EXIST FIRST. The tries' texts and scores must be saved. Today the text test keeps
-only counts (to confirm: section 7, anchor G). So Test 22 needs a saving switch in the text
-test, which is new code, built test first.
+WHAT MUST EXIST FIRST. The tries' texts. Today the text test keeps only their scores (g3's
+`lottery`, line 100) and the code test drops the tokens (lottery_test.py line 233, per the
+map). So Test 22 needs a saving switch, which is new code, built test first.
 
 THE THREE PICKERS.
-37. P1, the length-normalised score: the draft's mean log-probability under the plain body.
-    (This is close to the confidence picker that failed in Test P. It is kept as the control.)
-38. P2, the family distance: the distance between the draft's inner representation and that of
-    the page's true context, in the body's own space. The idea: a draft from the right file
-    sits closer to its context than a draft from elsewhere.
-39. P3, a threshold learned from true text: on OTHER pages, where the truth is known, score the
-    TRUE text and wrong drafts. Set the line that separates them. At test time keep the first
-    draft whose score clears the line, else keep the first answer.
+41. P1, the mean log-probability of the draft (g3's `mean_logprob_pick`, line 86: the control,
+   it failed in Test P).
+42. P2, the family distance: the distance between the draft's inner representation and its true
+    context, in the body's own space. The idea: a draft from the right file sits closer.
+43. P3, a threshold learned from true text on OTHER pages: the line that separates the true
+    text's score from wrong drafts' scores. At test time keep the first draft that clears it,
+    else the first answer.
 
 THE RULE, WRITTEN BEFORE ANY NUMBER.
-40. A picker works only if its choice stands 5 or more tokens right above the first answer,
-    AND it does not stand below the first answer on any one of the three languages.
+44. A picker works only if its choice stands 5 or more tokens right above the first answer AND
+    it does not stand below the first answer on any one of the three languages.
 
 MY PREDICTION, WRITTEN FIRST.
-41. P1: within 2 of the first answer. P2: within 3. P3: a gain of 0 to 4, with some pages
-    worse. None clears the rule.
+45. P1: within 2 of the first answer. P2: within 3. P3: a gain of 0 to 4, some pages worse.
+    None clears the rule.
 
-## 6. Order and card time (estimates, to be fixed after the map)
+## 6. Order and card time
 
-42. Test 21 with its ladder: about one card-hour (24 pages x (1 draft + 1 encode + 6 finishes)).
-43. Test 23: about 40 minutes (50 pages x 3 rounds).
-44. Test 22: one text run with saving (about 45 minutes at 256 tokens, as Job 3 of tonight),
+46. Timings from real rows: the judge's free walk is 2.7 seconds a page (24 pages, 13 levels,
+    65.7 seconds); a greedy 256-token draft is 4.4 seconds; an encode 0.15 seconds.
+47. Test 21 with its ladder: 24 pages, about 20 seconds a page, so about 8 minutes of work and
+    about 12 with the model's loading.
+48. Test 23: 48 pages, 3 rounds, about 6 seconds a page a round: about 15 minutes, about 20
+    with loading.
+49. Test 22: one text run with saving (about 45 minutes at 256 tokens, as Job 3 of tonight),
     then the pickers themselves, minutes.
-45. My advice stays: 21 first, then 23, then 22.
+50. My advice stays: 21 first, then 23, then 22. The first two together are about half an hour
+    of card.
 
 ## 7. Code anchors
 
-TO BE FILLED from the code, and each line checked by me in the file itself:
-- A. the judge's free walk: which levels the writer writes, which are given true, the page
-  choice, the hole, the statement that picks the body's own code.
-- B. the path by which Check 1 gave the teacher's codes (the oracle).
-- C. the encoder: text to codes.
-- D. the readout: codes to text.
-- E. how the text test writes a draft and what it keeps.
-- F. where a new switch would go, so that every default stays as it is today.
+Each line marked YES was read by me in the file on 11 December. "map" means the cheap reader's
+finding, to be re-read at the build.
+
+A. THE JUDGE'S WALK. `scripts/writer_exp/writer_train.py`.
+   - `def free_write(self, show: SH.Show | None = None) -> dict:` line 509. YES
+   - every second judge page: `pick = slice(None, None, 2)` line 519; batches of 4, line 528. YES
+   - every level starts as the teacher's: `codes = [c[sl].clone() for c in cl]` line 530. YES
+   - the loop over levels: `for k in range(TAUGHT[0], TAUGHT[-1] + 1):` line 533. YES
+   - the body's own code: `own = scores.argmax(-1)` line 540; written at the hole's units,
+     line 541. YES
+   - the readout and the count: lines 547 to 550. YES
+   - `TAUGHT = tuple(range(28, 41))` at line 74. map
+   - the hole: `judge_span`, lines 443 to 445, `Span(384, 640)`; `HOLE_JUDGE = 256`,
+     `FRAME = 1024`, lines 81 and 82. map
+   - the judge pages: the first 208 eval pages a language, 192 to teach and 16 to judge, 48 in
+     all, fixed by the eval file. map
+B. THE ORACLE AND THE MAP. Same file, and `map_test.py`.
+   - `def score_level(self, given, k, ctx, span):` line 561: the body's codes and confidence
+     at level k over `given` codes; returns `own, conf, u`. YES
+   - `def read_pct(self, codes, k, want, span):` line 575: the hole's tokens right, reading
+     `codes` through level k. YES
+   - `def map_cascade(self, given, j, ctx, want, keep, span):` line 604: the body's own codes
+     from level j up, the teacher's below; `keep["from"][j] += self.read_pct(codes, TAUGHT[-1],
+     want, span)` line 621. YES
+   - `def map_random(self, given, k, ctx, gen, keep, span):` line 598: random codes below a
+     level, through `MT.corrupt`. YES
+   - `def map_pass(self, res: dict) -> dict:` line 641: Check 1, the flag `--map N`; `for j in
+     TAUGHT: self.map_cascade(given, j, ctx, want, keep, span)` lines 636 and 637. YES
+   - `def corrupt(codes, n_below, rate, gen, n_codes):` map_test.py line 52: a copy where, on
+     the first `n_below` levels, a share `rate` of ALL the codes is replaced by uniform draws;
+     seeded. `RATES = (0.25, 0.5, 1.0)` line 30; `SEED = 20261209` line 34. YES
+   - `def bar(raw_fill, ctxs, pages, span, langs=None):` map_test.py line 256: the raw body
+     alone on the judge's holes. `def raw_body(layers):` line 243: every LoRA scale at zero. YES
+C. THE ENCODER. `targets.py` and `p1_codes.py`.
+   - `def teacher_codes(model, pages: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:`
+     targets.py line 23: `_encode_pre_quant`, then `vq.z_to_idx`; returns `idx [B, sum(L)]`.
+     YES
+   - `def split_codes(idx: torch.Tensor, levels: list) -> list[torch.Tensor]:` line 33. YES
+   - `def unit_rows(level_len: int, page_len: int, span: DT.Span)` p1_codes.py line 62: the
+     units of a level that touch the span. Unit j covers the tokens
+     `[j*page_len/level_len, (j+1)*page_len/level_len)`. YES
+   - `def cum_latent(vq, codes: list, k: int)` line 105: the sum of the codes of levels
+     0 to k-1. map
+D. THE READOUT. `def readout_tokens(model, z_q: torch.Tensor, chunk=READOUT_CHUNK,
+   return_prob=False)` targets.py line 66: `[B, ctx]` token ids, the argmax over the
+   vocabulary. YES
+E. THE DRAFT. `def fill_raw(self, ctx, n):` writer_train.py line 888 (the raw body alone,
+   greedy). `def greedy_hole(base, ctx, n) -> tuple[list, float, float]:` g3_stock_baseline.py
+   line 80. YES (the signature and the first lines; the rest of `fill_raw` at the build).
+F. WHERE A SWITCH GOES. The judge calls its passes by flag (`if self.lottery:` line 505, `res
+   ["lottery"] = self.lottery_pass()`), and `run_judge` appends the row to `judge.jsonl`. A new
+   pass follows the same two lines. The flag parser: `--lottery` near line 263 (map).
 
 ## 8. The diffs
 
-TO BE WRITTEN after section 7. The shape is fixed already:
-46. New files only, under `scripts/writer_exp/`, with their tests under `tests/`.
-47. If the trainer needs a switch at all, it is OFF unless asked, and its test is seen failing
-    first (the trainer-flag law).
-48. No existing number may move: the judge with every switch off must reproduce Test C's row,
-    `EQUAL 20.28 20.28`.
+51. NEW FILE `scripts/writer_exp/sketch_test.py`. It imports no trainer. It takes a run object
+    and uses only the anchors of section 7. Its functions:
+   - `hole_units(levels, frame, span, kmax)`: for each level k up to `kmax`, the units that
+     touch the hole (C, `unit_rows`).
+   - `with_draft(given, idx, levels, frame, span, kmax)`: a copy of the teacher's codes where,
+     at the hole's units, levels 1 to `kmax` take the encoder's codes `idx`.
+   - `damaged(given, levels, frame, span, k_lo, k_hi, rate, gen, n_codes)`: a copy where, at
+     the hole's units of levels `k_lo` to `k_hi`, a share `rate` of the codes is replaced by
+     uniform draws. The rule is `MT.corrupt`'s, the hole's units only.
+   - `agrees(idx_a, idx_b, levels, frame, span, ks)`: `[right, units]` a level, the hole's
+     units.
+   - `walk(run, given, j, ctx, span)`: the writer's own codes from level j up, the statements
+     of lines 533 to 41 through `run.score_level`; it RETURNS the codes (the judge's walk keeps
+     them only for `--show`). This is the same logic as the judge under another name, so its
+     test is that it reproduces the judge's number (T14).
+   - `draft(run, ctx, span)`: `(tokens, idx)`: `run.fill_raw`, the page with the draft in the
+     hole, `TG.teacher_codes`.
+   - `one_page(...)`: the readings of one page (items 8 to 14, and the rounds of Test 23).
+   - `text_page(...)`: the page for the owner.
+52. THE TRAINER: one switch, `--sketch N` (N pages; 0 means off, the default) and `--sketch-
+    rounds R` (0 means off). The trainer parses them and calls `sketch_test.pass_(self, ...)`;
+    the row gains `res["sketch"]`. About ten lines, all of them off unless asked.
+53. TEST 22 LATER: `--save-tries PATH` in `g3_stock_baseline.py`: `lottery` also returns the
+    tries' tokens and they are written to a file. A separate diff, after 21 and 23.
+54. NOTHING ELSE MOVES. No default changes. The judge with every switch off must reproduce
+    Test C's row, `EQUAL 20.28 20.28` (T12).
 
 ## 9. The adversarial tests
 
 Each test is written to KILL one wrong way of building this. A test that passes on a wrong
-build is a weak test and is rewritten.
+build is a weak test and is rewritten. T1, T2, T8, T13 and T14 need the card and run once, as a
+proof before the reading (as Test C's R1 did); the rest run on the CPU with small fake tensors.
 
 ```
-ID   THE WRONG BUILD IT KILLS                              HOW IT FAILS THE WRONG BUILD
-T1   the given codes land one level off, or in the       the all-true sketch must give the
-     wrong place                                          teacher's own readout, 99.22
-T2   the new path is not the oracle path                 given through 31 and through 32 must
-                                                           give 56.35 and 81.72 (Check 1)
-T3   the damage never reaches the codes                  X = 0 must equal the clean sketch;
-                                                           X = 100 must fall to the writer's
-                                                           own level or below
-T4   the damage leaks outside the sketch levels          every code outside them must equal
-                                                           the teacher's, compared tensor to
-                                                           tensor
-T5   the damage is different every run                    two runs, same seed: the same
-                                                           places changed
-T6   the draft's codes come from the writer, not the     a draft equal to the true text must
-     encoder                                             give agreement 100 at every level
-T7   the agreement is counted wrong                      a draft differing at exactly three
+ID   THE WRONG BUILD IT KILLS                                HOW IT FAILS THE WRONG BUILD
+T1   the draft's codes land one level off, or in            a draft equal to the true text must
+     the wrong place                                        give agreement 100 everywhere and
+                                                           S = 85.43
+T2   the finish is not Check 1's finish                     the true sketch must give F = 81.72,
+                                                           and the true sketch through 31 must
+                                                           give 56.35
+T3   the damage never reaches the codes, or is              X = 0 must equal 85.43 and 81.72;
+     always total                                          X = 100 must fall to 13 or under
+T4   the damage leaks outside levels 28 to 32, or           every code outside them must equal
+     outside the hole                                       the teacher's, tensor to tensor
+T5   the damage is different every run                      two runs, one seed: the same places
+T6   the draft's codes come from the writer, not the       a draft for ANOTHER page of the same
+     encoder, or the encoder sees no context                language must agree well under the
+                                                           true page's figure
+T7   the agreement is counted wrong                        a draft differing at exactly three
                                                            known codes must report three
-T8   the encoder is fed the hole without its context     a draft written for another page of
-                                                           the same language must score well
-                                                           below the true page's agreement
-T9   a picker that always keeps the first answer         must reproduce the first answer's
+T8   the sketch is read through the wrong level            the teacher's codes through 32 must
+                                                           read 85.43, through 31 must read
+                                                           62.86
+T9   a picker that always keeps the first answer           must reproduce the first answer's
      number, exactly
-T10  P3's threshold is learned from the test pages       moving the test pages out of the
-     (a leak)                                            reference set must not move the
+T10  P3's threshold is learned from the test pages         moving the test pages out of the
+     (a leak)                                              reference set must not move the
                                                            threshold
-T11  the loop scores round k with round k-1's text      texts of two rounds must differ on
-                                                           at least one page, or the loop is
-                                                           not looping
-T12  every switch off changes an old number              the judge must reproduce Test C:
+T11  the loop scores a round with the round before         the texts of two rounds must differ
+     (it is not looping)                                   on at least one page
+T12  a switch that is off changes an old number            the judge must reproduce Test C:
                                                            EQUAL 20.28 20.28
+T13  the page with the draft in it is built wrong          a page whose "draft" is the true hole
+     (tokens shifted, context lost)                        must encode to the teacher's own codes,
+                                                           code for code
+T14  the new walk is not the judge's walk                  from level 28 on the judge's pages it
+                                                           must read the free writing's number
+                                                           (21.29 on the control's first
+                                                           checkpoint, 20.28 on its last)
 ```
 
 ## 10. Risks
 
-49. Memory: six finishes a page may exceed the card; the ladder is run in two halves if so.
-50. Time: the first finish at this page count is unmeasured; the estimate of 42 may be wrong
-    by a factor of two.
-51. Meaning: all three tests use the frozen encoder and the frozen readout. A result against
-    Road 2 here is a result for THIS codebook, not for the idea.
+55. Meaning: every test uses the frozen encoder and the frozen readout. A result against a
+    road here is a result for THIS codebook, not for the idea.
+56. Memory: the map's own batch of 4 pages is kept; nothing here is larger than the judge.
+57. The draft is the raw body with every LoRA scale at zero, as in the map's bar. A draft by
+    the trained writer's body (LoRA on, writing text) is a different thing and is not tested.
+58. Time: the estimates of section 6 come from three real timings and may be wrong by half.

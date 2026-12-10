@@ -104,9 +104,10 @@ Check 4: FAIL            no picker yet
 25. My advice: A, then 23 in the same card time. Nothing is built before the
     letter. Then plan, tests, build, in that order.
 26. The plan of tests 21, 21b (a new one: how right must a sketch be), 22 and 23
-    is on paper, with its rules, its predictions and twelve adversarial tests:
+    is on paper, with its rules, its predictions and fourteen adversarial tests:
     `docs/design/FIRST_TESTS_ROAD2_ROAD3_PLAN_2026-12-11.md`. Its code anchors
-    and its diffs are still to be written. Nothing of it is built.
+    and its diffs are written, each anchor read in the file itself. Nothing of
+    it is built. The first two tests together are about half an hour of card.
 
 ## F. The night of 11 December (the owner's Option A: measure, build nothing)
 
@@ -114,6 +115,24 @@ Check 4: FAIL            no picker yet
     plan, section 10.10): the plain body's text in 256-token holes; the writer
     drawing at a gentle 0.5; the one-pass checkpoint drawing at 1.0 and at 0.5.
     Results and verdicts: recipe plan, section 10.10, and the report of 06:05.
+
+## G. Two facts from our own record, found again tonight (the map of 9 December)
+
+28. On the judge's own 256-token holes the plain body ALONE, writing text,
+    reads 13.13. The same body through codes reads 21.29. So at the writer's
+    hole size a text draft is BEHIND, not ahead. My words of last night, "the
+    text path starts better", hold only for holes of 64 tokens or less (Test P).
+    (`docs/research/MAP_CHECK_2026-12-09.md`, lines 64 and 103 to 107.)
+29. The true codes of a page THROUGH level 32 ALONE read 85.43 through the
+    readout, with nothing written by the writer. The writer's own fine levels,
+    33 to 40, on top of them read 81.72: its finishing takes 3.71 points away.
+    (Same record, table, row 32 and row 33.)
+30. Read: the sketch is the whole game. The first 32 levels alone read 85 of
+    the 99 that all 40 read. A road has to produce a better sketch, however it
+    is made.
+31. So Road 2 is said again, more exactly: not "text first" as such, but "any
+    way to a better sketch". Its first test reads a draft's codes and a damaged
+    true sketch (sections 2 and 3 of the plan named in item 26).
 
 ## Where the evidence is
 - Check 5: `docs/handoff/evidence_2026-12-10/early.page.txt`, `early.judge.jsonl`.
