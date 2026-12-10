@@ -75,6 +75,9 @@ Check 4: tonight         no picker yet
 
 18. Road 1. Check 5 failed and hurt the fine writing. If Check 4 fails too, it
     is closed at this size, unless the sketch is taught mixed with fine lessons.
+    One offer is open: the room's recipe of this morning, lessons on the writer's
+    own wrong codes, 1 or 2 lessons in 10. I asked them two hard questions on it.
+    Their answer comes at 6.
 19. Road 2. Needs no training. Its missing piece is a picker.
 20. Road 3. The papers support its shape. None tested it on code.
 
