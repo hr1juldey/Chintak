@@ -306,14 +306,29 @@ class Reader:
 
     def _refill(self) -> None:
         """After a resume: the rows that waited in the reservoir at the checkpoint are read again, first.
-        A file opened only for them is released again unless it is the reader's own current file."""
+        The reader itself does not move: whatever file those rows lie in, it goes on from its own file at its
+        own place once they are back, and a state saved while this refill still waits says so. (10 December
+        2026: a reader that stood in file 1 was left on file 0 by this refill, a judge pass saved it in that
+        moment, and the next resume read file 0 again and offered its waiting rows twice.) A file opened only
+        to read rows back is released; the rows that went in are remembered, so that state keeps the ones not
+        back yet."""
+        own = self.file_idx
         for rid in self.feed.pending.get((self.lang, self.source), []):
             source, lang, where, row = rid_parts(rid)
-            if source == self.source and where.startswith(self.name + "/"):
-                self.feed.push(self.source, self.lang, self.row_of(self._row_by_name(where.split("/", 1)[1], row)))
-        if self.opened is not None and self.files is not None and self.file_idx < len(self.files):
-            if self.opened.name != Path(self.files[self.file_idx]).name:
-                self._release()
+            if source == self.source and where.startswith(self.name + "/") and self.feed.push(
+                    self.source, self.lang, self._read_back(where.split("/", 1)[1], row)):
+                self.feed.refilled.add(rid)
+        if self.opened is not None and self.files is not None and own < len(self.files) and (
+                self.opened.name != Path(self.files[own]).name):
+            self._release()
+
+    def _read_back(self, file: str, row: int) -> FT.Row:
+        """One waiting row, read from the file it lies in. That file is opened to read it and is not where the
+        reader is: the reader's own file is restored before anything can wait."""
+        own = self.file_idx
+        back = self.row_of(self._row_by_name(file, row))
+        self.file_idx = own
+        return back
 
     def _row_by_name(self, file: str, row: int) -> dict:
         """One row of `file` by its index (used after a resume to fill the reservoir again)."""
@@ -519,6 +534,7 @@ class Feed:
         self.repeats: collections.deque = collections.deque(maxlen=REPEAT_MEMORY)   # the last rows offered twice, by name
         self.served: dict[str, int] = collections.Counter()
         self.pending: dict[tuple, list] = {}
+        self.refilled: set = set()                   # the waiting rows put back since the last resume
         self.never: set[int] = set()                 # the judge pages, by content
         self.pages_done: set[str] = set()            # languages whose feeder only re-serves pages (stock over)
         self.page_run: dict[str, int] = {lang: 0 for lang in FT.LANGS}     # already-seen pages in a row
@@ -697,10 +713,16 @@ class Feed:
         return {(k.split("|")[0], k.split("|")[1]): v for k, v in self.served.items()}
 
     def state(self) -> dict:
-        """Plain types only: it goes into the one checkpoint file next to the weights."""
+        """Plain types only: it goes into the one checkpoint file next to the weights. The waiting rows of a
+        (language, source) are the ones in its queue and the ones a refill that still waits has not put back
+        yet: a state saved in that moment resumes with all of them (10 December 2026)."""
         with self.lock:
-            waiting = {f"{lang}|{source}": [row.rid for row in q] for (lang, source), q in self.reservoirs.items() if q}
-        return {"readers": [r.state() for r in self.readers], "waiting": waiting, "served": dict(self.served),
+            waiting = {f"{lang}|{source}": [row.rid for row in q] for (lang, source), q in self.reservoirs.items()}
+        for (lang, source), rids in self.pending.items():
+            waiting[f"{lang}|{source}"] = waiting.get(f"{lang}|{source}", []) + [
+                rid for rid in rids if rid not in self.refilled]
+        return {"readers": [r.state() for r in self.readers],
+                "waiting": {key: rows for key, rows in waiting.items() if rows}, "served": dict(self.served),
                 "seen": sorted(self.seen), "pages_done": sorted(self.pages_done)}
 
     def load(self, s: dict) -> None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import random
 import sys
+import threading
 import time
 import types
 import tracemalloc
@@ -520,3 +521,109 @@ def test_a_page_block_served_twice_is_named_with_its_file_and_block(tmp_path):
         assert st["repeat_rows"] == ["pages|rust|stream:x|1 pass 1: served at 1, again at 2"]
     finally:
         feed.close()
+
+
+# ---- 10 December 2026: a refill after a resume must not move the reader (the control's and Check 3's stop) -----
+def edit_file(root: Path, name: str, n: int, tag: str) -> None:
+    """An EditPackFT-shaped parquet file: n rust rows, each with its own content."""
+    path = root / "test--edit" / "data" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.table({"lang": ["rust"] * n, "new_contents": [f"def {tag}(): return {i}\n" for i in range(n)],
+                             "old_contents": [f"def {tag}(): return {-1 - i}\n" for i in range(n)],
+                             "subject": [f"bump {tag} {i}" for i in range(n)]}), path, row_group_size=8)
+
+
+def _resume_state(rated: dict, edit: dict | None, waiting: list[str], served: list[tuple[str, str]]) -> dict:
+    """A feed state as a checkpoint holds it: the RATED rust reader is the third reader, the EDIT rust reader
+    (with a second dataset) the sixth. `served` rows were served before, so their content is in the seen set."""
+    idle = {"file_idx": 0, "pos": 0, "pass_no": 1, "dry": True}
+    readers = [dict(idle), dict(idle), rated] + ([dict(idle), dict(idle), edit] if edit else [])
+    return {"readers": readers, "waiting": {"rust|real": list(waiting)}, "served": {"rust|real": len(served)},
+            "seen": [S.content_key(old, new) * 4 for old, new in served], "pages_done": []}
+
+
+def _start(reader) -> None:
+    reader.thread = threading.Thread(target=reader.run, name=f"read-{reader.source}-{reader.lang}", daemon=True)
+    reader.thread.start()
+
+
+def _until(test, seconds: float = 20.0) -> None:
+    deadline = time.time() + seconds
+    while not test() and time.time() < deadline:
+        time.sleep(0.01)
+    assert test(), "the feed did not reach the expected state in time"
+
+
+RATED_ON_B = {"file_idx": 1, "pos": 2, "pass_no": 1, "dry": False}        # in file b, two of its rows consumed
+
+
+def _two_files(root: Path) -> tuple[list[str], list[str], list[tuple[str, str]]]:
+    """File a with 30 rust rows and file b with 40. Before the checkpoint every row of a and b's first row
+    were served but six of a (24 to 29) and b's second row: those wait in the queue."""
+    rated_file(root, "a.parquet", rated_rows("rust", 30, "a"))
+    rated_file(root, "b.parquet", rated_rows("rust", 40, "b"))
+    a = [f"real|rust|test--rated/a.parquet|{i}" for i in range(30)]
+    b = [f"real|rust|test--rated/b.parquet|{i}" for i in range(40)]
+    served = [(f"old a {i}\n", f"new a {i}\n") for i in range(24)] + [("old b 0\n", "new b 0\n")]
+    return a, b, served
+
+
+def test_a_refill_leaves_the_reader_on_its_own_file_whatever_file_its_waiting_rows_lie_in(tmp_path):
+    """To read a waiting row back the reader opens the row's file; that used to make it the reader's own
+    file. The last waiting row lies in file a while the reader stands in file b at place 2. The queue is
+    full when the last row is back, so the reader is seen where it stands before it reads one row more."""
+    root = tmp_path / "hub"
+    feed, _, a, b, e = _judge_pass_state(tmp_path, root, filler=249, last_in_a=True)
+    try:
+        reader = next(r for r in feed.readers if r.name == "test--rated" and r.lang == "rust")
+        _until(lambda: len(feed.reservoirs[("rust", "real")]) == 256 and reader.opened is not None)
+        assert (reader.file_idx, getattr(reader.opened, "name", None)) == (1, "b.parquet")   # file a was opened to read rows back: closed
+        ids = [r.rid for r in drain(feed, "rust", "real", 400, seconds=30)]
+        assert ids == e + [b[1]] + a[24:] + b[2:]           # the queue in its order: the other dataset, the waiting rows, file b
+        assert feed.counts["repeated"] == 0
+    finally:
+        feed.close()
+
+
+def _judge_pass_state(tmp_path: Path, root: Path, filler: int = 253, last_in_a: bool = False):
+    """What the launcher's judge pass leaves behind. It takes no row: the other dataset has filled the
+    (rust, real) queue with `filler` rows, the RATED rust reader has put waiting rows back until the queue
+    was full (256 minus `filler` of them) and waits inside its next push. With `last_in_a` the last waiting
+    row lies in file a. Returns the feed, the state that pass saves at its close, and the row ids."""
+    a, b, served = _two_files(root)
+    waiting = [b[1]] + a[24:] if last_in_a else a[24:] + [b[1]]
+    edit_file(root, "e.parquet", filler, "e")
+    feed = make_feed(tmp_path, root, repos={"real": [RATED, EDIT]})
+    feed.load(_resume_state(RATED_ON_B, {"file_idx": 0, "pos": 0, "pass_no": 1, "dry": False}, waiting, served))
+    edit_reader = next(r for r in feed.readers if r.name == "test--edit" and r.lang == "rust")
+    rated_reader = next(r for r in feed.readers if r.name == "test--rated" and r.lang == "rust")
+    _start(edit_reader)
+    _until(lambda: len(feed.reservoirs[("rust", "real")]) == filler and edit_reader.dry)
+    _start(rated_reader)
+    _until(lambda: len(feed.reservoirs[("rust", "real")]) == min(256, filler + 7))
+    return feed, feed.state(), a, b, [f"real|rust|test--edit/e.parquet|{i}" for i in range(filler)]
+
+
+def test_a_state_saved_while_a_refill_is_still_waiting_keeps_the_reader_s_place_and_the_rows_not_back_yet(tmp_path):
+    root = tmp_path / "hub"
+    feed, mid, a, b, _ = _judge_pass_state(tmp_path, root)
+    feed.close()
+    assert mid["readers"][2] == {"file_idx": 1, "pos": 2, "pass_no": 1, "dry": False}     # file b, place 2: its own
+    back = [rid for rid in mid["waiting"]["rust|real"] if rid.startswith("real|rust|test--rated/")]
+    assert back == a[24:] + [b[1]]                                                      # the three in, the four waiting
+
+
+def test_two_resumes_as_the_launcher_does_them_serve_nothing_twice_and_lose_nothing(tmp_path):
+    """Smoke, judge pass, main run: the main run resumes from what the judge pass saved while a refill waited."""
+    root = tmp_path / "hub"
+    feed, mid, a, b, e = _judge_pass_state(tmp_path, root)
+    feed.close()
+    again = make_feed(tmp_path, root, repos={"real": [RATED, EDIT]})
+    again.load(mid)
+    again.start()
+    try:
+        ids = [r.rid for r in drain(again, "rust", "real", 400, seconds=30)]
+        assert sorted(ids) == sorted(e + a[24:] + b[1:]) and len(set(ids)) == len(ids)
+        assert again.counts["repeated"] == 0
+    finally:
+        again.close()

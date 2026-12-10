@@ -677,3 +677,61 @@ The owner's decisions of 10 December.
     pipeline is unmeasured in its own docs.
 15. Yes to the names (line 6).
 16. A GitHub link is read with the GitHub CLI, never fetched as a web page.
+
+### 10.7 The forenoon of 10 December: Check 3's stop and the cause of the double rows
+
+Written 10 December, 11:40, before the fix. The owner's word: A, "fix the reader now".
+Section 10.2 still governs every check.
+
+Check 3.
+1. Launched 09:53:15: smoke of 20 steps; the judge at step 0 read 21.29 of 100 tokens free, gain
+   0.745 nats, 11 of 13 taught levels above 0, which is the control's own step-0 reading.
+2. It stopped itself at 10:50:14, step 10,740: `RL-5: 11 row(s) or page(s) served twice`. The
+   names: 11 real Rust rows of EditPackFT, file train-00000, pass 2, each served among the first
+   140 rows of the run and all offered again at about the 5,100th row. Its page is not read.
+
+The cause, found and reproduced on the CPU (scratch `rl5_rustreal.py`: two phases as the launcher
+runs them, 2.5 minutes, the same 11 rows).
+3. The launcher runs three parts: smoke, the judge at step 0, the main run. Each resumes from the
+   state the part before it saved.
+4. The step-10,000 checkpoint has the EditPackFT Rust reader in file 1 at place 30, with 116 of its
+   145 waiting rows in file 0 (places 333 to 448 of that file's 449 Rust rows).
+5. A resume puts the waiting rows back first. To read a row back the reader opens the row's file,
+   and `_open` makes that the reader's own file. So the reader stands in file 0 with the place of
+   file 1.
+6. The judge part takes no row. The Rust real queue (256 places) fills with the other dataset's
+   rows while this reader is still putting rows back. It waits inside that refill, on file 0.
+7. The judge part saves its state at close. It saves the reader as "file 0, place 30". The rows not
+   yet put back are in no saved queue: they are lost for that pass.
+8. The main run resumes from that state. It puts the rows back, then reads file 0 again from place
+   30 in pass 2. Every waiting row not yet served comes a second time (107 of them in the probe).
+9. RL-5 stops the run when the second copies reach the front of the queue: about 41 minutes after
+   the start, the time needed to serve the 256 waiting rows.
+10. Why the replays of 10.6 (lines 3 to 5) were clean: each resumed straight from the step-10,000
+    checkpoint and never went through the judge part, so the refill never waited.
+
+The fix, in `feed_sources.py` (`Reader._refill`, `Feed.state`, `Feed.load`), tests first.
+11. The refill remembers the reader's own file before it starts and returns to it after the last
+    row: a file opened only to read waiting rows back is released; the reader's file and place stay
+    its own.
+12. A state saved while a refill still waits keeps the rows not yet put back: `Feed.state` adds
+    them to the saved queue. A state saved after a finished refill is what it was.
+13. Three tests, each written to fail on today's code: the reader is on its own file after a refill
+    whose last row lies in another file; a state saved while the refill waits keeps the reader's
+    place and the rows not back yet; two resumes as the launcher does them serve nothing twice and
+    lose nothing.
+14. Then the whole suite, the nesting count, ruff against HEAD, the deliberate breaks; one commit;
+    Check 3 again from a fresh copy of step 10,000, through the same launcher.
+
+What the fix measured (10 December, 12:10).
+15. The three tests failed first on the old code: the reader saved on file 0 for file 1, and three rows
+    served twice after the second resume. With the fix the gate is 153 passed (150 and the three).
+16. Nesting, counted with ast-grep (each pattern first proven on a file that holds the nest): for/for 3
+    before and 3 after; if/if 7 before and 6 after. Ruff: 21 findings against 22 at HEAD, none new.
+17. Deliberate breaks, first run: 6 of 7 caught. One survived: no test ended a refill on another file
+    and then kept the reader. Test 1 now puts its last waiting row in file a. One break was skipped
+    (its search text was wrong); both are run again, and the result goes in the next commit.
+18. The wide test run (656 tests, 78 files) failed and stalled in the middle, and that was not the code:
+    a background job of the agent is caged at 4 GiB (its systemd scope, memory.max), and the tiny
+    trainer test needs more. The gate is run as a foreground job; the older tests outside the gate
+    were not judged today.
