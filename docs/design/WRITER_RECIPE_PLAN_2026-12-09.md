@@ -823,3 +823,44 @@ The rule, written before any number (the owner may change it before the run):
     43.5 for the plain try).
 14. The figure kept by the key is an upper bound with a perfect judge; it is not a promise of what a
     loop would reach.
+
+What was built and what was measured (10 December, 18:25 to 20:00)
+15. The order was kept. The plan was committed before any number (4885775, 18:25). The tests were
+    written and seen red (18:33: the module did not exist). Then the module, green at 18:36. Then the
+    breaks, then the gate. Two commits: 063d92f (the module and its tests), 4f9fab9 (the trainer's
+    switch and Test P's evidence).
+16. What exists now. `scripts/writer_exp/lottery_test.py`: `judge_walk` (kind A: `Run.free_write`,
+    statement for statement; one statement takes the chooser as an argument), `draw`, `keep_key`,
+    `keep_confidence`, `keep_agreement` (kind B: the 8 December rules), `run`, `summarise`,
+    `text_page` (kind C). The trainer's switch: `--lottery N`, `--lottery-temperature`,
+    `--lottery-top-p`, all off unless asked; on, a judge row grows one block and nothing else moves.
+17. Proofs on fakes. The real method and the rebuilt walk on one fake: the same figure and the same
+    calls in the same order. The old rules and the new on the same input: the same answer. The two
+    readings: hand counts. Breaks on a scratch copy: 24 of 24 caught on the module, 9 of 9 on the
+    switch. Gate: 249 passed. Nesting in the trainer: for/for 2 to 2, if/if 8 to 8.
+18. Two breaks survived first, and the tests were wrong, not the code. (a) A sampled plain walk read
+    the same zero as the judge's by luck; a test now reads what `run` calls. (b) A top-p that never
+    reached the draw could not be seen through a mean over 208 codes; a test now reads what the
+    trainer hands the lottery.
+19. One change to the plan. The one-line change to the 8 December script (keep every try's score) is
+    dropped: Test P was already running on the unmodified script, and the 8 December file gives the
+    best of 8 hole by hole.
+20. Test P (the plain body, 216 holes, 25 tries, temperature 1.0, top-p 0.95, 18:26 to 19:44, 16.5
+    seconds a hole). Tokens right, each hole weighted by its size: one try 38.6; best of 8 by the
+    key 50.3 (8 December); best of 25 by the key 56.9; kept by the body's confidence 36.3; by
+    agreement 38.8. Holes exact, percent: 17.1, 21.8, 24.5. Unweighted, the way the 8 December
+    report counted: 43.5, 55.1, 62.1, 41.2, 43.1. By size, one try then best of 8 then best of 25:
+    16 tokens 55.9, 66.8, 74.6; 32 tokens 42.2, 54.1, 61.3; 64 tokens 32.4, 44.4, 50.4.
+21. Was it the same test as 8 December? Item 10 asked for the best of the FIRST 8 tries to reproduce.
+    That cannot be read: the script keeps only the best over its tries. Two things stand instead. The
+    one try reproduces on 216 of 216 holes. The best of 25 is never below the best of 8: better on
+    89, equal on 127, lower on none. The comparison of item 13 holds; its proof is not in its letter.
+22. Read by items 11 to 13. Best of 25 minus best of 8: +6.6 points; the tries go on holding better
+    drafts as more are added. Best of 25 minus the one try: +18.3, which item 11 calls much. The blind
+    picker: confidence -2.3, agreement +0.2, which item 12 says cannot pick. So, for the PLAIN BODY:
+    a better draft exists among 25 tries on 154 of 216 holes, and the body cannot tell which try is
+    better.
+23. These holes are 16, 32 and 64 tokens. The judge's hole is 256 tokens. Test P says nothing about
+    the trained writer. Test C does. It was launched at 20:00:49 on a copy of the control's finished
+    checkpoint (sha256 equal to the original): first the exactness proof at temperature 0, then
+    25 tries at temperature 1.0.
