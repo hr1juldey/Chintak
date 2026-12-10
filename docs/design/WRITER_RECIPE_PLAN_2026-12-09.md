@@ -929,3 +929,12 @@ What was built and what was measured (10 December, 18:25 to 20:00)
     while own coarse codes are 5 of 100 right, which picker without an answer key to try first for
     Road 2, and whether anyone knows a measured loop on code through a learned codebook. Answers
     are read at 06:00 and carried to the owner with the page.
+40. The room's line for us had been false for three days. A crontab entry of the stopped codebook
+    trainer (every 15 minutes, `scripts/codec_v2_nexus.py`) wrote TRAINER NOT RUNNING from that old
+    service's state, over any line of mine. Found at 23:33 from the file age it printed (258,925
+    seconds = a beat at 23:30:01). At 23:37 that one line was commented out: backup
+    `~/.hermes/cache/scratch/crontab.backup-2026-12-10-2338.txt`, active lines 10 to 9, the writer's
+    launcher lines untouched. A true line was set and the room told in #167 (23:38). Left as found:
+    the other old codebook entries (launcher, MLflow clock, watchdog). Each was read: it holds on
+    its STOP file, on a red line, and when the card is busy, so none can wake a trainer beside a
+    check. Their removal is the owner's word, not mine.
