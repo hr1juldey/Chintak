@@ -864,3 +864,27 @@ What was built and what was measured (10 December, 18:25 to 20:00)
     the trained writer. Test C does. It was launched at 20:00:49 on a copy of the control's finished
     checkpoint (sha256 equal to the original): first the exactness proof at temperature 0, then
     25 tries at temperature 1.0.
+24. Test C, R1 (20:00 to 20:10, temperature 0). In one judge row the rebuilt walk read 20.28 and
+    the judge's own free writing read 20.28; own codes equal to the teacher's 5.552 against 5.552.
+    On the card and in one row, the rebuilt walk is the judge's own.
+25. Test C, R2 (20:11 to 20:51, 25 tries, temperature 1.0, top-p 0.95, holes of 256 tokens, all
+    13 levels drawn together). Tokens right: the plain walk 20.28; best of 8 by the key 14.76;
+    best of 25 by the key 16.15; kept by confidence 12.53; by agreement 13.8. Headroom -4.13,
+    which item 11 calls none. Blind picker -6.48, which item 12 says cannot pick.
+26. The tries in detail. Not one of the 600 tries read above its own page's plain walk: 0 better,
+    4 within a point, 596 lower. A page's best of 25 was under its plain walk on 20 of 24 pages,
+    by 9 points at most. The 600 tries together: 12 of 100 on average, lowest 4, highest 22. On a
+    page the best try stood 8 points over the worst. A drawn code carried -3.36 nats. A language
+    at a time, plain then best of 25: c 20.56 / 17.97; python 21.00 / 14.75; rust 19.29 / 15.72.
+    Evidence: `docs/handoff/evidence_2026-12-10/lottery_control.judge.jsonl`; the page
+    `runs/checks/lottery_control/examples/lottery_control.txt`.
+27. Read by the rule: for the trained writer, at this draw, more tries cannot help. Every draft it
+    draws again is worse than its one argmax walk.
+28. What it does not say. One checkpoint (the control's, free writing 20.28; the one-pass
+    checkpoint at 22.69 was not run). One temperature. Holes of 256 tokens with every level drawn
+    together. A mild draw (temperature 0.5) and a draw of the coarse levels alone are not measured.
+    Test P's holes were 16 to 64 tokens and text tokens, not codes; the two tests are not one scale.
+29. The two tests together. The plain body on small holes: better drafts are among its tries
+    (+18.3 with a perfect judge) and it cannot pick one. The trained writer on its own holes: no
+    better draft among its tries. A loop that only draws again from the same model brings the
+    writer nothing new; each turn would have to bring something the draw does not hold.
