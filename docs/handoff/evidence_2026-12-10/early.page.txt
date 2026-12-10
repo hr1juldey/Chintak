@@ -1,0 +1,12 @@
+CHECK 5, THE SKETCH LEVELS.
+The question: can the body learn to write the four sketch levels, 24 to 27, in 1,000 steps? (the switch --teach-levels 24-27)
+RULE, written before the numbers: at step 1000, the gain over frequency is 0.5 nats or more at 3 of the 4 levels 24 to 27. The gain is read with the teacher's codes below the level in front.
+VERDICT: FAIL (2 of the 4 levels reach 0.5 nats or more)
+2 of the 4 levels reach 0.5 nats or more: 26, 27.
+level 24: gain not read at step 0; 0.15 at 1000; hard units right 3.73 of 100.
+level 25: gain not read at step 0; 0.45 at 1000; hard units right 6.68 of 100.
+level 26: gain not read at step 0; 0.52 at 1000; hard units right 6.04 of 100.
+level 27: gain -1.52 at step 0; 0.53 at 1000; hard units right 8.65 of 100.
+
+Free writing (levels 28 to 40, information here): step 0: 21.29; step 1000: 12.47 of 100 tokens.
+The control read: step 0: 21.29; step 1000: 19.78; step 2000: 21.00; step 3000: 20.28 of 100 tokens free.

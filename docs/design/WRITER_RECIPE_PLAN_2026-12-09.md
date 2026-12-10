@@ -888,3 +888,36 @@ What was built and what was measured (10 December, 18:25 to 20:00)
     (+18.3 with a perfect judge) and it cannot pick one. The trained writer on its own holes: no
     better draft among its tries. A loop that only draws again from the same model brings the
     writer nothing new; each turn would have to bring something the draw does not hold.
+
+## 10.9 Check 5 read, and the ten talks (10 December, 22:28 to 23:30)
+
+30. Check 5 finished at 22:28:45 ("finished the planned steps", step 11,000, 44,098 lessons taught
+    in the run, 9.87 h). The chain wrote its page at once (exit 0).
+31. Read by the rule of section 10.4, written before the numbers: FAIL. Two of the four levels
+    reach 0.5 nats, and the rule asks for three.
+    - Level 24: gain over frequency 0.147 nats; hard units right 3.73 of 100.
+    - Level 25: 0.448 nats; 6.68 of 100.
+    - Level 26: 0.520 nats; 6.04 of 100.
+    - Level 27: 0.533 nats, from -1.52 at the start; 8.65 of 100.
+    Levels 24 to 26 had no reading at the start (they were not scored before this run), so only
+    level 27 has a before and an after.
+32. The cost, which the rule did not gate. Free writing (levels 28 to 40) fell from 21.29 to 12.47;
+    the control at the same step read 19.78. The taught band's gain over frequency fell from 0.745
+    to -0.43 nats; levels of the band above zero fell from 11 of 13 to 1 of 13. Own codes equal to
+    the teacher's: 5.494 percent before, 4.774 after.
+33. Read: 1,000 steps on the four sketch levels alone taught the body little of the sketch (4 to 9
+    units right of 100) and took away part of the fine writing it had.
+34. Read by the plan's own word for a FAIL (section 10.4): the sketch has to come from its own think
+    draft, and never from its codes. Added: the sketch is not to be taught alone again.
+35. What it does not say. Sketch lessons MIXED with fine lessons are not measured: this run drew
+    every lesson from the four levels. One length only (1,000 steps). The gains are read with the
+    teacher's codes in front, teacher-forced.
+36. Evidence: the page `runs/checks/early/examples/early.txt`; the judge rows
+    `runs/checks/early/judge.jsonl` (2 rows: step 0 and step 11,000), copied to
+    `docs/handoff/evidence_2026-12-10/early.judge.jsonl` and `early.page.txt`.
+37. The ten talks the owner gave (nine of the Discrete Diffusion Reading Group, one by Ben Hoover):
+    transcripts saved to disk, each paper read end to end, one sheet a talk, readers on glm-5.3-flash
+    (the owner's word). Sheets: `docs/research/talks_2026-12/`. The transcripts and the paper
+    texts are on disk only, in `runs/prep/talks/` (the repository is public). The numbers a
+    decision rests on were read again by the parent in the paper text.
+38. The page for the road decision: `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11.md`.

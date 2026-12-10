@@ -1,0 +1,105 @@
+# ONE PAGE FOR THE ROAD DECISION
+
+Night of 10 December 2026. Every number below was read from a run's own record or from the paper's
+own text. One number is talk only and is marked so.
+
+## A. What we measured
+
+All on pages the writer never saw. "Tokens right" is out of 100.
+
+```
+WHAT THE WRITER IS GIVEN              TOKENS RIGHT
+nothing (its own coarse codes)        21
+the true coarse codes to level 32     82
+```
+
+1. The writer's own coarse codes are wrong. 5 of 100 equal the teacher's.
+2. More steps of the same lesson: flat, 21 to 20. (The control.)
+3. One lesson a page: 21 to 23. The gate was 8 points. (Check 3, fail.)
+4. The sketch taught alone, 1,000 steps: fail. Two of four levels reach the bar.
+   And free writing fell from 21 to 12. (Check 5, tonight.)
+5. Noise on its own codes: running tonight. Result near 1:45. (Check 4.)
+6. The writer draws 25 tries: not one beats its first answer (0 of 600; 4 within
+   a point). Best 16.15 against 20.28. (Test C.)
+7. The plain body writes text into a small hole, 25 tries:
+   a better draft exists on 154 of 216 holes. A perfect judge would gain 18 points.
+   The body cannot pick it: 36.3 against 38.6. (Test P.)
+
+## B. What the ten talks say
+
+```
+WHAT WE TESTED                 WHAT THE PAPERS SHOW
+draw the whole page again      start from the previous answer
+draw again            -->      keep what is sure, redo the unsure
+pick by own confidence         feed back what it just wrote
+                               about five turns, then stop
+```
+
+8. Two loops are in the papers.
+9. Loop one: draw fresh candidates, then pick by information from outside the
+   model. NCM gains 4.48 ROUGE-1 on summarization with 256 draws, keeping the
+   one most like the others. That pick gave us nothing in Test P: 38.8 against
+   38.6. Their task rewards typical text.
+10. Loop two: correct the previous answer. This one has the big gains.
+11. Turn two gains the most. After about five turns nothing more comes.
+    Generative perplexity, lower is better: 101.19, 66.50, 56.67, 50.25, 46.31
+    for turns one to five. (Fixed-point flows, Table 2.)
+12. Only the unsure places are redone. Sudoku, hard: 59.22, then 87.78, then
+    92.66. (Candidate-set diffusion, Table 10.)
+13. The NCM makers' own loop: write, decode, encode the text again, go back to
+    a middle level, write again. Score 95, 82, 75, 67 over six rounds.
+    TALK ONLY. Not in their paper. Numbers from captions.
+14. These models were trained to be corrected. NCM's generator sees wrong codes
+    in its input about half the time, with clean answers. Ours saw true codes
+    only. Check 4 is our first test of that recipe.
+15. No paper stops because the model feels sure. What works: stop when the
+    change between two turns gets small. One paper so halves the loops, 12 to
+    5, with quality held. (LoopMDM, Table 5.)
+16. A model's one-look confidence cannot pick its better draft. Our data agrees.
+    No paper shows a pick without an answer key. Three hint at pickers. None
+    was tried on code.
+17. Few rows are no sentence. With a different view each pass, data pays about
+    16 times longer: 493.89 against 31.19 repeats. (Data-constrained paper,
+    Table 1.)
+
+## C. Three roads
+
+```
+ROAD 1                   ROAD 2                     ROAD 3
+teach the sketch         the body writes TEXT       a loop; each turn
+inside the family        first; the text            brings something new
+                         becomes codes
+Check 5: FAIL            better drafts exist        not measured
+Check 4: tonight         no picker yet
+```
+
+18. Road 1. Check 5 failed and hurt the fine writing. If Check 4 fails too, it
+    is closed at this size, unless the sketch is taught mixed with fine lessons.
+19. Road 2. Needs no training. Its missing piece is a picker.
+20. Road 3. The papers support its shape. None tested it on code.
+
+## D. The first test of each (no training, about one card-hour)
+
+21. Road 2, first test. Let the plain body write ONE text draft on the same
+    24 pages and 256-token holes Test C used. Encode the draft. Count against
+    the truth: its coarse codes beside the true coarse codes, and its tokens.
+    This tells whether a text draft gives a better sketch than the writer can
+    write. Today that is not measured at 256 tokens.
+22. Road 2, second test. Three pickers without an answer key, on drafts we
+    already have: a length-normalised score of the whole draft; a distance in
+    the body's inner space to a reference page; a threshold set from true
+    solutions.
+23. Road 3, first test. The NCM makers' loop on 50 pages, three rounds, scored
+    against the truth after each round.
+
+## E. What I ask
+
+24. One letter. A: test 21, then 22. B: test 23 first. C: something else.
+25. My advice: A, then 23 in the same card time. Nothing is built before the
+    letter. Then plan, tests, build, in that order.
+
+## Where the evidence is
+- Check 5: `docs/handoff/evidence_2026-12-10/early.page.txt`, `early.judge.jsonl`.
+- Test C and Test P: plan section 10.8, items 20 to 29.
+- The ten talks, one sheet each, with every number pinned to a paper line:
+  `docs/research/talks_2026-12/` (start at `INDEX.md`).
