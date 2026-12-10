@@ -735,3 +735,10 @@ What the fix measured (10 December, 12:10).
     a background job of the agent is caged at 4 GiB (its systemd scope, memory.max), and the tiny
     trainer test needs more. The gate is run as a foreground job; the older tests outside the gate
     were not judged today.
+19. The breaks run again on the final code: 8 of 8 caught, the clean suite green before and after, the
+    file byte-identical after every break.
+20. The real data with the fixed reader (the probe that reproduced lines 3 to 9, same rows): 600 rows
+    taken, none served twice, none pushed twice (107 before the fix).
+21. Check 3 was launched again at 12:13:58 from a fresh copy of step 10,000, into `runs/checks/onepass2`
+    (its smoke in `runs/checks/onepass2_smoke`). The stopped first launch stays where it is, untouched,
+    as the evidence of lines 1 and 2. A read-only cron reads the page at 18:05 (the credits line).
