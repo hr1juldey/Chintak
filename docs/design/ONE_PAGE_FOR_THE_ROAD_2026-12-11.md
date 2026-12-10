@@ -111,28 +111,42 @@ Check 4: FAIL            no picker yet
 
 ## F. The night of 11 December (the owner's Option A: measure, build nothing)
 
-27. Four jobs on the free card, their rules written before any number (recipe
-    plan, section 10.10): the plain body's text in 256-token holes; the writer
-    drawing at a gentle 0.5; the one-pass checkpoint drawing at 1.0 and at 0.5.
-    Results and verdicts: recipe plan, section 10.10, and the report of 06:05.
+27. Four jobs ran on the free card, their rules written before any number
+    (recipe plan, section 10.10, items 44 to 54).
+28. The plain body writing text into 256-token holes: one try 20.99, level
+    with the writer's 20.28. A better try exists on 15 of 18 holes (best of
+    25: 26.45). Its own confidence and agreement pick nothing (20.18, 19.21).
+29. The writer drawing at a wild 1.0: dead. Best of 25 16.15 against 20.28
+    (Test C) and 14.53 against 22.69 (the one-pass checkpoint). 0 of 600
+    tries above the first answer on either.
+30. The writer drawing at a gentle 0.5: a little headroom. Best of 25 22.79
+    against 20.28 (189 of 600 tries above their page); on the one-pass
+    checkpoint 24.12 against 22.69 (100 of 600).
+31. No blind picker sees it. In eleven of twelve readings the pick stands
+    under the first answer, by 0.15 to 11.75; the twelfth is +0.22 (Test P).
+32. Two more points of the curve are being read, at 0.75 and at 0.25 (recipe
+    plan, items 56 to 58; the report of 06:08).
 
 ## G. Two facts from our own record, found again tonight (the map of 9 December)
 
-28. On the judge's own 256-token holes the plain body ALONE, writing text,
+33. On the judge's own 256-token holes the plain body ALONE, writing text,
     reads 13.13. The same body through codes reads 21.29. So at the writer's
     hole size a text draft is BEHIND, not ahead. My words of last night, "the
     text path starts better", hold only for holes of 64 tokens or less (Test P).
     (`docs/research/MAP_CHECK_2026-12-09.md`, lines 64 and 103 to 107.)
-29. The true codes of a page THROUGH level 32 ALONE read 85.43 through the
+34. The true codes of a page THROUGH level 32 ALONE read 85.43 through the
     readout, with nothing written by the writer. The writer's own fine levels,
     33 to 40, on top of them read 81.72: its finishing takes 3.71 points away.
     (Same record, table, row 32 and row 33.)
-30. Read: the sketch is the whole game. The first 32 levels alone read 85 of
+35. Read: the sketch is the whole game. The first 32 levels alone read 85 of
     the 99 that all 40 read. A road has to produce a better sketch, however it
     is made.
-31. So Road 2 is said again, more exactly: not "text first" as such, but "any
+36. So Road 2 is said again, more exactly: not "text first" as such, but "any
     way to a better sketch". Its first test reads a draft's codes and a damaged
-    true sketch (sections 2 and 3 of the plan named in item 26).
+    true sketch (sections 2 and 3 of the plan named in item 26). A second
+    candidate came out of the night: a merge of gentle draws code by code,
+    keep the sure codes and let the tries vote the unsure ones (candidate
+    test 24, recipe plan item 53). It needs new code and is not planned yet.
 
 ## Where the evidence is
 - Check 5: `docs/handoff/evidence_2026-12-10/early.page.txt`, `early.judge.jsonl`.
