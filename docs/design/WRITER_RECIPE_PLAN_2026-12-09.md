@@ -630,3 +630,50 @@ each starts from the same checkpoint and the card's state is not trusted between
 Built now, one at a time, each with its tests and its break-tests: the flags and modules of Checks 1
 and 2. They are switches that are off unless asked for, so nothing else in the trainer moves.
 Waits for the checks' pages: everything in 10.1, lines 3 to 5.
+
+### 10.6 The morning of 10 December: the control's stop, the feed, the stock of data
+
+Written 10 December, 09:50, before any launch. Section 10.2 still governs every check.
+
+The control.
+1. It stopped itself at 01:11:41, step 10,620: `RL-5: 30 row(s) or page(s) served twice`. All 30 came in one
+   window, 01:10:36 to 01:11:41. Its page was never read (one judge line: step 0, 21.29 of 100 free).
+2. At the stop every edit reservoir was full (256 rows) and the page buffers held 81,844 to 105,840 blocks.
+   No reader was dry. The stop is not a shortage.
+
+What was cleared, on the CPU, from the real checkpoints, no model, no card.
+3. The edit feed replayed from the step-10,000 checkpoint: 9,000 rows served, none twice.
+4. The trainer's whole data path replayed the same way (page feeder, edit feed, mixer, lesson maker):
+   3,600 takes, 5,387 page blocks and edit rows handed out, none twice. The page pattern matched the
+   control's (python 886, c 1,237, rust 559, against 900, 1,386, 632).
+5. The cause is not found. It needs what the replay lacks: the card's timing.
+
+Built on the owner's word (commit eabfa59).
+6. The feed keeps the names of the last 64 rows it offered twice: which row, the first serving, the
+   second offer. The red line quotes the first three. Nothing else moves.
+7. Tests: 150 passing over 11 files. Thirteen deliberate breaks, all caught.
+
+The stock of data, measured on 10 December (Hub file lists, row counts, the footers of our own files).
+8. Pages: not short. One file holds 95,992 to 127,194 pages. A 10,000-step night uses 9,948 rust,
+   14,148 python and 21,354 c pages, under a quarter of one file. The catalogue has rust 21, c 126,
+   python 144 files.
+9. Synthetic edit rows (NextCoder): 63,520 rust, 63,521 c, 63,521 python.
+10. Real-commit rows on hand: Rust 4,312 (2,996 + 1,316), C 12,173 (8,506 + 3,667), Python 81,691.
+    `bigcode/commitpackft` holds the same rows as `chargoddard/commitpack-ft-instruct-rated`.
+11. A 10,000-step night serves about 3,000 real rows a language. So one pass of real rows lasts Rust
+    1.4 nights, C 4 nights, Python 27 nights. A real row may return in up to 4 passes (his rule).
+12. More real Rust and C rows, ready in our format: none found. Raw sources that need a cut:
+    `JetBrains-Research/commit-chronicle` (10.9M commits, parquet, permissive licences, hunks with
+    the commit message; measured on its newest file, 100 Rust and 242 C window lessons a file, so
+    about 8,500 Rust and 20,500 C over all 85 files); `LANA-Code/github-pr-diffs` (228,755,028 pull
+    requests, 161.5 GB, a language column; gated, manual access review); `bigcode/octopack` (gated);
+    `bigcode/commitpack` (whole multi-file texts; its single-file part is the set we already read).
+
+The owner's decisions of 10 December.
+13. Data: A. "Keep the feed as it is. Fix the Rust and C shortage from the Hub."
+14. Repo2RLEnv (huggingface): not a training source now. It is the judge with tests for stage 2, with
+    a small dry run after a check passes. Read through `gh` on 10 December: its test-based pipelines
+    list pytest, go test, cargo test, Jest, Mocha and Vitest; no C runner; the yield of its commit
+    pipeline is unmeasured in its own docs.
+15. Yes to the names (line 6).
+16. A GitHub link is read with the GitHub CLI, never fetched as a web page.
