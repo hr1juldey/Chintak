@@ -742,3 +742,84 @@ What the fix measured (10 December, 12:10).
 21. Check 3 was launched again at 12:13:58 from a fresh copy of step 10,000, into `runs/checks/onepass2`
     (its smoke in `runs/checks/onepass2_smoke`). The stopped first launch stays where it is, untouched,
     as the evidence of lines 1 and 2. A read-only cron reads the page at 18:05 (the credits line).
+
+## 10.8 The lottery through the code path (10 December, the owner's word: B, made and tested)
+
+The order of work (the owner, 10 December): plan the work; search the code; plan the diff; write this
+plan; write adversarial tests; build from the tests; run them; correct. No code before the plan.
+
+The question. On 8 December eight tries of the plain body held better holes (tokens right 43.5 for the
+plain try, 55.1 for the best of 8 kept by the answer key), and the body could not tell which try was
+better (its own confidence and the agreement among the tries kept nothing above the plain try). Two things
+were never measured: 25 tries, and the trained writer through the code path. Both are measured now,
+before any design of a loop is argued.
+
+1. Test P, the plain body: `g3_stock_baseline.py` as it ran on 8 December (24 pages a language, holes of
+   16, 32 and 64 tokens, temperature 1.0, top-p 0.95), with `--samples 25`. One run gives both numbers,
+   because a try is seeded `seed + s`: the first 8 tries ARE the 8 December tries.
+2. Test C, the trained writer: the judge's own free-writing walk (levels 28 to 40, every second judge
+   page, the middle 256 tokens, four pages at a time), run 25 times with the codes drawn instead of taken.
+
+Three kinds of code, kept apart (the owner's rule: some code is rebuilt exactly; some is the same logic
+under other names; spaces and indentation may differ, the code may not).
+
+A. REBUILT EXACTLY, the judge's walk: `Run.free_write` (writer_train.py L513 to L545), statement for
+   statement. The pages (`judge_contexts()[::2]`, `judge_pages[::2]`), `TG.split_codes` on `bank_judge`,
+   four pages at a time, and for each level k of 28 to 40: `P1.cum_latent(vq, codes, k - 1)`,
+   `P1.hole_input(rel, "text", z, span, dev, amp)`, `P1.unit_rows(levels[k-1], FRAME, span)`,
+   `P1.code_logits(model, head, None, "text", ctx, hole, places, k - 1)` under the same autocast, the own
+   codes written into `codes[k-1][:, u]`; at the end `TG.readout_tokens(model, cum_latent(vq, codes, 40)[:, a:b])`
+   under `autocast_ctx`. ONE statement is changed: `own = scores.argmax(-1)` becomes
+   `own, lp = choose(scores, gen)`. Nothing else. Proofs: on the tests' fake trainer the rebuilt walk and
+   the real `free_write` give the same figure to the digit and the same codes; on the card, with the
+   temperature at 0, it gives the judge's own free-writing figure of that checkpoint to 0.01.
+B. THE SAME LOGIC, NEW NAMES (the 8 December rules of `g3_stock_baseline.py`, written for code walks).
+   `draw` carries `_decode`'s sampler (L63 to 66: the softmax at the temperature, sorted, kept while the
+   mass before it is at most top-p, one draw) and L69 (the log-probability of the chosen one under the
+   plain softmax). `keep_confidence` carries `mean_logprob_pick` (L86). `keep_agreement` carries
+   `agreement_pick` (L91: the try whose tokens agree most with the others, a token at a time; not a
+   table: the first). `keep_key` carries the lottery's `max(hole_acc)`. Proofs: tests run the old function
+   and the new one on the same input and demand the same answer (500 random cases each); the sampler is
+   compared with the old four lines, held word for word inside the test.
+C. NEW: `judge_walk` (A, with `choose`), a try's confidence (the mean log-probability of every code it
+   drew on its walk), `summarise` (tokens right as the mean a page; holes exact; a language at a time; the
+   best of the first 8 and of all the tries from one run, in try order; the pages where a better try
+   exists), `text_page`, `run` (one greedy walk, then `samples` walks, a seed a try). Proofs: numbers
+   worked by hand in the tests.
+
+The diff. While the control runs, NEW files only (the trainer imports both old modules, L69 and L888):
+1. `scripts/writer_exp/lottery_test.py`: `draw`, `take_argmax`, `keep_key`, `keep_confidence`,
+   `keep_agreement`, `judge_walk`, `summarise`, `text_page`, `run`. The band is read from the trainer's
+   `TAUGHT`, never typed again.
+2. `tests/test_lottery_test.py`: E1 to E4 (kind A), S1 to S8 (kind B), N1 to N6 (kind C), listed in the
+   chat of 10 December. Tests first: each must fail before its function exists.
+After the control has stopped, four hunks in `writer_train.py` and one in `g3_stock_baseline.py`:
+3. By L262: `self.lottery`, `self.lottery_temperature` (1.0), `self.lottery_top_p` (0.95); a missing flag
+   is off.
+4. By L501: `if self.lottery: res["lottery"] = self.lottery_pass()` (it judges nothing).
+5. By `why_test` (L925): `lottery_pass` calls `lottery_test.run`. By L1279: `--lottery N` (an integer,
+   0 is off, a negative is refused), `--lottery-temperature`, `--lottery-top-p`.
+6. `g3_stock_baseline.py` L107: the lottery's row also keeps every try's `hole_acc` and `exact`, in try
+   order (`accs`, `exacts`). Three tests for the switch, one for this row.
+7. The writer gate (11 files) in the foreground, ast-grep's nesting count, ruff against HEAD, the
+   deliberate breaks on a scratch copy: every break must be caught.
+
+The card, after the control has stopped (about 1 hour 25 minutes in all; one walk is 65 to 71 seconds):
+8. R1, the exactness proof: `--judge-only --lottery 1 --lottery-temperature 0` on a COPY of the finished
+   checkpoint (`runs/checks/lottery_control/`), never inside an evidence run. Its plain figure must equal
+   the judge's own `free.own_tokens_right` of that step to 0.01. If it does not, stop: nothing else is read.
+9. R2, Test C: `--lottery 25`, temperature 1.0, top-p 0.95, the same copy (20 to 30 minutes).
+10. R3, Test P: the 8 December command with `--samples 25` (about 60 minutes). Its best of the first 8
+    must reproduce 8 December (tokens right 55.1, holes exact 21.8 of 216); if it does not, the two runs
+    are not the same tries and the comparison is not made.
+
+The rule, written before any number (the owner may change it before the run):
+11. Headroom = the best of 25 kept by the key, minus the plain walk. 12 points or more: much better
+    drafts are among the tries, and a loop or a best of N is worth designing, if a picker can be found.
+    Under 5: the tries fail the same way, and more tries cannot help. Between: thin.
+12. A blind picker = the better of confidence and agreement, minus the plain walk. 3 points or more: the
+    writer can tell its own good draft, and no outside judge is needed. Under 3: it cannot.
+13. Test P is read the same way: the best of 25 minus the best of the first 8 (8 December: 55.1 against
+    43.5 for the plain try).
+14. The figure kept by the key is an upper bound with a perfect judge; it is not a promise of what a
+    loop would reach.
