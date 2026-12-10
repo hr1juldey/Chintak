@@ -938,3 +938,47 @@ What was built and what was measured (10 December, 18:25 to 20:00)
     the other old codebook entries (launcher, MLflow clock, watchdog). Each was read: it holds on
     its STOP file, on a red line, and when the card is busy, so none can wake a trainer beside a
     check. Their removal is the owner's word, not mine.
+
+## 10.10 The night after Check 4: the owner's Option A (11 December, 00:58: accepted)
+
+41. Check 4 read by the rule of section 10.4, finished 01:42:40: FAIL on all three counts. Free
+    writing 21.29, 20.35, 19.66, 19.21 (a fall of 2.08; the control at the same step 20.28, so 1.07
+    under it). Teacher-forced gain 0.745, 0.439, 0.441, 0.44 (0.305 under its start; the rule allows
+    0.10). A judge was not above the one before. Own codes equal to the teacher's: coarse 10.83 to
+    8.37, fine 26.63 to 27.08. Evidence: `runs/checks/noise/examples/noise.txt`, four judge rows,
+    copied to `docs/handoff/evidence_2026-12-11/`. The page's last line says "One pass" where it
+    means the noise check: a slip of the page maker's wording, to fix in the day.
+42. Read: random codes below the taught level, the authors' corruption, did not teach the body to
+    start. Checks 3 and 4 have both failed now. The room's #160 names its own-rollout recipe as the
+    next run of Road 1. It is not ordered.
+43. Option A, the owner's word: measure with what exists, no new model code. Four jobs on the free
+    card, in this order, each on a fresh copy, the trainer not edited.
+44. THE RULES, written at 01:50, before any job has a number. The lottery rule is section 10.8,
+    items 11 to 13.
+    - Every lottery job first proves its plain walk: the row's lottery plain figure must equal the
+      judge's free figure (the control's checkpoint 20.28, the one-pass checkpoint 22.69). If it
+      does not, the job reads NOT TRUSTED and nothing else is read from it.
+    - Headroom is the best of 25 by the key minus the plain walk: 12 or more is much, under 5 is
+      none. The blind picker is the better of confidence and agreement minus the plain walk: 3 or
+      more works, under 3 cannot.
+    - JOB 1, the control's checkpoint, 25 tries at temperature 0.5. "Trying again is alive at a
+      gentle draw" only if the headroom reads much. Prediction, written first: none.
+    - JOB 2, the one-pass checkpoint of Check 3, 25 tries at temperature 1.0. Same rule.
+      Prediction, written first: none.
+    - JOB 4, the one-pass checkpoint, 25 tries at temperature 0.5, only if JOB 2 ends before
+      05:05. Same rule. Prediction, written first: none.
+    - JOB 3, the plain body writing text into holes of 256 tokens, 6 pages a language, 25 tries.
+      The one try against the writer's 20.28 (Test C: the same hole size, other holes): above 25,
+      the text path is clearly ahead at the writer's size; 15 to 25, level; under 15, behind.
+      Headroom and blind picker by the same thresholds. Prediction, written first: the one try lands
+      between 15 and 22 (Test P read 55.9, 42.2, 32.4 at 16, 32 and 64 tokens).
+45. What the jobs cannot say. JOB 3's holes are the script's own, not the judge's, and there are 18
+    (6 a language). JOB 1, 2 and 4 draw all 13 levels together, as Test C did. None of the four
+    builds anything.
+46. The chain is `~/.hermes/cache/scratch/night_a.sh`, made from the two tested launchers. Its dry
+    run and its reading function were checked at 01:43 on Test C's record, number for number. Log:
+    `runs/checks/night_a.log`.
+47. While the card works: the plan and the adversarial tests of Road 2's first test, then of Road
+    3's first test, on paper only.
+48. The report at 06:00: Check 4's verdict, the four jobs read by the rules above, the room's
+    answers to #166, and the one page brought up to date.

@@ -1,0 +1,18 @@
+CHECK 4, NOISE.
+The question: does the authors' conditioning corruption (single random codes below the taught level, a share that falls from the coarse levels to the fine) move free writing, where the night run's whole-level swaps leave it?
+GATE, written before the numbers: free writing up 8 points or more from step 0 to step 3000, each judge (1000, 2000, 3000) above the one before, and the teacher-forced gain at 3000 not more than 0.1 nats under its start.
+VERDICT: FAIL (the free writing did not rise 8; a judge was not above the one before; the gain fell more than 0.10 under its start).
+Free writing rose -2.08 of 100 tokens from step 0 to step 3000; the gain moved -0.305 nats.
+
+The judges (steps since the run's start):
+step 0: 21.29 of 100 tokens free; gain 0.745 nats; 11 of 13 taught levels above 0; level 32 49.4 against its floor 1.28.
+step 1000: 20.35 of 100 tokens free; gain 0.439 nats; 9 of 13 taught levels above 0; level 32 39.1 against its floor 1.28.
+step 2000: 19.66 of 100 tokens free; gain 0.441 nats; 9 of 13 taught levels above 0; level 32 37.54 against its floor 1.28.
+step 3000: 19.21 of 100 tokens free; gain 0.44 nats; 9 of 13 taught levels above 0; level 32 38.7 against its floor 1.28.
+
+The body's own codes equal to the teacher's, of 100, by band:
+  step 0: coarse 10.83; fine 26.63
+  step 3000: coarse 8.37; fine 27.08
+
+The control read: step 0: 21.29; step 1000: 19.78; step 2000: 21.00; step 3000: 20.28 of 100 tokens free.
+One pass against the control at 3000 steps: 19.21 against 20.28, -1.07 between them.
