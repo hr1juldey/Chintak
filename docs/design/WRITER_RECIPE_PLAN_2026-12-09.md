@@ -1164,3 +1164,8 @@ the draw      best of 25    headroom    above of 600    pages better    blind
 66. NOT DONE. Nothing was trained and no code changed for this reading. The card has been free
     since 11:09:54. The exit 134 at the end of a judge-only pass is on record twice now
     (`runs/checks/early.log` and `runs/checks/sketch/launch.log`); it is not traced.
+67. THE NEXT RUN, PLANNED AND NOT CODED (the owner's letter A, 11 December). Check 7, OWN: the
+    writer's lessons give it its own codes below the taught level in 12.5 percent of lessons.
+    The plan, with its rules written before any number and fourteen adversarial tests:
+    `docs/design/OWN_CODES_PLAN_2026-12-11.md` (97eadd6). In the room as #228 at 11:46, three
+    questions asked. Nothing is coded and nothing runs until the owner's word.

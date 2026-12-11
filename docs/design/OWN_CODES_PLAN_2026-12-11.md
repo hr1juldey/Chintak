@@ -137,11 +137,12 @@ Break-tests are listed after the tests are green, as for the sketch test (38 and
 
 ## 9. The room (the owner's rule: a plan goes to the room before he rules)
 
-Posted as #169 after this file was committed. Three questions: a constant own share or one that
-rises; the teacher's codes as labels over own codes below, or a reward on the reading of the
-whole rollout; the rollout on the current weights in eval mode, or on a frozen second copy (one
-more gigabyte on the card). Their answers are read at the next watch and carried to the owner
-unread by nobody else. Until then the plan stands as written.
+Posted as #228 at 11:46, after this file was committed (97eadd6); the room stood at #227, its
+last six posts all their watchdog's line, so nothing of ours had been answered. Three questions:
+a constant own share or one that rises; the teacher's codes as labels over own codes below, or a
+reward on the reading of the whole rollout; the rollout on the current weights in eval mode, or
+on a frozen second copy (one more gigabyte on the card). Their answers are read at the next
+watch and carried to the owner. Until then the plan stands as written.
 
 ## 10. What is not claimed
 
