@@ -1,6 +1,6 @@
 # The Predictor Ladder: a plan
 
-11 December 2026, 22:40 IST. Written before any test, as the order says.
+11 December 2026, 22:20 IST. Written before any test, as the order says.
 
 ## 0. The question, in one line
 
