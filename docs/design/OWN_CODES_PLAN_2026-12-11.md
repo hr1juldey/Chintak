@@ -67,8 +67,39 @@ One lesson, one taught level k, the night run's form (`Run.teach_one`).
 - Switch `--own-frac F`, default 0 (off unless asked). The run uses 0.125, the middle of the
   room's 10 to 15 percent. A lesson is OWN when a draw of the trainer's own seeded generator is
   under F. Same seed, same lessons. The level bag is untouched.
-- Constant from step 0. The feed's ramp is the difficulty of pages, another thing. A rising own
-  share is not built (a question for the room, section 9).
+- Constant from step 0 (the owner's word, 11:50: constant). The feed's ramp is the difficulty
+  of pages, another thing. A rising own share is not built.
+- The rollout runs on the model as it is during the run, in eval mode, no gradient. No frozen
+  second copy (the owner's word, 11:50).
+
+## 5b. The reward term and its weight (the owner's word, 11 December, 11:50)
+
+The owner: the teacher's codes as the target is right, AND a reward on how the whole page reads;
+the weight between the two has to be calibrated.
+
+- The loss of an OWN lesson: the teacher term (the head at level k against the teacher's codes,
+  over its own codes below) PLUS w times a reward term. `--own-reward W`, default 0 (the teacher
+  term alone, bit for bit).
+- The reward term. From the same scores the teacher term uses, the body's codes at level k are
+  SAMPLED (the trainer's own seeded generator). The page is then finished from k + 1 to 40,
+  greedily, no gradient, over its own codes below and the sampled level k. R is the hole's
+  tokens right after that, in percent. The term is -(R - b) times the mean log-probability the
+  body gave its sampled codes at level k. b is a running mean of R over the lessons that carry
+  the reward; it starts at the step-0 mean, measured in the smoke.
+- Why level k only: the graph then holds one forward with gradient and a tail without. A
+  gradient through thirteen forwards of the body does not fit the card beside the lesson.
+- The calibration, a measurement and not a guess. At step 0, before any update, on the judge's
+  24 pages as OWN lessons: the norm of the teacher term's gradient and the norm of the reward
+  term's gradient, over the trained parameters (the adapters and the head), lesson by lesson;
+  the medians are written down. The run's weight is their ratio, so that at step 0 the two
+  terms pull with equal strength. Any other weight is the owner's word, said against those two
+  numbers.
+- Risk, said first: at step 10,000 the body's choice of a code is nearly flat (a drawn code
+  costs 3.358 nats), so its samples at level k are mostly poor and R will move little. The
+  reward term may add noise more than signal. That is why its weight is measured and why the
+  run keeps the teacher term as the target.
+- Cost: an OWN lesson with the reward adds 40 - k greedy level readings and one decode. Not
+  measured; the smoke times it.
 - `--own-frac` and `--noise` together are refused: one disturbance at a time.
 - Start: the checkpoint of step 10,000, on a fresh copy, as every check (recipe plan 10.2).
   3,000 steps, four judges. The control already exists for this start and recipe: 21.29, 19.78,
@@ -146,7 +177,29 @@ watch and carried to the owner. Until then the plan stands as written.
 
 ## 10. What is not claimed
 
-- Nothing runs until the owner says go, after the room has been heard.
 - This plan does not touch the judge's task: a blind hole of 256 tokens in the middle of a page,
   with no instruction. If the map does not move, that task is the next question, and it is the
   owner's.
+
+## 11. Ledger of the build (11 December, as it happens)
+
+64. 11:50. The owner's word: go. Budget: 37 percent of the rolling award used; I alone may spend
+    it (no subagents). Rulings: a constant share; the teacher's codes as the target AND a reward
+    on how the whole page reads, its weight to be calibrated; the model as it is during the run,
+    no frozen copy. Section 5 and 5b carry them.
+65. THE BUILD'S SHAPE, written before the tests.
+    - New module `scripts/writer_exp/own_codes.py` (imports no trainer): `draw()` (one draw of
+      torch's own generator, under F means OWN), `write_own(run, given, k, ctx, span)` (levels 28
+      to k - 1 through `run.score_level`, eval mode, no gradient, the hole's units only),
+      `finish(run, given, k, ctx, span)` (levels k + 1 to 40 greedily, no gradient, and the
+      hole's tokens right), `reward(logp, sample, r, base)` (the term and its running mean).
+    - Trainer: `self.own_frac`, `self.own_reward` beside `self.noise` (L273); the two switches
+      together with `--noise` refused; in `teach_one` (L367), after span and ctx (L382, L387)
+      and before the forward (L388): if OWN, `given = own_codes.write_own(...)`; after the
+      teacher's loss: if the reward is asked, `loss = loss + w * reward term` from the same
+      scores; `own_readings()` in the judge when the switch is on: the trust (the lesson's road
+      against `free_write`'s, by a keeper handed to `free_write` as its `show`), the ceiling row
+      (own level 28, the teacher's codes from 29 to 40), and at step 0 the calibration (the
+      medians of the two gradient norms over `run.trainables`); `--own-reward calib` uses their
+      ratio. Counts in the judge row under `own`.
+    - Nesting: `write_own` holds one loop and a try; nothing nested in the loop.
