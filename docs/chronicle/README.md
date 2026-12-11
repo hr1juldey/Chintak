@@ -72,6 +72,35 @@ one lesson that cost a night or a week.
   agree, and the proposal it produced: the body as its own writer at one
   width, 3.2M new weights, two looping pictures on one page. Nothing in
   it has been trained.
+- **013 — The Gate That Said It Had** (2026-12-07/08): the codebook
+  stopped on the owner's word and shipped (v2.0, step 275,359, reproduced
+  on a second machine). The writer trained 5 h 44 and did not learn to
+  write while its gate printed True: it compared whole pages and could
+  not fail. The raw body fills the same holes about twenty times better,
+  for free. The writer of that form is retired.
+- **014 — The Stop That Was Not a Collapse** (2026-12-08/09, night): P1
+  under frequency-only both ways; the TEXT path built in one night behind
+  a contract written first (red lines RL-1 to RL-7); two power cuts. The
+  run stopped at step 6,620 by a brake that compared every line with the
+  lowest ever seen, while its judges climbed at every reading. Resumed by
+  the owner's word.
+- **015 — Its Own First Level** (2026-12-09): the codes made readable
+  (`--show`), the recipe plan with the owner's decisions D1 to D7, and
+  two checks read by rules written before their numbers. The map: the
+  writer dies at its own first written level, 28; a true sketch through
+  level 32 reads 85.43 against its own 21.29. Memorise: FAIL at 15
+  passes, the proof lands at pass 40.
+- **016 — Thirty Repeats, One Refill, and the Rules Written First**
+  (2026-12-10): two runs killed by rows served twice; a resume bug in
+  the reader, fixed tests-first. Checks 3, 4 and 5 built, rules first.
+  The lottery through the code path: the plain body hides better drafts
+  it cannot find (+18.3, a blind pick +0.2 at most); the trained writer
+  draws none (0 of 600).
+- **017 — The Sketch Is the Whole Game** (2026-12-10/11, night and
+  morning): Checks 3, 4 and 5 all fail; the control stays flat. Six
+  measuring jobs and the curve of the draw: at most +3.68 over the first
+  answer, no blind pick above +0.49. The sketch test, its ladder and the
+  loop built tests-first (20 tests, 45 breaks caught) and smoked.
 
 ## Maintenance law
 
@@ -79,3 +108,10 @@ A new entry lands at every milestone: each ledgered failure (F-number),
 each gate that catches something, each verdict that changes the plan.
 Entries are written the day the event is measured — the chronicle is a
 log, not a memoir.
+
+Entries 013 to 017 broke that law: four and a half days went unwritten.
+They were written on 11 December 2026, on the owner's word, from the
+commits, the plan documents and the runs' own records. Nothing was added
+from memory alone: every number in 013 to 016 was checked against the
+line it cites, and every number in 017 against the runs' own rows.
+Where the records disagree or are silent, the entry says so.
