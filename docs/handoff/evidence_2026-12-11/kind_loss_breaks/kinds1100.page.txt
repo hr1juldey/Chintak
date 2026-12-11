@@ -1,0 +1,48 @@
+THE LOSS OF EVERY LESSON, BY KIND   runs/checks/kinds1100
+rows from step 10100 to 11100. Rows 11, damaged 0. Lessons logged 4316, rejected 0.
+Counts agree across kinds: yes
+mode: one pass off, noise off, own share 0.0
+window 1: after step 10000 to 10500. Window 2: after step 10600 to 11100.
+Per kind: its mean loss in window 1, in window 2, the change with its error. Two errors decide.
+clean: no disturbance. all: clean and disturbed together. Most lessons here are disturbed.
+form F1           clean  too few: no cell with 10 lessons in both windows
+form F1           all      5.165 ->   5.055   -0.110 +- 0.067   FLAT     cells  20  332/342
+form F2           clean  too few: no cell with 10 lessons in both windows
+form F2           all      4.763 ->   4.640   -0.123 +- 0.099   FLAT     cells  24  386/399
+form F3           clean  too few: no cell with 10 lessons in both windows
+form F3           all      4.832 ->   4.773   -0.059 +- 0.071   FLAT     cells  27  356/376
+form F4           clean  too few: no cell with 10 lessons in both windows
+form F4           all      4.512 ->   4.590   +0.078 +- 0.075   FLAT     cells  21  317/297
+lang python       clean  too few: no cell with 10 lessons in both windows
+lang python       all      5.088 ->   5.022   -0.066 +- 0.067   FLAT     cells  35  479/492
+lang c            clean  too few: no cell with 10 lessons in both windows
+lang c            all      4.636 ->   4.638   +0.002 +- 0.067   FLAT     cells  31  505/496
+lang rust         clean  too few: no cell with 10 lessons in both windows
+lang rust         all      4.656 ->   4.545   -0.110 +- 0.076   FLAT     cells  26  407/426
+source pages      clean  too few: no cell with 10 lessons in both windows
+source pages      all      4.803 ->   4.709   -0.094 +- 0.052   FLAT     cells  13  999/979
+source real       clean  too few: no cell with 10 lessons in both windows
+source real       all      5.124 ->   5.096   -0.028 +- 0.055   FLAT     cells  13  500/492
+source synthetic  clean  too few: no cell with 10 lessons in both windows
+source synthetic  all      4.368 ->   4.335   -0.033 +- 0.051   FLAT     cells  13  501/490
+hole 16           clean  too few: no cell with 10 lessons in both windows
+hole 16           all      4.732 ->   4.568   -0.163 +- 0.103   FLAT     cells  13  423/437
+hole 32           clean  too few: no cell with 10 lessons in both windows
+hole 32           all      4.906 ->   5.000   +0.094 +- 0.182   FLAT     cells   6  68/73
+hole 64           clean  too few: no cell with 10 lessons in both windows
+hole 64           all      4.784 ->   4.939   +0.155 +- 0.080   FLAT     cells  13  319/308
+hole 128          clean  too few: no cell with 10 lessons in both windows
+hole 128          all      4.925 ->   4.869   -0.056 +- 0.067   FLAT     cells  13  333/312
+hole 256          clean  too few: no cell with 10 lessons in both windows
+hole 256          all      4.925 ->   4.777   -0.148 +- 0.060   FALLS    cells  13  337/336
+hole 512          clean  too few: no cell with 10 lessons in both windows
+hole 512          all      4.684 ->   4.640   -0.044 +- 0.067   FLAT     cells  13  332/326
+hole 1024         clean  too few: no cell with 10 lessons in both windows
+hole 1024         all      4.970 ->   4.788   -0.181 +- 0.186   FLAT     cells   3  34/35
+flag swap         all      4.773 ->   4.718   -0.055 +- 0.033   FLAT     cells  13  2000/1961
+flag d2           all      4.795 ->   4.732   -0.064 +- 0.036   FLAT     cells  13  1744/1714
+flag d3           all      4.659 ->   4.503   -0.156 +- 0.098   FLAT     cells  13  424/422
+flag d4           all      4.958 ->   4.889   -0.069 +- 0.051   FLAT     cells  13  500/490
+flag surprise     all    too few: no cell with 10 lessons in both windows
+flag own          all    too few: no cell with 10 lessons in both windows
+every lesson, mixed: 4.771 -> 4.721. This is the number that moves with the mix.

@@ -899,9 +899,12 @@ def kinds_summary(run: Path, width: int) -> dict:
     early = KL.window(KL.at(rows, start), KL.at(rows, start + width))
     late = KL.window(KL.at(rows, last - width), rows[-1]["cells"])
     for axis, word in kind_pairs():
-        needles = (f"{axis}={word}|",) if axis == "flag" else (f"{axis}={word}|", "|clean|")
-        got = KL.compare(early, late, *needles)
-        out["kinds"][f"{axis} {word}"] = {k: got[k] for k in KIND_KEYS}
+        name = f"{axis} {word}"
+        if axis != "flag":                       # clean lessons only: what a lesson costs with nothing added
+            got = KL.compare(early, late, f"{axis}={word}|", "|clean|")
+            out["kinds"][name] = {k: got[k] for k in KIND_KEYS}
+        got = KL.compare(early, late, f"{axis}={word}|")     # all the kind's lessons, clean and disturbed
+        out["kinds"][name if axis == "flag" else f"{name} all"] = {k: got[k] for k in KIND_KEYS}
     pool = []
     for part in (early, late):
         n = sum(c[0] for k, c in part.items() if k.startswith("form="))
@@ -934,12 +937,14 @@ def show_kinds(s: dict) -> None:
     (a, b), (c, d) = s["windows"]
     print(f"window 1: after step {a} to {b}. Window 2: after step {c} to {d}.")
     print("Per kind: its mean loss in window 1, in window 2, the change with its error. Two errors decide.")
+    print("clean: no disturbance. all: clean and disturbed together. Most lessons here are disturbed.")
     KL = _kind_log()
     for name, k in s["kinds"].items():
+        base, cls = (name[:-4], "all") if name.endswith(" all") else (name, "all" if name.startswith("flag") else "clean")
         if k["verdict"] == KL.TOO_FEW:
-            print(f"{name:<16}  too few: no cell with {KL.MIN_N} lessons in both windows")
+            print(f"{base:<16}  {cls:<5}  too few: no cell with {KL.MIN_N} lessons in both windows")
             continue
-        print(f"{name:<16}  {'all' if name.startswith('flag') else 'clean':<5}  {k['first']:>7.3f} -> {k['last']:>7.3f}"
+        print(f"{base:<16}  {cls:<5}  {k['first']:>7.3f} -> {k['last']:>7.3f}"
               f"  {k['change']:>+7.3f} +- {k['error']:<6.3f}  {k['verdict']:<7}  cells {k['cells']:>3}  {k['n1']}/{k['n2']}")
     if s["pooled"]:
         print(f"every lesson, mixed: {s['pooled'][0]:.3f} -> {s['pooled'][1]:.3f}. This is the number that moves with the mix.")

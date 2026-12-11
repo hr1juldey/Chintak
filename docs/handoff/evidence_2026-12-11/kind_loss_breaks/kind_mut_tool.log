@@ -1,0 +1,16 @@
+window 1 is the whole run: CAUGHT; restored same: True; 1 failed, 37 passed in 0.21s
+window 2 is the whole run: CAUGHT; restored same: True; 1 failed, 37 passed in 0.21s
+a short run is compared with itself: CAUGHT; restored same: True; 1 failed, 38 passed in 0.22s
+disturbed lessons pooled into the clean kinds: CAUGHT; restored same: True; 1 failed, 37 passed in 0.22s
+a flag kind read as clean only: CAUGHT; restored same: True; 1 failed, 37 passed in 0.20s
+the mixed number not computed: CAUGHT; restored same: True; 1 failed, 37 passed in 0.22s
+damaged rows read zero: CAUGHT; restored same: True; 1 failed, 38 passed in 0.21s
+a lie in the counts not told: CAUGHT; restored same: True; 1 failed, 38 passed in 0.20s
+the first window starts one row late: CAUGHT; restored same: True; 1 failed, 37 passed in 0.21s
+the windows compared the wrong way round: CAUGHT; restored same: True; 1 failed, 37 passed in 0.20s
+the page says the counts agree whatever happened: CAUGHT; restored same: True; 1 failed, 38 passed in 0.21s
+the damaged count left out of the page: CAUGHT; restored same: True; 1 failed, 37 passed in 0.20s
+the short run's warning never printed: CAUGHT; restored same: True; 1 failed, 38 passed in 0.23s
+the page prints every line as clean: CAUGHT; restored same: True; 1 failed, 37 passed in 0.21s
+the all view reads the clean cells only: CAUGHT; restored same: True; 1 failed, 37 passed in 0.22s
+15 of 15 caught; file restored: True

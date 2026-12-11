@@ -113,3 +113,118 @@ moves with the mix.
   one. My own test found it. Every row of the stretch is checked now.
 - An edit tool call without its file name is not an edit. It said so,
   the fifth time today.
+
+## Read the same night: 20:24 to 21:25
+
+The run: `runs/checks/kinds1100`. The plain recipe from a verified copy
+of the writer_v1 checkpoint (step 10,000), to step 11,100. Exit 0 at
+21:25:26. MLflow on: run aecf0285, named `writer.check.kinds1100`, in
+the Default experiment (the trainer's experiment choice is at fault;
+fixed after a run, never during one). 4,316 lessons, 11 rows, 0 damaged,
+0 rejected. The page and the json of the reading are in the evidence
+folder: `kind_loss_breaks/kinds1100.page.txt` and `kinds1100.json`.
+
+The judge at 11,000, 48 pages never served:
+
+```
+                      gain   levels above 0   level 32 right
+start, step 10,000    0.745         11            49.40
+control, step 11,000  0.507          9            42.76
+this run, step 11,000 0.774         11            50.89
+```
+
+The control and this run began from the same weights, ran one recipe,
+and met the same difficulty at every step I compared. They differ by
+0.27 in gain and 8 points at level 32. One judge row cannot tell 0.5
+from 0.77. So the control's fall (0.745 to 0.484 over 3,000 steps)
+stands on single rows and is not established. Established instead: from
+step 10,000 to 13,000 the gain lies between 0.5 and 0.8, flat inside
+that noise.
+
+The reading. Window 1: after step 10,000 to 10,500. Window 2: after
+step 10,600 to 11,100. Every line is over the same cells, languages and
+levels in both windows. Two errors decide. All lines are over all the
+kind's lessons, clean and disturbed: no clean cell reached 10 lessons.
+
+```
+form F1          5.165 ->  5.055   -0.110 +- 0.067   FLAT   20 cells
+form F2          4.763 ->  4.640   -0.123 +- 0.099   FLAT   24 cells
+form F3          4.832 ->  4.773   -0.059 +- 0.071   FLAT   27 cells
+form F4          4.512 ->  4.590   +0.078 +- 0.075   FLAT   21 cells
+lang python      5.088 ->  5.022   -0.066 +- 0.067   FLAT   35 cells
+lang c           4.636 ->  4.638   +0.002 +- 0.067   FLAT   31 cells
+lang rust        4.656 ->  4.545   -0.110 +- 0.076   FLAT   26 cells
+source pages     4.803 ->  4.709   -0.094 +- 0.052   FLAT   13 cells
+source real      5.124 ->  5.096   -0.028 +- 0.055   FLAT   13 cells
+source synthetic 4.368 ->  4.335   -0.033 +- 0.051   FLAT   13 cells
+hole 16          4.732 ->  4.568   -0.163 +- 0.103   FLAT   13 cells
+hole 32          4.906 ->  5.000   +0.094 +- 0.182   FLAT    6 cells
+hole 64          4.784 ->  4.939   +0.155 +- 0.080   FLAT   13 cells
+hole 128         4.925 ->  4.869   -0.056 +- 0.067   FLAT   13 cells
+hole 256         4.925 ->  4.777   -0.148 +- 0.060   FALLS  13 cells
+hole 512         4.684 ->  4.640   -0.044 +- 0.067   FLAT   13 cells
+hole 1024        4.970 ->  4.788   -0.181 +- 0.186   FLAT    3 cells
+flag swap        4.773 ->  4.718   -0.055 +- 0.033   FLAT   13 cells
+flag d2          4.795 ->  4.732   -0.064 +- 0.036   FLAT   13 cells
+flag d3          4.659 ->  4.503   -0.156 +- 0.098   FLAT   13 cells
+flag d4          4.958 ->  4.889   -0.069 +- 0.051   FLAT   13 cells
+every lesson, mixed: 4.771 -> 4.721
+```
+
+`flag surprise` and `flag own` say too few: 4 in 100 lessons are a
+surprise, and this recipe was the plain one (own share 0).
+
+What it says:
+
+1. Every kind is flat. 21 readings, 1 falls (hole 256). At two errors
+   chance gives one in twenty: that one is chance until repeated.
+2. No kind rises. Nothing is being unlearned.
+3. No kind falls past two errors. In 1,100 steps the lessons teach this
+   model nothing that the loss can see.
+4. Every change lies between -0.18 and +0.16. The mixed number hides
+   no rising kind.
+5. The differences between kinds are large next to that drift, and are
+   facts about the model: F1 costs 5.1 against F4's 4.5; python 5.09
+   against c 4.64; real commits 5.12 against synthetic 4.37.
+
+The plan's predictions against the result:
+
+- F2 flat first: right (-0.123 +- 0.099).
+- F4 with the highest floor: wrong. F4 has the lowest loss of the four.
+- F1 and F3 carry the slope: not seen.
+- The encoding lesson saturates fast: not seen. F1 is the highest loss.
+
+What the first real run found wrong in the reading, and its fix:
+
+- At this recipe every lesson carries a swap and 87 in 100 a wrong
+  instruction (window 1: 2,000 lessons, 2,000 with a swap, 0 clean). My
+  rule "clean against clean" left nothing to read. Fixed in the
+  progress tool only; the log is unchanged. Each kind is read twice
+  now: clean, and all its lessons.
+- Tests 87, green in the repo and in a scratch copy. Breaks of the
+  tool: 15, all caught, each by a failed assertion. Nesting of the
+  tool 2 and 6. ruff 6 and 6.
+
+What it does not say:
+
+- 1,100 steps see a drift of about 0.1 nats and no less. The 3,000-step
+  control at matched difficulty gave +0.005 nats a 1,000 steps: flat
+  at that length too.
+- A flat loss is not a flat judge. The loss reads one code ahead; the
+  judge reads a page written free. Tonight the judge is inside its
+  noise.
+- It does not say which cause holds: an optimizer that stopped, lessons
+  that are spent, or a learned part too small. The predictor ladder is
+  the next cut at that.
+
+## Lessons, second part
+
+- My plan compared clean lessons, and never asked how many clean
+  lessons the recipe serves. The first real row would have told me in
+  one line. Ask the data for the size of a cell before building a
+  reading on it.
+- I reported a fall of the judge on single rows. Two runs of one recipe
+  differ by as much as the whole fall. A number needs its run-to-run
+  spread beside it before it is called a change.
+- Three of four predictions I wrote before the test were wrong. Writing
+  them first is what makes that visible. Keep writing them first.

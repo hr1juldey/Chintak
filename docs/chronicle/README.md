@@ -110,12 +110,15 @@ one lesson that cost a night or a week.
   clean with no judge in its launch line; read afterwards on a copy of the
   saved weights: free 23.19 against 21.29 (weak), gain 0.772. The owner:
   the literature says what to engineer next.
-- **019 — The Loss of Every Lesson, by Kind: Built, Not Yet Read**
+- **019 — The Loss of Every Lesson, by Kind: Built, and Read the Same Night**
   (2026-12-11, evening): the owner answered the plan's two questions
   (always on, a row every 100 steps). The log was built tests-first: the
   module, the trainer's hook, one flag of the progress tool. 87 tests;
-  67 breaks, all caught. No run has written a kind row yet: the first
-  reading rides on the next run.
+  breaks all caught (67, then 15 for the tool after its second view).
+  Read at 21:25 on `runs/checks/kinds1100`, 1,100 steps of the plain
+  recipe: every kind flat, none rising, one fall in 21 readings, which
+  is chance. The judge at 11,000 read 0.774 where the control read
+  0.507 from the same weights: one judge row cannot tell them apart.
 
 ## Maintenance law
 

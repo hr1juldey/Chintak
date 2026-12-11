@@ -16,13 +16,13 @@
 ],
 [
 "disturbed lessons pooled into the clean kinds",
-"needles = (f\"{axis}={word}|\",) if axis == \"flag\" else (f\"{axis}={word}|\", \"|clean|\")",
-"needles = (f\"{axis}={word}|\",)"
+"got = KL.compare(early, late, f\"{axis}={word}|\", \"|clean|\")",
+"got = KL.compare(early, late, f\"{axis}={word}|\")"
 ],
 [
 "a flag kind read as clean only",
-"needles = (f\"{axis}={word}|\",) if axis == \"flag\" else (f\"{axis}={word}|\", \"|clean|\")",
-"needles = (f\"{axis}={word}|\", \"|clean|\")"
+"got = KL.compare(early, late, f\"{axis}={word}|\")     # all the kind's lessons, clean and disturbed",
+"got = KL.compare(early, late, f\"{axis}={word}|\", \"|clean|\")     # all"
 ],
 [
 "the mixed number not computed",
@@ -46,8 +46,8 @@
 ],
 [
 "the windows compared the wrong way round",
-"got = KL.compare(early, late, *needles)",
-"got = KL.compare(late, early, *needles)"
+"got = KL.compare(early, late, f\"{axis}={word}|\", \"|clean|\")",
+"got = KL.compare(late, early, f\"{axis}={word}|\", \"|clean|\")"
 ],
 [
 "the page says the counts agree whatever happened",
@@ -63,5 +63,15 @@
 "the short run's warning never printed",
 "        print(s[\"note\"])\n        return\n    (a, b), (c, d) = s[\"windows\"]",
 "        pass\n    (a, b), (c, d) = s[\"windows\"]"
+],
+[
+"the page prints every line as clean",
+"base, cls = (name[:-4], \"all\") if name.endswith(\" all\") else (name, \"all\" if name.startswith(\"flag\") else \"clean\")",
+"base, cls = name, \"clean\""
+],
+[
+"the all view reads the clean cells only",
+"got = KL.compare(early, late, f\"{axis}={word}|\")     # all the kind's lessons, clean and disturbed",
+"got = KL.compare(early, late, f\"{axis}={word}|\", \"|clean|\")     # all"
 ]
 ]

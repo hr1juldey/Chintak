@@ -469,26 +469,30 @@ def test_the_fit_flag_adds_section_eight_and_nothing_changes_without_it(tmp_path
     assert json.loads(capsys.readouterr().out)["fit"]["lines"]["gain"]["judges"] == 0
 
 
-def kinds_run(tmp_path, damage=0, lessons=400):
-    """A kind log with one truth to read: F2's clean lessons fall 5.0 to 4.0 over the same cells, F4's stay at
+def kinds_run(tmp_path, damage=0, lessons=503):
+    """A kind log with truths to read: F2's clean lessons fall 5.0 to 4.0 over the same cells, F4's stay at
     4.0. Disturbed lessons get more of the second window (their mean rises 9.0 to 9.4), so the MIXED number
-    rises (6.75 to 7.6) while the clean kinds do not: the trap the per-kind reading exists to avoid."""
+    rises (6.374 to 6.682) while the clean kinds do not: the trap the per-kind reading exists to avoid.
+    F1 has too few clean lessons to read (3 a window) and enough disturbed ones (5.0 falling to 4.0): as on
+    the real run of 11 December, where every lesson carries a disturbance."""
     run = tmp_path / "kinds_run"
     run.mkdir(parents=True)
     mode = {"one_pass": False, "noise": False, "own_frac": 0.125}
     at_500 = {"form=F2|lang=python|clean|L32": [100, 500.0, 2500.5], "form=F4|lang=python|clean|L32": [100, 400.0, 1600.5],
+              "form=F1|lang=python|clean|L32": [3, 6.0, 12.0], "form=F1|lang=python|disturbed|L32": [100, 500.0, 2500.5],
               "form=F2|lang=python|disturbed|L32": [100, 900.0, 8100.5], "form=F4|lang=python|disturbed|L32": [100, 900.0, 8100.5],
-              "source=pages|clean|L32": [200, 900.0, 4101.0], "hole=64|clean|L32": [200, 900.0, 4101.0],
-              "source=pages|disturbed|L32": [200, 1800.0, 16201.0], "hole=64|disturbed|L32": [200, 1800.0, 16201.0],
+              "source=pages|clean|L32": [203, 906.0, 4113.0], "hole=64|clean|L32": [203, 906.0, 4113.0],
+              "source=pages|disturbed|L32": [300, 2300.0, 18701.5], "hole=64|disturbed|L32": [300, 2300.0, 18701.5],
               "flag=surprise|L32": [100, 500.0, 2500.5]}
     at_1500 = {"form=F2|lang=python|clean|L32": [200, 900.0, 4100.5], "form=F4|lang=python|clean|L32": [200, 800.0, 3201.0],
+               "form=F1|lang=python|clean|L32": [6, 12.0, 24.0], "form=F1|lang=python|disturbed|L32": [300, 1300.0, 5700.5],
                "form=F2|lang=python|disturbed|L32": [300, 2780.0, 25772.5], "form=F4|lang=python|disturbed|L32": [300, 2780.0, 25772.5],
-               "source=pages|clean|L32": [400, 1700.0, 7301.5], "hole=64|clean|L32": [400, 1700.0, 7301.5],
-               "source=pages|disturbed|L32": [600, 5560.0, 51545.0], "hole=64|disturbed|L32": [600, 5560.0, 51545.0],
+               "source=pages|clean|L32": [406, 1712.0, 7325.5], "hole=64|clean|L32": [406, 1712.0, 7325.5],
+               "source=pages|disturbed|L32": [900, 6860.0, 57245.5], "hole=64|disturbed|L32": [900, 6860.0, 57245.5],
                "flag=surprise|L32": [200, 900.0, 4100.5]}
     lines = [json.dumps({"step": 500, "mode": mode, "lessons": lessons, "rejected": 0, "cells": at_500})]
     lines += ["oops"] * damage
-    lines.append(json.dumps({"step": 1500, "mode": mode, "lessons": 1000, "rejected": 1, "cells": at_1500}))
+    lines.append(json.dumps({"step": 1500, "mode": mode, "lessons": 1306, "rejected": 1, "cells": at_1500}))
     (run / "kinds.jsonl").write_text("\n".join(lines) + "\n")
     return run
 
@@ -502,10 +506,16 @@ def test_the_kinds_page_reads_a_fall_and_a_flat_and_says_when_it_cannot(tmp_path
     assert P.main([str(run), "--kinds"]) == 0
     page = capsys.readouterr().out
     lines = page.splitlines()
-    f2 = [ln for ln in lines if ln.startswith("form F2 ")]
-    f4 = [ln for ln in lines if ln.startswith("form F4 ")]
+    f2 = [ln for ln in lines if ln.startswith("form F2 ") and " clean " in ln]
+    f4 = [ln for ln in lines if ln.startswith("form F4 ") and " clean " in ln]
+    f2_all = [ln for ln in lines if ln.startswith("form F2 ") and " all " in ln]
+    f1 = [ln for ln in lines if ln.startswith("form F1 ")]
     assert len(f2) == 1 and "FALLS" in f2[0] and "-1.000" in f2[0] and "5.000" in f2[0] and "4.000" in f2[0]
     assert len(f4) == 1 and "FLAT" in f4[0] and "+0.000" in f4[0]
+    assert len(f2_all) == 1 and "FALLS" in f2_all[0] and "7.000" in f2_all[0] and "6.700" in f2_all[0]
+    assert len(f1) == 2                                                             # a form with too few clean lessons
+    assert any(" clean " in ln and "too few" in ln for ln in f1)                    # is not readable clean
+    assert any(" all " in ln and "FALLS" in ln and "5.000" in ln and "4.000" in ln for ln in f1)   # but readable over all its lessons
     assert any(ln.startswith("lang c ") and "too few" in ln for ln in lines)             # never a number without cells
     assert "Counts agree across kinds: yes" in page and "damaged 0" in page
     assert all(len(ln) <= 100 for ln in lines)
@@ -513,10 +523,15 @@ def test_the_kinds_page_reads_a_fall_and_a_flat_and_says_when_it_cannot(tmp_path
     got = json.loads(capsys.readouterr().out)
     kind = got["kinds"]["form F2"]
     assert kind["verdict"] == "FALLS" and abs(kind["change"] + 1.0) < 1e-9 and kind["first"] == 5.0 and kind["last"] == 4.0
-    assert got["kinds"]["form F4"]["verdict"] == "FLAT" and got["pooled"] == pytest.approx([6.75, 7.6])   # the mix rises
+    assert got["kinds"]["form F4"]["verdict"] == "FLAT" and got["pooled"] == pytest.approx([6.3738, 6.6824], abs=1e-4)
     assert got["kinds"]["form F2"]["change"] == pytest.approx(-1.0) and got["kinds"]["flag d4"]["verdict"] == "TOO FEW"
     assert got["kinds"]["flag surprise"]["verdict"] == "FALLS" and got["kinds"]["form F2"]["cells"] == 1
-    assert "every lesson, mixed: 6.750 -> 7.600" in page                                       # and the page says so in one line
+    assert got["kinds"]["form F1"]["verdict"] == "TOO FEW" and got["kinds"]["form F1"]["first"] is None
+    f1_all = got["kinds"]["form F1 all"]
+    assert f1_all["verdict"] == "FALLS" and f1_all["first"] == 5.0 and f1_all["last"] == 4.0 and f1_all["cells"] == 1
+    f2_all = got["kinds"]["form F2 all"]
+    assert f2_all["first"] == pytest.approx(7.0) and f2_all["last"] == pytest.approx(6.7) and f2_all["cells"] == 2
+    assert "every lesson, mixed: 6.374 -> 6.682" in page                               # and the page says so in one line
 
 
 def test_the_kinds_page_names_the_damaged_rows_a_short_run_and_a_lie(tmp_path, capsys):
@@ -532,7 +547,7 @@ def test_the_kinds_page_names_the_damaged_rows_a_short_run_and_a_lie(tmp_path, c
     run = kinds_run(tmp_path / "lie", lessons=199)
     assert P.main([str(run), "--kinds"]) == 0
     page = capsys.readouterr().out
-    assert "Counts agree across kinds: NO" in page and "step 500: form counts 400 against 199 lessons" in page
+    assert "Counts agree across kinds: NO" in page and "step 500: form counts 503 against 199 lessons" in page
     with pytest.raises(SystemExit) as stopped:
         P.main([str(run), "--kinds", "0"])
     assert stopped.value.code == 2
