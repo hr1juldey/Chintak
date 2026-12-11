@@ -100,6 +100,17 @@ fail, and measure the baseline before the build.
 - **16:28.** The decoder against wrong codes: cheap in levels 1 to 31,
   about eight times dearer per code in 32 to 48; one wrong code at level
   1 costs 0.93 points and two thirds of the exact pages (`e44c389`).
+- **18:04.** Two talks read with the papers behind them, whole: S36,
+  representation-space MMD for diffusion language models (arXiv
+  2610.06648), and S37, Next Concept Modeling by its own makers (arXiv
+  2610.14162). The notes are the papers' text, so they stayed out of the
+  repository. They are for the next decision, not for a check.
+- **18:09.** The owner's rule, prefer a ready dataset to a built one, was
+  put to a first search for instruction-following code edits. It named
+  four: InstructCoder (likaixin/InstructCoder), CanItEdit (arXiv
+  2312.12450), CodeEditorBench (m-a-p/CodeEditorBench, arXiv 2404.03543)
+  and EditEval (facebookresearch/EditEval). None fetched, none checked
+  against our three languages. No commit.
 - **18:13.** Test T1, arm THINK-FIRST, read: 32 pages taught with LoRA
   only reach 100.00 percent on the taught hole and land 3.85 points
   under the stock body on new pages. The loop can be taught; 32 pages

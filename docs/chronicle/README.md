@@ -100,7 +100,9 @@ one lesson that cost a night or a week.
   morning): Checks 3, 4 and 5 all fail; the control stays flat. Six
   measuring jobs and the curve of the draw: at most +3.68 over the first
   answer, no blind pick above +0.49. The sketch test, its ladder and the
-  loop built tests-first (20 tests, 45 breaks caught) and smoked.
+  loop built tests-first (20 tests, 45 breaks caught) and read: the true
+  sketch 85.43, about 0.8 lost a wrong code; a text draft is no sketch
+  (11.33 against 21.29); the loop fed its own last text is flat.
 
 ## Maintenance law
 

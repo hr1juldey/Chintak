@@ -1117,3 +1117,50 @@ the draw      best of 25    headroom    above of 600    pages better    blind
     to +0.6. Neither clears the rule.
     Folders `runs/checks/lottery_010` and `runs/checks/lottery_onepass_025`; chain
     `~/.hermes/cache/scratch/night_a4.sh`; log `runs/checks/night_a4.log`.
+64. THE SKETCH TEST, read on 11 December at 11:10 by the rules of the first-tests plan (items
+    21, 21b, 22 and 23), which were written before any number. The checkpoint of step 10,000 from
+    a fresh copy (sha256 starts 380b03d1eee9f5e6), 24 pages, 823 s, folder
+    `runs/checks/sketch`. The row and the page were written at 11:09:54, complete. The process
+    then died at exit with 134 ("terminate called without an active exception"), as Check 5's
+    judge-only pass did on 10 December at 21:18 (`runs/checks/early.log`). Both deaths came
+    after the run's last line, in a judge-only pass. The code is commit 62d0564. Evidence:
+    `docs/handoff/evidence_2026-12-11/sketch.judge.jsonl` and `sketch.page.txt`.
+    - Trust. The true sketch (levels 28 to 32) alone reads 85.43: the map's own figure. Written
+      on from 33 to 40 it reads 81.87 (the map said 81.72). The check (the true hole handed in
+      as a draft and encoded again) reads 85.43 alone and 81.90 written on: 0.03 from the truth.
+      The writer's own first answer is 21.29, the judge's figure.
+    - One trust line is NOT exact. The loop's round 0 (the writer's own text, encoded again and
+      finished again) reads 21.47: 0.18 above the judge's 21.29. The first-tests plan said "to
+      the digit". That holds on the fake and not on the model. The loop's rounds move by less
+      than that 0.18, so what it measured is no movement, not a gain.
+    - The ladder. Of 100 codes of the true sketch, this many drawn again at random, alone and
+      written on: 10 wrong 77.54 and 74.46; 25 wrong 64.93 and 62.52; 50 wrong 39.18 and 37.55;
+      75 wrong 21.21 and 20.93; 100 wrong 0.86 and 1.61. About 0.8 points a wrong code.
+      RULE (a true sketch with 25 of 100 wrong must still read above 70): 64.93 is under. NO.
+    - The draft. The plain body writes the hole as text; the teacher encodes the page. The
+      draft's own tokens right 13.13 (the map's figure for the plain body alone). Its codes
+      equal to the truth's at the sketch levels 12.00 percent, against the writer's own 10.83.
+      RULE (three times the writer's own): 1.11 times. NO. Laid under the writer it reads 11.33
+      alone and 11.25 written on: 9.96 UNDER the writer's own 21.29. RULE (5 over): DOES NOT
+      ADD. Its agreement is high at the coarse levels (62.5 at level 1, 83.33 at 2, 75.0 at 4)
+      and falls to 11 to 13 at levels 24 to 32. VERDICT: the draft is not a sketch.
+    - The loop. Three rounds; each round is given what the last one wrote. Tokens right 21.47,
+      21.48, 21.48, 21.50. Sketch alone 21.52, 21.48, 21.52. RULE (a round is ABOVE when it
+      reads 5 higher than round 0): +0.01. LEVEL. NO.
+65. WHAT IT SAYS. Computations from item 64, not new measurements.
+    a. The road is real and its price is known: a true sketch reads 85, and each wrong code of
+      the sketch takes about 0.8 away. To stay above 70 the sketch may hold about 18 wrong of
+      100. A sketch with 75 wrong reads 21.21: what the writer's own first answer reads.
+    b. A draft of text is not a sketch, even when its codes agree with the truth a little more
+      often than the writer's own do (12.00 against 10.83 percent). Laid under the writer it
+      reads 11.33, about half the writer's own 21.29. Exact agreement with the truth's codes
+      does not order sketches by what the writer reads on them.
+    c. The loop as built brings nothing new. Given its own previous text, the writer draws the
+      same wrong codes (21.47 to 21.50). This agrees with Test C (0 of 600 tries above their
+      page) and with the ten talks: a loop gains only when a turn carries information the last
+      answer did not hold.
+    d. Road 3's first candidate is closed in this form. What a turn may bring that is new is
+      the next decision, and it is the owner's.
+66. NOT DONE. Nothing was trained and no code changed for this reading. The card has been free
+    since 11:09:54. The exit 134 at the end of a judge-only pass is on record twice now
+    (`runs/checks/early.log` and `runs/checks/sketch/launch.log`); it is not traced.

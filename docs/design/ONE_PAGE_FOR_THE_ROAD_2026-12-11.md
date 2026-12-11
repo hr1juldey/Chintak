@@ -163,7 +163,18 @@ the draw     best of 25   headroom   above of 600   blind pick
     keep the sure codes and let the tries vote the unsure ones (candidate
     test 24, recipe plan item 53). It needs new code and is not planned yet.
 
+**11 December, 11:10: the sketch test ran on the card** (24 pages; recipe plan
+item 64; rules written before the numbers). The road is real: the true
+sketch alone reads 85.43. Its price is known: each wrong code of the sketch
+takes about 0.8 away, and 25 wrong of 100 read 64.93. The plain body's draft
+laid under the writer reads 11.33 against the writer's own 21.29: it is not
+a sketch. The loop, given its own last text, reads 21.47, 21.48, 21.48,
+21.50: flat. So a turn has to bring something the last answer did not hold.
+What that may be is the next decision.
+
 ## Where the evidence is
+- The sketch test: `docs/handoff/evidence_2026-12-11/sketch.judge.jsonl` and
+  `sketch.page.txt`; recipe plan item 64.
 - Check 5: `docs/handoff/evidence_2026-12-10/early.page.txt`, `early.judge.jsonl`.
 - The night of 11 December: `docs/handoff/evidence_2026-12-11/` (`g3_text256.json`,
   `noise.judge.jsonl`, `lottery_*.judge.jsonl`); rules and readings: recipe plan 10.10,

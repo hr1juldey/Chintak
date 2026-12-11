@@ -1,0 +1,36 @@
+THE SKETCH TEST, step 10000
+tokens right of 100 in the judge's hole, the mean a page, on 24 pages
+in 823.3 s. The rules were written before the numbers.
+
+WHAT IS GIVEN -> WHAT IT READS
+  the true sketch (levels 28 to 32) alone ..........  85.43
+  the same, written on from 33 to 40 ..........  81.87
+  the writer's own first answer today ...................  21.29
+  the check: the true hole carried through the road ...  85.43, written on  81.90
+
+THE LADDER: of 100 codes of the true sketch, this many drawn again at random
+   10 wrong: alone  77.54, written on  74.46
+   25 wrong: alone  64.93, written on  62.52
+   50 wrong: alone  39.18, written on  37.55
+   75 wrong: alone  21.21, written on  20.93
+  100 wrong: alone   0.86, written on   1.61
+
+THE DRAFT: the plain body writes the hole as text. The teacher encodes the page.
+  The draft's codes are laid under the writer on levels 28 to 32.
+  the draft's own tokens right ........................  13.13
+  its codes equal to the truth's, sketch levels .......  12.00 % (writer's own: 10.83 %)
+  laid under the writer: alone .........................  11.33
+  the same, written on .................................  11.25
+
+THE LOOP: round 0 is today's writing; each round is given what the last one wrote
+  round 0, the writer's own text ......................  21.47
+  round 1: its sketch alone  21.52, written on  21.48
+  round 2: its sketch alone  21.48, written on  21.48
+  round 3: its sketch alone  21.52, written on  21.50
+
+THE VERDICT
+  draft_agrees: 1.11 times the writer's own agreement: NO
+  draft_sketch: -9.96 over the writer's own first answer: DOES NOT ADD
+  draft_is_a_sketch: NO
+  rung_25: a true sketch with 25 of 100 codes wrong reads 64.93 alone: NO
+  loop: round 1 against round 0, +0.01: LEVEL

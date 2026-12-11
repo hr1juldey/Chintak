@@ -1,6 +1,6 @@
 # 017 — the sketch is the whole game
 
-## 2026-12-10, 20:30 – 2026-12-11, 10:30 IST
+## 2026-12-10, 20:30 – 2026-12-11, 11:10 IST
 
 One night was spent measuring with what already existed, on the owner's
 word: no new model code. Two teaching checks failed by their own rules. Six
@@ -11,15 +11,16 @@ was re-read under the right conditions, and it says where the reading comes
 from: a true sketch through level 32 reads 85.43 with nothing written, and
 the writer's own first answer is 21.29. The sketch is the whole game. In
 the morning the owner picked the road by letter, and the first test of that
-road was built tests-first and put on the card.
+road was built tests-first, run and read: the road is real, and the first
+candidate on it failed by its own rules.
 
-| | at 20:30 on 10 December | at 10:30 on 11 December |
+| | at 20:30 on 10 December | at 11:10 on 11 December |
 |---|---|---|
 | the teaching checks | Check 3 failed; 5 and 4 running | 3, 4 and 5 all failed; the control stayed flat (21.29 to 20.28) |
 | trying again, on the control's checkpoint | one point: 16.15 at 1.0, 4.13 under | a curve of four draws: at most +3.68, and no blind pick above +0.49 |
 | the plain body in the judge's 256-token hole | "it starts better" (my theory) | level at one try (20.99); alone on the judge's hole it reads 13.13 |
 | where the reading was thought to come from | a good finisher that starts badly | the sketch: 85.43 through 32; the writer's levels 33 to 40 take 3.71 away |
-| the first test of the next road | not thought of | the sketch test, its ladder and the loop: built, 20 tests, 45 breaks caught |
+| the first test of the next road | not thought of | the sketch test, its ladder and the loop: built, 20 tests, 45 breaks caught; read: the draft is no sketch, the loop is flat |
 | talks read for the roads | none | ten, one sheet a talk |
 
 ## The order of the night
@@ -103,27 +104,38 @@ road was built tests-first and put on the card.
   eight points, twenty-five cost twenty-two (62.79 alone). The plain body's
   draft on these pages was no sketch: it agreed with the truth 0.25 times
   as often as the writer's own codes (2.73 against 10.83 percent), and read
-  3.32 laid under the writer. Four pages decide nothing. The full pass on
-  all 24 pages, with three rounds of the loop, was launched at 10:47.
+  3.32 laid under the writer. Four pages decide nothing.
+- **11:10.** The full pass, all 24 pages and three rounds of the loop, in
+  823 s, from a second fresh copy (the same hash). The true sketch alone
+  85.43: the map's own figure. The ladder: ten wrong codes of 100 cost 7.89,
+  twenty-five cost 20.50 (64.93, under the rung of 70). The draft of the
+  plain body, laid under the writer, read 11.33 against the writer's own
+  21.29: not a sketch, by both of its rules. The loop read 21.47, 21.48,
+  21.48, 21.50: flat. One trust line came out 0.18 off: the loop's round 0
+  reads 21.47 against the judge's 21.29, and the rounds move by less. The
+  process then died at exit with 134, after its row and its page were
+  written (11:09:54): the same death as Check 5's judge-only pass.
 
 ## What was measured, what was not
 
 - **Measured on the card:** every number in the table above; Check 5 and
   Check 4; the control's four readings (21.29, 19.78, 21.00, 20.28); the
-  smoke of the sketch test on four Python pages (the oracle 84.67 and
-  80.66; the draft 3.32 under the writer).
+  sketch test on all 24 pages (the true sketch, the ladder, the draft, three
+  rounds of the loop), and its smoke on four Python pages.
 - **Measured on 9 December, re-read tonight:** 85.43 (the true codes through
   level 32, alone); 81.72 (the same with the writer's 33 to 40 on top);
   13.13 (the plain body alone on the judge's hole).
 - **Predicted, not run:** the draw at 0.1 on the control (headroom +2 to
   +4.5) and at 0.25 on the one-pass (+1.5 to +4).
-- **Not measured:** any loop on code through the codebook. The loop test is
-  on the card and unread at the hour of writing. The papers behind the two
-  talks of 8 December are being read in full; no notes yet.
+- **Not measured:** a loop that brings something new each turn. The one on
+  the card was given only its own previous text. The papers behind the two
+  talks of 8 December were read whole that day; their notes are not in the
+  repository (entry 013).
 - **Predictions of mine that failed:** Job 7's headroom (+3.68 against a
   predicted +2 at most: under-read twice) and Job 5's blind pick (-3.03
   against -2 to 0).
-- **Not explained:** the exit 134 at the end of a judge-only pass.
+- **Not explained:** the exit 134 at the end of a judge-only pass, now on
+  record twice (21:18 and 11:10), both after the last line was written.
 
 ## Lessons
 
@@ -141,4 +153,13 @@ road was built tests-first and put on the card.
 - A subset of levels taught alone moves the body and takes the rest with
   it: never teach the sketch alone again; mix it with the rest.
 - Tests first, seen red. The break-tests then name what the suite does not
-  see; here, nothing yet.
+  see; the card named one: a round-0 trust line that holds on the fake and
+  is 0.18 off on the model.
+- The price of a wrong sketch code is about 0.8 points. To stay above 70
+  the sketch may hold about 18 wrong of 100; with 75 wrong it reads what
+  the writer's own first answer reads.
+- A draft of text is not a sketch, even when its codes agree with the truth
+  a little more often than the writer's own do. Laid under the writer it
+  read 11.33 against 21.29.
+- A loop fed its own last answer moves nothing: +0.01 a round. A turn has
+  to carry information the last answer did not hold.

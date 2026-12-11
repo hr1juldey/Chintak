@@ -380,3 +380,13 @@ T14  the new walk is not the judge's walk                  from level 28 on the 
 62. Not on the card at the time of writing: the smoke (four pages) and the full pass (24 pages,
     three rounds). Their readings go into the recipe plan's section 10.10 when they land, by the
     rules written above, before any number.
+63. 11 December, 10:37 and 11:10: both landed. The smoke read four Python pages in 104 s and
+    exited 0. The full pass read 24 pages in 823 s; its row and page were written at 11:09:54,
+    complete, and the process then died at exit with 134, as Check 5's judge-only pass did on
+    10 December (both after the run's last line). The readings and the verdicts are in
+    the recipe plan, section 10.10, items 64 to 66. Verdicts by the rules above: the draft is
+    not a sketch (NO on both counts), the 25-wrong rung is under its bar (64.93 against 70),
+    and the loop is LEVEL (+0.01). One line of item 61 is corrected by the card: "round 0 must
+    equal the judge's own figure to the digit" holds on the fake and not on the model. On the
+    model round 0 reads 21.47 against the judge's 21.29, 0.18 apart. The loop's rounds move by
+    0.03 at most, less than that gap, so its verdict LEVEL stands and means no movement.
