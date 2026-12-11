@@ -1,0 +1,57 @@
+{
+ "name": "writer-v1",
+ "what": "the writer: a frozen Qwen2.5-Coder-1.5B body with a LoRA adapter (r 64) and a code head, trained to write the codebook's codes",
+ "step": 11100,
+ "released": "2026-12-11 23:50:04 IST",
+ "files": {
+  "state.pt": {
+   "bytes": 965680349,
+   "sha256": "6dae20449c05be2c0fe67c7dccef34620a7c5bc3ea7c278e2cc75ffaf5a06670"
+  },
+  "judge.jsonl": {
+   "bytes": 2180,
+   "sha256": "9cfed636233991552b489e919d76824dd59f818fa7d389d26c4165946174c69a"
+  },
+  "kinds.jsonl": {
+   "bytes": 222888,
+   "sha256": "044c7ed8531ae128ca804c0488ff84f04449a2b73b09e1bc9748809eb3710a8b"
+  }
+ },
+ "body": {
+  "repo": "Qwen/Qwen2.5-Coder-1.5B",
+  "note": "replaceable from its own page; not re-hosted here"
+ },
+ "codebook": {
+  "folder": "codebook-v2/",
+  "release": "v2.0",
+  "note": "the head is inert without it"
+ },
+ "run": {
+  "from": "writer_v1 at step 10000",
+  "steps_added": 1100,
+  "launch": "20:23:57 on 11 December 2026",
+  "end": "21:25:26, exit 0",
+  "flags": "--steps 11100 --red-lines machine",
+  "code_commit": "f26cf8b",
+  "wall_clock_minutes": 61,
+  "gpu": "one RTX 3060, 12 GB",
+  "mlflow_run": "aecf02852fed4884900d638da8f885c2"
+ },
+ "judge_at_11000": {
+  "pages": 48,
+  "gain": 0.774,
+  "above": 11,
+  "level32_pct": 50.89,
+  "floor32": 1.28,
+  "free_own_tokens_right_pct": 21.19,
+  "free_teacher_tokens_right_pct": 99.22,
+  "free_codes_right_pct": 5.549,
+  "run_to_run_noise_gain": 0.27,
+  "at": "2026-12-11 21:20:27"
+ },
+ "judge": {
+  "seconds_all": 260.4,
+  "seconds_levels": 188.2,
+  "note": "seconds are from the recorded row of the run itself"
+ }
+}

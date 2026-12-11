@@ -1,0 +1,41 @@
+file	action	why	bytes	sha256	saved
+codec/best.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	299621617	20c7bdb684b09c5618b91c5438722a1bdb37ecae040732f096499f46d002814e	2026-11-28 04:09
+codec/final.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	299621703	e14ba01216a90ec8639bdd86ac8dadf40543b08210833f417cbd690d8ec3dc6d	2026-11-28 08:51
+codec/state.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	671474467	961d09821d4a1c2eca0b28088930caf8e612fa4a011ced7ae1cda754dd89b1a4	2026-11-28 08:51
+codec_v2/best.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	1226071991	a5635a272b5963f8345d4a42a78372117ca7b83d6fdb20ab985108e356df1b17	2026-12-07 23:31
+codec_v2/ckpt_a.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	2465460021	9cf186ab9f673b02b409b78a9014432117aec71b0cee70044050ed56a170d68c	2026-12-07 23:31
+codec_v2/ckpt_b.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	2465460021	d95783967de4c0fab6eb4f32de2670e24d46ac95ed8756b3a7a069e258be9ca5	2026-12-07 23:34
+codec_v2_ab/append48/ckpt_32levels_152740.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	2263324917	cbb08a91798aff537d01dbf3a3df9bd677fcc80d3fb98bfbee161d0da315f476	2026-12-06 15:07
+codec_v2_ab/append48/ckpt_48.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	2465434957	73612df23604e2f470369ce3823b3d130d1a8bb55cd914298ddfdf07faaf569b	2026-12-06 15:16
+codec_v2_ab/blend45/ckpt_stop.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	2263325237	3c4f6f82222103172e1c80e1ca1b6b0be53a6fa528c6111e5f90dafb967dd309	2026-12-06 12:24
+codec_v2_ab/ckpt_107446_frozen_form.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	2263325045	4e6c5f12254d3395a4ea3ea3b0fd58e854d4e5c1782b80de958d65dc2ceb0547	2026-12-06 02:05
+codec_v2_ab/ckpt_base.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	2263325045	819a9853afc2ef80f2ee1359baf445edb3b482fc17cb5044aa2f9cfa013d2fee	2026-12-05 22:47
+exports/codebook/hf/weights.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	1226052343	b5020b273f24fe240479cf44181f85e10f43bc4c802647b201d6c7ea8facee3d	2026-12-09 20:21
+nib/best.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280388592	c81fcb30078435cea1eb307a95ad44504eff7a5d731f5c6040babcdb507ba83a	2026-12-01 19:13
+nib/final.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280388751	76b056a9e1e90d7661ede68626bc15a0f36ebc7953a61f2109d28378282999a7	2026-12-01 19:13
+nib/overfit10.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280399179	f7359b486e515c46bb94543a830e75e1bc74621235458970e96204ab9993dcf6	2026-11-29 09:06
+nib/state_pl001.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	794491951	860167a5f1130182802db70f91d13395290e3bfb168392df5752116b8ed0ca00	2026-12-01 19:13
+nib/task_cache_dev10.pt	keep	under 0.2 GB	984680	56db7fcfdf4abab7811487c38008f42670d8cfcbb6eabce06e67e57181340767	2026-11-28 13:42
+nib/task_cache_leg1.pt	keep	under 0.2 GB	46696040	d0d4311168e9d60ee1ac30b69befa8f7571a17bec0f9ec3f1d8e42b674d27478	2026-11-28 15:36
+nib/task_cache_leg2.pt	keep	under 0.2 GB	103515745	ed413401979147594f89d6fb6ea29007fd13b107b6bef16403cb3b374da91310	2026-11-29 09:19
+nib/task_cache_leg3.pt	keep	a task cache: data, not a version of a model	214107745	d18aade9c2aba825ea60f3b91ac12016a74c22b475d64daafeae793df2d66c95	2026-11-29 16:01
+nib/task_cache_pl001.pt	keep	a task cache: data, not a version of a model	1748239976	147ba974be152da339c36d88781f40fa3e1438bfae52fbf04b1e307c056a3ba6	2026-11-30 11:05
+nib/task_cache_pl003.pt	keep	a task cache: data, not a version of a model	1748239976	fb4bfff9ec5d0131b61bfc47afdeb5e8475fdffbc39ce4fc3739dbb4c8a07693	2026-12-02 07:35
+nib/task_cache_pl004.pt	keep	a task cache: data, not a version of a model	1748239976	ddef11c9f95e238349b5298b1a7fe58f9eb272c12ea7c38fef7830df63608fb8	2026-12-02 15:47
+nib/task_cache_pl005.pt	keep	a task cache: data, not a version of a model	1748239976	2b53ffa239e416f71ec0defa080e44d9ea60a0c1d3285150284caf8329dfcb60	2026-12-02 23:05
+nib/task_cache_pl006.pt	keep	a task cache: data, not a version of a model	1748239976	84594efef11d91217f1dc32b7f9341bcf0076d92879da6c48a2dd5afe44dc987	2026-12-02 23:53
+nib/task_cache_probe.pt	keep	under 0.2 GB	46696040	d0d4311168e9d60ee1ac30b69befa8f7571a17bec0f9ec3f1d8e42b674d27478	2026-11-28 14:46
+nib/task_cache_smoke_pl004.pt	keep	a task cache: data, not a version of a model	1748240082	324259a9c246ece53d08f288f078a46b8a774d7abc7bac3a4ba791c278abd887	2026-12-02 15:24
+nib/task_cache_smoke_pl005.pt	keep	a task cache: data, not a version of a model	1748240082	bbd4d80ef607adda94bcaf2300bf20cd302a52321bfa2b0a3a4067c9f1938dbc	2026-12-02 22:42
+nib_pl003/best.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280388592	83014161450a0ed60e8f3f4043922d25b9724e644deb3d02314b85940e212a42	2026-12-02 14:34
+nib_pl003/killed.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280392302	a3d850f39c22e6922a85e2d310fb8d60d2a9d6abe55b127d9cceceb40c73545e	2026-12-02 14:34
+nib_pl003/state.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	794490287	398d28596b07788315597345936a2d6aa1669ce4dff794d4c9944e0c89f279d1	2026-12-02 14:34
+nib_pl004/best.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280388592	e1aa89dd18bb7677a0b18792e0079e30fe6516f2cd6ed7e5698f0c67dfd71665	2026-12-02 17:20
+nib_pl004/killed.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280392302	c990a865bc7af7a066185aebe66d91a8b12d429452e6fe989268367d0d67ea2f	2026-12-02 21:57
+nib_pl004/state.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	794490287	d106cd334cf9c91399b63d362dcab186163641baac0361219303019165ede756	2026-12-02 21:57
+nib_pl006/best.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280388656	7701c7c284fddfabfe83998559a52d4dbf67e7f0d23040cc2a88f38b6fcd2339	2026-12-03 04:50
+nib_pl006/killed.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280392366	e446dcfb9abd79b39f27ef9614ff5451c0798eeff793002db3be4e0eccdc3653	2026-12-03 04:50
+nib_pl006/state.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	794490351	120ed0612595d209302b213c7386afaf8d614bf639da2bb6556fb0d73c569290	2026-12-03 04:50
+nib_probe/best.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280388592	03460726aea32bcfb9ad38e2e9725cf3dcb2e5b8eb9c10219f27accb0510e36d	2026-11-28 15:02
+nib_probe/final.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	280388751	66921bf49dbe2e08a1827386f929b263aa9f18203a5dd6ff3a4ae3df7f34c428	2026-11-28 15:35
+nib_probe/state.pt	wipe	an old checkpoint of the codebook days; the release v2.0 is kept and is on the Hub	794490287	e6d71c4763a6ec1331db437a0bd9788b82774616fe426f31bb3bb7beff849094	2026-11-28 15:35
