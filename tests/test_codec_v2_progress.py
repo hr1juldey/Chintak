@@ -463,3 +463,61 @@ def test_the_fit_flag_adds_section_eight_and_nothing_changes_without_it(tmp_path
     empty.mkdir()
     assert P.main(["--writer", str(empty), "--curve", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["fit"]["lines"]["gain"]["judges"] == 0
+
+
+def kinds_run(tmp_path, damage=0, lessons=200):
+    """A kind log with one truth to read: F2's clean lessons fall 5.0 to 4.0 over the same cells, F4's stay at
+    4.0. One row at step 500 and one at 1500, so two windows of 500 steps fit."""
+    run = tmp_path / "kinds_run"
+    run.mkdir(parents=True)
+    mode = {"one_pass": False, "noise": False, "own_frac": 0.125}
+    at_500 = {"form=F2|lang=python|clean|L32": [100, 500.0, 2500.5], "form=F4|lang=python|clean|L32": [100, 400.0, 1600.5],
+              "source=pages|clean|L32": [200, 900.0, 4101.0], "hole=64|clean|L32": [200, 900.0, 4101.0]}
+    at_1500 = {"form=F2|lang=python|clean|L32": [200, 900.0, 4100.5], "form=F4|lang=python|clean|L32": [200, 800.0, 3201.0],
+               "source=pages|clean|L32": [400, 1700.0, 7301.5], "hole=64|clean|L32": [400, 1700.0, 7301.5]}
+    lines = [json.dumps({"step": 500, "mode": mode, "lessons": lessons, "rejected": 0, "cells": at_500})]
+    lines += ["oops"] * damage
+    lines.append(json.dumps({"step": 1500, "mode": mode, "lessons": 2 * lessons, "rejected": 1, "cells": at_1500}))
+    (run / "kinds.jsonl").write_text("\n".join(lines) + "\n")
+    return run
+
+
+def test_the_kinds_page_reads_a_fall_and_a_flat_and_says_when_it_cannot(tmp_path, capsys):
+    run = tmp_path / "no_kinds"
+    run.mkdir()
+    assert P.main([str(run), "--kinds"]) == 0
+    assert "no kinds.jsonl" in capsys.readouterr().out
+    run = kinds_run(tmp_path)
+    assert P.main([str(run), "--kinds"]) == 0
+    page = capsys.readouterr().out
+    lines = page.splitlines()
+    f2 = [ln for ln in lines if ln.startswith("form F2 ")]
+    f4 = [ln for ln in lines if ln.startswith("form F4 ")]
+    assert len(f2) == 1 and "FALLS" in f2[0] and "-1.000" in f2[0] and "5.000" in f2[0] and "4.000" in f2[0]
+    assert len(f4) == 1 and "FLAT" in f4[0] and "+0.000" in f4[0]
+    assert any(ln.startswith("lang c ") and "too few" in ln for ln in lines)             # never a number without cells
+    assert "Counts agree across kinds: yes" in page and "damaged 0" in page
+    assert all(len(ln) <= 100 for ln in lines)
+    assert P.main([str(run), "--kinds", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    kind = got["kinds"]["form F2"]
+    assert kind["verdict"] == "FALLS" and abs(kind["change"] + 1.0) < 1e-9 and kind["first"] == 5.0 and kind["last"] == 4.0
+    assert got["kinds"]["form F4"]["verdict"] == "FLAT" and got["pooled"] == [4.5, 4.0]
+
+
+def test_the_kinds_page_names_the_damaged_rows_a_short_run_and_a_lie(tmp_path, capsys):
+    run = kinds_run(tmp_path, damage=2)
+    assert P.main([str(run), "--kinds"]) == 0
+    assert "damaged 2" in capsys.readouterr().out
+    run = kinds_run(tmp_path / "short")
+    (run / "kinds.jsonl").write_text(json.dumps({"step": 800, "mode": {}, "lessons": 2, "rejected": 0,
+                                                 "cells": {"form=F1|lang=c|clean|L32": [2, 4.0, 8.0]}}) + "\n")
+    assert P.main([str(run), "--kinds"]) == 0
+    page = capsys.readouterr().out
+    assert "too short" in page and "FALLS" not in page and "RISES" not in page and "FLAT" not in page
+    run = kinds_run(tmp_path / "lie", lessons=199)
+    assert P.main([str(run), "--kinds"]) == 0
+    assert "Counts agree across kinds: NO" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as stopped:
+        P.main([str(run), "--kinds", "0"])
+    assert stopped.value.code == 2

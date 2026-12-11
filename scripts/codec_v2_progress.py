@@ -7,6 +7,12 @@
     uv run python scripts/codec_v2_progress.py --json > progress.json  # the same numbers for a program
     uv run python scripts/codec_v2_progress.py --fit-target "12-09 00:00"   # where the exam curve points by then (default: that Tuesday night)
     uv run python scripts/codec_v2_progress.py --writer --curve         # the writer's page and section 8: each judge line's fitted curve and prediction
+    uv run python scripts/codec_v2_progress.py runs/checks/x --kinds    # the writer's kind log: each lesson kind's loss, first window against last
+
+With --kinds the tool reads <run>/kinds.jsonl, the writer's log of every lesson's own loss by kind (form,
+language, source, hole size, each disturbance; docs/design/KIND_LOSS_PLAN_2026-12-11.md), and prints one line
+a kind: its mean loss over the run's first window of steps against its last one, clean lessons over the same
+languages and levels. A kind that still falls still teaches; a kind that is flat is spent for this model.
 
 Reads <run>/results.jsonl (one "train" row every few minutes, one "eval" row per exam). Prints, in narrow lines:
 NOW (the latest row), READING (the gist in four lines, with flags), EXAMS (held-out, change since the previous exam),
@@ -850,6 +856,89 @@ def _where(r: dict) -> str:
     return f"at about step {round(r['step'])}" + (f" ({r['clock']})" if r["clock"] else "")
 
 
+# -- the loss of every lesson, by kind (docs/design/KIND_LOSS_PLAN_2026-12-11.md) ------------------------------
+KINDS = (("form", ("F1", "F2", "F3", "F4")), ("lang", LANGS), ("source", ("pages", "real", "synthetic")),
+         ("hole", ("16", "32", "64", "128", "256", "512", "1024")), ("flag", ("swap", "d2", "d3", "d4", "surprise", "own")))
+KIND_KEYS = ("cells", "n1", "n2", "first", "last", "se1", "se2", "change", "error", "verdict")
+
+
+def _kind_log():
+    """The kind log's module, imported here: the rest of the tool needs nothing new."""
+    root = str(ROOT)
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from scripts.writer_exp import kind_loss as KL
+    return KL
+
+
+def kinds_summary(run: Path, width: int) -> dict:
+    """The first window of `width` steps against the last one, kind by kind, by the log's own comparison: clean
+    lessons, the same languages and levels on both sides, every cell weighing the same. Read-only."""
+    KL = _kind_log()
+    rows, skipped = KL.rows(run)
+    out: dict = {"run": str(run), "width": width, "rows": len(rows), "damaged": skipped, "kinds": {}}
+    if not rows:
+        out["note"] = f"no {KL.FILE} here: a run from before the kind log, or no row written yet"
+        return out
+    first, last = rows[0]["step"], rows[-1]["step"]
+    start = first - KL.EVERY
+    out.update(steps=[first, last], mode=rows[-1].get("mode") or {}, lessons=rows[-1].get("lessons"),
+               rejected=rows[-1].get("rejected"), lies=KL.lies(rows[-1]), pooled=None)
+    if last - width <= first:
+        out["note"] = (f"run too short for two windows of {width} steps: it needs about {2 * width + KL.EVERY} steps"
+                       " of rows. Nothing is compared yet.")
+        return out
+    out["windows"] = [[start, start + width], [last - width, last]]
+    early = KL.window(KL.at(rows, start), KL.at(rows, start + width))
+    late = KL.window(KL.at(rows, last - width), rows[-1]["cells"])
+    for axis, words in KINDS:
+        for word in words:
+            needles = (f"{axis}={word}|",) if axis == "flag" else (f"{axis}={word}|", "|clean|")
+            got = KL.compare(early, late, *needles)
+            out["kinds"][f"{axis} {word}"] = {k: got[k] for k in KIND_KEYS}
+    pool = []
+    for part in (early, late):
+        n = sum(c[0] for k, c in part.items() if k.startswith("form="))
+        pool.append(sum(c[1] for k, c in part.items() if k.startswith("form=")) / n if n else None)
+    out["pooled"] = pool if None not in pool else None
+    return out
+
+
+def show_kinds(s: dict) -> None:
+    where = s["run"].replace(str(ROOT) + "/", "")
+    if len(where) > 60:
+        where = ".../" + "/".join(Path(where).parts[-2:])
+    title = f"THE LOSS OF EVERY LESSON, BY KIND   {where}"
+    print(title if len(title) <= 100 else f"THE LOSS OF EVERY LESSON, BY KIND\n{where}")
+    if "steps" not in s:
+        print(s["note"])
+        return
+    first, last = s["steps"]
+    print(f"rows from step {first} to {last}. Rows {s['rows']}, damaged {s['damaged']}. "
+          f"Lessons logged {s['lessons']}, rejected {s['rejected']}.")
+    print("Counts agree across kinds: yes" if not s["lies"] else "Counts agree across kinds: NO")
+    for lie in s["lies"]:
+        print(f"  {lie}")
+    mode = s["mode"]
+    print(f"mode: one pass {'on' if mode.get('one_pass') else 'off'}, noise {'on' if mode.get('noise') else 'off'}, "
+          f"own share {mode.get('own_frac', 0)}")
+    if "note" in s:
+        print(s["note"])
+        return
+    (a, b), (c, d) = s["windows"]
+    print(f"window 1: after step {a} to {b}. Window 2: after step {c} to {d}.")
+    print("Per kind: its mean loss in window 1, in window 2, the change with its error. Two errors decide.")
+    KL = _kind_log()
+    for name, k in s["kinds"].items():
+        if k["verdict"] == KL.TOO_FEW:
+            print(f"{name:<16}  too few: no cell with {KL.MIN_N} lessons in both windows")
+            continue
+        print(f"{name:<16}  {'all' if name.startswith('flag') else 'clean':<5}  {k['first']:>7.3f} -> {k['last']:>7.3f}"
+              f"  {k['change']:>+7.3f} +- {k['error']:<6.3f}  {k['verdict']:<7}  cells {k['cells']:>3}  {k['n1']}/{k['n2']}")
+    if s["pooled"]:
+        print(f"every lesson, mixed: {s['pooled'][0]:.3f} -> {s['pooled'][1]:.3f}. This is the number that moves with the mix.")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("run", nargs="?", default=None, help="the run folder (default: the live codebook run; with --writer the live writer run)")
@@ -861,8 +950,18 @@ def main(argv=None) -> int:
     ap.add_argument("--writer", action="store_true", help="read a TEXT-path writer run (train.jsonl, judge.jsonl, status.json): the writer's page")
     ap.add_argument("--ramp", action="store_true", help="with --writer: also the ramp's history, the brake read as it read itself")
     ap.add_argument("--curve", action="store_true", help="with --writer: also section 8, a curve fitted to each judge line and read to the end of the run's clock")
+    ap.add_argument("--kinds", nargs="?", type=int, const=500, default=None, help="the loss of every lesson by kind (kinds.jsonl): the first window of steps against the last; the window in steps (default 500)")
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
+    if a.kinds is not None:
+        if int(a.kinds) < 1:
+            ap.error("--kinds takes a window in steps, 1 or more")
+        kinds = kinds_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", int(a.kinds))
+        if a.json:
+            print(json.dumps(clean(kinds), indent=1, allow_nan=False))
+        else:
+            show_kinds(kinds)
+        return 0
     if a.writer:
         whours: float | None = None if a.hours == "seg" or hours is None else float(hours)
         s = writer_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", whours, a.ramp, a.curve)
