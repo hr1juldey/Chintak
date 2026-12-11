@@ -137,9 +137,10 @@ the draw     best of 25   headroom   above of 600   blind pick
 
     The gentler the draw, the more tries beat the first answer. No blind pick comes
     near a picker: the best is +0.49. The best of 25 at 0.25, 23.96, stands above every
-    first answer any training gave us, but only an answer key could pick it. Two last
-    points are being read, 0.1 here and 0.25 on the one-pass checkpoint; after them
-    nothing starts without your letter (recipe plan, items 62 and 63).
+    first answer any training gave us, but only an answer key could pick it.
+    Two last points are planned with their rules, 0.1 here and 0.25 on the one-pass
+    checkpoint (recipe plan, items 62 and 63). They were NOT started: the launch
+    asked for an approval that did not come. They wait for your word.
 
 ## G. Two facts from our own record, found again tonight (the map of 9 December)
 

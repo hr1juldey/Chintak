@@ -1101,10 +1101,13 @@ the draw      best of 25    headroom    above of 600    pages better    blind
       answer key to pick, which inference does not have. For code an outside checker exists
       in principle (does it compile, do the tests pass). That ceiling, +3.68, is small beside
       the 85 of a right sketch.
-62. JOBS 6 AND 8, added at 06:30 under the same night law, and they are the LAST of the
-    night: the draw at 0.1 on the control's checkpoint (the far end of the curve), and the
-    draw at 0.25 on the one-pass checkpoint (does our best checkpoint follow the curve).
-    After them nothing starts without the owner's letter.
+62. JOBS 6 AND 8, planned at 06:30 under the same night law: the draw at 0.1 on the control's
+    checkpoint (the far end of the curve), and the draw at 0.25 on the one-pass checkpoint
+    (does our best checkpoint follow the curve). NOT STARTED. The chain is written
+    (`~/.hermes/cache/scratch/night_a4.sh`) but its check command asked for the owner's
+    approval at 06:29 and none came within five minutes. Nothing was launched, the card is
+    free since 06:27:17, and the two jobs wait for his word. After them nothing else starts
+    without it either.
 63. THE RULES, written before any number. Trust: the plain walk must equal 20.28 on the
     control's checkpoint and 22.69 on the one-pass checkpoint. Headroom: 12 or more much, 5
     to 12 some, under 5 none. Blind picker: 3 or more works, under 3 cannot.
