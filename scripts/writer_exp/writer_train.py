@@ -69,6 +69,7 @@ from scripts.writer_exp import why_test as WT               # noqa: E402
 from scripts.writer_exp import map_test as MT
 from scripts.writer_exp import memorise_test as MEM
 from scripts.writer_exp import own_codes as OC
+from scripts.writer_exp import kind_loss as KL
 from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
 BODY = "Qwen/Qwen2.5-Coder-1.5B"
@@ -270,6 +271,7 @@ class Run:
         self.mem_passes = int(getattr(a, "memorise_passes", MEM.PASSES))   # --memorise-passes: the passes over its pages (15 unless asked)
         self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
         self.red_lines = str(getattr(a, "red_lines", "all"))                # --red-lines machine: the checks' control (RL-1 to RL-4 unread)
+        self.kinds = KL.Table()                                           # the loss of every lesson by kind: a log, nothing else
         self.own_frac = float(getattr(a, "own_frac", 0.0))                  # --own-frac: Check 7, a share of lessons on the body's OWN codes below
         OC.check_together(self.own_frac, bool(getattr(a, "noise", False)), bool(getattr(a, "one_pass", False)))
         self.own_reward_calib, self.own_reward = getattr(a, "own_reward", (False, 0.0))   # --own-reward: a weight, or calib
@@ -1203,6 +1205,14 @@ class Run:
                          training=self.red_lines != "machine")
 
     # -- the loop --------------------------------------------------------------------------------------
+    def note_kind(self, loss, lesson, lang, source, form, level, swaps, surprise, d2, d3, d4) -> None:
+        """The lesson's own loss into the kind table (kind_loss.py): taken BEFORE its update, on a lesson the
+        model has not seen. A log, nothing else: it feeds nothing back. D4 is the churn's share. The trainer's
+        own count says whether the lesson was own, so the chance is never drawn a second time."""
+        self.kinds.add(float(loss.item()), int(lesson.span[1]) - int(lesson.span[0]), form, lang, source, level,
+                       bool(swaps), bool(d2), bool(d3), float(d4), bool(surprise), int(getattr(self, "n_own", 0)),
+                       bool(self.one_pass))
+
     def take_lesson(self):
         """Rows until one fits a lesson: (lesson, lang, source, form, level, swaps, d, surprise, d2, d3, d4) or None."""
         for _ in range(64):
@@ -1266,6 +1276,8 @@ class Run:
                            "dry_run": int(self.a.dry_run), "hours": round(self.hours(), 3)})
         self.slow_since, slow30 = FL.slow_alert(self.ln, self.slow_since, now)
         FL.write(self.out, self.ln)
+        if not self.a.dry_run and self.step % KL.EVERY == 0:       # the loss of every lesson by kind: a row every 100 steps
+            KL.write(self.out, self.kinds.row(self.step, {"one_pass": self.one_pass, "noise": self.noise, "own_frac": self.own_frac}))
         texts = FL.alerts(self.ln, self.slow_since, now) + (["pace slow for 30 minutes"] if slow30 else [])
         self.status("running", loss=self.last_loss, gain=(self.hist[-1]["gain"] if self.hist else None),
                     red=FL.data_red_line(self.ln, stock_ok(self.feed)), alerts=texts)
@@ -1332,6 +1344,7 @@ class Run:
                 self.last_loss = float("nan")
                 self.stop, self.reason = True, "RL-6: a loss that is not a number"
                 break
+            self.note_kind(loss, lesson, lang, source, form, level, swaps, surprise, d2, d3, d4)
             (loss / a.accum).backward()
             losses.append(float(loss.item()))
             del loss
@@ -1393,6 +1406,7 @@ class Run:
                   f"{self.hours0:.2f} h, {len(self.hist)} judges before", flush=True)
         else:
             print("FRESH START", flush=True)
+        self.kinds = KL.base(self.out, self.step)      # the kind log continues from the last row at or before this step
         if not self.a.dry_run:
             self.build_model()
         self.open_mlflow()
