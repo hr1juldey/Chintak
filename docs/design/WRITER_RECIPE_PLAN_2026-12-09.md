@@ -1051,3 +1051,23 @@ JOBS 5 AND 7: THE CURVE OF HEADROOM AGAINST THE DRAW'S TEMPERATURE.
     page; blind -2 to 0. At 0.25: headroom +0.5 to +2; 30 to 150 above; blind -0.5 to +0.5.
     Folders `runs/checks/lottery_075` and `runs/checks/lottery_025`; chain
     `~/.hermes/cache/scratch/night_a3.sh`; log `runs/checks/night_a3.log`.
+
+THE READINGS OF THE 06:08 REPORT.
+
+59. JOB 5, the control's checkpoint drawing at 0.75 (`runs/checks/lottery_075`; its READ line
+    in `runs/checks/night_a3.log`, ended 05:39:29, exit 0; 25 tries at 0.75, top-p 0.95;
+    1,767.8 seconds).
+    - Plain walk 20.28 = the judge's 20.28: TRUSTED.
+    - Best of 25 19.74 (best8 19.06): headroom -0.54, NONE. 38 of 600 tries above their page's
+      first answer; 11 of 24 pages have a better try.
+    - Confidence pick 16.52, agreement pick 17.25: the better pick is 17.25, blind -3.03,
+      CANNOT.
+    - Item 58's predictions, judged: headroom -1 to +2, HELD (-0.54); 30 to 130 tries above,
+      HELD (38); blind -2 to 0, NOT HELD (-3.03, 1.03 under the low edge).
+    - By item 57: "trying again is alive for the writer" stays NO at 0.75 (headroom under 12,
+      blind under 3). Judge row: `docs/handoff/evidence_2026-12-11/lottery_075.judge.jsonl`.
+60. JOB 7, the control's checkpoint drawing at 0.25 (`runs/checks/lottery_025`): STILL RUNNING
+    at the report's hour (launched 05:50:19, `runs/checks/night_a3.log`, process alive at
+    06:10; job 5 needed 37 minutes, so it ends near 06:30). No READ line and no judge row yet:
+    not read, not waited for. Its rules and predictions stand in item 58; its reading is the
+    next report's first item. No judge row exists to copy yet; nothing was made up for it.

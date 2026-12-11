@@ -124,8 +124,10 @@ Check 4: FAIL            no picker yet
     checkpoint 24.12 against 22.69 (100 of 600).
 31. No blind picker sees it. In eleven of twelve readings the pick stands
     under the first answer, by 0.15 to 11.75; the twelfth is +0.22 (Test P).
-32. Two more points of the curve are being read, at 0.75 and at 0.25 (recipe
-    plan, items 56 to 58; the report of 06:08).
+32. The curve's next points, 0.75 and 0.25 (recipe plan, items 56 to 60). At 0.75: plain
+    walk 20.28, trusted; best of 25 19.74, headroom -0.54, none; 38 of 600 tries above;
+    blind -3.03, cannot; two of the three predictions held. At 0.25: still running at
+    06:08, not read.
 
 ## G. Two facts from our own record, found again tonight (the map of 9 December)
 
@@ -150,6 +152,9 @@ Check 4: FAIL            no picker yet
 
 ## Where the evidence is
 - Check 5: `docs/handoff/evidence_2026-12-10/early.page.txt`, `early.judge.jsonl`.
+- The night of 11 December: `docs/handoff/evidence_2026-12-11/` (`g3_text256.json`,
+  `noise.judge.jsonl`, `lottery_*.judge.jsonl`); rules and readings: recipe plan 10.10,
+  items 41 to 60.
 - Test C and Test P: plan section 10.8, items 20 to 29.
 - The ten talks, one sheet each, with every number pinned to a paper line:
   `docs/research/talks_2026-12/` (start at `INDEX.md`).
