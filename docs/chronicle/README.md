@@ -110,6 +110,12 @@ one lesson that cost a night or a week.
   clean with no judge in its launch line; read afterwards on a copy of the
   saved weights: free 23.19 against 21.29 (weak), gain 0.772. The owner:
   the literature says what to engineer next.
+- **019 — The Loss of Every Lesson, by Kind: Built, Not Yet Read**
+  (2026-12-11, evening): the owner answered the plan's two questions
+  (always on, a row every 100 steps). The log was built tests-first: the
+  module, the trainer's hook, one flag of the progress tool. 87 tests;
+  67 breaks, all caught. No run has written a kind row yet: the first
+  reading rides on the next run.
 
 ## Maintenance law
 

@@ -1,0 +1,7 @@
+The kind log read on the three real run folders, 2026-12-11 19:59:38 IST. Read-only: the tool, --kinds.
+THE LOSS OF EVERY LESSON, BY KIND   runs/checks/own
+no kinds.jsonl here: a run from before the kind log, or no row written yet
+THE LOSS OF EVERY LESSON, BY KIND   runs/checks/control2
+no kinds.jsonl here: a run from before the kind log, or no row written yet
+THE LOSS OF EVERY LESSON, BY KIND   runs/writer_v1
+no kinds.jsonl here: a run from before the kind log, or no row written yet
