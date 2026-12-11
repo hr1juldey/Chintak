@@ -193,3 +193,35 @@ def test_t30_an_own_lesson_is_read_from_the_counter_and_a_one_pass_lesson_sits_i
     note(run, 2.0, form="F2")
     assert "form=F2|lang=python|clean|L0" in run.kinds.row(2)["cells"]
     assert json.dumps(KL.rows(tmp_path)[0]) == "[]"                    # nothing written before a log line
+
+
+def test_t31_real_lessons_from_the_real_maker_reach_the_table_with_their_true_hole(tmp_path):
+    """The seam the fake lessons cannot show: the real maker builds a Lesson, and the hook reads its real span.
+    A hole asked at 64 lands in the 64 bucket, one asked at 200 in the 256 bucket, F4's from-scratch hole in 16."""
+    import random
+
+    from scripts.writer_exp import data as D
+    from scripts.writer_exp import feed_lessons as FLn
+    from scripts.writer_exp import feed_types as FT
+
+    class ByteTok:
+        def encode(self, text):
+            return [b + 1 for b in text.encode("utf-8")]
+
+        def decode(self, ids):
+            return bytes((int(i) - 1) % 256 for i in ids).decode("utf-8", "replace")
+
+    maker = FLn.LessonMaker(ByteTok(), D.Markers(prefix=1001, suffix=1002, middle=1003, pad=1004))
+    code = "def add(a, b):\n    return a + b\n\n\n" * 14          # 434 tokens: the maker refuses a longer page as too_long, before any hook sees it
+    row = FT.Row(rid="synthetic|python|f|0", lang="python", source="synthetic", new_code=code, instruction="add the numbers")
+    run = fake_run(tmp_path)
+    for hole, form in ((64, "F1"), (200, "F1"), (16, "F4")):
+        lesson = maker.make(row, 32, hole, form, random.Random(0))
+        assert lesson.ok, lesson.reason
+        assert lesson.span[1] - lesson.span[0] == hole                 # the maker keeps the hole it was asked for
+        run.note_kind(torch.tensor(2.0 + hole / 100), lesson, "python", "synthetic", form, 32, (), False, False, False, 0.0)
+    cells = run.kinds.row(1)["cells"]
+    for key, value in (("hole=64|clean|L32", 2.64), ("hole=256|clean|L32", 4.0), ("hole=16|clean|L32", 2.16)):
+        assert cells[key][0] == 1 and abs(cells[key][1] - value) < 1e-6 and abs(cells[key][2] - value * value) < 1e-5
+    assert cells["form=F1|lang=python|clean|L32"][0] == 2 and cells["form=F4|lang=python|clean|L32"][0] == 1
+    assert run.kinds.rejected == 0 and run.kinds.lessons == 3
