@@ -1,0 +1,14 @@
+2026/12/11 13:41:48 INFO mlflow.agent.hint: Load the `mlflow-trace-instrumentation` skill at /home/riju279/Documents/code/Chintak/.venv/lib/python3.12/site-packages/mlflow/assistant/skills/mlflow-trace-instrumentation/SKILL.md before writing any tracing code; it ships with this MLflow install. Set MLFLOW_DISABLE_AGENT_HINT=1 to silence this.
+[data 13:41:52] eval set loaded: python 256, c 256, rust 256
+[data 13:41:52] resuming data: 3 file(s) were fetched but not fully consumed; they are produced again first (python 1, c 1, rust 1)
+RESUMED from the checkpoint: step 10000, 40080 lessons taught before, 8.76 h, 12 judges before
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 3554.70it/s]
+/home/riju279/Documents/code/Chintak/.venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (290117 > 32768). Running this sequence through the model will result in indexing errors
+[data 13:44:48] stream c data-00002-of-00126.parquet: 68457 files, 318 dropped, 263 held out, 130,178,839 tokens, 102412 in-file + 24782 packed blocks (from block 21354), buffer c 105840 blocks
+[data 13:46:36] stream python data-00092-of-00144.parquet: 90015 files, 769 dropped, 336 held out, 112,492,234 tokens, 76794 in-file + 19198 packed blocks (from block 14148), buffer python 81844 blocks
+[data 13:48:25] stream rust data-00010-of-00021.parquet: 66028 files, 734 dropped, 279 held out, 109,651,682 tokens, 81493 in-file + 20373 packed blocks (from block 9948), buffer rust 91918 blocks
+the flag --own-frac: 0.125; OWN lessons 0 of 73252; the lesson's road against the judge's own walk: 81.09 of 100 units equal (NOT TRUSTED); the ceiling, its own level 28 with the teacher's codes from 29 to 40, reads 99.02; weight 0.0, baseline 0.0; calibration: {'lessons': 144, 'g_teacher': 8.572135, 'g_reward': 73.221382, 'R_mean': 21.44, 'weight': 0.117071}
+JUDGE ONLY at step 10000: gain 0.745 nats, 11 of 13 taught levels above 0; level 32 49.4 against floor 1.28; free writing 21.29 against teacher 99.22; own codes equal to the teacher's 5.494 percent; {'levels': 324.9, 'all': 389.9} s
+judge only; step 10000; 40080 lessons taught, 0 dropped; 9.1 h
