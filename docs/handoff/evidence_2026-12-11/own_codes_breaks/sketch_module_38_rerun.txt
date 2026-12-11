@@ -1,0 +1,39 @@
+the draft is laid on every level, not the sketch: CAUGHT; restored same: True; 1 failed in 1.92s
+the draft is written into the truth, not into a copy: CAUGHT; restored same: True; 1 failed in 1.95s
+the draft is laid from level 1 whatever was asked: CAUGHT; restored same: True; 1 failed, 1 passed in 1.92s
+the draft's code is taken from the unit after: CAUGHT; restored same: True; 1 failed in 1.91s
+the damage ignores the share: every hole code: CAUGHT; restored same: True; 1 failed, 2 passed in 1.93s
+the damage is drawn without the generator: a run does not repeat: CAUGHT; restored same: True; 1 failed, 3 passed in 1.91s
+the damage puts zeros in, not draws: CAUGHT; restored same: True; 1 failed, 3 passed in 1.92s
+the damage is written one unit over, outside the hole: CAUGHT; restored same: True; 1 failed, 2 passed in 1.94s
+agreement is counted over every unit, not the hole's: CAUGHT; restored same: True; 1 failed, 5 passed in 1.95s
+agreement's unit count is its right count: CAUGHT; restored same: True; 1 failed, 5 passed in 1.98s
+the hole's units are read a level up: CAUGHT; restored same: True; 1 failed, 6 passed in 1.92s
+the page keeps one old token at the hole's end: CAUGHT; restored same: True; 1 failed, 7 passed in 1.91s
+the walk starts a level late: CAUGHT; restored same: True; 1 failed, 8 passed in 1.96s
+the walk reads the codes it was given, not its own: CAUGHT; restored same: True; 1 failed, 8 passed in 1.94s
+the draft's page keeps the true hole: CAUGHT; restored same: True; 1 failed, 11 passed in 2.00s
+the draft is laid under one level only: CAUGHT; restored same: True; 1 failed, 11 passed in 2.04s
+the draft is compared with itself, not with the truth: CAUGHT; restored same: True; 1 failed, 11 passed in 2.00s
+the draft's tokens are scored against themselves: CAUGHT; restored same: True; 1 failed, 11 passed in 2.02s
+the loop is given the true hole, not its own text: CAUGHT; restored same: True; 1 failed, 14 passed in 2.08s
+the loop writes from the first taught level: CAUGHT; restored same: True; 1 failed, 14 passed in 2.09s
+the loop's sketch reading is the truth's, not what was laid: CAUGHT; restored same: True; 1 failed, 14 passed in 2.09s
+the truth is read through the last level, not the sketch: CAUGHT; restored same: True; 1 failed, 10 passed in 1.96s
+the writer writes from the sketch's first level, not its end: CAUGHT; restored same: True; 1 failed, 10 passed in 1.96s
+written on, but read before anything was written: CAUGHT; restored same: True; 1 failed, 11 passed in 2.02s
+the check is the truth itself, never through the teacher: CAUGHT; restored same: True; 1 failed, 10 passed in 1.98s
+the ladder never damages the sketch: CAUGHT; restored same: True; 1 failed, 12 passed in 2.05s
+the ladder's seed is whatever the clock gave: CAUGHT; restored same: True; 1 failed, 12 passed in 2.02s
+the test reads every judge page, not the free writing's: CAUGHT; restored same: True; 1 failed, 10 passed in 1.96s
+the summary's sketch share is pooled over every level: CAUGHT; restored same: True; 1 failed, 13 passed in 2.02s
+the verdict's bar for agreement is lowered: CAUGHT; restored same: True; 1 failed, 16 passed in 2.17s
+the verdict's gain bar is four: CAUGHT; restored same: True; 1 failed, 16 passed in 2.15s
+the verdict's rung bar is seventy-five: CAUGHT; restored same: True; 1 failed, 16 passed in 2.18s
+the verdict reads the gain backwards: CAUGHT; restored same: True; 1 failed, 16 passed in 2.13s
+the verdict judges the ten-wrong rung: CAUGHT; restored same: True; 1 failed, 16 passed in 2.09s
+the loop's gain is read from the last round: CAUGHT; restored same: True; 1 failed, 16 passed in 2.13s
+the page swaps the sketch's reading for the written-on one: CAUGHT; restored same: True; 1 failed, 17 passed in 2.15s
+the page forgets the check: CAUGHT; restored same: True; 1 failed, 17 passed in 2.10s
+the page is written under another name: CAUGHT; restored same: True; 1 failed, 19 passed in 2.14s
+38 of 38 caught; file restored: True

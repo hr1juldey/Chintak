@@ -1,0 +1,24 @@
+no lesson is ever own: CAUGHT; restored same: True; 1 failed, 1 passed, 1 warning in 1.92s
+the share drawn the wrong way round: CAUGHT; restored same: True; 1 failed, 1 passed, 1 warning in 1.96s
+own codes written over the whole row: CAUGHT; restored same: True; 1 failed, 3 passed, 1 warning in 2.33s
+one level too few written: CAUGHT; restored same: True; 1 failed, 3 passed, 1 warning in 2.16s
+level 28 left the teacher's: CAUGHT; restored same: True; 1 failed, 3 passed, 1 warning in 2.13s
+a changed level written into the caller's tensor: CAUGHT; restored same: True; 1 failed, 21 passed, 1 warning in 2.60s
+the levels written fine to coarse: CAUGHT; restored same: True; 1 failed, 4 passed, 1 warning in 2.20s
+the body never woken after the rollout: CAUGHT; restored same: True; 1 failed, 6 passed, 1 warning in 2.23s
+the body not quiet while it writes: CAUGHT; restored same: True; 1 failed, 8 passed, 1 warning in 2.32s
+the finish writes over the sampled level: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.29s
+the finish stops one level early: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.27s
+the reward's sign turned: CAUGHT; restored same: True; 1 failed, 11 passed, 1 warning in 2.29s
+the reward over every code, not the sampled: CAUGHT; restored same: True; 1 failed, 11 passed, 1 warning in 2.33s
+the baseline's mean off by one: CAUGHT; restored same: True; 1 failed, 12 passed, 1 warning in 2.31s
+trust at ninety: CAUGHT; restored same: True; 1 failed, 18 passed, 1 warning in 2.53s
+agreement counted at the first level only: CAUGHT; restored same: True; 1 failed, 22 passed, 1 warning in 2.65s
+the reading stops two levels early: CAUGHT; restored same: True; 1 failed, 23 passed, 1 warning in 2.62s
+the reading reads the whole page: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.52s
+the parser takes any share: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.25s
+the parser takes any weight: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.23s
+the word calib not known: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.29s
+own codes with the authors' noise allowed: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.24s
+own codes with the one-pass lesson allowed: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.22s
+23 of 23 caught; file restored: True

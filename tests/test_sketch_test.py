@@ -200,6 +200,13 @@ def test_a_true_draft_carried_through_the_whole_test_leaves_every_reading_where_
 def test_a_draft_of_zeros_is_scored_as_wrong_and_its_agreement_is_counted_by_hand(monkeypatch, tmp_path):
     run, _ = sketched(monkeypatch, zeros=True)
     run.sketch = 6
+    seen, real = [], SK.with_draft
+
+    def spy(given, per, units, hi, lo=1):                # in this fixture the draft's code and the truth's are one
+        seen.append((lo, hi))                            # number, so the range it is laid under is read from the calls
+        return real(given, per, units, hi, lo)
+
+    monkeypatch.setattr(SK, "with_draft", spy)
     s = judged(run, tmp_path)["sketch"]
     tokens = [pg[4:12].tolist() for pg in run.judge_pages[::2]]
     right = sum(1 for pg in tokens for tok in pg if tok % 50 == 0)    # (0 + k) equals (token + k) mod 50 only then
@@ -216,6 +223,7 @@ def test_a_draft_of_zeros_is_scored_as_wrong_and_its_agreement_is_counted_by_han
 
     assert abs(s["draft"]["sketch_alone"] - same(alone)) < 0.005        # laid under the writer on all five levels, alone
     assert abs(s["draft"]["finish"] - same(written)) < 0.005            # and with the writer's levels 33 to 40 on top
+    assert seen == [(1, 32)] * 4                                        # two batches; the check and the draft, each under EVERY level to 32
 
 
 def test_the_truth_written_on_is_counted_by_hand_and_the_ladder_breaks_the_sketch_at_five_shares(monkeypatch, tmp_path):

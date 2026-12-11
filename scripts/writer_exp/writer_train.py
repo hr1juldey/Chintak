@@ -68,6 +68,7 @@ from scripts.writer_exp import targets as TG                # noqa: E402
 from scripts.writer_exp import why_test as WT               # noqa: E402
 from scripts.writer_exp import map_test as MT
 from scripts.writer_exp import memorise_test as MEM
+from scripts.writer_exp import own_codes as OC
 from scripts.writer_exp.t1_think import lr_at               # noqa: E402
 
 BODY = "Qwen/Qwen2.5-Coder-1.5B"
@@ -269,6 +270,12 @@ class Run:
         self.mem_passes = int(getattr(a, "memorise_passes", MEM.PASSES))   # --memorise-passes: the passes over its pages (15 unless asked)
         self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
         self.red_lines = str(getattr(a, "red_lines", "all"))                # --red-lines machine: the checks' control (RL-1 to RL-4 unread)
+        self.own_frac = float(getattr(a, "own_frac", 0.0))                  # --own-frac: Check 7, a share of lessons on the body's OWN codes below
+        OC.check_together(self.own_frac, bool(getattr(a, "noise", False)), bool(getattr(a, "one_pass", False)))
+        self.own_reward_calib, self.own_reward = getattr(a, "own_reward", (False, 0.0))   # --own-reward: a weight, or calib
+        self.own_weight_value = None if self.own_reward_calib else float(self.own_reward)
+        self.own_base, self.n_reward, self.n_own, self.own_calibrated = 0.0, OC.START, 0, False
+        self._own_parts, self._own_r = None, 0.0
         self.one_pass = bool(getattr(a, "one_pass", False))                 # --one-pass: Check 3's lesson, all 13 levels from one pass
         self.noise = bool(getattr(a, "noise", False))                       # --noise: Check 4's disturbance, single random codes by a share a level
         self.mrun = None                # the MLflow run (None: no MLflow in this process)
@@ -385,9 +392,22 @@ class Run:
             hole = TG.readout_tokens(self.rel.model, z[:, span.a:span.b])
         units, places = P1.unit_rows(self.levels[k - 1], FRAME, span)
         ctx = torch.as_tensor(np.asarray(lesson.ctx, dtype=np.int64)[None], device=dev)
+        own = k > OC.FIRST and OC.is_own(self)
+        if own:                                        # Check 7: levels 28 to k - 1 are the body's own codes, read over one another
+            given = OC.write_own(self, given, k, ctx, span)
+            self.n_own = int(getattr(self, "n_own", 0)) + 1
+            with autocast_ctx(dev, amp), torch.no_grad():
+                z = P1.cum_latent(self.rel.model.vq, given, k - 1)
+                hole = TG.readout_tokens(self.rel.model, z[:, span.a:span.b])
         with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp):
             scores = P1.code_logits(self.model, self.head, None, "text", ctx, hole, torch.as_tensor(places, device=dev), k - 1)
-        return P1.lesson_loss(scores, given[k - 1][:, torch.as_tensor(units, device=dev)])
+        loss = P1.lesson_loss(scores, given[k - 1][:, torch.as_tensor(units, device=dev)])
+        self._own_parts = None
+        if own and self.own_weight() > 0.0:            # the reward on how the whole page reads (the owner, 11 December)
+            term = self.own_reward_term(scores, given, k, units, ctx, span, lesson.page)
+            self._own_parts = (loss, term)
+            loss = loss + self.own_weight() * term
+        return loss
 
     @staticmethod
     def noise_share(level: int, n: int) -> float:
@@ -441,6 +461,102 @@ class Run:
     def teach(self, lesson, level: int, swaps: tuple):
         """One lesson's loss: Check 3's one pass when the switch asks for it, the night run's one level otherwise."""
         return self.teach_all(lesson, swaps) if self.one_pass else self.teach_one(lesson, level, swaps)
+
+    def own_weight(self) -> float:
+        """Check 7: the reward's weight. The number asked for, or under calib the ratio of the two gradient norms
+        measured at step 0. Before that reading it is 0: nothing is rewarded before its weight is measured."""
+        if not getattr(self, "own_reward_calib", False):
+            return float(getattr(self, "own_reward", 0.0))
+        w = getattr(self, "own_weight_value", None)
+        return 0.0 if w is None else float(w)
+
+    def own_reward_term(self, scores, given, k, units, ctx, span, page):
+        """Check 7's reward: the body's codes at level k sampled from the lesson's own scores; the page finished
+        greedily from k + 1 to 40; the hole's tokens right against the page's own tokens; the baseline moved once."""
+        import torch
+
+        logp = torch.log_softmax(scores.float(), -1)
+        sample = torch.multinomial(logp[0].detach().exp(), 1)[:, 0]
+        self._own_sample = sample.clone()              # kept, for the record and the tests
+        u = torch.as_tensor(units, device=self.dev)
+        out = [c.clone() for c in given]
+        out[k - 1] = out[k - 1].clone()
+        out[k - 1][:, u] = sample
+        out = OC.finish(self, out, k, ctx, span)
+        self._own_r = OC.tokens_right(self, out, page, span)
+        term = OC.reward(logp, sample[None], self._own_r, getattr(self, "own_base", 0.0))
+        self.own_base = OC.new_base(getattr(self, "own_base", 0.0), int(getattr(self, "n_reward", 0)), self._own_r)
+        self.n_reward = int(getattr(self, "n_reward", 0)) + 1
+        return term
+
+    def own_calibrate(self) -> dict:
+        """Step 0, before any update: the judge's pages as OWN lessons at three levels. Lesson by lesson, the norm of
+        the teacher term's gradient and of the reward term's, over the trained parameters. The medians are written;
+        under calib their ratio is the run's weight. The baseline starts at the mean reading."""
+        import itertools
+        from types import SimpleNamespace
+
+        import torch
+
+        frac, asked = self.own_frac, getattr(self, "own_weight_value", None)
+        n_r, n_own = int(getattr(self, "n_reward", 0)), int(getattr(self, "n_own", 0))
+        ctxs, span, gt, gr, rs = self.judge_contexts(), self.judge_span, [], [], []
+        self.own_frac, self.own_weight_value, self.own_base = 1.0, 1.0, -10.0
+        try:
+            for i, k in itertools.product(range(len(self.judge_pages)), OC.CALIB):
+                self.teach_one(SimpleNamespace(page=self.judge_pages[i], span=(span.a, span.b), ctx=ctxs[i]), k, ())
+                teacher, term = self._own_parts
+                a = torch.autograd.grad(teacher, self.trainables, retain_graph=True, allow_unused=True)
+                b = torch.autograd.grad(term, self.trainables, allow_unused=True)
+                gt.append(float(torch.sqrt(sum((g.float() ** 2).sum() for g in a if g is not None))))
+                gr.append(float(torch.sqrt(sum((g.float() ** 2).sum() for g in b if g is not None))))
+                rs.append(self._own_r)
+        finally:
+            self.own_frac, self.own_weight_value, self.n_reward, self.n_own = frac, asked, n_r, n_own
+        g_t, g_r, r_mean = OC.median(gt), OC.median(gr), float(np.mean(rs))
+        if getattr(self, "own_reward_calib", False):
+            self.own_weight_value = g_t / g_r if g_r > 0 else 1.0
+        self.own_base, self.own_calibrated = r_mean, True
+        return {"lessons": len(gt), "g_teacher": round(g_t, 6), "g_reward": round(g_r, 6),
+                "R_mean": round(r_mean, 2), "weight": round(self.own_weight(), 6)}
+
+    def own_readings(self, free: dict) -> dict:
+        """Check 7 at a judge: the counts; the trust of the lesson's road against the judge's own walk; the ceiling
+        row (the body's level 28 with the teacher's codes from 29 to 40); at the first judge, the calibration.
+        It judges nothing."""
+        import torch
+
+        span = self.judge_span
+        out = {"share": round(float(getattr(self, "own_frac", 0.0)), 4), "lessons_own": int(getattr(self, "n_own", 0)),
+               "lessons": int(self.n), "weight": round(self.own_weight(), 6),
+               "base": round(float(getattr(self, "own_base", 0.0)), 2)}
+        keep = OC.Keeper()
+        self.free_write(keep)                                   # the judge's own walk, its codes kept
+        ctxs = self.judge_contexts()[::2]
+        cl = [c[::2] for c in TG.split_codes(self.bank_judge, self.levels)]
+        us = [torch.as_tensor(P1.unit_rows(self.levels[lv - 1], FRAME, span)[0], device=self.dev) for lv in range(OC.FIRST, OC.LAST + 1)]
+        equal = total = 0
+        ceil: list = []
+        for i in range(len(ctxs)):                              # one loop; nothing nested in it
+            given = [c[i:i + 1].clone() for c in cl]
+            walk = keep.codes_of(i)
+            mine = OC.write_own(self, given, OC.LAST + 1, torch.as_tensor(ctxs[i:i + 1], device=self.dev), span)
+            e, n = OC.agree(mine, walk, us)
+            equal, total = equal + e, total + n
+            given[OC.FIRST - 1][:, us[0]] = walk[OC.FIRST - 1][:, us[0]]      # the ceiling row: its own 28, the teacher's above
+            ceil.extend(self.read_pct(given, OC.LAST, self.judge_pages[2 * i][span.a:span.b], span))
+        out["trust_pct"] = round(100.0 * equal / max(1, total), 2)
+        out["trusted"] = OC.trusted(out["trust_pct"])
+        out["ceiling"] = round(float(np.mean(ceil)), 2)
+        if not getattr(self, "own_calibrated", False) and (getattr(self, "own_reward_calib", False)
+                                                           or float(getattr(self, "own_reward", 0.0)) > 0.0):
+            out["calibration"] = self.own_calibrate()
+        print(f"the flag --own-frac: {out['share']}; OWN lessons {out['lessons_own']} of {out['lessons']}; the lesson's road against "
+              f"the judge's own walk: {out['trust_pct']} of 100 units equal ({'trusted' if out['trusted'] else 'NOT TRUSTED'}); "
+              f"the ceiling, its own level 28 with the teacher's codes from 29 to 40, reads {out['ceiling']}; "
+              f"weight {out['weight']}, baseline {out['base']}"
+              + (f"; calibration: {out['calibration']}" if "calibration" in out else ""), flush=True)
+        return out
 
     @property
     def judge_span(self) -> DT.Span:
@@ -508,6 +624,8 @@ class Run:
             res["lottery"] = self.lottery_pass()     # the flag --lottery: the walk drawn N times, three keeps (it judges nothing)
         if int(getattr(self, "sketch", 0)):
             res["sketch"] = self.sketch_pass(free)   # the flag --sketch: the sketch test, its ladder and the loop (it judges nothing)
+        if getattr(self, "own_frac", 0.0) > 0.0:
+            res["own"] = self.own_readings(free)     # the flag --own-frac: Check 7's trust, ceiling row and counts (it judges nothing)
         return res
 
     def free_write(self, show: SH.Show | None = None) -> dict:
@@ -1355,6 +1473,14 @@ def main(argv=None) -> int:
                    help="Check 4 (plan section 10.4): the authors' conditioning corruption on the control's lesson. Every given code "
                         "below the taught level is replaced on its own by a random code, a share of 0.75 at the coarsest level "
                         "falling to 0.25 at the finest. Off, whole levels are swapped (D1)")
+    p.add_argument("--own-frac", type=OC.share, default=0.0,
+                   help="Check 7 (docs/design/OWN_CODES_PLAN_2026-12-11.md): a share from 0 to 1. In that share of lessons the codes "
+                        "below the taught level, from 28 up, are the body's OWN codes, each read over the ones below it as the judge "
+                        "reads them. Off, the teacher's codes (the control's lesson)")
+    p.add_argument("--own-reward", type=OC.weight, default=(False, 0.0),
+                   help="with --own-frac: a number from 0 up, the weight of a reward on how the whole page reads beside the teacher's "
+                        "codes as the target; or calib, the ratio of the two gradient norms measured at step 0. Off, the teacher's "
+                        "codes alone (bit for bit the teacher's lesson)")
     p.add_argument("--teach-levels", default="",
                    help="Check 5 (plan section 10.4): a range like 24-27. A lesson's level is drawn from those levels only "
                         "(the sketch levels), each once in every N lessons. Off, the 13 taught levels")

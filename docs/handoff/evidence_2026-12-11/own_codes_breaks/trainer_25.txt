@@ -1,0 +1,26 @@
+the lesson's own codes start at 29: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.28s
+an own lesson at level 28 too: CAUGHT; restored same: True; 1 failed, 2 passed, 1 warning in 2.22s
+the share never drawn: CAUGHT; restored same: True; 1 failed, 1 passed, 1 warning in 1.93s
+the own lessons not counted: CAUGHT; restored same: True; 1 failed, 3 passed, 1 warning in 2.22s
+the lesson's forward reads the hole from the level below: CAUGHT; restored same: True; 1 failed, 4 passed, 1 warning in 2.21s
+the labels from the level below: CAUGHT; restored same: True; 1 failed, 5 passed, 1 warning in 2.18s
+the reward without its weight: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.43s
+the reward on clean lessons too: CAUGHT; restored same: True; 1 failed, 26 passed, 1 warning in 2.73s
+the samples dealt to the wrong units: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.26s
+the baseline moved by no lesson: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.31s
+the reward takes the best guess, not a sample: CAUGHT; restored same: True; 1 failed, 24 passed, 1 warning in 2.77s
+under calib the weight is the asked number: CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.51s
+the unread weight reads as one: CAUGHT; restored same: True; 1 failed, 25 passed, 1 warning in 2.75s
+the calibration over one page only: CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.44s
+the calibration's teacher norm taken from the reward: CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.53s
+the calibration's ratio upside down: CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.64s
+the calibration leaves every lesson own: CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.56s
+the calibration's lessons counted: CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.56s
+the baseline not started at the mean reading: CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.61s
+the calibration forgotten (again at every judge): CAUGHT; restored same: True; 1 failed, 17 passed, 1 warning in 2.56s
+the judge's hook on at zero share: CAUGHT; restored same: True; 1 failed, 20 passed, 1 warning in 2.67s
+the ceiling row without the body's 28: CAUGHT; restored same: True; 1 failed, 27 passed, 1 warning in 2.85s
+the trust read against the lesson's own road: CAUGHT; restored same: True; 1 failed, 27 passed, 1 warning in 2.78s
+the share flag unwired: CAUGHT; restored same: True; 1 failed, 28 passed, 1 warning in 2.77s
+the reward flag unwired: CAUGHT; restored same: True; 1 failed, 28 passed, 1 warning in 2.79s
+25 of 25 caught; file restored: True
