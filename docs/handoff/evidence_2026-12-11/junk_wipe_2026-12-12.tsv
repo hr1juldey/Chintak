@@ -1,0 +1,6 @@
+part	files	bytes	sha256
+runs/nib_night/states (cached body states of the nib night)	9769	34289160529	not hashed: 9769 derived files
+runs/nib_night/nib-l.seed0/ckpt.pt (a head of the nib night)	1	2928203505	4bf9c57da02f279a09df76943a17f23ce13703626970e902d19f1e79851d1d74
+runs/nib_night/nib-s.seed0/ckpt.pt (a head of the nib night)	1	1453592692	391feec76af7458908cba232ee6b5e8646830eec541df385ae02221ab8a5de15
+runs/nib_night/cd-l6.seed0/ckpt.pt (a head of the nib night)	1	971290481	956d92dbe90459bb525e6342af44c302376d18c94c588c72e1bbb596ee8fe556
+runs/func/work and runs/func/work_traj (episode work trees, pytest scratch)	41589	1160480315	not hashed: scratch
