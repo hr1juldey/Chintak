@@ -6,6 +6,7 @@ is the largest place of one parameter, `theta` [48, 50]; with theta at zero the 
 """
 from __future__ import annotations
 
+import inspect
 import sys
 from argparse import ArgumentTypeError
 from pathlib import Path
@@ -65,6 +66,7 @@ def own_run(monkeypatch, n_pages: int = 12, one: bool = False):
     run.trainables = [theta]
     run.own_frac, run.own_reward, run.own_reward_calib = 0.0, 0.0, False
     run.own_weight_value, run.own_base, run.n_reward, run.n_own, run.n = 1.0, 0.0, 100, 0, 0
+    run.own_calibrated = False
     run.n_codes = 50
     return run
 
@@ -312,10 +314,19 @@ def test_the_trust_needs_99_of_100_units():
 
 def test_own_readings_trust_the_two_roads_and_count_the_ceiling_row_by_hand(monkeypatch):
     run = own_run(monkeypatch)                                       # 12 pages, the judge reads every second one
+    handed, real = [], W.Run.read_pct
+
+    def spy(self, codes, k, want, span):                             # what the reading is handed, kept: on the card the
+        handed.append(want)                                          # truth must be a tensor on the run's device (the first
+        return real(self, codes, k, want, span)                      # smoke died on a numpy slice: two devices)
+
+    monkeypatch.setattr(W.Run, "read_pct", spy)
     with torch.no_grad():
         run.model.theta[27, 6] = 1.0                                 # the body's level 28 is code 6; every other level, 0
     run.own_frac, run.n, run.n_own = 0.125, 40, 5
     out = W.Run.own_readings(run, {"own_tokens_right": 21.29})
+    assert len(handed) == 6 and all(torch.is_tensor(w) and w.device.type == run.dev.type and w.dtype == torch.int64
+                                    for w in handed)
     assert out["trust_pct"] == 100.0 and out["trusted"] is True
     # the ceiling: its level 28 (6) and the teacher's from 29 to 40: the sum is 798, the token 58; only page 6
     # holds a 58 in its hole (one of eight), and the judge reads six pages: 12.5 / 6
@@ -410,7 +421,8 @@ def test_the_trust_fails_when_the_walk_and_the_lesson_disagree_by_hand(monkeypat
 
 
 def test_the_two_flags_go_through_the_command_line_and_a_missing_flag_means_off(monkeypatch, tmp_path):
-    seen = []
+    init = inspect.getsource(W.Run.__init__)                         # the lines that copy the flags into the run are reached
+    seen = []                                                       # by no unit test, so they are read here (the memorise flag's way)
 
     class Stub:
         def __init__(self, a):
@@ -430,3 +442,20 @@ def test_the_two_flags_go_through_the_command_line_and_a_missing_flag_means_off(
     for bad in (["--own-frac", "1.5"], ["--own-frac", "x"], ["--own-reward", "-1"], ["--own-reward", "lots"]):
         with pytest.raises(SystemExit):
             W.main([*out, *bad])
+    assert 'self.own_frac = float(getattr(a, "own_frac", 0.0))' in init               # by no unit test, so they are read here
+    assert 'self.own_reward_calib, self.own_reward = getattr(a, "own_reward", (False, 0.0))' in init   # (the memorise flag's way)
+
+
+def test_the_weight_is_measured_at_the_start_of_a_training_loop_before_the_first_lesson(monkeypatch):
+    run = own_run(monkeypatch)
+    run.own_frac, run.own_reward_calib, run.own_reward = 0.125, False, 0.0
+    assert W.Run.own_start(run) is None and not run.own_calibrated   # the reward not asked for: nothing to measure
+    run.own_reward_calib = True
+    out = W.Run.own_start(run)
+    assert out["lessons"] == 36 and run.own_calibrated and W.Run.own_weight(run) > 0
+    assert W.Run.own_start(run) is None                             # once: not again at every judge
+    other = own_run(monkeypatch)
+    other.own_frac, other.own_reward_calib = 0.0, True
+    assert W.Run.own_start(other) is None                           # the share off: nothing of its own to reward
+    loop = inspect.getsource(W.Run.loop)                            # and BEFORE the first lesson is taken: a training run
+    assert loop.index("self.own_start()") < loop.index("while self.step < max_steps")   # has no judge at the step it resumes from

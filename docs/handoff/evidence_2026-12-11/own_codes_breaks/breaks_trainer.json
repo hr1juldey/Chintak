@@ -23,5 +23,8 @@
  ["the ceiling row without the body's 28", "given[OC.FIRST - 1][:, us[0]] = walk[OC.FIRST - 1][:, us[0]]", "given[OC.FIRST - 1][:, us[0]] = given[OC.FIRST - 1][:, us[0]]"],
  ["the trust read against the lesson's own road", "e, n = OC.agree(mine, walk, us)", "e, n = OC.agree(mine, mine, us)"],
  ["the share flag unwired", "p.add_argument(\"--own-frac\", type=OC.share, default=0.0,", "p.add_argument(\"--own-frac-x\", type=OC.share, default=0.0,"],
- ["the reward flag unwired", "p.add_argument(\"--own-reward\", type=OC.weight, default=(False, 0.0),", "p.add_argument(\"--own-reward-x\", type=OC.weight, default=(False, 0.0),"]
+ ["the reward flag unwired", "p.add_argument(\"--own-reward\", type=OC.weight, default=(False, 0.0),", "p.add_argument(\"--own-reward-x\", type=OC.weight, default=(False, 0.0),"],
+ ["the calibration left to the first judge (a thousand steps late)", "        self.own_start()\n        while self.step < max_steps and not self.stop:", "        while self.step < max_steps and not self.stop:"],
+ ["the share not copied into the run", "self.own_frac = float(getattr(a, \"own_frac\", 0.0))", "self.own_frac = float(getattr(a, \"share\", 0.0))"],
+ ["the reward not copied into the run", "self.own_reward_calib, self.own_reward = getattr(a, \"own_reward\", (False, 0.0))", "self.own_reward_calib, self.own_reward = (False, 0.0)"]
 ]

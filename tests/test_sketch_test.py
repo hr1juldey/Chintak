@@ -334,6 +334,11 @@ def test_the_text_page_shows_what_is_given_what_it_reads_and_the_rule():
 
 # ---------------------------------------------------------------- the switch on the trainer
 def test_the_flag_sketch_reaches_the_run_and_a_missing_flag_means_off(monkeypatch, tmp_path):
+    import inspect
+
+    init = inspect.getsource(W.Run.__init__)             # the lines that copy the flags into the run are reached by
+    assert 'self.sketch = int(getattr(a, "sketch", 0))' in init        # no unit test, so they are read here (the memorise
+    assert 'self.sketch_rounds = int(getattr(a, "sketch_rounds", 0))' in init   # flag's way); the behaviour is read on the card
     seen = []
 
     class Stub:

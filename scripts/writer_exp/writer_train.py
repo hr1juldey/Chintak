@@ -544,7 +544,8 @@ class Run:
             e, n = OC.agree(mine, walk, us)
             equal, total = equal + e, total + n
             given[OC.FIRST - 1][:, us[0]] = walk[OC.FIRST - 1][:, us[0]]      # the ceiling row: its own 28, the teacher's above
-            ceil.extend(self.read_pct(given, OC.LAST, self.judge_pages[2 * i][span.a:span.b], span))
+            want = torch.as_tensor(np.asarray(self.judge_pages[2 * i][span.a:span.b], dtype=np.int64), device=self.dev)
+            ceil.extend(self.read_pct(given, OC.LAST, want, span))
         out["trust_pct"] = round(100.0 * equal / max(1, total), 2)
         out["trusted"] = OC.trusted(out["trust_pct"])
         out["ceiling"] = round(float(np.mean(ceil)), 2)
@@ -1270,6 +1271,18 @@ class Run:
                                   "free_own_tokens_right": res["free"]["own_tokens_right"],
                                   "free_teacher_tokens_right": res["free"]["teacher_tokens_right"]}, step=self.step)
 
+    def own_start(self) -> dict | None:
+        """Check 7 at the start of a training loop: the weight is measured at step 0, BEFORE the first lesson.
+        A training run has no judge at the step it resumes from (the judge is looked for after a step), so
+        the reading is not left to the judge: under calib nothing is rewarded before it is measured."""
+        if getattr(self, "own_frac", 0.0) <= 0.0 or getattr(self, "own_calibrated", False):
+            return None
+        if not (getattr(self, "own_reward_calib", False) or float(getattr(self, "own_reward", 0.0)) > 0.0):
+            return None
+        out = self.own_calibrate()
+        print(f"the flag --own-frac: calibrated at step {getattr(self, 'step', 0)}, before any update: {out}", flush=True)
+        return out
+
     def loop(self) -> None:
         import torch
         a = self.a
@@ -1278,6 +1291,7 @@ class Run:
         self.grad_norm, self.lr_now = 0.0, 0.0
         losses: list[float] = []
         max_steps = a.steps or 10 ** 9
+        self.own_start()
         while self.step < max_steps and not self.stop:
             got = self.take_lesson()
             if got is None:

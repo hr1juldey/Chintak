@@ -1,8 +1,8 @@
-the switch is on at zero too: CAUGHT; restored same: True; 1 failed, 15 passed in 2.22s
-the flag reads the map's count: SURVIVED; restored same: True; 20 passed in 2.18s
-the pages asked for and the rounds are swapped on the way: CAUGHT; restored same: True; 1 failed, 10 passed in 2.06s
-the taught band handed over starts a level late: CAUGHT; restored same: True; 1 failed, 11 passed in 2.02s
-the writer's own agreement is taken over all thirteen levels: CAUGHT; restored same: True; 1 failed, 19 passed in 2.19s
-the writer's own first answer handed over is a code share: CAUGHT; restored same: True; 1 failed, 19 passed in 2.15s
-the page is never written: CAUGHT; restored same: True; 1 failed, 19 passed in 2.20s
-6 of 7 caught; file restored: True
+the switch is on at zero too: CAUGHT; restored same: True; 1 failed, 15 passed in 2.25s
+the flag reads the map's count: CAUGHT; restored same: True; 1 failed, 18 passed in 2.19s
+the pages asked for and the rounds are swapped on the way: CAUGHT; restored same: True; 1 failed, 10 passed in 2.14s
+the taught band handed over starts a level late: CAUGHT; restored same: True; 1 failed, 11 passed in 2.10s
+the writer's own agreement is taken over all thirteen levels: CAUGHT; restored same: True; 1 failed, 19 passed in 2.21s
+the writer's own first answer handed over is a code share: CAUGHT; restored same: True; 1 failed, 19 passed in 2.18s
+the page is never written: CAUGHT; restored same: True; 1 failed, 19 passed in 2.19s
+7 of 7 caught; file restored: True
