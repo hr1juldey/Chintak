@@ -103,6 +103,13 @@ one lesson that cost a night or a week.
   loop built tests-first (20 tests, 45 breaks caught) and read: the true
   sketch 85.43, about 0.8 lost a wrong code; a text draft is no sketch
   (11.33 against 21.29); the loop fed its own last text is flat.
+- **018 — The Nineteen Were Batch Shape, and the Leg Ran Blind**
+  (2026-12-11, afternoon): Check 7 built tests-first; its first smoke
+  crashed and was fixed; the trust rule failed at 81.09 and held training.
+  The 19 split: batch shape, not disagreement. The leg to step 10,500 ran
+  clean with no judge in its launch line; read afterwards on a copy of the
+  saved weights: free 23.19 against 21.29 (weak), gain 0.772. The owner:
+  the literature says what to engineer next.
 
 ## Maintenance law
 
