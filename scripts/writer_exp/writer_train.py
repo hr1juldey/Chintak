@@ -263,6 +263,8 @@ class Run:
         self.lottery = int(getattr(a, "lottery", 0))    # the debugging flag --lottery: the free writing's walk this many times, the codes drawn (0 = off)
         self.lottery_temperature = float(getattr(a, "lottery_temperature", 1.0))
         self.lottery_top_p = float(getattr(a, "lottery_top_p", 0.95))
+        self.sketch = int(getattr(a, "sketch", 0))        # the debugging flag --sketch: the sketch test and its ladder on this many of the free writing's pages (0 = off)
+        self.sketch_rounds = int(getattr(a, "sketch_rounds", 0))   # with --sketch: rounds of the loop (0 = no loop)
         self.mem = int(getattr(a, "memorise", 0))       # the flag --memorise: Check 2, teach this many pages and read them (0 = off)
         self.mem_passes = int(getattr(a, "memorise_passes", MEM.PASSES))   # --memorise-passes: the passes over its pages (15 unless asked)
         self.mem_every = int(getattr(a, "memorise_every", 0))               # --memorise-every: a reading after every Rth pass (0 = none)
@@ -504,6 +506,8 @@ class Run:
             res["map"] = self.map_pass(res)          # the flag --map: where the writing dies (it judges nothing)
         if self.lottery:
             res["lottery"] = self.lottery_pass()     # the flag --lottery: the walk drawn N times, three keeps (it judges nothing)
+        if int(getattr(self, "sketch", 0)):
+            res["sketch"] = self.sketch_pass(free)   # the flag --sketch: the sketch test, its ladder and the loop (it judges nothing)
         return res
 
     def free_write(self, show: SH.Show | None = None) -> dict:
@@ -941,6 +945,26 @@ class Run:
               f"{s['seconds']} s", flush=True)
         return s
 
+    def sketch_pass(self, free: dict) -> dict:
+        """The flag --sketch: the sketch test and its ladder (plan: docs/design/FIRST_TESTS_ROAD2_ROAD3_PLAN_2026-12-11.md,
+        tests 21, 21b and 23): the true sketch alone and written on, a true sketch with a share of its codes drawn again,
+        a draft the plain body writes (encoded by the teacher, laid under the writer's hand on the sketch levels), and
+        with --sketch-rounds the loop that feeds the writer its own text. `free`: the judge's free-writing block. It
+        trains nothing and moves no reading."""
+        from scripts.writer_exp import sketch_test as SK
+
+        own = {"free": free["own_tokens_right"],
+               "agree": round(float(np.mean(free["level_codes_right_pct"][:SK.DEPTH])), 2)}
+        s = SK.pass_(self, self.sketch, self.sketch_rounds, TAUGHT, FRAME, own)
+        path = SK.write(self.out, SK.text_page(s, own, s["verdict"], f"THE SKETCH TEST, step {self.step}"))
+        print(f"the flag --sketch: {s['pages']} pages; the true sketch alone {s['true']['sketch_alone']}, written on "
+              f"{s['true']['finish']}; the writer's own first answer {own['free']}; the draft's own tokens right "
+              f"{s['draft']['tokens_right']}, its agreement with the truth at the sketch levels "
+              f"{s['draft']['agreement']['sketch']} % against the writer's own {own['agree']} %; laid under the writer "
+              f"{s['draft']['sketch_alone']}, written on {s['draft']['finish']}; the loop "
+              f"{s['loop']['tokens_right'] if s['loop'] else 'not run'}; {s['seconds']} s; {path}", flush=True)
+        return s
+
     def why_test(self) -> dict:
         """The flag --why: N broken functions a language from the judge pages, each written under four orders
         (why_test.py). Returns the counts and the file it wrote. It judges nothing: a reading is not moved."""
@@ -1306,6 +1330,13 @@ def main(argv=None) -> int:
     p.add_argument("--lottery-temperature", type=float, default=1.0,
                    help="with --lottery: the draw's temperature (0 = the argmax, the judge's own walk)")
     p.add_argument("--lottery-top-p", type=float, default=0.95, help="with --lottery: the draw's top-p")
+    p.add_argument("--sketch", type=_count, default=0,
+                   help="debugging: at a judge, the sketch test on this many of the free writing's pages (the true sketch alone "
+                        "and written on, a ladder of damaged sketches, a draft the plain body writes, encoded and laid under the "
+                        "writer) and one page in <out>/examples; 0 = off, it trains nothing and moves no reading")
+    p.add_argument("--sketch-rounds", type=_count, default=0,
+                   help="with --sketch: rounds of the loop (what the writer wrote is encoded and laid under its hand again); "
+                        "0 = no loop")
     p.add_argument("--memorise", type=_count, default=0,
                    help="Check 2 (plan section 10.4): take this many lessons, teach each at all 13 taught levels for 15 passes with "
                         "clean lessons, read them before and after (hard units with the teacher's codes in front, the pages written "
