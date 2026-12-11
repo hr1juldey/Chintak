@@ -360,6 +360,10 @@ T14  the new walk is not the judge's walk                  from level 28 on the 
     error). 10:19 the module and the trainer's switch were green: 20 tests in
     `tests/test_sketch_test.py`. 10:22 to 10:24 the break-tests on a scratch copy: 38 breaks in the
     module and 7 in the trainer's switch, every one caught, none skipped, both files restored.
+    (CORRECTED at 13:12: that count was void. Every one of those runs had ended in an import
+    error: the copy had no `reference/`, so the trainer could not be imported. Re-run on a
+    working copy: 38 of 38 after one hole was closed, and 6 of 7. The whole record is item 68
+    of `docs/design/OWN_CODES_PLAN_2026-12-11.md`.)
     10:24 the clean suite after the batch: 134 tests green over six files (the new one and the
     five that drive the judge: lottery 25, show 17, map 26, memorise 29, why 17). Committed and
     pushed: 62d0564.

@@ -93,7 +93,8 @@ candidate on it failed by its own rules.
   class.
 - **10:24.** Break-tests on a copy of the code: 38 breaks in the module, 7
   in the trainer's switch, every one caught. The clean suite after: 134
-  tests over six files. Committed and pushed (62d0564).
+  tests over six files. Committed and pushed (62d0564). [Read again at
+  13:12: that count was void. The entry of 13:12 says what happened.]
 - **10:26.** The smoke on the card, four pages, from a fresh copy of the
   untouched checkpoint (both hashes 380b03d1eee9f5e6).
 - **10:37.** The smoke read its four Python pages in 104 s. The true sketch
@@ -115,6 +116,18 @@ candidate on it failed by its own rules.
   reads 21.47 against the judge's 21.29, and the rounds move by less. The
   process then died at exit with 134, after its row and its page were
   written (11:09:54): the same death as Check 5's judge-only pass.
+- **13:12.** A correction, found while Check 7 was being built. The count of
+  10:24 was void. Every one of those 45 runs had ended in an error after
+  1.2 s: the copy of the code had no `reference/` in it, so the trainer
+  could not be imported, and no break was ever tested. A count of errors
+  had been read as a count of catches. The copy was mended and proven
+  green with no break in it; the tables were run again: 38 of 38 in the
+  module, after one hole in the tests was closed (the range the draft is
+  laid under was never looked at), and 6 of 7 in the trainer. The one left
+  is the line that copies `--sketch` into the run: no unit test builds the
+  real run, so that line is exercised on the card only. The same hole
+  stands for Check 7's two flags. The whole record: item 68 of
+  `docs/design/OWN_CODES_PLAN_2026-12-11.md`; commit 54a8aa8.
 
 ## What was measured, what was not
 

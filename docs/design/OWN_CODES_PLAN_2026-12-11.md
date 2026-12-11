@@ -203,3 +203,52 @@ watch and carried to the owner. Until then the plan stands as written.
       medians of the two gradient norms over `run.trainables`); `--own-reward calib` uses their
       ratio. Counts in the judge row under `own`.
     - Nesting: `write_own` holds one loop and a try; nothing nested in the loop.
+66. 12:01 THE TESTS FIRST. `tests/test_own_codes.py` seen red on the missing module
+    (`ImportError: cannot import name 'own_codes'`, exit 2, a collection error): 21 tests.
+67. 12:17 to 12:21 THE BUILD. `scripts/writer_exp/own_codes.py` (177 lines, imports no
+    trainer) and six hunks in the trainer: the import; the two switches beside Check 4's, with
+    `--noise` and `--one-pass` refused together; the hook in `teach_one` (the own codes, then
+    the hole read again over them, then the teacher's loss, then the reward term); four
+    methods (`own_weight`, `own_reward_term`, `own_calibrate`, `own_readings`); the judge's
+    hook; the parser's two flags. Structure, by ast-grep, each pattern proven on a scratch
+    positive first: for-in-for 2 and if-in-if 8, the same sites HEAD has (moved down by my
+    lines); the two new files, 0 and 0; each new name counted from its definition; each flag
+    once. Lint: the trainer 19 findings, HEAD's 19; the new files clean. Five faults in my
+    own tests on the first green (a list not cleared; one cleared a line too early; a count
+    off by one: level 32 rolls out four levels; a modes list reassigned under its closures;
+    the shared fake carries no `show`), then a typo of mine, `run["weight"]` for
+    `out["weight"]`, which I misread twice in a traceback before reading the line on disk.
+68. 12:45 to 13:12 THE BREAK-TESTS, AND A CORRECTION.
+    - The first run said 23 of 23 and 23 of 23, each in 1.2 s. Every run had ended
+      "1 error": the copy had no `reference/`, so the trainer could not be imported and no
+      break was tested. The count was void.
+    - The sketch test's run of this morning (62d0564, "38 of 38 and 7 of 7") has the same
+      shape. It was void too.
+    - The copy mended (`reference` symlinked) and proven green with no break in it (48,
+      then 49) before any break.
+    - Three survivors of Check 7, read one by one. Two were equivalent: a level is cloned
+      before it changes, so the copy of the whole list at the top of `write_own` and
+      `finish` was dead; and `score_level` reads under no gradient itself, so my wrapper
+      repeated it. Both lines deleted; the tests that pin the facts stay. One was a hole in
+      a test: a reading of zero against a baseline of zero makes the reward term zero, and
+      a weight of 3 then equals a weight of 1. The test's baseline is now -10.
+    - One break was "caught" by an IndentationError, not by behaviour: re-anchored to keep
+      the line and drop only the copy.
+    - Two breaks added for the two flags unwired from the command line, and one test that
+      sends both flags through `W.main`.
+    - FINAL, on a green copy: `own_codes.py` 23 of 23; the trainer 25 of 25. None
+      survived, none skipped, no run ended in an error: every catch is a failed assertion.
+    - The sketch tables re-run: `sketch_test.py` 38 of 38, after one hole was closed (a spy
+      on the range the draft is laid under; in that fixture the draft's code and the
+      truth's are one number, so the readings could not tell). The trainer 6 of 7. The
+      survivor is line 267, the line that copies `--sketch` into the run: no unit test
+      builds the real run; the parser is tested; the line is exercised on the card only.
+      The same hole stands for the two new flags (lines 273 to 276): their parser is
+      tested through `W.main`; their init lines are read on the card, in the judge row's
+      `own.share`.
+    - Tests: 29 in `tests/test_own_codes.py`; 20 in the sketch tests (one assertion more);
+      lottery 25, show 17, map 26, memorise 29, why 17, noise 5, one-pass 6, writer_train
+      9: each file its own process, all green. All 82 files at once died in the cage
+      (`std::bad_alloc` at the 44th test, far from the writer): the suite is the selection.
+    - Commits: 135846c (this plan), 54a8aa8 (the build, the tests, the evidence under
+      `docs/handoff/evidence_2026-12-11/own_codes_breaks/`).
