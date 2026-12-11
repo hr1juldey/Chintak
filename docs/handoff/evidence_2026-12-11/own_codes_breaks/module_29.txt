@@ -1,0 +1,30 @@
+no lesson is ever own: CAUGHT; restored same: True; 1 failed, 1 passed, 1 warning in 1.98s
+the share drawn the wrong way round: CAUGHT; restored same: True; 1 failed, 1 passed, 1 warning in 1.98s
+own codes written over the whole row: CAUGHT; restored same: True; 1 failed, 3 passed, 1 warning in 2.23s
+one level too few written: CAUGHT; restored same: True; 1 failed, 3 passed, 1 warning in 2.17s
+level 28 left the teacher's: CAUGHT; restored same: True; 1 failed, 3 passed, 1 warning in 2.15s
+a changed level written into the caller's tensor: CAUGHT; restored same: True; 1 failed, 19 passed, 1 warning in 2.57s
+the levels written fine to coarse: CAUGHT; restored same: True; 1 failed, 4 passed, 1 warning in 2.20s
+the body never woken after the rollout: CAUGHT; restored same: True; 1 failed, 6 passed, 1 warning in 2.37s
+the body not quiet while it writes: CAUGHT; restored same: True; 1 failed, 8 passed, 1 warning in 2.25s
+the finish writes over the sampled level: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.33s
+the finish stops one level early: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.38s
+the reward's sign turned: CAUGHT; restored same: True; 1 failed, 11 passed, 1 warning in 2.27s
+the reward over every code, not the sampled: CAUGHT; restored same: True; 1 failed, 11 passed, 1 warning in 2.25s
+the baseline's mean off by one: CAUGHT; restored same: True; 1 failed, 12 passed, 1 warning in 2.24s
+trust at ninety: CAUGHT; restored same: True; 1 failed, 18 passed, 1 warning in 2.51s
+agreement counted at the first level only: CAUGHT; restored same: True; 1 failed, 19 passed, 1 warning in 2.59s
+the reading stops two levels early: CAUGHT; restored same: True; 1 failed, 26 passed, 1 warning in 3.07s
+the reading reads the whole page: CAUGHT; restored same: True; 1 failed, 14 passed, 1 warning in 2.49s
+the parser takes any share: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.25s
+the parser takes any weight: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.24s
+the word calib not known: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.30s
+own codes with the authors' noise allowed: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.31s
+own codes with the one-pass lesson allowed: CAUGHT; restored same: True; 1 failed, 10 passed, 1 warning in 2.23s
+a level of the split left out: CAUGHT; restored same: True; 1 failed, 19 passed, 1 warning in 2.66s
+plus keeps the first list: CAUGHT; restored same: True; 1 failed, 19 passed, 1 warning in 2.57s
+plus takes lists of different lengths: CAUGHT; restored same: True; 1 failed, 20 passed, 1 warning in 2.62s
+pct over the levels, not the units: CAUGHT; restored same: True; 1 failed, 19 passed, 1 warning in 2.51s
+the batch hands back a page: CAUGHT; restored same: True; 1 failed, 20 passed, 1 warning in 2.59s
+the batch found by the wrong page: CAUGHT; restored same: True; 1 failed, 19 passed, 1 warning in 2.58s
+29 of 29 caught; file restored: True

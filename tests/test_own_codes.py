@@ -314,24 +314,98 @@ def test_the_trust_needs_99_of_100_units():
 
 def test_own_readings_trust_the_two_roads_and_count_the_ceiling_row_by_hand(monkeypatch):
     run = own_run(monkeypatch)                                       # 12 pages, the judge reads every second one
-    handed, real = [], W.Run.read_pct
+    handed, seen, real = [], [], W.Run.read_pct
 
     def spy(self, codes, k, want, span):                             # what the reading is handed, kept: on the card the
         handed.append(want)                                          # truth must be a tensor on the run's device (the first
-        return real(self, codes, k, want, span)                      # smoke died on a numpy slice: two devices)
+        seen.append(codes[OC.FIRST][0, 4:12].clone())                # smoke died on a numpy slice: two devices); and the
+        return real(self, codes, k, want, span)                      # codes: whose road each reading was given
 
     monkeypatch.setattr(W.Run, "read_pct", spy)
     with torch.no_grad():
         run.model.theta[27, 6] = 1.0                                 # the body's level 28 is code 6; every other level, 0
     run.own_frac, run.n, run.n_own = 0.125, 40, 5
     out = W.Run.own_readings(run, {"own_tokens_right": 21.29})
-    assert len(handed) == 6 and all(torch.is_tensor(w) and w.device.type == run.dev.type and w.dtype == torch.int64
-                                    for w in handed)
+    assert len(handed) == 12 and all(torch.is_tensor(w) and w.device.type == run.dev.type and w.dtype == torch.int64
+                                     for w in handed)                   # six single roads and six ceiling rows
+    assert all(bool((c == 0).all()) for c in seen[0::2])           # a single road is read on its OWN level 29: code 0
+    assert all(bool((c == 29).all()) for c in seen[1::2])          # a ceiling row on the TEACHER'S level 29: code 29
     assert out["trust_pct"] == 100.0 and out["trusted"] is True
     # the ceiling: its level 28 (6) and the teacher's from 29 to 40: the sum is 798, the token 58; only page 6
     # holds a 58 in its hole (one of eight), and the judge reads six pages: 12.5 / 6
     assert out["ceiling"] == pytest.approx(2.08, abs=0.006)
     assert (out["lessons_own"], out["lessons"]) == (5, 40)
+    roads = out["roads"]                                       # B (the owner, 11 Dec): the trust split by level
+    assert roads["levels"] == list(range(28, 41))
+    assert roads["walk_against_single"] == [[48, 48]] * 13     # six pages, eight hole units a level: all equal
+    assert roads["walk_against_same_batch"] == [[48, 48]] * 13 and roads["single_again"] == [[48, 48]] * 13
+    assert roads["pct"]["walk_against_single"] == 100.0 and roads["pct"]["walk_against_same_batch"] == 100.0
+    assert roads["pct"]["single_again"] == 100.0
+    assert len(roads["single_free_by_page"]) == 6 and roads["pct"]["single_free"] == pytest.approx(
+        float(np.mean(roads["single_free_by_page"])), abs=0.01)
+
+
+def test_agree_levels_and_plus_count_a_level_at_a_time_by_hand():
+    a, b = torch.tensor([0, 1, 2]), torch.tensor([0, 1, 2, 3])
+    units = [a, b, a, b, a, b, a, b, a, b, a, b, a]           # thirteen levels: three units, then four, and so on
+    mine = [torch.zeros(1, 4, dtype=torch.long) for _ in range(48)]
+    walk = [torch.zeros(1, 4, dtype=torch.long) for _ in range(48)]
+    for lv in range(28, 41):
+        mine[lv - 1][0, :3] = torch.arange(3) + lv
+        walk[lv - 1][0, :3] = torch.arange(3) + lv
+    mine[27][0, 0] = 5                                        # level 28: one of its three units differs
+    walk[28][0, 3] = 9                                        # level 29 is read on its first three units only: not seen
+    rows = OC.agree_levels(mine, walk, units)
+    assert rows == [[2, 3], [3, 4], [3, 3], [4, 4], [3, 3], [4, 4], [3, 3], [4, 4], [3, 3], [4, 4], [3, 3], [4, 4], [3, 3]]
+    assert OC.agree(mine, walk, units) == (43, 45)            # the same count as one pair of numbers
+    assert OC.pct(rows) == 95.56                                 # rounded to two decimals, as the row carries it
+    zero = [[0, 0] for _ in units]
+    assert OC.plus(zero, rows) == rows and OC.plus(rows, rows) == [[2 * r, 2 * n] for r, n in rows]
+    with pytest.raises(ValueError):
+        OC.plus(rows, rows[:-1])
+    keep = OC.Keeper()                                         # what the walk keeps: four pages, then two
+    keep.keep(slice(0, 4), None, None, None, [torch.arange(16).reshape(4, 4)] * 2)
+    keep.keep(slice(4, 6), None, None, None, [torch.arange(8).reshape(2, 4)] * 2)
+    assert keep.codes_of_batch(5)[0] == slice(4, 6) and keep.codes_of_batch(2)[1][0].shape[0] == 4
+    want5 = [torch.arange(8).reshape(2, 4)[1:2]] * 2
+    assert all(bool((a == b).all()) for a, b in zip(keep.codes_of(5), want5))   # page 5 is the second row of that batch
+    with pytest.raises(IndexError):
+        keep.codes_of_batch(9)
+
+
+def test_the_roads_block_tells_a_batch_shape_difference_from_a_road_difference(monkeypatch):
+    run = own_run(monkeypatch)                                # 12 pages; the judge reads six, four at a time, then two
+    with torch.no_grad():
+        run.model.theta[27, 6] = 1.0
+    real = W.Run.score_level
+
+    def by_row(self, given, k, ctx, span):                    # a body whose code moves with the row it is read on
+        own, conf, u = real(self, given, k, ctx, span)       # (what a difference of batch shape would move)
+        return (own + torch.arange(own.shape[0], device=own.device)[:, None]) % 50, conf, u
+
+    monkeypatch.setattr(W.Run, "score_level", by_row)        # the walk does not go through it: it stays as it was
+    run.own_frac, run.n, run.n_own = 0.125, 40, 5
+    pct = W.Run.own_readings(run, {"own_tokens_right": 21.29})["roads"]["pct"]
+    assert pct["walk_against_single"] == 100.0 and pct["single_again"] == 100.0   # one page at a time: row 0, unmoved
+    assert pct["walk_against_same_batch"] == pytest.approx(33.33)                 # four rows, then two: one of each equal
+    assert pct["walk_against_single"] != pct["walk_against_same_batch"]           # the two readings can tell it apart
+
+
+def test_a_road_that_does_not_repeat_itself_is_seen_by_the_again_reading(monkeypatch):
+    run = own_run(monkeypatch)
+    with torch.no_grad():
+        run.model.theta[27, 6] = 1.0
+    real, calls = W.Run.score_level, []
+
+    def unsteady(self, given, k, ctx, span):                  # a body that answers differently every second time
+        calls.append(k)                                       # it is asked: thirteen levels, so the second road
+        own, conf, u = real(self, given, k, ctx, span)       # lands on the other answers at every level
+        return (torch.full_like(own, 6 if k == 28 else 0) + len(calls) % 2) % 50, conf, u
+
+    monkeypatch.setattr(W.Run, "score_level", unsteady)
+    run.own_frac, run.n, run.n_own = 0.125, 40, 5
+    pct = W.Run.own_readings(run, {"own_tokens_right": 21.29})["roads"]["pct"]
+    assert pct["single_again"] == 0.0 and pct["walk_against_single"] not in (0.0, 100.0)
 
 
 def test_with_the_switch_off_the_judges_row_does_not_carry_check_7_and_with_it_on_it_does(monkeypatch, tmp_path):
@@ -342,6 +416,12 @@ def test_with_the_switch_off_the_judges_row_does_not_carry_check_7_and_with_it_o
     run.show, run.own_frac, run.n, run.n_own = 0, 0.125, 40, 5
     row = judged(run, tmp_path)
     assert row["own"]["trusted"] is True and row["own"]["lessons_own"] == 5
+    run = own_run(monkeypatch)
+    run.show, run.own_frac, run.n, run.n_own, run.own_reward_calib = 0, 0.125, 40, 5, True
+    row = judged(run, tmp_path)                                  # the row carries the weight AS MEASURED, not as before
+    assert row["own"]["weight"] == row["own"]["calibration"]["weight"]   # the codes are sampled, so the number moves
+    assert 0.3 < row["own"]["weight"] < 0.4                              # a little from one reading to the next (0.330, 0.337)
+    assert row["own"]["base"] == row["own"]["calibration"]["R_mean"]
 
 
 # ---------------------------------------------------------------- what a break could have slipped past

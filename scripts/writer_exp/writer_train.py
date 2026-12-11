@@ -535,27 +535,51 @@ class Run:
         ctxs = self.judge_contexts()[::2]
         cl = [c[::2] for c in TG.split_codes(self.bank_judge, self.levels)]
         us = [torch.as_tensor(P1.unit_rows(self.levels[lv - 1], FRAME, span)[0], device=self.dev) for lv in range(OC.FIRST, OC.LAST + 1)]
-        equal = total = 0
+        # B (the owner, 11 Dec): what the trust is made of. The walk reads four pages at a time, the lesson's road
+        # one page at a time; the calls are the same. Three comparisons: the walk against the single road; the walk
+        # against the same road read on the walk's own batch shape; the single road against itself, read again.
+        same = [[0, 0] for _ in us]
+        for i in range(0, len(ctxs), 4):                         # the walk's batch shape; one loop, nothing nested in it
+            sl = slice(i, i + 4)
+            ctx = torch.as_tensor(ctxs[sl], device=self.dev)
+            batch = OC.write_own(self, [c[sl].clone() for c in cl], OC.LAST + 1, ctx, span)
+            sl_w, wc = keep.codes_of_batch(i)                   # the walk's own rows of these pages, whatever its batch shape
+            same = OC.plus(same, OC.agree_levels(batch, [c[i - sl_w.start:sl.stop - sl_w.start] for c in wc], us))
+        split, again = [[0, 0] for _ in us], [[0, 0] for _ in us]
         ceil: list = []
-        for i in range(len(ctxs)):                              # one loop; nothing nested in it
+        singles: list = []                                       # the single road's reading of each page
+        for i in range(len(ctxs)):                               # one loop; nothing nested in it
             given = [c[i:i + 1].clone() for c in cl]
+            ctx = torch.as_tensor(ctxs[i:i + 1], device=self.dev)
             walk = keep.codes_of(i)
-            mine = OC.write_own(self, given, OC.LAST + 1, torch.as_tensor(ctxs[i:i + 1], device=self.dev), span)
-            e, n = OC.agree(mine, walk, us)
-            equal, total = equal + e, total + n
+            mine = OC.write_own(self, given, OC.LAST + 1, ctx, span)
+            twice = OC.write_own(self, given, OC.LAST + 1, ctx, span)
+            rows = OC.agree_levels(mine, walk, us)
+            split = OC.plus(split, rows)
+            again = OC.plus(again, OC.agree_levels(mine, twice, us))
             given[OC.FIRST - 1][:, us[0]] = walk[OC.FIRST - 1][:, us[0]]      # the ceiling row: its own 28, the teacher's above
             want = torch.as_tensor(np.asarray(self.judge_pages[2 * i][span.a:span.b], dtype=np.int64), device=self.dev)
+            singles.extend(self.read_pct(mine, OC.LAST, want, span))
             ceil.extend(self.read_pct(given, OC.LAST, want, span))
-        out["trust_pct"] = round(100.0 * equal / max(1, total), 2)
+        out["roads"] = {"levels": list(range(OC.FIRST, OC.LAST + 1)), "walk_against_single": split,
+                        "walk_against_same_batch": same, "single_again": again,
+                        "single_free_by_page": [round(float(x), 2) for x in singles],
+                        "pct": {"walk_against_single": OC.pct(split), "walk_against_same_batch": OC.pct(same),
+                                "single_again": OC.pct(again), "single_free": round(float(np.mean(singles)), 2)}}
+        out["trust_pct"] = OC.pct(split)
         out["trusted"] = OC.trusted(out["trust_pct"])
         out["ceiling"] = round(float(np.mean(ceil)), 2)
         if not getattr(self, "own_calibrated", False) and (getattr(self, "own_reward_calib", False)
                                                            or float(getattr(self, "own_reward", 0.0)) > 0.0):
             out["calibration"] = self.own_calibrate()
+            out["weight"], out["base"] = round(self.own_weight(), 6), round(float(self.own_base), 2)   # as measured
         print(f"the flag --own-frac: {out['share']}; OWN lessons {out['lessons_own']} of {out['lessons']}; the lesson's road against "
               f"the judge's own walk: {out['trust_pct']} of 100 units equal ({'trusted' if out['trusted'] else 'NOT TRUSTED'}); "
               f"the ceiling, its own level 28 with the teacher's codes from 29 to 40, reads {out['ceiling']}; "
-              f"weight {out['weight']}, baseline {out['base']}"
+              f"weight {out['weight']}, baseline {out['base']}; the roads: the walk against the single road "
+              f"{out['roads']['pct']['walk_against_single']}, the walk against its own batch shape "
+              f"{out['roads']['pct']['walk_against_same_batch']}, the single road read again "
+              f"{out['roads']['pct']['single_again']}, the single road's reading {out['roads']['pct']['single_free']}"
               + (f"; calibration: {out['calibration']}" if "calibration" in out else ""), flush=True)
         return out
 

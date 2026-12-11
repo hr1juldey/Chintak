@@ -21,5 +21,11 @@
  ["the parser takes any weight", "if not v >= 0.0:", "if False:"],
  ["the word calib not known", "if s == \"calib\":", "if s == \"kalib\":"],
  ["own codes with the authors' noise allowed", "if own_frac > 0.0 and noise:", "if False and own_frac > 0.0 and noise:"],
- ["own codes with the one-pass lesson allowed", "if own_frac > 0.0 and one_pass:", "if False and own_frac > 0.0 and one_pass:"]
+ ["own codes with the one-pass lesson allowed", "if own_frac > 0.0 and one_pass:", "if False and own_frac > 0.0 and one_pass:"],
+ ["a level of the split left out", "        rows.append([int((a == b).sum()), int(a.numel())])", "        rows.append([int((a == b).sum()), int(a.numel())]) if j else None"],
+ ["plus keeps the first list", "    return [[x + y for x, y in zip(ra, rb)] for ra, rb in zip(a, b)]", "    return [list(ra) for ra in a]"],
+ ["plus takes lists of different lengths", "    if len(a) != len(b):\n        raise ValueError", "    if False:\n        raise ValueError"],
+ ["pct over the levels, not the units", "    return round(100.0 * sum(r for r, _ in rows) / max(1, sum(n for _, n in rows)), 2)", "    return round(100.0 * sum(r for r, _ in rows) / max(1, len(rows)), 2)"],
+ ["the batch hands back a page", "                return sl, codes", "                return sl, [c[i - sl.start:i - sl.start + 1] for c in codes]"],
+ ["the batch found by the wrong page", "            if sl.start <= i < sl.stop:\n                return sl, codes", "            if sl.start < i:\n                return sl, codes"]
 ]

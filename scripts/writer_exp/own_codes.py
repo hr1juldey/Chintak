@@ -147,14 +147,31 @@ def median(xs: list) -> float:
     return float(np.median(xs))
 
 
-def agree(mine: list, walk: list, units: list) -> tuple[int, int]:
-    """(equal, units): the lesson's own codes against the judge's walk, a level at a time, in the hole's units."""
-    equal = total = 0
+def agree_levels(mine: list, walk: list, units: list) -> list:
+    """A level at a time: [equal, units] for each level from FIRST on, in the hole's units."""
+    rows = []
     for j, u in enumerate(units):
         a, b = mine[FIRST - 1 + j][:, u], walk[FIRST - 1 + j][:, u]
-        equal += int((a == b).sum())
-        total += int(a.numel())
-    return equal, total
+        rows.append([int((a == b).sum()), int(a.numel())])
+    return rows
+
+
+def agree(mine: list, walk: list, units: list) -> tuple[int, int]:
+    """(equal, units): the lesson's own codes against the judge's walk, a level at a time, in the hole's units."""
+    rows = agree_levels(mine, walk, units)
+    return sum(r for r, _ in rows), sum(n for _, n in rows)
+
+
+def plus(a: list, b: list) -> list:
+    """Two lists of [equal, units] rows, a level at a time, summed. The lists must be as long as each other."""
+    if len(a) != len(b):
+        raise ValueError(f"rows of different lengths: {len(a)} against {len(b)}")
+    return [[x + y for x, y in zip(ra, rb)] for ra, rb in zip(a, b)]
+
+
+def pct(rows: list) -> float:
+    """The equal units of all the rows, in percent of all their units."""
+    return round(100.0 * sum(r for r, _ in rows) / max(1, sum(n for _, n in rows)), 2)
 
 
 class Keeper:
@@ -174,4 +191,12 @@ class Keeper:
         for sl, codes in self.parts:
             if sl.start <= i < sl.stop:
                 return [c[i - sl.start:i - sl.start + 1] for c in codes]
+        raise IndexError(f"page {i} was not kept")
+
+    def codes_of_batch(self, i: int):
+        """The walk's codes of the batch that holds page i, as the walk keeps them: the batch's slice and one tensor
+        a level with all its rows. Raises when the page was not kept."""
+        for sl, codes in self.parts:
+            if sl.start <= i < sl.stop:
+                return sl, codes
         raise IndexError(f"page {i} was not kept")

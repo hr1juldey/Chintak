@@ -21,10 +21,15 @@
  ["the calibration forgotten (again at every judge)", "self.own_base, self.own_calibrated = r_mean, True", "self.own_base, self.own_calibrated = r_mean, False"],
  ["the judge's hook on at zero share", "        if getattr(self, \"own_frac\", 0.0) > 0.0:\n            res[\"own\"] = self.own_readings(free)", "        if True:\n            res[\"own\"] = self.own_readings(free)"],
  ["the ceiling row without the body's 28", "given[OC.FIRST - 1][:, us[0]] = walk[OC.FIRST - 1][:, us[0]]", "given[OC.FIRST - 1][:, us[0]] = given[OC.FIRST - 1][:, us[0]]"],
- ["the trust read against the lesson's own road", "e, n = OC.agree(mine, walk, us)", "e, n = OC.agree(mine, mine, us)"],
+ ["the trust read against the lesson's own road", "            rows = OC.agree_levels(mine, walk, us)", "            rows = OC.agree_levels(mine, mine, us)"],
  ["the share flag unwired", "p.add_argument(\"--own-frac\", type=OC.share, default=0.0,", "p.add_argument(\"--own-frac-x\", type=OC.share, default=0.0,"],
  ["the reward flag unwired", "p.add_argument(\"--own-reward\", type=OC.weight, default=(False, 0.0),", "p.add_argument(\"--own-reward-x\", type=OC.weight, default=(False, 0.0),"],
  ["the calibration left to the first judge (a thousand steps late)", "        self.own_start()\n        while self.step < max_steps and not self.stop:", "        while self.step < max_steps and not self.stop:"],
  ["the share not copied into the run", "self.own_frac = float(getattr(a, \"own_frac\", 0.0))", "self.own_frac = float(getattr(a, \"share\", 0.0))"],
- ["the reward not copied into the run", "self.own_reward_calib, self.own_reward = getattr(a, \"own_reward\", (False, 0.0))", "self.own_reward_calib, self.own_reward = (False, 0.0)"]
+ ["the reward not copied into the run", "self.own_reward_calib, self.own_reward = getattr(a, \"own_reward\", (False, 0.0))", "self.own_reward_calib, self.own_reward = (False, 0.0)"],
+ ["the batch road read page by page", "        for i in range(0, len(ctxs), 4):                         # the walk's batch shape; one loop, nothing nested in it\n            sl = slice(i, i + 4)", "        for i in range(0, len(ctxs), 4):                         # the walk's batch shape; one loop, nothing nested in it\n            sl = slice(i, i + 1)"],
+ ["the split left out of the row", "                        \"walk_against_same_batch\": same, \"single_again\": again,", "                        \"single_again\": again,"],
+ ["the again road compared against the walk", "            again = OC.plus(again, OC.agree_levels(mine, twice, us))", "            again = OC.plus(again, OC.agree_levels(mine, walk, us))"],
+ ["the single road's reading left out", "            singles.extend(self.read_pct(mine, OC.LAST, want, span))", "            singles.extend(self.read_pct(given, OC.LAST, want, span))"],
+ ["the weight written as it was before the calibration", "            out[\"weight\"], out[\"base\"] = round(self.own_weight(), 6), round(float(self.own_base), 2)   # as measured", "            out[\"weight\"], out[\"base\"] = out[\"weight\"], out[\"base\"]"]
 ]
