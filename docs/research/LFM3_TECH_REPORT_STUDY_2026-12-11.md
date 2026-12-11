@@ -291,8 +291,10 @@ flat one. The paper left the residual design for speed, not for learning.
 Measured on our side:
 1. Level 32 is right on 50.33 percent from its own codes. The levels above stand on it.
 2. Four rounds of rewriting the same levels with the same input: 21.47, 21.48, 21.48, 21.50.
-3. Best of several tries reaches 26.45 against 20.99 for the plain pass; a blind pick among the
-   tries loses 0.80. The gain exists, the chooser does not.
+3. Tries move the number; nothing can pick the good try. The plain body writing text, 25 tries:
+   26.45 against 20.99 for one try, blind pick 0.80 under. The writer through codes, gentle
+   draw: 23.96 against 20.28, blind pick 20.77 (chronicle 017). The gain exists, the chooser
+   does not.
 
 HYPOTHESIS: a rewrite helps only when something new enters (a verdict, a redone level, new input).
 Their loop has that by construction. Ours has none of it.
@@ -311,7 +313,7 @@ Their loop has that by construction. Ours has none of it.
 
 3. Ask of every gain which mode it lives in. PROVEN THERE.
    Their number: with the mode off, 60.1 to 62.1.
-   Our number: plain 20.99, best-of-tries 26.45, blind pick 20.19.
+   Our number: one try 20.28, best of the tries 23.96, blind pick 20.77.
    Gap: our gain lives in a mode we cannot switch on.
 
 4. Ramp a new term in, and stop it at a measured dose. PROVEN THERE.
