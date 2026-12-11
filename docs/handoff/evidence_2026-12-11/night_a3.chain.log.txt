@@ -1,0 +1,12 @@
+NIGHT A3 WRAP START 04:54:29: jobs 5 and 7, the lottery at 0.75 and at 0.25 on the control's checkpoint (rules: recipe plan 10.10 items 57 and 58)
+NIGHT A3 START 04:54:29 (pid 538549)
+JOB lottery_075 launch 05:02:08 (card at 1010 MiB, 37 C): a copy of runs/checks/control2/ckpt/state.pt, sha256 063154a340b14b8a, equal to the original; 25 tries at temperature 0.75, top-p 0.95
+JOB lottery_075 EXIT=0 at 05:39:29
+READ {"judge_free": 20.28, "plain": 20.28, "best8": 19.06, "best25": 19.74, "confidence": 16.52, "agreement": 17.25, "headroom": -0.54, "headroom_reading": "none", "blind": -3.03, "blind_reading": "cannot", "pages_better": 11, "pages": 24, "tries_above_their_page": 38, "seconds": 1767.8}
+judge rows: 1
+JOB lottery_025 launch 05:50:19 (card at 1010 MiB, 37 C): a copy of runs/checks/control2/ckpt/state.pt, sha256 063154a340b14b8a, equal to the original; 25 tries at temperature 0.25, top-p 0.95
+JOB lottery_025 EXIT=0 at 06:27:17
+READ {"judge_free": 20.28, "plain": 20.28, "best8": 22.62, "best25": 23.96, "confidence": 20.77, "agreement": 20.72, "headroom": 3.68, "headroom_reading": "none", "blind": 0.49, "blind_reading": "cannot", "pages_better": 24, "pages": 24, "tries_above_their_page": 265, "seconds": 1690.8}
+judge rows: 1
+NIGHT A3 END 06:27:17
+NIGHT A3 EXIT=0 at 06:27:17

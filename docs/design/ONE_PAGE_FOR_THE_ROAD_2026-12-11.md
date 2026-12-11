@@ -124,10 +124,22 @@ Check 4: FAIL            no picker yet
     checkpoint 24.12 against 22.69 (100 of 600).
 31. No blind picker sees it. In eleven of twelve readings the pick stands
     under the first answer, by 0.15 to 11.75; the twelfth is +0.22 (Test P).
-32. The curve's next points, 0.75 and 0.25 (recipe plan, items 56 to 60). At 0.75: plain
-    walk 20.28, trusted; best of 25 19.74, headroom -0.54, none; 38 of 600 tries above;
-    blind -3.03, cannot; two of the three predictions held. At 0.25: still running at
-    06:08, not read.
+32. The curve of the draw, on the control's checkpoint (first answer 20.28; 600 tries a
+    point; recipe plan, item 61). "Above" = tries that beat their page's first answer.
+
+```
+the draw     best of 25   headroom   above of 600   blind pick
+1.0             16.15      -4.13          0           -6.48
+0.75            19.74      -0.54         38           -3.03
+0.5             22.79      +2.51        189           -0.15
+0.25            23.96      +3.68        265           +0.49
+```
+
+    The gentler the draw, the more tries beat the first answer. No blind pick comes
+    near a picker: the best is +0.49. The best of 25 at 0.25, 23.96, stands above every
+    first answer any training gave us, but only an answer key could pick it. Two last
+    points are being read, 0.1 here and 0.25 on the one-pass checkpoint; after them
+    nothing starts without your letter (recipe plan, items 62 and 63).
 
 ## G. Two facts from our own record, found again tonight (the map of 9 December)
 

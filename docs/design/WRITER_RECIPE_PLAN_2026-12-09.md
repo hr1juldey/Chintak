@@ -1066,8 +1066,51 @@ THE READINGS OF THE 06:08 REPORT.
       HELD (38); blind -2 to 0, NOT HELD (-3.03, 1.03 under the low edge).
     - By item 57: "trying again is alive for the writer" stays NO at 0.75 (headroom under 12,
       blind under 3). Judge row: `docs/handoff/evidence_2026-12-11/lottery_075.judge.jsonl`.
-60. JOB 7, the control's checkpoint drawing at 0.25 (`runs/checks/lottery_025`): STILL RUNNING
-    at the report's hour (launched 05:50:19, `runs/checks/night_a3.log`, process alive at
-    06:10; job 5 needed 37 minutes, so it ends near 06:30). No READ line and no judge row yet:
-    not read, not waited for. Its rules and predictions stand in item 58; its reading is the
-    next report's first item. No judge row exists to copy yet; nothing was made up for it.
+60. JOB 7, the control's checkpoint drawing at 0.25 (`runs/checks/lottery_025`; its READ line
+    in `runs/checks/night_a3.log`, ended 06:27:17, exit 0; 25 tries at 0.25, top-p 0.95;
+    1,690.8 seconds). Read at 06:28 from the record.
+    - Plain walk 20.28 = the judge's 20.28: TRUSTED.
+    - Best of 25 23.96 (best8 22.62): headroom +3.68, NONE (the rule wants 12 for much).
+      265 of 600 tries stand above their page's first answer; all 24 pages have a better try.
+    - Confidence pick 20.77 (+0.49), agreement pick 20.72 (+0.44): blind +0.49. By the rule
+      (3 or more) CANNOT. It is the first reading of the writer in which a blind pick stands
+      above the first answer.
+    - Item 58's predictions, judged: headroom +0.5 to +2, NOT HELD (+3.68, above the
+      window); 30 to 150 tries above, NOT HELD (265); blind -0.5 to +0.5, HELD (+0.49). I
+      under-read this job twice.
+    - By item 57: "trying again is alive for the writer" stays NO at 0.25.
+    - Judge row: `docs/handoff/evidence_2026-12-11/lottery_025.judge.jsonl`.
+61. THE CURVE, read at 06:28 (the control's checkpoint; its first answer 20.28; 600 tries a
+    point; "above" = tries that beat their page's first answer; "blind" = the better of the
+    confidence and agreement picks, minus the first answer).
+
+```
+the draw      best of 25    headroom    above of 600    pages better    blind
+1.0             16.15        -4.13          0             0 of 24      -6.48
+0.75            19.74        -0.54         38            11 of 24      -3.03
+0.5             22.79        +2.51        189            19 of 24      -0.15
+0.25            23.96        +3.68        265            24 of 24      +0.49
+```
+
+    - The one-pass checkpoint (its first answer 22.69) follows the same direction: at 1.0
+      -8.16 with 0 above; at 0.5 +1.43 with 100 above.
+    - Read: the gentler the draw, the more tries beat the first answer and the closer the
+      blind picks come to it. Nowhere near a working picker: the best blind pick is +0.49.
+    - Note: 23.96, the best of 25 gentle draws on the control's plain checkpoint, is above
+      every first answer any training gave us (the highest was 23.34, Check 3). It needs an
+      answer key to pick, which inference does not have. For code an outside checker exists
+      in principle (does it compile, do the tests pass). That ceiling, +3.68, is small beside
+      the 85 of a right sketch.
+62. JOBS 6 AND 8, added at 06:30 under the same night law, and they are the LAST of the
+    night: the draw at 0.1 on the control's checkpoint (the far end of the curve), and the
+    draw at 0.25 on the one-pass checkpoint (does our best checkpoint follow the curve).
+    After them nothing starts without the owner's letter.
+63. THE RULES, written before any number. Trust: the plain walk must equal 20.28 on the
+    control's checkpoint and 22.69 on the one-pass checkpoint. Headroom: 12 or more much, 5
+    to 12 some, under 5 none. Blind picker: 3 or more works, under 3 cannot.
+    Predictions, written first. At 0.1 on the control: headroom +2 to +4.5 (the curve must
+    fall back to zero at no draw at all); 150 to 320 tries of 600 above; blind 0 to +0.9.
+    At 0.25 on the one-pass checkpoint: headroom +1.5 to +4; 120 to 280 above; blind -0.5
+    to +0.6. Neither clears the rule.
+    Folders `runs/checks/lottery_010` and `runs/checks/lottery_onepass_025`; chain
+    `~/.hermes/cache/scratch/night_a4.sh`; log `runs/checks/night_a4.log`.
