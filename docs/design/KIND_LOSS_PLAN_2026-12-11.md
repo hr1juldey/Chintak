@@ -103,48 +103,51 @@ move. Each language-level cell is weighted equally, so counts cannot dominate.
      The level is the taught level, or 0 for a one-pass lesson (all 13 levels in one loss).
      OWN is read from the trainer's counter: the counter moved, so the lesson was own.
    - `row(step, mode)`: `{"step", "mode", "lessons", "rejected", "cells"}`. Sums rounded to
-     4 decimals. Keys sorted, so the same lessons give the same bytes.
+     6 decimals (4 could break the variance identity on very small losses). Keys sorted, so
+     the same lessons give the same bytes.
    - `Table.from_row(row)`: continue from a row.
 4. `write(folder, row)`: append one line to `kinds.jsonl`.
-5. `base(folder, upto_step)`: the last row at or before `upto_step`, taken from the rows
-   AFTER the last restart (a resume writes smaller steps again; older rows are ignored).
-   No file: an empty table.
-6. `window(cells_lo, cells_hi)`: one window's `[n, sum, sumsq]` a cell: later minus earlier.
-   A negative count (a corrupted pair) raises ValueError.
-7. `compare(cells_a, cells_b, prefix, min_n)`: for the cells under `prefix`, keep the cells
-   with at least `min_n` lessons in BOTH windows. Mean = the plain average over the kept
-   cells. Error = sqrt(sum of cell variances over cell counts) / number of cells.
-   Returns the means, the errors, the change, the error of the change, the count of cells.
-8. `verdict(change, error)`: FALLS when the change is below minus 2 errors; RISES above plus
-   2 errors; FLAT between; TOO FEW when no cell is left.
-9. `lies(row)`: the sum of the form counts must equal the sums of the language, class,
-   source and hidden-size counts, and the row's `lessons`. It returns the list of mismatches.
+5. `rows(folder)`: the rows AFTER the last restart (a resume writes smaller steps again;
+   older rows are ignored) and the count of damaged rows skipped.
+6. `base(folder, upto_step)`: a Table that continues from the last row at or before
+   `upto_step`. No file, no such row: an empty table.
+7. `at(rows, step)`: the cells of the last row at or before a step.
+8. `window(lo, hi)`: one window's `[n, sum, sumsq]` a cell: later minus earlier. A negative
+   count (a corrupted pair) raises ValueError.
+9. `compare(a, b, *needles, min_n)`: for the cells whose key holds every needle and sits in
+   both windows, keep the cells with at least `min_n` lessons in BOTH. Mean = the plain
+   average over the kept cells. Error = sqrt(sum of cell variances over cell counts) divided
+   by the number of cells. Returns the means, the errors, the change, the error of the
+   change, the count of cells.
+10. `verdict(change, error, cells)`: FALLS when the change is below minus 2 errors; RISES
+    above plus 2 errors; FLAT between; TOO FEW when no cell is left.
+11. `lies(row)`: the form, source and hidden-size counts must each equal the row's
+    `lessons`. It returns the list of mismatches.
 
-### 3.2 Trainer: `scripts/writer_exp/writer_train.py`, six hunks, one line each or a short block
+### 3.2 Trainer: `scripts/writer_exp/writer_train.py`, five hunks (DECIDED by the owner, 11 December:
+the log is ALWAYS ON: there is no switch)
 
 H1. Import, after line 71 (`from scripts.writer_exp import own_codes as OC`):
     `from scripts.writer_exp import kind_loss as KL`
 H2. Start, after line 258 (`self.ln: dict = {...}`): `self.kinds = KL.Table()`
-H3. The switch, after line 1522 (`--teach-levels`):
-    `p.add_argument("--kind-loss", action="store_true", help=...)`. Default OFF.
-H4. Resume, after line 1392 (the line that prints RESUMED):
-    `if a.kind_loss: self.kinds = KL.Table.from_row(KL.base(self.out, self.step))`
-H5. The hook, in `loop`, after the block that stops on a loss that is not a number (line
+H3. Resume, after line 1392 (the line that prints RESUMED):
+    `self.kinds = KL.base(self.out, self.step)`
+H4. The hook, in `loop`, after the block that stops on a loss that is not a number (line
     1334) and before line 1335 (`(loss / a.accum).backward()`):
-    `if a.kind_loss:` then `self.note_kind(loss, lesson, lang, source, form, level, swaps, d2, d3, d4)`.
-    A short method `Run.note_kind` sits beside `take_lesson`. It holds the flag logic and the
-    counter of own lessons, so the loop gets one new line and no new nesting.
-H6. The row, in `log_line`, after line 1268 (`FL.write(self.out, self.ln)`):
-    `if self.a.kind_loss and not self.a.dry_run and self.step % KL.EVERY == 0:` then
+    `self.note_kind(loss, lesson, lang, source, form, level, swaps, surprise, d2, d3, d4)`.
+    A short method `Run.note_kind` sits beside `take_lesson`. It holds the flag logic and
+    the counter of own lessons, so the loop gets one new line and no new nesting.
+H5. The row, in `log_line`, after line 1268 (`FL.write(self.out, self.ln)`):
+    `if not self.a.dry_run and self.step % KL.EVERY == 0:` then
     `KL.write(self.out, self.kinds.row(self.step, {...run modes...}))`.
 
 Promises checked by tests and commands:
 1. Each anchor text is exactly once in the file, before and after.
 2. `ast.parse` passes after every hunk.
 3. Nested for-in-for stays 2 and nested if-in-if stays 14 (the same counter, run before and
-   after). The new lines add no nesting: every new `if` stands alone.
+   after). The new lines add no nesting: the new `if` stands alone.
 4. ruff on the trainer stays at 19.
-5. train.jsonl gets no new key.
+5. train.jsonl gets no new key: the row handed to the log module is its own dict, untouched.
 6. The checkpoint file is not touched. The mixer's state is not touched.
 
 ### 3.3 The reading: `scripts/codec_v2_progress.py`
@@ -239,27 +242,30 @@ T21 `window` on a pair whose later count is smaller than the earlier one raises 
 
 ### 4.2 `tests/test_kind_loss_trainer.py` (the hook, on the existing fake of `test_show_sample.py`)
 
-T22 The switch OFF: after a log line there is no `kinds.jsonl`, and the keys of the train
-    row are exactly today's keys. Catches: a new key leaking into train.jsonl.
-T23 The switch ON: `note_kind` called with losses 2.0, 3.0 and 4.0 for three lessons of known
-    kinds; after `log_line` at a step divisible by 100 the file holds one row whose form
-    cells sum to 3 lessons. Catches: a hook that logs nothing or logs twice.
+T22 No switch exists (the owner: always on). The row handed to the log module by `log_line`
+    is exactly the dict the log module built: no key added to train.jsonl. And at a step
+    divisible by 100 one `kinds.jsonl` row is written; at a step between, none.
+    Catches: a new key leaking into train.jsonl; a row written at every line or never.
+T23 Three lessons of known kinds with losses 2.0, 3.0 and 4.0: after the row is written its
+    form cells sum to 3 lessons and the file holds one row. Catches: a hook that logs
+    nothing or logs twice.
 T24 `note_kind` with a loss that is not a number files nothing and counts one rejection.
     Catches: the nan path.
 T25 A dry run writes no kinds row, whatever the step. Catches: rows of zeros from a run
     that teaches nothing.
-T26 A resume: rows at 100 and 200 exist in the folder; a new run object with step 200 and
-    the switch on continues the sums (the next row's counts carry the old ones). With the
-    restart file of T15 and a resume at 250, the base is the 250 row.
-    Catches: sums that restart at zero, or that double count.
-T27 Source anchors, each exactly once: `--kind-loss` in the parser with default False; the
-    call `self.note_kind(` once in `loop`, placed after the stop on a bad loss and before
-    `backward()`; the row written in `log_line` under `not self.a.dry_run`.
-    Catches: the hook moved to a place where the loss is taken after the update, or a second
-    call somewhere.
+T26 A resume: rows at 100 and 200 exist in the folder; the base taken at step 200 carries
+    the old sums, so the next row continues them. With the restart file of T15 and a resume
+    at 250, the base is the 250 row. Catches: sums that restart at zero, or that double count.
+T27 Source anchors, each exactly once: the call `self.note_kind(` once in `loop`, placed
+    after the stop on a bad loss and before `backward()`; the row written in `log_line` under
+    `not self.a.dry_run`; `self.kinds = KL.base(self.out, self.step)` once, after the line
+    that prints RESUMED. Catches: the hook moved to a place where the loss is taken after
+    the update, or a second call somewhere.
 T28 The flag logic by itself: a lesson with swaps is filed disturbed; the same lesson with no
     swaps, no D2, D3, D4 is filed clean; an F1 lesson with D4 above 0 is disturbed; an F3
     lesson with D4 above 0 is clean. Catches: the trainer passing the wrong flags.
+T29 The trainer's nesting is unchanged: for-in-for 2 and if-in-if 14 by the plan's counter.
+    Catches: a hunk that hid a loop or a branch inside another.
 
 ### 4.3 `tests/test_codec_v2_progress.py` (the reading; appended)
 
@@ -331,14 +337,10 @@ Written before the test (all HYPOTHESES):
 5. Nothing written into runs/writer_v1, runs/checks/control, runs/checks/control2,
    runs/checks/onepass.
 
-## 9. Questions for the owner (two)
+## 9. The owner's decisions (11 December, about 19:00)
 
-Q1. The switch's default. The trainer-flag law says OFF. The blind leg of today says a
-    forgotten flag costs a whole run its reading. This is a pure log: nothing in training
-    changes. I recommend ALWAYS ON (no switch). Say "law" for OFF by default.
-
-Q2. The window. A row every 100 steps gives about 26 KB a row. Every 20 steps (with every
-    train row) gives 5 times more file and no better reading. I recommend 100.
+Q1. The switch. He answered ON. So the log is ALWAYS ON and there is no switch at all.
+Q2. The window. He accepted: one row every 100 steps.
 
 ## 10. Order of work after the go
 
