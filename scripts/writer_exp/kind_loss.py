@@ -168,6 +168,12 @@ def window(lo: dict, hi: dict) -> dict:
     return out
 
 
+def _spread(n: float, s: float, q: float) -> tuple:
+    """(mean, variance of that mean) of one cell, from its [n, sum, sumsq]."""
+    mean = s / n
+    return mean, (max((q - s * s / n) / (n - 1), 0.0) / n if n > 1 else 0.0)
+
+
 def compare(a: dict, b: dict, *needles, min_n: int = MIN_N) -> dict:
     """Window a against window b over the cells whose key holds every needle. Only a cell with `min_n`
     lessons in BOTH windows counts, and every cell weighs the same: counts cannot dominate. The error is
@@ -181,9 +187,12 @@ def compare(a: dict, b: dict, *needles, min_n: int = MIN_N) -> dict:
         (n1, s1, q1), (n2, s2, q2) = a[key], b[key]
         if n1 < min_n or n2 < min_n:
             continue
-        for i, (n, s, q) in enumerate(((n1, s1, q1), (n2, s2, q2))):
-            means[i].append(s / n)
-            variances[i].append(max((q - s * s / n) / (n - 1), 0.0) / n if n > 1 else 0.0)
+        m1, v1 = _spread(n1, s1, q1)
+        m2, v2 = _spread(n2, s2, q2)
+        means[0].append(m1)
+        means[1].append(m2)
+        variances[0].append(v1)
+        variances[1].append(v2)
         out["cells"] += 1
         out["n1"] += n1
         out["n2"] += n2

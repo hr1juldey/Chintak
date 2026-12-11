@@ -871,6 +871,12 @@ def _kind_log():
     return KL
 
 
+def kind_pairs():
+    """(axis, word) for every kind the log can hold, in a fixed order: a kind that vanished from the data
+    keeps its line."""
+    return tuple((axis, word) for axis, words in KINDS for word in words)
+
+
 def kinds_summary(run: Path, width: int) -> dict:
     """The first window of `width` steps against the last one, kind by kind, by the log's own comparison: clean
     lessons, the same languages and levels on both sides, every cell weighing the same. Read-only."""
@@ -883,7 +889,8 @@ def kinds_summary(run: Path, width: int) -> dict:
     first, last = rows[0]["step"], rows[-1]["step"]
     start = first - KL.EVERY
     out.update(steps=[first, last], mode=rows[-1].get("mode") or {}, lessons=rows[-1].get("lessons"),
-               rejected=rows[-1].get("rejected"), lies=KL.lies(rows[-1]), pooled=None)
+               rejected=rows[-1].get("rejected"), pooled=None)
+    out["lies"] = [f"step {r['step']}: {m}" for r in rows for m in KL.lies(r)]       # every row of the stretch
     if last - width <= first:
         out["note"] = (f"run too short for two windows of {width} steps: it needs about {2 * width + KL.EVERY} steps"
                        " of rows. Nothing is compared yet.")
@@ -891,11 +898,10 @@ def kinds_summary(run: Path, width: int) -> dict:
     out["windows"] = [[start, start + width], [last - width, last]]
     early = KL.window(KL.at(rows, start), KL.at(rows, start + width))
     late = KL.window(KL.at(rows, last - width), rows[-1]["cells"])
-    for axis, words in KINDS:
-        for word in words:
-            needles = (f"{axis}={word}|",) if axis == "flag" else (f"{axis}={word}|", "|clean|")
-            got = KL.compare(early, late, *needles)
-            out["kinds"][f"{axis} {word}"] = {k: got[k] for k in KIND_KEYS}
+    for axis, word in kind_pairs():
+        needles = (f"{axis}={word}|",) if axis == "flag" else (f"{axis}={word}|", "|clean|")
+        got = KL.compare(early, late, *needles)
+        out["kinds"][f"{axis} {word}"] = {k: got[k] for k in KIND_KEYS}
     pool = []
     for part in (early, late):
         n = sum(c[0] for k, c in part.items() if k.startswith("form="))
@@ -939,6 +945,14 @@ def show_kinds(s: dict) -> None:
         print(f"every lesson, mixed: {s['pooled'][0]:.3f} -> {s['pooled'][1]:.3f}. This is the number that moves with the mix.")
 
 
+def show_or_json(s: dict, as_json: bool) -> None:
+    """The kinds page, or the same numbers as JSON for a program."""
+    if as_json:
+        print(json.dumps(clean(s), indent=1, allow_nan=False))
+    else:
+        show_kinds(s)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("run", nargs="?", default=None, help="the run folder (default: the live codebook run; with --writer the live writer run)")
@@ -953,14 +967,10 @@ def main(argv=None) -> int:
     ap.add_argument("--kinds", nargs="?", type=int, const=500, default=None, help="the loss of every lesson by kind (kinds.jsonl): the first window of steps against the last; the window in steps (default 500)")
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
+    if a.kinds is not None and int(a.kinds) < 1:
+        ap.error("--kinds takes a window in steps, 1 or more")
     if a.kinds is not None:
-        if int(a.kinds) < 1:
-            ap.error("--kinds takes a window in steps, 1 or more")
-        kinds = kinds_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", int(a.kinds))
-        if a.json:
-            print(json.dumps(clean(kinds), indent=1, allow_nan=False))
-        else:
-            show_kinds(kinds)
+        show_or_json(kinds_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", int(a.kinds)), a.json)
         return 0
     if a.writer:
         whours: float | None = None if a.hours == "seg" or hours is None else float(hours)

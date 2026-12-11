@@ -1,0 +1,67 @@
+[
+[
+"window 1 is the whole run",
+"early = KL.window(KL.at(rows, start), KL.at(rows, start + width))",
+"early = KL.window(KL.at(rows, start), KL.at(rows, last))"
+],
+[
+"window 2 is the whole run",
+"late = KL.window(KL.at(rows, last - width), rows[-1][\"cells\"])",
+"late = KL.window(KL.at(rows, start), rows[-1][\"cells\"])"
+],
+[
+"a short run is compared with itself",
+"if last - width <= first:",
+"if False:"
+],
+[
+"disturbed lessons pooled into the clean kinds",
+"needles = (f\"{axis}={word}|\",) if axis == \"flag\" else (f\"{axis}={word}|\", \"|clean|\")",
+"needles = (f\"{axis}={word}|\",)"
+],
+[
+"a flag kind read as clean only",
+"needles = (f\"{axis}={word}|\",) if axis == \"flag\" else (f\"{axis}={word}|\", \"|clean|\")",
+"needles = (f\"{axis}={word}|\", \"|clean|\")"
+],
+[
+"the mixed number not computed",
+"out[\"pooled\"] = pool if None not in pool else None",
+"out[\"pooled\"] = None"
+],
+[
+"damaged rows read zero",
+"\"damaged\": skipped",
+"\"damaged\": 0"
+],
+[
+"a lie in the counts not told",
+"out[\"lies\"] = [f\"step {r['step']}: {m}\" for r in rows for m in KL.lies(r)]",
+"out[\"lies\"] = []"
+],
+[
+"the first window starts one row late",
+"start = first - KL.EVERY",
+"start = first"
+],
+[
+"the windows compared the wrong way round",
+"got = KL.compare(early, late, *needles)",
+"got = KL.compare(late, early, *needles)"
+],
+[
+"the page says the counts agree whatever happened",
+"\"Counts agree across kinds: yes\" if not s[\"lies\"] else \"Counts agree across kinds: NO\"",
+"\"Counts agree across kinds: yes\""
+],
+[
+"the damaged count left out of the page",
+"f\"rows from step {first} to {last}. Rows {s['rows']}, damaged {s['damaged']}. \"",
+"f\"rows from step {first} to {last}. Rows {s['rows']}. \""
+],
+[
+"the short run's warning never printed",
+"        print(s[\"note\"])\n        return\n    (a, b), (c, d) = s[\"windows\"]",
+"        pass\n    (a, b), (c, d) = s[\"windows\"]"
+]
+]

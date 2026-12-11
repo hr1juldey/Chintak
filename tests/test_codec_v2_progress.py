@@ -1,11 +1,15 @@
 """The progress reader (owner's standing tool, 6 December 2026). A fake run with a known trend is written to disk and
 every number is checked against what was written, so each test can fail. The mutation run (the trend comparing a
 bucket with itself) fails the third test; a segment splitter that ignores the uptime clock fails the fourth."""
+import ast
 import json
+from pathlib import Path
 
 import pytest
 
 from scripts import codec_v2_progress as P
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def write_run(tmp_path, with_rust=False):
@@ -465,19 +469,26 @@ def test_the_fit_flag_adds_section_eight_and_nothing_changes_without_it(tmp_path
     assert json.loads(capsys.readouterr().out)["fit"]["lines"]["gain"]["judges"] == 0
 
 
-def kinds_run(tmp_path, damage=0, lessons=200):
+def kinds_run(tmp_path, damage=0, lessons=400):
     """A kind log with one truth to read: F2's clean lessons fall 5.0 to 4.0 over the same cells, F4's stay at
-    4.0. One row at step 500 and one at 1500, so two windows of 500 steps fit."""
+    4.0. Disturbed lessons get more of the second window (their mean rises 9.0 to 9.4), so the MIXED number
+    rises (6.75 to 7.6) while the clean kinds do not: the trap the per-kind reading exists to avoid."""
     run = tmp_path / "kinds_run"
     run.mkdir(parents=True)
     mode = {"one_pass": False, "noise": False, "own_frac": 0.125}
     at_500 = {"form=F2|lang=python|clean|L32": [100, 500.0, 2500.5], "form=F4|lang=python|clean|L32": [100, 400.0, 1600.5],
-              "source=pages|clean|L32": [200, 900.0, 4101.0], "hole=64|clean|L32": [200, 900.0, 4101.0]}
+              "form=F2|lang=python|disturbed|L32": [100, 900.0, 8100.5], "form=F4|lang=python|disturbed|L32": [100, 900.0, 8100.5],
+              "source=pages|clean|L32": [200, 900.0, 4101.0], "hole=64|clean|L32": [200, 900.0, 4101.0],
+              "source=pages|disturbed|L32": [200, 1800.0, 16201.0], "hole=64|disturbed|L32": [200, 1800.0, 16201.0],
+              "flag=surprise|L32": [100, 500.0, 2500.5]}
     at_1500 = {"form=F2|lang=python|clean|L32": [200, 900.0, 4100.5], "form=F4|lang=python|clean|L32": [200, 800.0, 3201.0],
-               "source=pages|clean|L32": [400, 1700.0, 7301.5], "hole=64|clean|L32": [400, 1700.0, 7301.5]}
+               "form=F2|lang=python|disturbed|L32": [300, 2780.0, 25772.5], "form=F4|lang=python|disturbed|L32": [300, 2780.0, 25772.5],
+               "source=pages|clean|L32": [400, 1700.0, 7301.5], "hole=64|clean|L32": [400, 1700.0, 7301.5],
+               "source=pages|disturbed|L32": [600, 5560.0, 51545.0], "hole=64|disturbed|L32": [600, 5560.0, 51545.0],
+               "flag=surprise|L32": [200, 900.0, 4100.5]}
     lines = [json.dumps({"step": 500, "mode": mode, "lessons": lessons, "rejected": 0, "cells": at_500})]
     lines += ["oops"] * damage
-    lines.append(json.dumps({"step": 1500, "mode": mode, "lessons": 2 * lessons, "rejected": 1, "cells": at_1500}))
+    lines.append(json.dumps({"step": 1500, "mode": mode, "lessons": 1000, "rejected": 1, "cells": at_1500}))
     (run / "kinds.jsonl").write_text("\n".join(lines) + "\n")
     return run
 
@@ -502,7 +513,10 @@ def test_the_kinds_page_reads_a_fall_and_a_flat_and_says_when_it_cannot(tmp_path
     got = json.loads(capsys.readouterr().out)
     kind = got["kinds"]["form F2"]
     assert kind["verdict"] == "FALLS" and abs(kind["change"] + 1.0) < 1e-9 and kind["first"] == 5.0 and kind["last"] == 4.0
-    assert got["kinds"]["form F4"]["verdict"] == "FLAT" and got["pooled"] == [4.5, 4.0]
+    assert got["kinds"]["form F4"]["verdict"] == "FLAT" and got["pooled"] == pytest.approx([6.75, 7.6])   # the mix rises
+    assert got["kinds"]["form F2"]["change"] == pytest.approx(-1.0) and got["kinds"]["flag d4"]["verdict"] == "TOO FEW"
+    assert got["kinds"]["flag surprise"]["verdict"] == "FALLS" and got["kinds"]["form F2"]["cells"] == 1
+    assert "every lesson, mixed: 6.750 -> 7.600" in page                                       # and the page says so in one line
 
 
 def test_the_kinds_page_names_the_damaged_rows_a_short_run_and_a_lie(tmp_path, capsys):
@@ -517,7 +531,33 @@ def test_the_kinds_page_names_the_damaged_rows_a_short_run_and_a_lie(tmp_path, c
     assert "too short" in page and "FALLS" not in page and "RISES" not in page and "FLAT" not in page
     run = kinds_run(tmp_path / "lie", lessons=199)
     assert P.main([str(run), "--kinds"]) == 0
-    assert "Counts agree across kinds: NO" in capsys.readouterr().out
+    page = capsys.readouterr().out
+    assert "Counts agree across kinds: NO" in page and "step 500: form counts 400 against 199 lessons" in page
     with pytest.raises(SystemExit) as stopped:
         P.main([str(run), "--kinds", "0"])
     assert stopped.value.code == 2
+
+
+def nesting(source: str) -> dict:
+    """Loops inside loops and branches inside branches, counted on the syntax tree."""
+    counts = {"for": 0, "if": 0}
+
+    def walk(node, in_for=False, in_if=False):
+        for child in ast.iter_child_nodes(node):
+            for_now, if_now = in_for, in_if
+            if isinstance(child, (ast.For, ast.AsyncFor)):
+                counts["for"] += int(in_for)
+                for_now = True
+            if isinstance(child, ast.If):
+                counts["if"] += int(in_if)
+                if_now = True
+            walk(child, for_now, if_now)
+
+    walk(ast.parse(source))
+    return counts
+
+
+def test_the_tool_s_nesting_is_what_it_was_before_the_kind_log():
+    """The kind reading added no loop inside a loop and no branch inside a branch: 2 and 6, as on 11 December
+    before it (commit 5c46779)."""
+    assert nesting((ROOT / "scripts" / "codec_v2_progress.py").read_text()) == {"for": 2, "if": 6}

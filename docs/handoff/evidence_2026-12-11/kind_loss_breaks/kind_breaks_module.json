@@ -1,0 +1,192 @@
+[
+[
+"the bucket takes one token over its size",
+"if 1 <= int(hidden) <= size:",
+"if 1 <= int(hidden) <= size + 1:"
+],
+[
+"the 1024 bucket is gone",
+"SIZES = (16, 32, 64, 128, 256, 512, 1024)",
+"SIZES = (16, 32, 64, 128, 256, 512)"
+],
+[
+"a lesson with nothing hidden is filed",
+"if not math.isfinite(value) or size is None:",
+"if not math.isfinite(value):"
+],
+[
+"a loss that is not a number becomes zero",
+"value = math.nan",
+"value = 0.0"
+],
+[
+"an infinite loss is filed",
+"if not math.isfinite(value) or size is None:",
+"if size is None:"
+],
+[
+"rejections counted double",
+"self.rejected += 1",
+"self.rejected += 2"
+],
+[
+"every lesson counts double",
+"cell[0] += 1",
+"cell[0] += 2"
+],
+[
+"the sum of squares is a plain sum",
+"cell[2] += value * value",
+"cell[2] += value"
+],
+[
+"a disturbed lesson reads clean",
+"kind = \"disturbed\" if any(name in DISTURBING for name in flags) else \"clean\"",
+"kind = \"clean\""
+],
+[
+"D4 disturbs every form",
+"(\"d4\", form == \"F1\" and float(d4 or 0.0) > 0.0)",
+"(\"d4\", float(d4 or 0.0) > 0.0)"
+],
+[
+"a surprise alone disturbs",
+"DISTURBING = (\"swap\", \"d2\", \"d3\", \"d4\")",
+"DISTURBING = (\"swap\", \"d2\", \"d3\", \"d4\", \"surprise\")"
+],
+[
+"the hole cell loses its level",
+"f\"hole={size}|{kind}|L{lv}\"",
+"f\"hole={size}|{kind}\""
+],
+[
+"a one-pass lesson keeps its level",
+"lv = 0 if one_pass else int(level)",
+"lv = int(level)"
+],
+[
+"the surprise flag is never filed",
+"keys += [f\"flag={name}|L{lv}\" for name in flags]",
+"keys += [f\"flag={name}|L{lv}\" for name in flags if name in DISTURBING]"
+],
+[
+"every lesson is own",
+"own = int(own_counter) > self.own_seen",
+"own = True"
+],
+[
+"the own counter never starts over",
+"self.own_seen = int(own_counter)",
+"self.own_seen = max(self.own_seen, int(own_counter))"
+],
+[
+"cells unsorted",
+"for k, v in sorted(self.cells.items())",
+"for k, v in self.cells.items()"
+],
+[
+"a base row's lessons read zero",
+"return cls(row.get(\"cells\") or {}, row.get(\"lessons\") or 0, row.get(\"rejected\") or 0)",
+"return cls(row.get(\"cells\") or {}, 0, row.get(\"rejected\") or 0)"
+],
+[
+"a restart is not seen",
+"if good[i][\"step\"] < good[i - 1][\"step\"]:",
+"if good[i][\"step\"] > good[i - 1][\"step\"]:"
+],
+[
+"damaged rows are not counted",
+"skipped += 1",
+"skipped += 0"
+],
+[
+"the base takes the first row past the step",
+"if row[\"step\"] <= int(upto_step):",
+"if row[\"step\"] > int(upto_step):"
+],
+[
+"a resume starts from zero",
+"return Table.from_row(last) if last is not None else Table()",
+"return Table()"
+],
+[
+"a window may count backwards",
+"if n < 0:",
+"if False:"
+],
+[
+"an empty cell stays in the window",
+"if n > 0:",
+"if True:"
+],
+[
+"cells weighed by their size",
+"mean = s / n",
+"mean = s"
+],
+[
+"the needles are ignored",
+"if key not in b or not all(needle in key for needle in needles):",
+"if key not in b:"
+],
+[
+"too few lessons in the first window read",
+"if n1 < min_n or n2 < min_n:",
+"if n2 < min_n:"
+],
+[
+"too few lessons in the second window read",
+"if n1 < min_n or n2 < min_n:",
+"if n1 < min_n:"
+],
+[
+"the window is every 20 steps",
+"EVERY = 100",
+"EVERY = 20"
+],
+[
+"cells need 5 lessons",
+"MIN_N = 10",
+"MIN_N = 5"
+],
+[
+"the spread of a window is zero",
+"return mean, (max((q - s * s / n) / (n - 1), 0.0) / n if n > 1 else 0.0)",
+"return mean, 0.0"
+],
+[
+"the errors of the windows read zero",
+"out[\"se1\"], out[\"se2\"] = math.sqrt(sum(variances[0])) / kept, math.sqrt(sum(variances[1])) / kept",
+"out[\"se1\"], out[\"se2\"] = 0.0, 0.0"
+],
+[
+"the error of the change is zero",
+"out[\"error\"] = math.sqrt(sum(variances[0]) + sum(variances[1])) / kept",
+"out[\"error\"] = 0.0"
+],
+[
+"a fall read as no fall",
+"if change < -2.0 * error:",
+"if change > 2.0 * error:"
+],
+[
+"no verdict is ever flat",
+"return RISES if change > 2.0 * error else FLAT",
+"return RISES"
+],
+[
+"no cells read as flat",
+"    if not cells:\n        return TOO_FEW",
+"    if not cells:\n        return FLAT"
+],
+[
+"a lie in the counts is not told",
+"if total != int(row.get(\"lessons\") or 0):",
+"if False:"
+],
+[
+"rows written with their keys unsorted",
+"json.dumps(row, sort_keys=True)",
+"json.dumps(row)"
+]
+]

@@ -36,7 +36,7 @@ def fake_run(tmp_path, step=100, dry=False):
     run.out, run.step = tmp_path, step
     run.dev = None
     run.a = SimpleNamespace(dry_run=dry)
-    run.one_pass, run.noise, run.own_frac = False, False, 0.0
+    run.one_pass, run.noise, run.own_frac = False, False, 0.125
     run.mrun, run.hist = None, []
     run.mixer = SimpleNamespace(state=dict, d_at=lambda s: 0.0, ramp="run")
     run.feed = SimpleNamespace(stats=dict)
@@ -73,7 +73,7 @@ def test_t22_the_train_row_is_the_log_module_s_own_dict_and_the_kinds_row_comes_
     rows, _ = KL.rows(tmp_path)
     assert written == [the_line] and written[0] is the_line        # no key added by the trainer
     assert len(rows) == 1 and rows[0]["step"] == 100 and rows[0]["lessons"] == 1
-    assert rows[0]["mode"] == {"one_pass": False, "noise": False, "own_frac": 0.0}
+    assert rows[0]["mode"] == {"one_pass": False, "noise": False, "own_frac": 0.125}
     run.step = 120
     run.log_line()
     assert len(written) == 2 and len(KL.rows(tmp_path)[0]) == 1    # between the 100 steps: no kinds row

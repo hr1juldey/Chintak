@@ -1,0 +1,82 @@
+[
+[
+"the hook is gone",
+"            self.note_kind(loss, lesson, lang, source, form, level, swaps, surprise, d2, d3, d4)\n",
+""
+],
+[
+"the loss logged after the update",
+"self.note_kind(loss, lesson, lang, source, form, level, swaps, surprise, d2, d3, d4)\n            (loss / a.accum).backward()",
+"(loss / a.accum).backward()\n            self.note_kind(loss, lesson, lang, source, form, level, swaps, surprise, d2, d3, d4)"
+],
+[
+"a row at every log line",
+"if not self.a.dry_run and self.step % KL.EVERY == 0:",
+"if not self.a.dry_run:"
+],
+[
+"a dry run writes rows",
+"if not self.a.dry_run and self.step % KL.EVERY == 0:",
+"if self.step % KL.EVERY == 0:"
+],
+[
+"a fresh start reads the whole old file",
+"self.kinds = KL.Table()",
+"self.kinds = KL.base(self.out, 10 ** 9)"
+],
+[
+"a resume starts the table at zero",
+"self.kinds = KL.base(self.out, self.step)",
+"self.kinds = KL.Table()"
+],
+[
+"the hole read from its end alone",
+"int(lesson.span[1]) - int(lesson.span[0])",
+"int(lesson.span[1])"
+],
+[
+"swaps never mark a lesson disturbed",
+"bool(swaps), bool(d2), bool(d3), float(d4)",
+"False, bool(d2), bool(d3), float(d4)"
+],
+[
+"d2 never passed",
+"bool(swaps), bool(d2), bool(d3), float(d4)",
+"bool(swaps), False, bool(d3), float(d4)"
+],
+[
+"d3 never passed",
+"bool(swaps), bool(d2), bool(d3), float(d4)",
+"bool(swaps), bool(d2), False, float(d4)"
+],
+[
+"d4 never passed",
+"bool(swaps), bool(d2), bool(d3), float(d4)",
+"bool(swaps), bool(d2), bool(d3), 0.0"
+],
+[
+"the surprise never passed",
+"bool(surprise), int(getattr(self, \"n_own\", 0))",
+"False, int(getattr(self, \"n_own\", 0))"
+],
+[
+"no lesson is own",
+"bool(surprise), int(getattr(self, \"n_own\", 0)),\n                       bool(self.one_pass))",
+"bool(surprise), 0,\n                       bool(self.one_pass))"
+],
+[
+"a one-pass lesson keeps its level",
+"bool(self.one_pass))",
+"False)"
+],
+[
+"the run's own share not written into the row",
+"{\"one_pass\": self.one_pass, \"noise\": self.noise, \"own_frac\": self.own_frac}",
+"{\"one_pass\": self.one_pass, \"noise\": self.noise, \"own_frac\": 0.0}"
+],
+[
+"the loss logged as its integer",
+"self.kinds.add(float(loss.item()),",
+"self.kinds.add(float(int(loss.item())),"
+]
+]

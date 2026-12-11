@@ -4,6 +4,7 @@ Every test names the lie it tries to catch. The module needs no torch: these run
 """
 from __future__ import annotations
 
+import ast
 import json
 import math
 import random
@@ -70,6 +71,9 @@ def test_t5_the_verdict_follows_the_sign_and_the_error():
     assert fall["verdict"] == "FALLS" and fall["change"] == pytest.approx(-1.0)
     rise = KL.compare(b.cells, a.cells, "form=F1|", "clean|")
     assert rise["verdict"] == "RISES"
+    assert fall["se1"] == pytest.approx(fall["se2"]) and fall["se1"] > 0        # the same cells, the same spread
+    assert rise["se1"] == pytest.approx(fall["se2"]) and rise["se2"] == pytest.approx(fall["se1"])
+    assert fall["error"] == pytest.approx(math.sqrt(2) * fall["se1"]) and fall["error"] > 0
     c = KL.Table()
     for i in range(200):
         c.add(5.0 + (0.02 if i % 2 else -0.02) - 0.001, 40, "F1", "python", "pages", 32)
@@ -78,7 +82,8 @@ def test_t5_the_verdict_follows_the_sign_and_the_error():
 
 
 def test_t6_too_few_lessons_say_too_few_and_never_a_number():
-    a, b = two_tables([(28, 5.0, KL.MIN_N - 1), (40, 4.0, 50)], [(28, 4.0, 50), (40, 9.0, KL.MIN_N - 1)])
+    assert KL.MIN_N == 10                                                 # the plan's number, not whatever the module holds
+    a, b = two_tables([(28, 5.0, 9), (40, 4.0, 50)], [(28, 4.0, 50), (40, 9.0, 9)])
     got = KL.compare(a.cells, b.cells, "form=F1|", "clean|")
     assert got["cells"] == 0 and got["verdict"] == "TOO FEW" and got["first"] is None and got["last"] is None
     thin, fat = two_tables([(28, 5.0, 200), (40, 5.0, 4)], [(28, 4.0, 200), (40, 1.0, 200)])
@@ -191,19 +196,27 @@ def test_t18_the_module_imports_with_torch_blocked():
     code = "import sys; sys.modules['torch'] = None; import scripts.writer_exp.kind_loss as K; print(K.EVERY)"
     out = subprocess.run([sys.executable, "-c", code], check=False, cwd=ROOT, capture_output=True, text=True,
                          env={"PYTHONPATH": str(ROOT), "PATH": "/usr/bin:/bin"})
-    assert out.returncode == 0 and out.stdout.strip() == str(KL.EVERY), out.stderr
+    assert out.returncode == 0 and out.stdout.strip() == "100", out.stderr     # the owner's window: every 100 steps
 
 
-def test_t19_the_same_lessons_give_the_same_bytes():
-    def feed(t):
-        r = random.Random(5)
-        for _ in range(50):
-            t.add(r.uniform(1, 5), r.choice((10, 40, 300)), r.choice(("F1", "F3")), r.choice(("c", "rust")),
-                  "pages", r.randrange(28, 41), swap=r.random() < 0.5)
+def test_t19_the_same_lessons_give_the_same_bytes_in_any_order(tmp_path):
+    lessons, r = [], random.Random(5)
+    for _ in range(50):
+        lessons.append((r.uniform(1, 5), r.choice((10, 40, 300)), r.choice(("F1", "F3")), r.choice(("c", "rust")),
+                        r.randrange(28, 41), r.random() < 0.5))
     a, b = KL.Table(), KL.Table()
-    feed(a)
-    feed(b)
+    for loss, hidden, form, lang, level, swap in lessons:
+        a.add(loss, hidden, form, lang, "pages", level, swap=swap)
+    for loss, hidden, form, lang, level, swap in reversed(lessons):           # the same lessons, taught the other way round
+        b.add(loss, hidden, form, lang, "pages", level, swap=swap)
     assert json.dumps(a.row(9), sort_keys=True) == json.dumps(b.row(9), sort_keys=True)
+    assert json.dumps(a.row(9)) == json.dumps(b.row(9))                       # and the cells come out sorted
+    one, two = tmp_path / "one", tmp_path / "two"
+    one.mkdir()
+    two.mkdir()
+    KL.write(one, a.row(9))
+    KL.write(two, dict(reversed(list(b.row(9).items()))))                    # another key order in, the same bytes out
+    assert (one / KL.FILE).read_text() == (two / KL.FILE).read_text()
 
 
 def test_t20_the_own_flag_reads_the_counter_and_never_a_second_draw():
@@ -233,3 +246,36 @@ def test_t22_a_damaged_row_is_skipped_and_counted(tmp_path):
     rows, skipped = KL.rows(tmp_path)
     assert [r["step"] for r in rows] == [100, 200] and skipped == 2
     assert KL.at(rows, 150) == {"a": [1, 1.0, 1.0]} and KL.at(rows, 50) == {} and KL.at(rows, 999) == {"a": [2, 2.0, 2.0]}
+
+
+def test_t32_needles_pick_one_kind_out_of_a_full_table():
+    a, b = KL.Table(), KL.Table()
+    for _ in range(100):
+        for loss, form, lang in ((1.0, "F1", "python"), (5.0, "F2", "python"), (9.0, "F1", "c")):
+            a.add(loss, 40, form, lang, "pages", 32)
+        for loss, form, lang in ((2.0, "F1", "python"), (4.0, "F2", "python"), (3.0, "F1", "c")):
+            b.add(loss, 40, form, lang, "pages", 32)
+    got = KL.compare(a.cells, b.cells, "form=F1|lang=python|")
+    assert got["cells"] == 1 and got["first"] == 1.0 and got["last"] == 2.0 and got["change"] == 1.0
+    got = KL.compare(a.cells, b.cells, "lang=python|")
+    assert got["cells"] == 2 and got["first"] == 3.0 and got["last"] == 3.0 and got["verdict"] == "FLAT"
+    got = KL.compare(a.cells, b.cells, "form=F1|")
+    assert got["cells"] == 2 and got["first"] == 5.0 and got["last"] == 2.5 and got["verdict"] == "FALLS"
+
+
+def test_t33_the_new_module_has_no_loop_inside_a_loop_and_no_branch_inside_a_branch():
+    counts = {"for": 0, "if": 0}
+
+    def walk(node, in_for=False, in_if=False):
+        for child in ast.iter_child_nodes(node):
+            for_now, if_now = in_for, in_if
+            if isinstance(child, (ast.For, ast.AsyncFor)):
+                counts["for"] += int(in_for)
+                for_now = True
+            if isinstance(child, ast.If):
+                counts["if"] += int(in_if)
+                if_now = True
+            walk(child, for_now, if_now)
+
+    walk(ast.parse((ROOT / "scripts" / "writer_exp" / "kind_loss.py").read_text()))
+    assert counts == {"for": 0, "if": 0}
