@@ -352,3 +352,31 @@ T14  the new walk is not the judge's walk                  from level 28 on the 
 57. The draft is the raw body with every LoRA scale at zero, as in the map's bar. A draft by
     the trained writer's body (LoRA on, writing text) is a different thing and is not tested.
 58. Time: the estimates of section 6 come from three real timings and may be wrong by half.
+
+## 11. Ledger of the build (11 December, as it happened)
+
+59. 09:57 the letter A came (build the sketch test with its ladder, then the loop test in the same
+    card time). 10:10 the tests were written first and seen red: no module existed (a collection
+    error). 10:19 the module and the trainer's switch were green: 20 tests in
+    `tests/test_sketch_test.py`. 10:22 to 10:24 the break-tests on a scratch copy: 38 breaks in the
+    module and 7 in the trainer's switch, every one caught, none skipped, both files restored.
+    10:24 the clean suite after the batch: 134 tests green over six files (the new one and the
+    five that drive the judge: lottery 25, show 17, map 26, memorise 29, why 17). Committed and
+    pushed: 62d0564.
+60. What was built: `scripts/writer_exp/sketch_test.py` (it imports no trainer) and two switches on
+    the trainer, `--sketch N` and `--sketch-rounds R`, both 0 unless asked. Kinds: the walk is
+    REBUILT EXACTLY (the judge's three calls a level through `Run.score_level`; a test compares the
+    calls it makes with `free_write`'s, call for call); the damage is `map_test.corrupt` on the
+    hole's units (a test runs both on one seed: the same codes); the rest is NEW with hand counts.
+61. Three places where the built thing differs from sections 5 to 8 above, each with its reason:
+    a. The loop reads the free writing's own 24 pages, not all 48. So round 0 must equal the
+       judge's own figure to the digit (a trust check the run carries itself), and the pass costs
+       half. A test proves round 0 equals the judge's row.
+    b. Every run carries a check that the plan listed as a proof on the card only: the true page's
+       own hole is handed in as a draft, encoded again in a batch of four, and must read what the
+       truth reads. It costs about seven seconds a batch.
+    c. One run may hold the ladder, the draft and the loop (the switches take a count of pages and
+       a count of rounds). They are read by three separate rules.
+62. Not on the card at the time of writing: the smoke (four pages) and the full pass (24 pages,
+    three rounds). Their readings go into the recipe plan's section 10.10 when they land, by the
+    rules written above, before any number.
