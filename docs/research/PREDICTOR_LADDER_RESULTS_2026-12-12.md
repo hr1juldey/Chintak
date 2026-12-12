@@ -157,3 +157,33 @@ The curves
 | r1 | 0, 500, 1000, 1500, 2000 | -2.296, -1.441, -0.948, -0.707, -0.623 | 2.41, 41.96, 44.88, 47.09, 47.83 |
 | r1g | 0, 500, 1000, 1500, 2000 | -2.314, -1.437, -1.053, -0.846, -0.766 | 1.03, 42.47, 45.16, 47.19, 47.71 |
 | r1b | 0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000 | -2.296, -1.430, -0.850, -0.465, -0.219, -0.058, +0.047, +0.104, +0.138 | 2.41, 42.04, 45.01, 50.33, 52.21, 53.65, 54.57, 55.04, 55.45 |
+
+## 7. The literature standing of the hypothesis in section 4, point 2
+
+Read on 12 Dec 2026 between 10:15 and 10:25 IST. How far each source was read is stated.
+
+1. Andrej Karpathy, "A Recipe for Training Neural Networks", 2019,
+   karpathy.github.io/2019/04/25/recipe/. Full text read. Engineering practice, no numbers
+   attached. Three of its points bear on this ladder. Initialise the last layer so the model
+   predicts the class frequencies at step 0: "Setting these correctly will speed up
+   convergence and eliminate 'hockey stick' loss curves where in the first few iteration your
+   network is basically just learning the bias." Check the loss at step 0. Train an
+   input-independent baseline, which "should perform worse than when you actually plug in
+   your data". Our floor is that baseline. The predictor's first reading is gain -2.296. The
+   floor reads -0.232.
+2. Aditya Krishna Menon, Sadeep Jayasumana, Ankit Singh Rawat, Himanshu Jain, Andreas Veit,
+   Sanjiv Kumar, "Long-Tail Learning via Logit Adjustment", 2021, arXiv:2007.07314.
+   Abstract read only. The log of the label frequencies is added to the logits, after
+   training or inside the loss, for labels with a long-tailed distribution. Proven by them at
+   image classification scale, not at ours.
+3. Doyup Lee, Chiheon Kim, Saehoon Kim, Minsu Cho, Wook-Shin Han, "Autoregressive Image
+   Generation using Residual Quantization", CVPR 2022, arXiv:2203.01941. Abstract read only.
+   A transformer of its own predicts the next stack of residual codes: a published case of a
+   separate network writing residual codes. Image scale. Not read for its sizes or its tricks.
+4. Jade Copet and others, "Simple and Controllable Music Generation" (MusicGen), 2023,
+   arXiv:2306.05284. Abstract read only. One language model generates several streams of
+   residual codes with an interleaving pattern.
+
+What follows for us, marked as inference: sources 1 and 2 support starting the head at the
+code frequencies instead of at zero. None of the four was run on our data. The hypothesis in
+section 4 stays a hypothesis until a run tests it.
