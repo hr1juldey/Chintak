@@ -1,4 +1,4 @@
-This morning a network with 3.5 million parameters and no words beat my language model writer. It names a page's codes at level 32 better, 55.45 against 50.89. It fills the hole better, 26.69 percent of the tokens against 21.19. It had trained for thirty minutes.
+This morning a small network beat my language model writer. The network has 3.5 million parameters. It never sees the page as text. It reads the page's coarse codes and predicts the finer codes, and a separate readout turns those codes back into words. On that path it names the level 32 codes better than the writer, 55.45 against 50.89, and it fills the hole with more of the right words, 26.69 percent of the tokens against 21.19. It had trained for thirty minutes.
 
 That was not the finding. The finding came an hour later, when I was asked what my exam hands the model for free. This post is the whole of it: the result, the blind spot, and nine things a week of this taught me that I would now write into any coarse to fine project.
 
@@ -8,7 +8,7 @@ The writer is a normal open language model with a small adapter, taught to write
 
 After a week the open question was plain. Is the language body the part that matters for those levels, or would any small network do, given the coarse codes?
 
-So I built a ladder. Four small networks that see only codes, the smallest 3.5 million parameters. The plan, the reading rule and four predictions were written the night before any test. The code was built tests first and broken on purpose 48 times: 44 planted faults caught at once, 3 deaf checks repaired, 1 survivor that is equivalent by reasoning. Four runs, 115 minutes of card, judged on the writer's own 48 pages.
+So I built a ladder. Four small networks that work on codes alone: they never read the page as text and never write a word. The smallest has 3.5 million parameters. The plan, the reading rule and four predictions were written the night before any test. The code was built tests first and broken on purpose 48 times: 44 planted faults caught at once, 3 deaf checks repaired, 1 survivor that is equivalent by reasoning. Four runs, 115 minutes of card, judged on the writer's own 48 pages.
 
 ## The result
 
@@ -40,7 +40,7 @@ Whether any model can write a hole from nothing, coarse levels first, has never 
 1. The sketch is the whole game. Hand the readout the true coarse codes and nothing else: 85.43. Let the writer add its own fine levels: 81.72. The finishing takes away.
 2. Teaching the sketch levels directly wrecked the writing. Free writing fell from 21.29 to 12.47. The paper's own noise recipe failed its gate as well.
 3. Trying again is dead. At a gentle draw the best of 25 beats the first answer by 2.5 points, and no picker without the answer key finds it. At a harsher draw the best of 25 is below the first answer.
-4. Given the sketch, the body is not the bottleneck. A 3.5 million parameter network with no words does the fine levels better than a language model.
+4. Given the sketch, the body is not the bottleneck. A 3.5 million parameter network that works on codes alone does the fine levels better than a language model.
 5. So the open problem has its name. The sketch has no author. Levels 1 to 27 are the whole question.
 6. An exam copied for fairness carries the blind spot of the thing it was copied from. List what the exam hands for free before the first run.
 7. Write the predictions first. All four missed, and the misses are the most useful thing the morning produced.
