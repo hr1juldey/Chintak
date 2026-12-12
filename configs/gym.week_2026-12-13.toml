@@ -15,9 +15,10 @@
 #   A: 12,860 updates a day -> whole-paper 51,500 (four days).
 #   Launch: scripts/printer_launch.sh (the guard; cron calls it every 5 minutes), which starts the trainer as the
 #           service printer-week with --steps 181500 (a ceiling above what the phases can use: 178,500) --pages 8
-#           --micro 8 --exam-every 100 --exam-batch 24 --save-every 5 --compile on --mlflow.
-#   A checkpoint (1.03 GB) every 5 windows: 87 GB written a day in B, 27 in A; a cut of the power loses at most
-#   17 minutes in B (56 in A), and the next guard resumes from it.
+#           --micro 8 --exam-every 100 --exam-batch 24 --save-minutes 55 --compile on --mlflow.
+#   A checkpoint (1.03 GB) by the clock: once 55 minutes have passed since the last one (the owner, 13 Dec: one
+#   write an hour at most, the drive is not to be worn out; a cut may cost an hour and no more). About 27 GB written
+#   a day in B and 26 in A; a cut of the power loses at most 55 minutes in B (56 in A), and the next guard resumes.
 #   The week shows about 1,430,000 pages: 13.9 percent of the paper's smallest teaching.
 
 [run]

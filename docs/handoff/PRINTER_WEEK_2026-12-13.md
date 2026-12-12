@@ -53,11 +53,19 @@ the nurse (cron, every 5 minutes) calls scripts/printer_launch.sh
 the watchdog (cron, every 15 minutes, no agent, no credits) speaks only when something is wrong
 ```
 
-A checkpoint (1.03 GB) is written every five windows and flushed to the drive before it is put in place.
-A cut loses at most seventeen minutes in B. It writes about 87 GB a day in B and 27 in A.
+A checkpoint (1.03 GB) is written by the clock, once fifty-five minutes have passed since the last one, and
+flushed to the drive before it is put in place. The owner, 13 December: one write an hour at most, the drive is
+not to be worn out, and a cut may cost an hour and no more. It writes about 27 GB a day in B and 26 in A; a cut
+loses at most fifty-five minutes in B and fifty-six in A.
 
 Evidence: `scripts/printer_launch.sh`, `scripts/printer_watch.sh`, `runs/printer/week_b_then_a/guard.log`,
 the user's crontab (two lines: the nurse and `@reboot`), the cron jobs of the agent (section 7).
+
+The drive, from its own health log on 13 December at 02:12: life used 1 percent; 7.0 TB written and 10.2 TB
+read in its life; 1,025 hours powered on; spare capacity 100 percent (it warns at 10); media errors 0; no
+critical warning; 46 degrees against a warning threshold of 75; 45 shutdowns without warning out of 66 starts;
+its self-test passed. The week at one write an hour adds about 183 GB. It was read through the desktop's disk
+service, because `nvme smart-log` wants the administrator's rights.
 
 ## 5. The night's fault, plainly
 

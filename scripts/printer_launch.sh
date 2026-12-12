@@ -19,7 +19,7 @@ UV=/home/riju279/.local/bin/uv
 OUT=$ROOT/runs/printer/week_b_then_a
 GYM=$OUT/gym.toml
 LOG=$OUT/run.log
-FLAGS="--pages 8 --micro 8 --steps 181500 --exam-every 100 --exam-batch 24 --save-every 5 --compile on --mlflow --gym-config $GYM"
+FLAGS="--pages 8 --micro 8 --steps 181500 --exam-every 100 --exam-batch 24 --save-minutes 55 --compile on --mlflow --gym-config $GYM"
 export XDG_RUNTIME_DIR=/run/user/$(id -u)      # cron has no bus for systemctl --user without this
 mkdir -p "$OUT"
 say() { echo "$(date '+%F %T') $*" >> "$OUT/guard.log"; }

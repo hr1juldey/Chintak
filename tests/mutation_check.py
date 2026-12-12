@@ -39,6 +39,14 @@ TRAIN_MUTANTS = {
         "scripts/writer_exp/printer_train.py",
         [("return list(range(1, top + 1))",
           "    return list(range(1, min(int(k), top + 1) + 1))  # THE MUTANT: one level past the last asked")]),
+    "m16_a_clock_that_never_says_a_checkpoint_is_due": (
+        "scripts/writer_exp/printer_train.py",
+        [("return since_save >= 60.0 * float(save_minutes)",
+          "        return False  # THE MUTANT: the clock never says due")]),
+    "m17_an_hour_that_is_six_minutes": (
+        "scripts/writer_exp/printer_train.py",
+        [("return since_save >= 60.0 * float(save_minutes)",
+          "        return since_save >= 6.0 * float(save_minutes)  # THE MUTANT: ten saves an hour")]),
 }
 # The reading page (the progress tool's --printer): wrong ideas that would still print a page, in
 # scripts/codec_v2_progress.py. A page that lies is worse than no page: the owner reads it and decides.

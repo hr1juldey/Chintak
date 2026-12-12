@@ -54,6 +54,30 @@ def test_every_row_name_is_declared():
     assert PT.undeclared({"step": 1, "train_loss": 1.0, "sketch_codes_right_percent": 3.0}, reg) == ["train_loss"]
 
 
+def test_a_checkpoint_comes_by_the_clock_once_an_hour_at_most_and_never_leaves_more_than_an_hour_at_risk():
+    """The owner, 13 Dec: one write an hour at most, the drive is not to be worn out, and a cut of the power costs
+    at most one hour of training. With the clock on, the window count no longer decides; with it off, the old rule
+    by windows stands; a count of zero never divides by zero."""
+    assert PT.save_due(19, 0, 55 * 60, 55) is True                      # the minutes have passed: due, whatever the window
+    assert PT.save_due(1, 0, 55 * 60, 55) is True
+    assert PT.save_due(400, 5, 54 * 60 + 59, 55) is False               # inside the hour: never a second write
+    assert PT.save_due(40, 5, 0, 0) is True and PT.save_due(41, 5, 0, 0) is False      # no clock: by windows, as before
+    assert PT.save_due(7, 0, 0, 0) is False                             # no clock and no count: never, and no division
+
+
+def test_by_the_clock_no_cut_costs_more_than_an_hour_in_a_fast_phase_or_a_slow_one():
+    """Walk the window ends of both phases at the measured paces (B: 195 s a window, A: 677 s) and find the
+    longest a run goes without a checkpoint, and how many writes a day: under the hour, about one an hour."""
+    for name, sec in (("B", 195.0), ("A", 195.0 * 4.2318 / 1.2187)):
+        at, last, longest, saves = 0.0, 0.0, 0.0, 0
+        for w in range(1, 2000):
+            at += sec
+            if PT.save_due(w, 0, at - last, 55):
+                longest, saves = max(longest, at - last), saves + 1
+                last = at
+        assert longest < 3600 and saves / (at / 86400) <= 27, (name, longest, saves / (at / 86400))
+
+
 def test_the_checkpoint_carries_the_config_hash(tmp_path):
     pay = PT.checkpoint_payload({"w": torch.zeros(1)}, {"state": {}}, step=12, examples=96, gym_hash="abc123def456",
                                 gym_version=3, phase={"phase": 1, "phase_start": 8}, args={"lr": 3e-4})

@@ -349,6 +349,16 @@ def checkpoint_payload(model_sd: dict, opt_sd: dict, step: int, examples: int, g
             "gym_config_hash": gym_hash, "gym_config_version": int(gym_version), "phase": dict(phase), "args": args}
 
 
+def save_due(windows: int, save_every, since_save: float, save_minutes) -> bool:
+    """Whether a checkpoint is due at a window's end. With minutes given, by the clock alone: once they have passed
+    since the last one, in a slow phase as in a fast one, so a cut of the power costs at most that much training and
+    the drive gets one write an hour at most (the owner, 13 Dec). Without them, by the window count, as before; a
+    count of zero is no count and never divides."""
+    if save_minutes:
+        return since_save >= 60.0 * float(save_minutes)
+    return int(save_every) > 0 and windows % int(save_every) == 0
+
+
 def save_checkpoint(path: Path, payload: dict) -> None:
     """Written under a temporary name, flushed to the drive, then put in place with one rename: a cut of the
     power at any moment leaves the last good checkpoint whole under its name, never a half one. A write that
@@ -382,6 +392,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--window", type=int, default=100, help="updates in a window, when there is no gym's file")
     p.add_argument("--exam-every", type=int, default=1000, help="the needle is read every this many updates")
     p.add_argument("--save-every", type=int, default=1, help="a checkpoint every this many windows")
+    p.add_argument("--save-minutes", type=int, default=0, help="a checkpoint once this many minutes have passed since the last one, whatever the window count (0: by --save-every)")
     p.add_argument("--exam-batch", type=int, default=8)
     p.add_argument("--gym-config", default="", help="the live gym's file beside the run (runs/<run>/gym.toml)")
     p.add_argument("--gym-card", action="store_true", help="say what the run would read from --gym-config, and exit")
@@ -652,6 +663,7 @@ class Run:
 
     def train(self, model, opt) -> dict:
         a, t0 = self.a, time.time()
+        saved_at = time.monotonic()                             # a resume starts its hour here: the checkpoint it came from is its own
         self.model, self.opt = model, opt
         state, ml = self.state, self.ml
         self.read = self.readings()
@@ -716,8 +728,10 @@ class Run:
             finally:
                 self.write_row(row, ml)
             windows += 1
-            if windows % int(a.save_every) == 0:
+            if save_due(windows, a.save_every, time.monotonic() - saved_at, a.save_minutes):
                 self.save(model, opt, state)
+                saved_at = time.monotonic()
+                self.say(f"the checkpoint is saved at step {state['step']}")
             needle = f", the needle {row['sketch_codes_right_percent']}, the hole's tokens {row['hole_tokens_right_percent']}" if "sketch_codes_right_percent" in row else ""
             self.say(f"step {step}: {row['pages_a_second'] and round(row['pages_a_second'], 4)} pages a second, loss "
                      f"{row['train_loss_codes_nats']:.3f} nats a code, phase {state['phase']}{needle}")
