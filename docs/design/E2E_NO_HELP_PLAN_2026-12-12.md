@@ -1,0 +1,129 @@
+# B: the end-to-end proof, nothing handed, with the instruction
+
+Written 12 December 2026, 12:55 IST, before any number existed. The rule and the predictions
+(section 4) are not edited after a number comes; what came is added under section 7.
+
+## 1. The owner's words
+
+12 December, about 11:27, verbatim:
+
+> What I want to prove is given the text with a hole and an instruction from one side. What is the
+> probability of a right answer filling that hole from the other side? And you monitor the
+> intermediate steps, you don't help it out. You may help it out in cases where actually it is
+> already proven that helping out or not helping out doesn't matter, it is already proven that it
+> will work. Other than that, don't help it out. Then the network will learn the wrong lesson. So
+> the thing is it has to end-to-end proof is already there, then you isolate portions where you do
+> local optimizations. But if you from the start and from the get-go help the model in the coarser
+> codes, then there is no meaning. So what you do is you create a system that takes what a real
+> coding agent eats and spits out what a real coding agent will spit out with two calls everything
+> whatever is needed
+
+And at about 12:10: "go with the instruction and then start the training properly".
+
+| his sentence | how B meets it |
+|---|---|
+| text with a hole and an instruction in | the feed's own lessons: a broken function with an instruction, an old region with an instruction, an instruction alone (`feed_lessons.LessonMaker`) |
+| the probability of a right answer | holes exact, divided by the holes judged, beside the blind guess's own |
+| monitor, do not help | every written level's codes are counted and never fed back |
+| help only where proven not to matter | levels 2 to 24 are dropped, not handed (0.88 points together, 6 Dec); the cost is measured again before any lesson |
+| what a real coding agent eats | the four lesson forms of the write feed, in its shares: a quarter each |
+| in two calls | CALL 1 the body writes the codes, CALL 2 the codebook's readout turns them into text |
+| end to end first | training is a walk on the model's own codes. No teacher forcing, not in training |
+
+## 2. The system
+
+INPUT: what a coding agent is given. In the body's own fill-in-the-middle layout:
+`[the instruction lines, when there is one] <|fim_prefix|> code before the hole <|fim_suffix|>
+code after the hole <|fim_middle|>`.
+
+CALL 1, the body. The context is read once and kept. Then for each written level, coarse to fine,
+the body makes one short pass over the hole's tokens and names the code of every unit of that
+level that touches the hole.
+
+CALL 2, the codebook's readout. After each level it turns the codes so far into the text the body
+reads at the next level. After the last level that text is the answer.
+
+OUTPUT: the hole's text.
+
+Inside the hole nothing is ever the codebook's. At every written level the codes are the model's
+own, each level read over what its own codes below decode to. Outside the hole the codes are the
+codebook's own encoding of the visible code. That is the system's front end, not a gift.
+
+The model writes levels 1 and 25 to 40. Seventeen.
+- 2 to 24: dropped. Switched off together they cost 0.88 points of tokens right (6 Dec).
+- 1: written. Never measured alone, so not proven safe to drop.
+- 41 to 48: dropped. The card script measures the whole cost of the dropped levels before the
+  first lesson and stops above one point.
+
+WHAT LEARNS: LoRA rank 64 on the frozen 1.5B body and the writer's own code head, its bias
+starting at the code frequencies. Fresh. Not the step 11,000 writer, which learned on handed codes.
+
+## 3. The lessons and the exam
+
+THE LESSONS are the write feed's own forms, made by its own `LessonMaker` from rows on disk
+(`data/stack_v2_write/transit_edits`, the three edit datasets; row counts read 12 Dec 12:45):
+- F1, a plain hole in a page (a quarter of the lessons). No instruction.
+- F2, a function broken by one recorded mutation. The body sees the broken function and the
+  instruction; the answer is the original line.
+- F3, the old text of the changed region and the instruction; the answer is the new region.
+- F4, the instruction alone; the answer is the first 64 to 512 tokens of the new code.
+Edit rows: synthetic `microsoft/NextCoderDataset` (63,520 rows a language), real
+`chargoddard/commitpack-ft-instruct-rated` and `nuprl/EditPackFT-Multi` (Python 81,677, C
+12,173, Rust 4,312). Languages rotate a third each. Holes of 64, 128, 256, 512 tokens in a bag.
+No disturbances in B1: every instruction is the true one, no noisy code. That is the owner's
+"start simple"; they are the next phase.
+
+TRAINING, no help: one step is four lessons, one written level k. The written levels under k are
+the model's own, a walk without gradient in eval mode. At k one pass a lesson keeps its gradient
+and its codes are scored against the codebook's. The codebook's codes are the target, never an
+input. One function, the walk, is the lesson's road and the exam's road.
+
+EXAM A, THE ANSWER to the owner's question. 72 lessons never trained on, nothing handed:
+- F2 on 24 of the judge pages: a broken function and the instruction "this function is broken,
+  find what is wrong and fix it".
+- F3, 24: 2 sources x 3 languages x 4, each with its written instruction.
+- F4, 24: the same split, the first 64 tokens of the new code.
+
+EXAM B, the line the ladder used. The 48 plain judge pages, the hole the middle 256 tokens.
+
+WHAT IS REPORTED on each exam:
+- THE ANSWER: holes exact and P(right answer) = holes exact / holes judged; a page's tokens right
+  with its spread over lessons; the longest right start; by form and by language.
+- WATCHED: a written level's own codes against the codebook's, the frequency floor under it, and
+  the hole's reading after it. Counted, never fed back.
+- THE LINES, each with handed codes and named so: the blind guess (the same two calls, the head
+  writing the most frequent code at every level); the ceiling (the codebook's codes at the
+  written levels, nothing at the dropped ones); the codebook's own reading with all 48 levels.
+- The writer of record, 21.19 tokens right on exam B's pages with the codes of levels 1 to 27
+  handed. It never ran on exam A.
+
+## 4. The readings, and what counts
+
+1. A RIGHT ANSWER: more holes exact than the blind guess's, and at least one.
+2. ABOVE THE BLIND GUESS: the answer's low bound of tokens right is above the blind guess's high
+   bound.
+3. THE SKETCH IS WRITTEN: every sketch level from 25 to 32 stands above its frequency floor.
+
+A run is void if its training loss does not fall by 0.05 from the first row to the last, if a
+judge lesson or page sits in the training pool, or if the dropped levels cost more than one point.
+
+"Better", "above" and "behind" always name the blind guess or the writer of record.
+
+## 5. Predictions, written before the run
+
+- The blind guess on exam A: 1 to 4 tokens right. The ceiling: 95 to 99.3.
+- After the lessons one card-hour gives (the pace is not measured; a guess of 4,000 to 8,000
+  lessons): the answer 4 to 14 tokens right.
+- P(right answer): 0 to 6 of 72. If a hole comes out exact it is an F2 hole first, the shortest.
+- Codes right at levels 28 to 31: 5 to 25 of 100 (their floors are 0 to 1.7). At 32: 2 to 8.
+- ABOVE THE BLIND GUESS fires: even chance. A RIGHT ANSWER fires: one in three.
+- Confidence low. Nothing like it has been run on this project.
+
+## 6. What is not claimed
+
+One seed. One trunk. One budget. Seventy-two judge lessons, so the probability is read to one
+part in 72. No disturbances. Nothing about a longer run.
+
+## 7. What came
+
+(to be written from the run's own files)
