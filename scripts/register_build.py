@@ -55,14 +55,15 @@ ANSWERED = [
     ("8 Dec", "Holes exact by size, first sample (the writer of its first night; 16 to 256 tokens).", "39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.", "MORNING_REPORT_2026-12-08 item 36"),
     ("8 Dec", "Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)", "Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.", "MORNING_REPORT_2026-12-08 item 37"),
     ("12 Dec", "The writer that writes CODES, read by hole size (16 to 256 tokens). Gate 1 of the plan of 12 Dec.", "FAIL. Tokens right 22.14, 22.40, 21.09, 20.83, 20.85 at 16, 32, 64, 128, 256: flat, a smaller hole does not help it. The text writer of 8 Dec read 60.7, 50.7, 34.9 at 16, 32, 64. Control at 256: 20.85 against 21.19 on record.", "docs/research/CODES_BY_HOLE_SIZE_2026-12-12.md"),
+    ("3 Dec", "Can this machine run a real task's tests, fail on the base code and pass on the gold fix? (our own mined tasks, not SWE-rebench)", "Yes. Verifier v10 judged 17,309 mined episodes (403 passing gold at the first 949). The judge was shown to fail on the base and pass the gold on the 49 load-bearing. A task's 16 tests ran in 51 seconds. An agent passed 1 of 5 (click 1551, 11 turns). pl006 with 4 tries: 1 of 28 parsed and passed. The agent harness gym/pi_harness holds 781 jobs of 3 and 4 Dec (glm-5.3-flash 680, nib-codes 42, dory 26, trunk-base 23). Lines 397 to 452.", "docs/chronicle/009-self-conditioning-judged-at-the-end.md"),
     ("3 Dec", "What is the paper's predictor?", "No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.", "docs/research/lit/ncm_verified_read.md"),
     ("12 Dec", "Teaching size: the paper against ours.", "Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.", "LEDGER section 6"),
 ]
 # Asked, never answered. A proposal may live only here.
 OPEN = [
     "Is this method exact on code at the paper's size of teaching? Nobody has published it.",
-    "Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.",
-    "The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.",
+    "Several samples with the TESTS choosing, then training on the keepers (the plan's third rung): read once on 3 Dec for one plain model (pl006, 4 tries: 1 of 28 parsed and passed). Never for a writer in the system, and never with training on the keepers.",
+    "The SWE-rebench-V2 container set on this machine (the owner's chosen test of 5 Dec): never pulled here, and Kolkata's K1 never reported. Is it needed, now that our own 625 judged episodes are here?",
     "The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.",
 ]
 

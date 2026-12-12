@@ -1,6 +1,6 @@
 # THE REGISTER: every question already answered. Read it before you propose a test.
 
-Built 12 Dec 2026 19:40 IST by `scripts/register_build.py`. Do not edit by hand:
+Built 12 Dec 2026 19:47 IST by `scripts/register_build.py`. Do not edit by hand:
 add the line to that script and rebuild.
 
 THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any
@@ -92,19 +92,21 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
    Answer: Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.  Where: MORNING_REPORT_2026-12-08 item 37
 30. 12 Dec: The writer that writes CODES, read by hole size (16 to 256 tokens). Gate 1 of the plan of 12 Dec.
    Answer: FAIL. Tokens right 22.14, 22.40, 21.09, 20.83, 20.85 at 16, 32, 64, 128, 256: flat, a smaller hole does not help it. The text writer of 8 Dec read 60.7, 50.7, 34.9 at 16, 32, 64. Control at 256: 20.85 against 21.19 on record.  Where: docs/research/CODES_BY_HOLE_SIZE_2026-12-12.md
+31. 3 Dec: Can this machine run a real task's tests, fail on the base code and pass on the gold fix? (our own mined tasks, not SWE-rebench)
+   Answer: Yes. Verifier v10 judged 17,309 mined episodes (403 passing gold at the first 949). The judge was shown to fail on the base and pass the gold on the 49 load-bearing. A task's 16 tests ran in 51 seconds. An agent passed 1 of 5 (click 1551, 11 turns). pl006 with 4 tries: 1 of 28 parsed and passed. The agent harness gym/pi_harness holds 781 jobs of 3 and 4 Dec (glm-5.3-flash 680, nib-codes 42, dory 26, trunk-base 23). Lines 397 to 452.  Where: docs/chronicle/009-self-conditioning-judged-at-the-end.md
 
 ## 4. Answered. What the paper itself did
 
-31. 3 Dec: What is the paper's predictor?
+32. 3 Dec: What is the paper's predictor?
    Answer: No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.  Where: docs/research/lit/ncm_verified_read.md
-32. 12 Dec: Teaching size: the paper against ours.
+33. 12 Dec: Teaching size: the paper against ours.
    Answer: Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.  Where: LEDGER section 6
 
 ## 5. Open. Asked, never answered. A new proposal may live only here.
 
 1. Is this method exact on code at the paper's size of teaching? Nobody has published it.
-2. Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.
-3. The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.
+2. Several samples with the TESTS choosing, then training on the keepers (the plan's third rung): read once on 3 Dec for one plain model (pl006, 4 tries: 1 of 28 parsed and passed). Never for a writer in the system, and never with training on the keepers.
+3. The SWE-rebench-V2 container set on this machine (the owner's chosen test of 5 Dec): never pulled here, and Kolkata's K1 never reported. Is it needed, now that our own 625 judged episodes are here?
 4. The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.
 
 ## 6. Every failure and defect on record (from the failure log's own headings)
@@ -299,5 +301,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-28 Nov 1; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 42
+28 Nov 1; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 43
 
