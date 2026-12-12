@@ -91,6 +91,16 @@ Evidence: commit `0a1c02b`; `tests/test_live_config.py` (the four tests that car
 
 The card was idle from 00:55 to 01:23. Twenty-eight minutes, all of them mine.
 
+### The second restart, at 02:28:57, to load the owner's checkpoint rule
+
+The owner ruled at about 02:05 that a checkpoint is to be written once an hour at most (section 4). The rule was
+built and committed (`8ab2507`), and the run had to be started again to load it. The old process was still saving
+every 500 steps, so the restart was timed: a command waited for its next save, which landed at 02:28:55, and
+stopped and relaunched the run within two seconds of it. The trainer resumed at 02:29:07 from step 2,500, the
+step that had just been saved, so no step was lost. Its exam before the first step repeated the last exam before
+the stop exactly (the needle 2.596, the hole's tokens 2.417). The run's own record now says `save_minutes 55`.
+The first clocked save was due about 03:25; a read-only wake-up checks it at 03:33.
+
 ## 6. How to read the run
 
 One tool, and no other:
@@ -114,11 +124,12 @@ reason. The page was opened in the owner's Firefox on the run's own model-metric
 |---|---|---|
 | `printer week watchdog` (`5643c56caea0`) | every 15 minutes | nothing: a script, no agent |
 | `printer week one hour check` (`e04fd655293f`) | 13 Dec, 02:26 | one small turn, read only |
+| `printer: first clocked checkpoint` (`738f32fa8348`) | 13 Dec, 03:33, once | one small turn, read only |
 | `printer week daily brief` (`914ee8d87c60`) | every day, 08:05 | one small turn |
 | `printer week the switch to A` (`e5a711fe84ce`) | 15 Dec, 21:30 | one small turn |
 | `printer week the end` (`f7a1703d538a`) | 19 Dec, 22:00 | one turn; it fills section 9 |
 
-All five deliver into the owner's chat and nowhere else. No other channel is connected on this machine: a test
+All six deliver into the owner's chat and nowhere else. No other channel is connected on this machine: a test
 line sent to `all` at 01:34 and to `telegram` at 01:37 both resolved to no target, while the jobs looked armed
 in the scheduler's list. A third test line, sent on the chat's road at 01:42, arrived. So the watchdog's lines
 appear in the chat at the owner's next turn, or when he reopens it; they are not a push to a phone.

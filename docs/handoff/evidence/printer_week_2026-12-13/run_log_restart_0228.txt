@@ -1,0 +1,12 @@
+--- the guard ---
+2026-12-13 01:22:56 launch: gpu 1174 MiB in use before start, resuming
+2026-12-13 02:28:55 stop: STOP written by hand; the service stopped
+2026-12-13 02:28:57 launch: gpu 1168 MiB in use before start, resuming
+--- the trainer, since the last launch banner ---
+=== 2026-12-13 02:28:57 launch
+=== [2026-12-13 02:29:07 IST] GATEWAY run=week_b_then_a: resumed from /home/riju279/Documents/code/Chintak/runs/printer/week_b_then_a/checkpoint.pt: step 2500, phase 0, taught by config 5a20b2f6a867
+=== [2026-12-13 02:29:17 IST] GATEWAY run=week_b_then_a: starts: 85,581,360 parameters, torch.compile on, release b5020b273f24, 6000 training pages, 48 judge pages, 36652 codes walled
+=== [2026-12-13 02:29:18 IST] GATEWAY run=week_b_then_a: the run reads: the codes weigh 1; corruption 0.1 at level 1 falling to 0 at the last; alpha 0; asked: hole; asks levels 1 to 32; clip 1; weight decay 0.1; learning rate x1; walk soft; 6000 training pages
+=== [2026-12-13 02:29:33 IST] GATEWAY run=week_b_then_a: the lesson now asks levels 1 to 32 of 48
+=== [2026-12-13 02:29:33 IST] GATEWAY run=week_b_then_a: before the first step: the needle 2.596 of 100 coarse codes right, the hole's tokens 2.417
+=== [2026-12-13 02:32:51 IST] GATEWAY run=week_b_then_a: step 2600: 4.3155 pages a second, loss 3.846 nats a code, phase 0, the needle 2.302, the hole's tokens 2.865
