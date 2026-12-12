@@ -125,4 +125,4 @@ The level lengths are in the release's `config.json`: 1, 1, 2, 2, 2, 3, ... up t
 ## Where the plan is
 
 The trainer that follows the paper is planned task by task, test first, in
-`~/.hermes/plans/2026-12-12_2245-chintak-printer-trainer.md`. Nothing of it is built.
+`~/.hermes/plans/2026-12-12_205701-chintak-printer-trainer.md`. Nothing of it is built.
