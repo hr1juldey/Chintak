@@ -32,3 +32,22 @@ def test_a_corruption_that_rises_or_leaves_the_unit_is_refused():
     codes = torch.zeros(1, 4, dtype=torch.long)
     with pytest.raises(ValueError, match="corruption"):
         PR.corrupt_codes(codes, [4], 0.2, 0.8, 16, torch.Generator().manual_seed(0))
+
+
+def test_alpha_zero_gives_every_position_the_same_weight():
+    w = PR.unit_weights([2, 4, 4], 0.0)
+    assert w == pytest.approx([0.1, 0.1, 0.1])                # ten positions in the page: a tenth each
+    assert sum(n * x for n, x in zip([2, 4, 4], w)) == pytest.approx(1.0)
+
+
+def test_alpha_one_gives_every_level_the_same_weight():
+    w = PR.unit_weights([4, 4, 4], 1.0)
+    assert [n * x for n, x in zip([4, 4, 4], w)] == pytest.approx([1 / 3, 1 / 3, 1 / 3])
+
+
+def test_the_weight_rule_is_the_papers_equation_ten():
+    lengths, alpha = [3, 5, 8], 0.3
+    den = sum(float(n) ** (1 - alpha) for n in lengths)       # the paper, line 611: w_k = l_k^-a / sum l_j^(1-a)
+    assert PR.unit_weights(lengths, alpha) == pytest.approx([float(n) ** (-alpha) / den for n in lengths])
+    with pytest.raises(ValueError, match="alpha"):
+        PR.unit_weights(lengths, 1.5)

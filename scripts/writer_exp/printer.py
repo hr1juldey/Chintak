@@ -34,3 +34,13 @@ def corrupt_codes(codes: torch.Tensor, lengths: list[int], hi: float, lo: float,
         take = torch.rand(part.shape, generator=generator, device=part.device) < rates[j]
         out.append(torch.where(take, other, part))
     return torch.cat(out, dim=1)
+
+
+def unit_weights(lengths: list[int], alpha: float) -> list[float]:
+    """The weight of ONE code position at each level. The paper, equation 10 (line 611):
+    w_k = l_k^-alpha over the sum of l_j^(1-alpha). Line 614: "With alpha = 0, all code positions have
+    equal weight, and with alpha = 1, each level has equal weight." A page's weights sum to 1."""
+    if not 0.0 <= alpha <= 1.0:
+        raise ValueError(f"alpha {alpha}: 0 to 1")
+    den = sum(float(n) ** (1.0 - alpha) for n in lengths)
+    return [float(n) ** (-alpha) / den for n in lengths]
