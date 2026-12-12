@@ -108,6 +108,20 @@ Neither, then T5.
 4. Names through the body's output layer after the readout (`CEILING_AND_LEVERS.md`). Helps only
    once the sketch is right: 15 wrong tokens are left on a true sketch. Not the unknown.
 
+### F. The owner's question at 19:05: "Why do you need a tokenizer at this point of time? You already have Quenz tokenizer?"
+1. For reading code, we do not need it. Qwen's tokenizer and the body already read code.
+2. The codebook has one job: speed. A whole page in about a second on the 3060, against 33
+   seconds token by token (published rate for this size of model, not measured by us).
+3. That speed is bought with the unknown: a model has to write the codes.
+4. The speed reason is weaker than it looked on 5 Dec. A real edit is small: median 49 tokens,
+   nine of ten under 171 (`END_PRODUCT_PATH.md`, section 3). Token by token at 31.1 tokens a
+   second that is 1.6 s and 5.5 s. One edit in 16 is page-sized.
+5. Token by token today, untaught, on the judge's 256-token holes: 13.13 of 100 tokens right;
+   best of 25 tries 26.45. On real tasks judged by their tests: never measured.
+6. So the fork is: A, keep the codebook (the unknown is the sketch: T1 to T5). B, write with
+   Qwen's tokens and judge by tests (the unknown is whether this small body can write a valid
+   edit). B's first test needs no training and about an hour; it needs the task set on this machine.
+
 ### E. Sources of this section
 `scripts/writer_exp/e2e.py` line 162; `docs/research/lit/ncm_verified_read.md` section 2;
 `docs/research/PREDICTOR_LADDER_RESULTS_2026-12-12.md` sections 3, 4, 9;
