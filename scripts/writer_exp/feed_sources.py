@@ -360,7 +360,8 @@ class Reader:
         return self._mine(files)
 
     def _mine(self, files: list[str]) -> list[str]:
-        """Of a dataset that holds one language a file, only this language's files; all files otherwise."""
+        """Of a dataset that holds one language a file, only this language's files; all files otherwise. A synthetic
+        file is named by its FIRST row and may hold other languages after it: those rows are passed over in _next."""
         if self.spec["kind"] != "arrow":
             return files
         store = self.feed.store
@@ -484,8 +485,12 @@ class Reader:
                 self._release()
                 self._advance()
                 continue
-            row = self.row_of(self.chunk.pop())
-            self.pos += 1
+            raw = self.chunk.pop()
+            self.pos += 1                                     # a passed-over row is consumed too: the reader never goes back for it
+            if self.spec["kind"] == "arrow" and fence_language(raw["old"]) != self.lang:
+                self.feed.counts["skipped_other_language"] += 1      # a synthetic file is named by its first row (12 Dec)
+                continue
+            row = self.row_of(raw)
             if row_key(row) in self.feed.seen:
                 self.feed.counts["skipped_seen"] += 1
                 continue

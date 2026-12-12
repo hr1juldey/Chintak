@@ -127,6 +127,45 @@ def test_synthetic_rows_carry_instruction_old_new_and_an_absolute_id_then_the_so
         feed.close()
 
 
+def next_file_mixed(root: Path, name: str, langs: list[str]) -> None:
+    """A NextCoder-shaped arrow file that holds rows of several languages, as the real files do (a file is named
+    by its FIRST row): `langs` names the language of each row."""
+    path = root / "test--next" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    prompt = [f"Rewrite the given {l} program as per the following instruction.\\nfix number {i}\\n```{l}\\ncode {i}\\n```\\n"
+              for i, l in enumerate(langs)]
+    done = [f"```{l}\\nnew {i}\\n```" for i, l in enumerate(langs)]
+    table = pa.table({"prompt": prompt, "completion": done})
+    with pa.OSFile(str(path), "wb") as handle, ipc.new_file(handle, table.schema) as writer:
+        writer.write_table(table, max_chunksize=4)
+
+
+def test_a_synthetic_file_is_named_by_its_first_row_so_a_row_of_another_language_is_passed_over_and_counted(tmp_path):
+    """A21 (12 Dec): the real synthetic files hold three languages. A row of another language is never served
+    under this file's name, or its lesson is cut with the wrong language's function finder (seen 12 Dec 13:34).
+    A passed-over row is consumed like any other: the reader's place moves past it, or the reader goes back and
+    serves rows twice (the counter `repeated`, which stops the real trainer)."""
+    root = tmp_path / "hub"
+    next_file(root, "c.arrow", "c", 2)
+    next_file(root, "rust.arrow", "rust", 2)
+    next_file_mixed(root, "python.arrow", ["python", "rust", "kotlin", "python", "c", "python"])
+    feed = make_feed(tmp_path, root)
+    feed.start()
+    try:
+        rows = drain(feed, "python", "synthetic", 6)
+        assert sorted(r.rid.split("|")[-1] for r in rows) == ["0", "3", "5"], [r.rid for r in rows]
+        assert all(r.lang == "python" for r in rows)
+        assert len(drain(feed, "rust", "synthetic", 6)) == 2, "the rust file's own rows only"
+        deadline = time.time() + 10
+        while not all(r.dry for r in feed.readers) and time.time() < deadline:       # every reader has read to its end
+            for lang in FT.LANGS:
+                drain(feed, lang, "synthetic", 10, seconds=2)
+        assert feed.counts["skipped_other_language"] == 3, dict(feed.counts)
+        assert feed.counts["repeated"] == 0, "a row served twice: the reader went back for a row it passed over"
+    finally:
+        feed.close()
+
+
 def test_a_reader_that_read_everything_it_may_leaves_its_waiting_rows_as_stock(tmp_path):
     """Found by the dry run of S6: readers dry with rows waiting in their reservoirs and the stock saying 0, so the
     mixer never chose them. Waiting rows are stock; a source is empty only when they are gone too."""
