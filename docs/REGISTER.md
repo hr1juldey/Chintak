@@ -1,6 +1,6 @@
 # THE REGISTER: every question already answered. Read it before you propose a test.
 
-Built 12 Dec 2026 18:32 IST by `scripts/register_build.py`. Do not edit by hand:
+Built 12 Dec 2026 18:40 IST by `scripts/register_build.py`. Do not edit by hand:
 add the line to that script and rebuild.
 
 THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any
@@ -44,7 +44,7 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 7. 11 Dec: A text draft laid under the writer?
    Answer: 11.33. Not a sketch.  Where: ONE_PAGE, 11 Dec 11:10
 
-## 3. Answered. The writer inside the system: it writes codes
+## 3. Answered. The writers after the codebook (each line says which writer)
 
 8. 29 Nov: First nib, taught by SFT.
    Answer: It learned to copy. 0 of 9 tasks.  Where: FAILURE_LOG F17; chronicle 001
@@ -86,19 +86,25 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
    Answer: Ended by hand as a repeat of the 9 Dec memorisation test. No reading.  Where: docs/design/CHECKPOINT_2026-12-12.md
 27. 12 Dec: A plain text road as a new road?
    Answer: Already run: 3 Dec, 8 Dec, 11 Dec (the lines above). Not new.  Where: CHECKPOINT section F
+28. 8 Dec: Holes exact by size, first sample (the writer of its first night; 16 to 256 tokens).
+   Answer: 39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.  Where: docs/handoff/MORNING_REPORT_2026-12-08.md item 36
+29. 8 Dec: Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)
+   Answer: Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.  Where: docs/handoff/MORNING_REPORT_2026-12-08.md item 37
 
 ## 4. Answered. What the paper itself did
 
-28. 3 Dec: What is the paper's predictor?
+30. 3 Dec: What is the paper's predictor?
    Answer: No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.  Where: docs/research/lit/ncm_verified_read.md
-29. 12 Dec: Teaching size: the paper against ours.
+31. 12 Dec: Teaching size: the paper against ours.
    Answer: Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.  Where: LEDGER section 6
 
 ## 5. Open. Asked, never answered. A new proposal may live only here.
 
 1. Is this method exact on code at the paper's size of teaching? Nobody has published it.
-2. The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.
-3. The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.
+2. The writer that writes CODES, read by hole size (16 to 256 tokens): not read. The 8 Dec reading by size is another writer's. One hour, no training.
+3. Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.
+4. The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.
+5. The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.
 
 ## 6. Every failure and defect on record (from the failure log's own headings)
 
@@ -290,5 +296,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-28 Nov 2; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 37
+28 Nov 2; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 38
 

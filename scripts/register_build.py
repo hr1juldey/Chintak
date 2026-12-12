@@ -52,12 +52,16 @@ ANSWERED = [
     ("12 Dec", "One lesson, 300 steps (overfit2).", "Ended by hand as a repeat of the 9 Dec memorisation test. No reading.", "docs/design/CHECKPOINT_2026-12-12.md"),
     ("12 Dec", "A plain text road as a new road?", "Already run: 3 Dec, 8 Dec, 11 Dec (the lines above). Not new.", "CHECKPOINT section F"),
     # --- what the paper itself did ---
+    ("8 Dec", "Holes exact by size, first sample (the writer of its first night; 16 to 256 tokens).", "39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.", "docs/handoff/MORNING_REPORT_2026-12-08.md item 36"),
+    ("8 Dec", "Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)", "Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.", "docs/handoff/MORNING_REPORT_2026-12-08.md item 37"),
     ("3 Dec", "What is the paper's predictor?", "No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.", "docs/research/lit/ncm_verified_read.md"),
     ("12 Dec", "Teaching size: the paper against ours.", "Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.", "LEDGER section 6"),
 ]
 # Asked, never answered. A proposal may live only here.
 OPEN = [
     "Is this method exact on code at the paper's size of teaching? Nobody has published it.",
+    "The writer that writes CODES, read by hole size (16 to 256 tokens): not read. The 8 Dec reading by size is another writer's. One hour, no training.",
+    "Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.",
     "The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.",
     "The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.",
 ]
@@ -97,7 +101,7 @@ def main() -> None:
         "",
     ]
     heads = ["## 1. Answered. The reader: codebook and readout", "## 2. Answered. The plain text road, token by token",
-             "## 3. Answered. The writer inside the system: it writes codes", "## 4. Answered. What the paper itself did"]
+             "## 3. Answered. The writers after the codebook (each line says which writer)", "## 4. Answered. What the paper itself did"]
     part, n = 0, 0
     for date, question, answer, where in ANSWERED:
         if question.startswith("Does the paper's model run here?") or (part == 0 and question.startswith("A plain text model")):
