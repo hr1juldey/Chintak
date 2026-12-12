@@ -61,7 +61,6 @@ ANSWERED = [
 # Asked, never answered. A proposal may live only here.
 OPEN = [
     "Is this method exact on code at the paper's size of teaching? Nobody has published it.",
-    "How good must a draft be for the reader to finish the job? True codes with a known share spoiled, then read. Not run; one point on record, true codes through level 32 read 82.",
     "Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.",
     "The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.",
     "The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.",

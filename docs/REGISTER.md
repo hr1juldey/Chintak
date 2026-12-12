@@ -1,6 +1,6 @@
 # THE REGISTER: every question already answered. Read it before you propose a test.
 
-Built 12 Dec 2026 19:32 IST by `scripts/register_build.py`. Do not edit by hand:
+Built 12 Dec 2026 19:40 IST by `scripts/register_build.py`. Do not edit by hand:
 add the line to that script and rebuild.
 
 THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any
@@ -103,10 +103,9 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 ## 5. Open. Asked, never answered. A new proposal may live only here.
 
 1. Is this method exact on code at the paper's size of teaching? Nobody has published it.
-2. How good must a draft be for the reader to finish the job? True codes with a known share spoiled, then read. Not run; one point on record, true codes through level 32 read 82.
-3. Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.
-4. The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.
-5. The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.
+2. Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.
+3. The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.
+4. The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.
 
 ## 6. Every failure and defect on record (from the failure log's own headings)
 
@@ -300,5 +299,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-28 Nov 1; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 41
+28 Nov 1; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 42
 
