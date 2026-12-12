@@ -1,0 +1,94 @@
+# THE LIVE GYM. Edit this file while the run trains. It is read again at the end of every window.
+# A good edit is live from the next window. A broken edit is refused, with the reason in the log and in
+# gym_changes.jsonl, and the run keeps the last good file. Nothing here needs a stop.
+# A line that starts with # is an explanation, or a setting that is OFF.
+
+[run]
+window_steps = 100            # steps in a window. A row is written and this file is read at each window's end.
+
+[data.sources.our_pages]
+kind = "hub_stream"           # hub_stream, local_pages, synthetic_edits, real_commits
+enabled = true
+weight = 0.5                  # its share of the lessons, against the other sources' weights
+dataset = "bigcode/the-stack-dedup"
+
+[data.sources.synthetic_edits]
+kind = "synthetic_edits"
+enabled = true
+weight = 0.25
+
+[data.sources.real_commits]
+kind = "real_commits"
+enabled = true
+weight = 0.25
+
+[data.mix]
+languages = { python = 1.0, c = 1.0, rust = 1.0 }   # equal thirds while every language can fill a third
+hole_sizes = [64, 128, 256, 512]                     # mixed (the owner, 8 Dec)
+surprise = 0.05                                      # one lesson in twenty is a random surprise
+disturbances = true                                  # confused instructions, noisy code, fill in the middle
+
+[signals.ce_codes]           # the printer's main food: cross-entropy on codes, all levels, true codes shown below
+kind = "ce_codes"
+enabled = true
+weight = 1.0
+
+# [signals.tests]            # a score with no gradient, from a table another process writes (an offline signal)
+# kind = "table"
+# path = "runs/THE_RUN/signals_tests.toml"
+# weight = 0.1
+
+# [signals.my_score]         # a small program dropped in a folder: it must hold def score(batch, ctx) -> a number
+# kind = "plugin"
+# path = "runs/THE_RUN/signals/my_score.py"
+# weight = 0.1
+
+[pull_up]
+# level_weights = [1.0, 1.0]   # 48 shares, one a level. A weak level is pulled up by giving it more.
+hand_through_level = 32       # how many true coarse levels a lesson hands the printer while it learns
+corrupt_share = 0.5           # the share of the handed codes that are spoiled
+
+[optim]
+# lr = 0.0003                 # a number here scales the run's learning rates. A safe step is 0.8 or 1.2 times.
+# lr_scale = 1.0              # a plain factor on the learning rates at launch. The cascades use this one.
+clip = 1.0
+
+[walk]
+mode = "soft"                 # soft: carry a probability-weighted blend, never commit early. hard: as before.
+temperature = 1.0
+
+# An alarm tells first for tell_for windows, then applies its fixes one by one and watches watch_after
+# windows after each, then tells again for tell_again windows, and stops only then. The last resort.
+[beams.sketch_not_rising]
+rule = "flat"
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+then = "stop"
+tell_for = 10
+watch_after = 6
+tell_again = 10
+message = "The sketch is not learning. The fixes below are tried in order, one every few windows."
+cascade = [
+  { set = "optim.lr_scale", to = 2.0, note = "twice the learning rate: it may be learning too slowly" },
+  { set = "pull_up.hand_through_level", to = 16, note = "hand fewer true levels: it may be leaning on them" },
+  { set = "optim.lr_scale", to = 0.5, note = "half the learning rate: it may be jumping over the answer" },
+  { set = "signals.ce_codes.weight", to = 2.0, note = "the codes count double" },
+]
+
+[beams.loss_nan]
+rule = "nan"
+then = "stop"
+tell_for = 0
+tell_again = 0
+message = "A reading is not a number. The run stopped itself."
+
+# [beams.old_writer_gate]     # a gate of the approved plan: pass the old writer by this step, or stop at once
+# rule = "below"
+# metric = "sketch_codes_right_percent"
+# bar = 5.0
+# after_step = 20000
+# then = "stop"
+# tell_for = 0
+# tell_again = 0
+# message = "It did not pass the old writer's 5 of 100 by step 20000."
