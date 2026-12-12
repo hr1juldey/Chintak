@@ -150,4 +150,12 @@ Until then it holds nothing.
 2. Only one feeder exists, the local pages. The other three are switches without feeders.
 3. A smoke with a deliberately broken edit has been proven on the processor and in tests, not on the card.
 4. The alarm ladder stops a flat needle after about seven hours in B. The owner was told and has not ruled.
-5. About 5 GB of copied weights sit untracked under `runs/exam_by_size/`. They wait for the owner's word.
+5. The old weight files under `runs/` were removed on 13 December at 02:18, on the owner's word ("Okay to clean
+   them up no problem"): 38 files, 27.7 GB, each by its path (the list is
+   `evidence/printer_week_2026-12-13/cleanup_removed_2026-12-13.txt`). Six weight files stay, about 6 GB: this run's
+   checkpoint, the codebook release v2.0, the writer's own checkpoint, and three code caches a trainer reads (the
+   nib night's small code-targets file stays too: data, not weights). The old nib
+   diagnostics (`scripts/diagnose_*.py` and their kin) load caches that are gone now: rebuild one first with
+   `scripts/preflight_g1c.py` or `scripts/g1c_nib_train.py` before rerunning such a script.
+6. A stop by the guard's `stop` word does not save a checkpoint first: it costs up to the hour, like a cut. The
+   codebook's trainer saved on a stop as well (5 December); the printer does not yet.
