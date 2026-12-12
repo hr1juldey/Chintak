@@ -85,3 +85,51 @@ def test_the_mix_adds_up_to_a_hundred_or_says_there_is_nothing_to_serve():
     assert shares == {"a": 25.0, "b": 75.0}
     with pytest.raises(SystemExit, match="no source of lessons"):
         PT.mix_shares({"data": {"sources": {"a": {"enabled": False}}}})
+
+
+def test_the_last_level_the_lesson_asks_for_is_a_setting_and_not_written_is_the_papers():
+    """B, then A, by one line of the gym's file: 32 asks for the sketch alone, and a file that does not say asks
+    for every level, as the paper does. A level this codebook does not have stops the run by name."""
+    assert PT.asked_levels(PT.Readings(), 48) == list(range(1, 49))
+    assert PT.asked_levels(PT.Readings(top_level=32), 48) == list(range(1, 33))
+    assert PT.asked_levels(PT.Readings(top_level=1), 48) == [1]
+    assert PT.asked_levels(PT.Readings(top_level=49), 64) == list(range(1, 50))     # another codebook's count is its own
+    assert PT.Readings.from_config({}).top_level is None
+    assert PT.Readings.from_config({"signals": {"ce_codes": {"top_level": 32}}}).top_level == 32
+    assert "every level" in PT.Readings().in_words() and "levels 1 to 32" in PT.Readings(top_level=32).in_words()
+    for wrong in (0, -3, 49, 64):
+        with pytest.raises(PT.StopRun, match="top_level -?\\d+: this codebook has 48 levels"):
+            PT.asked_levels(PT.Readings(top_level=wrong), 48)
+    assert PT.level_problem({"signals": {"ce_codes": {"top_level": 64}}}, 48) == [
+        "signal ce_codes: top_level 64: this codebook has 48 levels"]
+    assert PT.level_problem({"signals": {"ce_codes": {"top_level": 32}}}, 48) == [] and PT.level_problem({}, 48) == []
+
+
+def test_the_lesson_asks_the_loss_for_the_file_s_levels_and_no_more(monkeypatch):
+    """The seam between the trainer and the loss: what one micro-batch asks of it is read from the file, so an
+    edit of the last level asked lands at the next window like every other setting."""
+    seen = []
+    monkeypatch.setattr(PR, "printer_loss", lambda model, inp, teacher, weights, which, **kw: seen.append(list(which)))
+    PT.lesson_call(None, {}, [], PT.Readings(), [1] * 48, 48, 1.0, {})
+    PT.lesson_call(None, {}, [], PT.Readings(top_level=32), [1] * 48, 48, 1.0, {})
+    assert seen == [list(range(1, 49)), list(range(1, 33))]
+    with pytest.raises(PT.StopRun, match="this codebook has 48 levels"):
+        PT.lesson_call(None, {}, [], PT.Readings(top_level=64), [1] * 48, 48, 1.0, {})
+
+
+def test_a_checkpoint_is_put_in_place_whole_and_a_failed_write_keeps_the_last_good_one(tmp_path, monkeypatch):
+    """A week's run meets power cuts. At any moment the file under the checkpoint's name is the last good one
+    or a complete new one, never a half one; and a write that fails takes its half away and says so."""
+    path = tmp_path / "checkpoint.pt"
+    PT.save_checkpoint(path, {"step": 1})
+    assert torch.load(path, weights_only=True) == {"step": 1} and not path.with_suffix(".tmp").exists()
+
+    def half(payload, f, *a, **k):                      # dies half way through the write, as a cut of the power would
+        f.write(b"half")
+        raise OSError("no space left")
+
+    monkeypatch.setattr(torch, "save", half)
+    with pytest.raises(OSError, match="no space left"):
+        PT.save_checkpoint(path, {"step": 2})
+    assert torch.load(path, weights_only=True) == {"step": 1}      # the last good one, whole
+    assert not path.with_suffix(".tmp").exists()                   # and no half file left beside it

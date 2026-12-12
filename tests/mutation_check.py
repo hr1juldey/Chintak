@@ -28,6 +28,18 @@ MUTANTS = {
          ("b = min(flat.shape[0], a + int(chunk))",
           "            b = flat.shape[0]  # THE MUTANT: and it runs to the end of the level")]),
 }
+# The switch (the owner, 12 Dec: B, then A): wrong ideas in the TRAINER, where nothing would crash and the rows
+# would still be written. Each names its file.
+TRAIN_MUTANTS = {
+    "m6_a_lesson_that_asks_every_level_whatever_the_file_says": (
+        "scripts/writer_exp/printer_train.py",
+        [("top = int(k) if read.top_level is None else int(read.top_level)",
+          "    top = int(k)  # THE MUTANT: the file's last level is ignored")]),
+    "m7_a_lesson_that_asks_one_level_past_the_last_one_named": (
+        "scripts/writer_exp/printer_train.py",
+        [("return list(range(1, top + 1))",
+          "    return list(range(1, min(int(k), top + 1) + 1))  # THE MUTANT: one level past the last asked")]),
+}
 
 
 def break_one_line(text: str, start: str, new_line: str) -> str:
@@ -80,9 +92,11 @@ if code != 0 or failed or errored:
         print(f"    {ln}")
     raise SystemExit(1)
 caught = 0
-for name, wrong_idea in MUTANTS.items():
+every = ([(name, "scripts/writer_exp/printer.py", idea) for name, idea in MUTANTS.items()]
+         + [(name, file, idea) for name, (file, idea) in TRAIN_MUTANTS.items()])
+for name, file, wrong_idea in every:
     d = fresh(name)
-    f = d / "scripts" / "writer_exp" / "printer.py"
+    f = d / file
     edits = wrong_idea if isinstance(wrong_idea[0], tuple) else [wrong_idea]     # one line, or lines that belong together
     text = f.read_text()
     for start, new_line in edits:
@@ -96,4 +110,4 @@ for name, wrong_idea in MUTANTS.items():
         print(f"    red: {t}")
     for ln in errored[:3]:
         print(f"    {ln}")
-print(f"{caught} of {len(MUTANTS)} caught")
+print(f"{caught} of {len(every)} caught")

@@ -13,6 +13,12 @@ meaning = "THE NEEDLE. The printer's own coarse codes, levels 1 to 32, that equa
 high = "The reader can finish the job."
 low = "About 5: it guesses the most common code."
 
+[metric.asked_top_level]
+unit = "a level's number"
+meaning = "The last level the NEXT window's lesson asks for. The exam walks every level whatever it is. 48 is every level, the paper's way; 32 is the sketch alone, the cheaper lesson."
+high = "Every level is asked: the fine levels are being taught too."
+low = "The sketch alone is asked: the levels above it are not taught yet."
+
 [metric.train_loss_codes_nats]
 unit = "nats a code"
 meaning = "Cross-entropy on codes, all levels, the true codes shown below, the window's mean."

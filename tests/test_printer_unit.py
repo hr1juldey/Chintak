@@ -223,6 +223,19 @@ def test_outside_the_hole_the_walk_keeps_the_teacher_and_its_latent_is_built_fro
     assert sum(out["units"]) == 10 and all(len(r) == 3 for r in (out["codes"], out["right"], out["units"]))
 
 
+def test_the_sketch_never_looks_at_the_fine_levels_so_the_needle_is_one_quantity_on_both_sides_of_a_switch():
+    """The walk goes coarse to fine. So the coarse codes of a walk that stops at level 2 are those of a walk
+    over every level: a lesson asked for the sketch alone and one asked for every level are judged alike."""
+    m, tabs = tiny(seed=8)
+    inp, teacher = inputs_for((1, 2, 4))
+    m.eval()
+    sketch = PR.walk(m, FakeVQ(tabs), inp, teacher, [1, 2], soft=True)
+    whole = PR.walk(m, FakeVQ(tabs), inp, teacher, [1, 2, 3], soft=True)
+    assert len(whole["codes"]) == 3 and len(sketch["codes"]) == 2
+    assert all(torch.equal(a, b) for a, b in zip(sketch["codes"], whole["codes"][:2], strict=True))
+    assert sketch["right"] == whole["right"][:2] and sketch["units"] == whole["units"][:2]
+
+
 def test_the_walk_is_cold_at_birth_and_warms_on_one_page():
     m, tabs = tiny(seed=6)
     inp, teacher = inputs_for((1, 2, 4))

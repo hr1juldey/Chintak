@@ -4,7 +4,7 @@
 # A line that starts with # is an explanation, or a setting that is OFF.
 #
 # WHAT THE PRINTER TRAINER READS (scripts/writer_exp/printer_train.py): run.window_steps; data.sources
-# (kind, enabled, weight); data.mix.hole_sizes; signals.ce_codes (enabled, weight, alpha, asked);
+# (kind, enabled, weight); data.mix.hole_sizes; signals.ce_codes (enabled, weight, alpha, asked, top_level);
 # corruption (hi, lo); optim (lr, lr_scale, clip, weight_decay, warmup); walk (mode, temperature); frozen; beams;
 # phases. Any other setting stops the run at launch and is named: a knob that does nothing is worse than none.
 # To see what a run would read, without running:
@@ -37,12 +37,14 @@ weight = 0.25
 [data.mix]
 hole_sizes = [64, 128, 256, 512]                     # mixed (the owner, 8 Dec). One lesson in four is the judge's own hole.
 
-[signals.ce_codes]           # the printer's main food: cross-entropy on codes, all levels, true codes shown below
+[signals.ce_codes]           # the printer's main food: cross-entropy on codes, true codes shown below
 kind = "ce_codes"
 enabled = true
 weight = 1.0
 alpha = 0.0                  # the paper's equation 10. 0: every code position the same. 1: every level the same.
 asked = "hole"               # hole: only the hole's units are asked. all: every unit.
+# top_level = 32             # the last level the lesson asks for. Not written: every level (the paper). 32: the sketch alone.
+                             # A phase may set it: "signals.ce_codes.top_level" = 48, under [phases.set]: B, then A, with no stop.
 
 [corruption]
 hi = 0.9                     # the share of shown codes replaced at level 1 (the paper: a line falling by level)

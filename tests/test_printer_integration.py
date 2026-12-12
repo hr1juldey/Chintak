@@ -172,3 +172,46 @@ def test_a_walk_that_names_the_teacher_s_codes_is_spelled_by_the_reader_as_well_
     toks = TG.readout_tokens(rel.model, out["z_hat"][:, a:b])
     right = float((toks == truth[:, a:b]).float().mean())
     assert right >= 0.90, right                                           # the codebook and the reader spell the hole back
+
+
+def test_the_real_loop_goes_from_the_sketch_alone_to_every_level_under_itself(tmp_path):
+    """The week's plan (the owner, 12 Dec): the sketch alone first, then every level, with no stop. A phase
+    raises the last level asked through the same door as a fix. A hand edit at the wrong place is refused and said
+    (the entered phase sets it); in the phase's own table it lands at the next window. The lesson follows the file,
+    the exam keeps walking every level, and every row says which lesson comes next."""
+    d, gym = tmp_path / "switch", tmp_path / "switch" / "gym.toml"
+    d.mkdir()
+    text = gym_text(window=1, plain_steps=2)
+    text = text.replace('kind = "ce_codes"\n', 'kind = "ce_codes"\ntop_level = 32\n', 1)      # inside the signal's table
+    text = text.replace('"corruption.hi" = 0.9\n', '"corruption.hi" = 0.9\n"signals.ce_codes.top_level" = 48\n', 1)
+    lines = text.splitlines()                                  # setting lines exactly: the example's comments name them too
+    assert lines.count("top_level = 32") == 1 and lines.count('"signals.ce_codes.top_level" = 48') == 1
+    gym.write_text(text)
+    with (d / "run.log").open("w") as f:
+        p = subprocess.Popen([PY, "scripts/writer_exp/printer_train.py", *tiny_args(d, gym, 6)], cwd=ROOT, env=ENV,
+                             stdout=f, stderr=subprocess.STDOUT)
+        waited = 0
+        while waited < 600 and not any(r["step"] == 2 for r in rows(d)):     # the switch by the phase is behind it
+            time.sleep(1)
+            waited += 1
+        gym.write_text(text.replace("\ntop_level = 32\n", "\ntop_level = 20\n", 1))   # by hand, at the WRONG place: the entered phase sets it
+        waited2 = 0
+        while waited2 < 600 and not any(r["step"] == 3 for r in rows(d)):   # that refusal is behind it
+            time.sleep(1)
+            waited2 += 1
+        gym.write_text(text.replace('"signals.ce_codes.top_level" = 48\n', '"signals.ce_codes.top_level" = 20\n', 1))   # by hand, in the phase's own table
+        rc = p.wait(timeout=900)
+    log = (d / "run.log").read_text()
+    assert rc == 0 and waited < 600 and waited2 < 600, log[-3000:]
+    tops = {s: last_row(d, s)["asked_top_level"] for s in range(7)}
+    assert tops == {0: 32, 1: 32, 2: 48, 3: 48, 4: 20, 5: 20, 6: 20}, tops
+    assert "the lesson now asks levels 1 to 48" in log and "the lesson now asks levels 1 to 20" in log, log[-3000:]
+    changes = [json.loads(x) for x in (d / "gym_changes.jsonl").read_text().splitlines()]
+    assert [(c["origin"], c["accepted"]) for c in changes] == [
+        ("phase:plain", True), ("phase:near-miss", True), ("hand", False), ("hand", True)]
+    assert "signals.ce_codes.top_level: 32 -> 48" in changes[1]["changes"]
+    assert any("Edit it in the phase's table" in r for r in changes[2]["reasons"]), changes[2]   # said, never silently undone
+    assert changes[3]["changes"] == ["phases: changed", "signals.ce_codes.top_level: 48 -> 20"]   # the phase's table, and the lesson it now asks
+    exam = last_row(d, 6)
+    assert exam["sketch_codes_right_percent"] is not None and exam["level_48_codes_right_percent"] is not None   # every level is walked, whatever the lesson
+    assert json.loads((d / "summary.json").read_text())["steps_run"] == 6

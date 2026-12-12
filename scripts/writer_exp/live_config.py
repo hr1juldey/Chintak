@@ -111,6 +111,8 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
             bad.append(f"signal {name}: alpha 0 to 1")
         if s.get("asked", "hole") not in ("hole", "all"):
             bad.append(f"signal {name}: asked is hole or all")
+        if s.get("top_level") is not None and _int(bad, f"signal {name}: top_level", s["top_level"], 1) < 1:
+            bad.append(f"signal {name}: top_level: 1 or more")
         if s.get("kind") in ("table", "plugin") and not Path(str(s.get("path", ""))).is_file():
             bad.append(f"signal {name}: the file is not there: {s.get('path')!r}")
     for name, src in cfg.get("data", {}).get("sources", {}).items():
@@ -242,19 +244,25 @@ def phase_fixes(cfg: dict, name: str) -> list[dict]:
     return []
 
 
-def plan_problems(cfg: dict, frozen: dict | None = None) -> list[str]:
+def plan_problems(cfg: dict, frozen: dict | None = None, check=None) -> list[str]:
     """What has not happened yet, checked on paper: every fix of every cascade and every phase's settings,
     each applied to the file as it stands, must leave a config the door would take. Said before the run
-    starts and at every edit, never on the day it is time to apply it."""
+    starts and at every edit, never on the day it is time to apply it. `check` is the caller's own door
+    (the trainer's knows the codebook's count): what it would refuse is said here, before the run."""
     out = []
+
+    def judged(fixes: list[dict]) -> list[str]:
+        after = apply_fixes(cfg, fixes)
+        return validate(after, frozen) + (list(check(after)) if check else [])
+
     for name, b in cfg.get("beams", {}).items():
         for i, f in enumerate(b.get("cascade", []), 1):
             if "set" in f and "to" in f:
-                out += [f"beam {name}: fix {i}, applied: {r}" for r in validate(apply_fixes(cfg, [f]), frozen)]
+                out += [f"beam {name}: fix {i}, applied: {r}" for r in judged([f])]
     for ph in cfg.get("phases", []):
         fixes = phase_fixes(cfg, str(ph.get("name")))
         if fixes:
-            out += [f"phase {ph.get('name')}, its settings applied: {r}" for r in validate(apply_fixes(cfg, fixes), frozen)]
+            out += [f"phase {ph.get('name')}, its settings applied: {r}" for r in judged(fixes)]
     return out
 
 
@@ -322,18 +330,26 @@ def diff(old: dict, new: dict) -> list[str]:
 class Gym:
     """One live config. The trainer calls tick() once a window, after the row is written."""
 
-    def __init__(self, path: Path, frozen: dict | None = None, run_dir: Path | None = None) -> None:
-        self.path, self.frozen = Path(path), frozen
+    def __init__(self, path: Path, frozen: dict | None = None, run_dir: Path | None = None, check=None) -> None:
+        self.path, self.frozen, self.check = Path(path), frozen, check
         self.overlay_path = Path(run_dir) / "gym.overlay.json" if run_dir else None
         self.overlay: list[dict] = []
         if self.overlay_path is not None and self.overlay_path.is_file():
             self.overlay = json.loads(self.overlay_path.read_text())
         self.base = load(self.path)[0]                 # the file's own table at the last accepted read
         self.cfg, self.overlay = overlay_of(self.base, self.overlay)
-        reasons = validate(self.cfg, self.frozen) or plan_problems(self.cfg, self.frozen)
+        reasons = self._judge(self.cfg, planned=True)
         if reasons:
             raise SystemExit(f"{self.path}: the run may not start on this config: {reasons}")
         self.hash, self.version, self.history, self.last = hash_of(self.cfg), 0, [], None
+
+    def _judge(self, cfg: dict, planned: bool = False) -> list[str]:
+        """The door, in one place: the file's own reasons; what its plan would do, when the file itself is
+        clean; and the caller's own check (the trainer hands in the codebook's count). No path in forgets one."""
+        bad = validate(cfg, self.frozen) + (list(self.check(cfg)) if self.check else [])
+        if not bad and planned:                              # a file already refused is not judged again through its plan
+            bad = plan_problems(cfg, self.frozen, self.check)
+        return bad
 
     def _keep_overlay(self) -> None:
         if self.overlay_path is not None:
@@ -353,7 +369,7 @@ class Gym:
         new_hash = hash_of(cfg)
         if not reasons and new_hash == self.hash:
             return None
-        reasons = reasons or validate(cfg, self.frozen) or plan_problems(cfg, self.frozen)
+        reasons = reasons or self._judge(cfg, planned=True)
         changes = diff(self.cfg, cfg)
         if reasons:
             self.last = Change(False, reasons, changes, self.hash, new_hash)
@@ -375,7 +391,7 @@ class Gym:
             self.last = Change(True, [], [], self.hash, self.hash)
             return self.last
         cfg = apply_fixes(self.cfg, phase_fixes(self.cfg, name))
-        reasons = validate(cfg, self.frozen)
+        reasons = self._judge(cfg)
         if reasons:
             self.last = Change(False, reasons, [], self.hash, self.hash)
             return self.last
@@ -389,7 +405,7 @@ class Gym:
     def take_fix(self, beam: str, fix: dict) -> Change:
         """One fix of a beam's cascade, through the same door as a hand edit."""
         b, cfg = self.cfg.get("beams", {}).get(beam, {}), apply_fixes(self.cfg, [fix])
-        reasons = validate(cfg, self.frozen)
+        reasons = self._judge(cfg)
         if reasons:
             self.last = Change(False, reasons, [], self.hash, self.hash)
             return self.last

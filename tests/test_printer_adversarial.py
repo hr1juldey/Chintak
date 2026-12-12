@@ -493,6 +493,64 @@ def test_a_phase_whose_entry_is_refused_is_not_entered_and_it_is_said(tmp_path):
 
 # ---- the program's own door -------------------------------------------------------------------------------
 
+def test_a_last_level_the_codebook_does_not_have_is_refused_by_name_at_every_door(tmp_path):
+    """The file's door reads a file, not a codebook: 64 is a whole number to it. The trainer's doors know the
+    codebook's count (the card reads it from the release's own small config), and each says the level and the count."""
+    added = edited(('[walk]\nmode = "soft"', '[signals.ce_codes]\nkind = "ce_codes"\ntop_level = 64\n\n[walk]\nmode = "soft"'))
+    assert LC.validate(tomllib.loads(added)) == []                       # the file's door cannot know the codebook
+    assert PT.level_problem(tomllib.loads(added), 48) == ["signal ce_codes: top_level 64: this codebook has 48 levels"]
+    assert PT.level_problem(tomllib.loads(added.replace("top_level = 64", "top_level = 32")), 48) == []
+    d = tmp_path / "doors"
+    d.mkdir()
+    for extra in (["--gym-card"], ["--device", "cpu", "--width", "16", "--layers", "1", "--heads", "2", "--compile", "off", "--steps", "1"]):
+        (d / "gym.toml").write_text(added)
+        r = subprocess.run([PY, "scripts/writer_exp/printer_train.py", "--out", str(d), "--gym-config", str(d / "gym.toml"), *extra],
+                           cwd=ROOT, env=ENV, capture_output=True, text=True, timeout=600)
+        said = r.stdout + r.stderr
+        assert r.returncode != 0 and "top_level 64: this codebook has 48 levels" in said, (extra, said[-900:])
+        assert "Traceback" not in r.stderr, (extra, r.stderr[-900:])
+
+
+def test_an_edit_to_a_level_the_codebook_does_not_have_is_refused_and_the_run_keeps_its_lesson(tmp_path):
+    """A tired hand types 64 on a codebook of 48 at three in the morning. The file's door cannot know the count:
+    the trainer hands the count to the door. The edit is refused like any other, said and recorded, and the
+    run goes on under its last good lesson. The same check reads the plan on paper before the run."""
+    on = '[walk]\nmode = "soft"'
+    with32 = edited((on, '[signals.ce_codes]\nkind = "ce_codes"\ntop_level = 32\n\n' + on))
+    count = lambda cfg: PT.level_problem(cfg, 48)
+    path, run = gym_at(tmp_path, with32)
+    gym = LC.Gym(path, run_dir=run, check=count)
+    path.write_text(with32.replace("top_level = 32", "top_level = 64"))       # by hand, under a run
+    change = gym.tick(4, {"step": 4})
+    assert change is not None and not change.accepted
+    assert change.reasons == ["signal ce_codes: top_level 64: this codebook has 48 levels"]
+    assert gym.cfg["signals"]["ce_codes"]["top_level"] == 32                     # the last good lesson stays
+    path.write_text(with32.replace("top_level = 32", "top_level = 48"))         # the switch the week is for
+    change = gym.tick(8, {"step": 8})
+    assert change.accepted and change.diff == ["signals.ce_codes.top_level: 32 -> 48"]
+    planned = edited((on, '[signals.ce_codes]\nkind = "ce_codes"\ntop_level = 32\n\n' + on),
+                     ('{ set = "optim.lr_scale", to = 2.0, note = "twice the rate" }',
+                      '{ set = "signals.ce_codes.top_level", to = 64, note = "every level" }'))
+    cfg = tomllib.loads(planned)
+    assert LC.validate(cfg) == [] and LC.plan_problems(cfg) == []                # the file's own door cannot see it
+    assert LC.plan_problems(cfg, None, count) == [
+        "beam sketch_not_rising: fix 1, applied: signal ce_codes: top_level 64: this codebook has 48 levels"]
+
+
+def test_a_run_whose_file_asks_fewer_levels_may_not_fit_its_batch_under_that_lesson(tmp_path):
+    """--micro 0 fits the batch under the lesson as it stands. A run that may be switched to more levels under
+    itself could then die on memory at the switch. It is refused at launch, in plain words."""
+    d = tmp_path / "fit"
+    d.mkdir()
+    (d / "gym.toml").write_text(edited(('[walk]\nmode = "soft"', '[signals.ce_codes]\nkind = "ce_codes"\ntop_level = 32\n\n[walk]\nmode = "soft"')))
+    r = subprocess.run([PY, "scripts/writer_exp/printer_train.py", "--out", str(d), "--gym-config", str(d / "gym.toml"),
+                        "--device", "cpu", "--width", "16", "--layers", "1", "--heads", "2", "--compile", "off",
+                        "--steps", "1", "--micro", "0"], cwd=ROOT, env=ENV, capture_output=True, text=True, timeout=600)
+    said = r.stdout + r.stderr
+    assert r.returncode != 0 and "Name --micro" in said, said[-900:]
+    assert "Traceback" not in r.stderr, r.stderr[-900:]
+
+
 def test_the_program_refuses_at_its_own_door_and_says_why(tmp_path):
     d = tmp_path / "card"
     d.mkdir()
@@ -513,3 +571,6 @@ def test_the_program_refuses_at_its_own_door_and_says_why(tmp_path):
     r = subprocess.run([PY, "scripts/writer_exp/printer_train.py", "--out", str(d), "--gym-config", str(d / "gym.toml"),
                         "--gym-card"], cwd=ROOT, env=ENV, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and "refused: nothing" in r.stdout, r.stdout[-600:] + r.stderr[-600:]
+    r = subprocess.run([PY, "scripts/writer_exp/printer_train.py", "--out", str(d), "--gym-config", str(d / "nowhere.toml"),
+                        "--gym-card"], cwd=ROOT, env=ENV, capture_output=True, text=True, timeout=300)
+    assert r.returncode != 0 and "there is no file at" in r.stdout + r.stderr and "Traceback" not in r.stderr, r.stderr[-600:]

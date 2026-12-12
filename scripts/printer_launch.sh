@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# THE PRINTER, a long run: the ONE entry point (the codebook's launcher pattern). Manual start, cron nurse (every
+# 5 minutes), boot guard after a power cut.
+# Idempotent: a live unit -> exit 0. A run that stopped itself (STOP_REASON.txt) -> hold, until the owner removes
+# the file: the last resort is never undone by a machine. A run that is complete (summary.json) -> nothing to do.
+# A crash or a cut of the power is retried from the last checkpoint, at most three times in an hour; then it holds.
+# A checkpoint in the run's folder is ALWAYS resumed from: a relaunch without it trains from step 0 in silence,
+# while every health signal reads normal (the chronicle of 30 Nov). Read the trainer's own line, "resumed from".
+# Prove the job left the agent's cage (long-run, law 32): on the trainer's PID,
+#   cat /sys/fs/cgroup$(cut -d: -f3 /proc/<pid>/cgroup)/memory.max      -> 42949672960, never 4294967296
+UNIT=printer-week
+ROOT=/home/riju279/Documents/code/Chintak
+UV=/home/riju279/.local/bin/uv
+OUT=$ROOT/runs/printer/week_b_then_a
+GYM=$OUT/gym.toml
+LOG=$OUT/run.log
+FLAGS="--pages 8 --micro 8 --steps 181500 --exam-every 100 --exam-batch 24 --save-every 5 --compile on --mlflow --gym-config $GYM"
+export XDG_RUNTIME_DIR=/run/user/$(id -u)      # cron has no bus for systemctl --user without this
+mkdir -p "$OUT"
+say() { echo "$(date '+%F %T') $*" >> "$OUT/guard.log"; }
+[ -f "$GYM" ] || { say "hold: there is no gym file at $GYM"; exit 0; }
+[ -f "$OUT/STOP" ] && { say "hold: STOP present"; exit 0; }
+[ -f "$OUT/STOP_REASON.txt" ] && { say "hold: the run stopped itself: $(head -c 200 "$OUT/STOP_REASON.txt")"; exit 0; }
+[ -f "$OUT/summary.json" ] && { say "done: summary.json is there; nothing to launch"; exit 0; }
+if systemctl --user is-active --quiet "$UNIT"; then exit 0; fi
+n=$(grep ' launch: ' "$OUT/guard.log" 2>/dev/null | awk -v d="$(date -d '60 min ago' '+%F %T')" '$1" "$2 >= d' | wc -l)
+if [ "${n:-0}" -ge 4 ]; then say "hold: $n launches in the last hour; the owner reads $LOG"; exit 0; fi
+used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | head -1)
+if [ "${used:-0}" -gt 2500 ]; then say "gpu busy: ${used} MiB held by another program, not launching"; exit 0; fi
+RESUME=""
+[ -s "$OUT/checkpoint.pt" ] && RESUME="--resume $OUT/checkpoint.pt"
+if ! systemctl --user is-active --quiet codec_v2_mlflow; then
+  systemd-run --user --unit=codec_v2_mlflow -p MemoryMax=4G --collect --working-directory="$ROOT" \
+    /bin/bash -c "$UV run mlflow ui --backend-store-uri sqlite:///runs/mlflow.db --host 127.0.0.1 --port 5020 >> $ROOT/runs/mlflow_ui.log 2>&1"
+  say "mlflow page started on :5020"
+fi
+say "launch: gpu ${used:-?} MiB in use before start, $([ -n "$RESUME" ] && echo resuming || echo 'fresh start')"
+systemctl --user reset-failed "$UNIT" 2>/dev/null
+systemd-run --user --unit="$UNIT" -p MemoryMax=40G --collect --working-directory="$ROOT" \
+  --setenv=CUDA_VISIBLE_DEVICES=0 --setenv=UV_NO_SYNC=1 --setenv=HF_HUB_OFFLINE=1 --setenv=MLFLOW_DISABLE_AGENT_HINT=1 \
+  /bin/bash -c "echo \"=== \$(date '+%F %T') launch\" >> $LOG; $UV run python scripts/writer_exp/printer_train.py --out $OUT $RESUME $FLAGS >> $LOG 2>&1; echo \"EXIT=\$? at \$(date '+%F %T')\" >> $LOG"

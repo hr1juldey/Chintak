@@ -163,6 +163,21 @@ windows = 4
 """
 
 
+def test_the_last_level_asked_is_checked_like_the_rest_of_a_signal(tmp_path):
+    """32 is the sketch alone; not written is every level. The file's door cannot know the codebook's count:
+    the trainer's own door refuses a level beyond it."""
+    with_top = GOOD.replace('kind = "ce_codes"\nweight = 1.0\n', 'kind = "ce_codes"\nweight = 1.0\ntop_level = 32\n')
+    assert with_top != GOOD and validate(load(write(tmp_path, with_top))[0]) == []
+    for value, reason in (("0", "signal ce_codes: top_level: 1 or more"), ("-2", "signal ce_codes: top_level: 1 or more"),
+                          ('"many"', "signal ce_codes: top_level: a number, not 'many'"),
+                          ("2.5", "signal ce_codes: top_level: a whole number, not 2.5")):
+        assert validate(load(write(tmp_path, with_top.replace("top_level = 32", f"top_level = {value}")))[0]) == [reason], value
+    fix = with_top.replace('message = "The sketch is not learning."\n',
+                           'message = "The sketch is not learning."\ntell_for = 1\nwatch_after = 1\ntell_again = 1\nthen = "notify"\n'
+                           'cascade = [{ set = "signals.ce_codes.top_level", to = 48 }]\n')
+    assert fix != with_top and validate(load(write(tmp_path, fix))[0]) == []     # a cascade's fix may raise it: B to A goes through the door
+
+
 def test_phases_are_checked_like_the_rest(tmp_path):
     cfg, _ = load(write(tmp_path, PHASES))
     assert validate(cfg) == [] and [p["name"] for p in cfg["phases"]] == ["plain", "near-miss"]

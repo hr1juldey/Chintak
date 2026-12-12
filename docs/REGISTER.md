@@ -1,6 +1,6 @@
 # THE REGISTER: every question already answered. Read it before you propose a test.
 
-Built 12 Dec 2026 23:29 IST by `scripts/register_build.py`. Do not edit by hand:
+Built 13 Dec 2026 00:23 IST by `scripts/register_build.py`. Do not edit by hand:
 add the line to that script and rebuild.
 
 THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any
@@ -111,6 +111,8 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
    Answer: More than ten faults that an unattended run could have met, each fixed with its test kept (an alarm sent back to its first rung by a window without an exam; a warm-up the file named and nothing read; a metric nobody writes; a phase marked entered while its settings were refused; an example file reporting lessons it could not serve). Then five wrong copies of the printer: five of five turned tests red, the unbroken copy green first. The one copy that gives the same numbers was seen only by the two tests that watch the head's calls. The check found a fault of its own: the count of asked units was cut at every chunk's edge (4 at one chunk size, 6 at another).  Where: tests/mutation_check.py; tests/test_printer_adversarial.py
 38. 12 Dec: The pace by batch, by update size and by compile (the probe on the card: the owner's 'probe 15 mins or more').
    Answer: Eight short runs at the paper's model size, the same 96 pages each. The compile is the one cheap gain: 1.2187 pages a second against 1.0488, 16 percent, no more memory, the same loss to a part in a thousand. The batch is not a lever: 12 a batch gains about one percent, 16 dies on memory at its second step, 32 at once. The update size does not change the training pace. The card's fastest matrix product measured at 22.8 to 24.8 trillion a second; a page counted at 13.13 trillion for the generator with 48 levels. So this model cannot pass 1.74 to 1.89 pages a second here, and no kernel multiplies it. At the best setting a day buys 105,296 pages, the paper's smallest teaching 97.2 days, 500,000 pages 4.75 days. Levels 33 to 48 hold three quarters of the work and none of the sketch: asked for levels 1 to 32 only, a page would cost 34 to 53 percent (an estimate: the encoder's share of a step is not measured). The reading is in the kernels note's second reading; the probe's own rows and logs are in runs/printer_probe/.  Where: docs/design/CUSTOM_KERNELS_2026-12-12.md
+39. 13 Dec: Can a run start from B (the sketch alone, levels 1 to 32) and switch to A (every level) online, by its file, with no stop? (the owner, 12 Dec, 23:35)
+   Answer: Yes: built, tested, and proven on the card. The setting is signals.ce_codes.top_level: 32 the sketch alone, 48 every level, not written every level (the paper's way). A phase raises it through the same door as a fix. A hand edit must go in the ENTERED phase's own table: elsewhere the door refuses it and says so, because the phase's setting would win. The exam walks every level whatever the lesson asks (the coarse levels never look at the fine ones), so the needle is one quantity on both sides. On the card, under a compiled run of 12 updates: the lesson asked levels 1 to 32, a phase's budget switched it to 48 at step 8, exit 0, card memory unchanged. B trains at 4.231 pages a second against 1.2187 for every level. In B the hole's tokens read low: the fine levels are not taught yet.  Where: tests/test_printer_integration.py
 
 ## 5. Open. Asked, never answered. A new proposal may live only here.
 
@@ -118,7 +120,7 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 2. Several samples with the TESTS choosing, then training on the keepers (the plan's third rung): read once on 3 Dec for one plain model (pl006, 4 tries: 1 of 28 parsed and passed). Never for a writer in the system, and never with training on the keepers.
 3. The SWE-rebench-V2 container set on this machine (the owner's chosen test of 5 Dec): never pulled here, and Kolkata's K1 never reported. Is it needed, now that our own 625 judged episodes are here?
 4. The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.
-5. Does the paper's recipe, run as written, write the sketch of unseen code (80 of 100 codes at levels 1 to 32)? The smoke of 12 Dec gives no reading: 96 pages. At the best pace measured on this card (the probe of 12 Dec, the compile on) the paper's smallest teaching is 97 days of card, and two or three days buy 211,000 or 316,000 pages. The size and the days are the owner's to say. Until a real run gives a number: open.
+5. Does the paper's recipe, run as written, write the sketch of unseen code (80 of 100 codes at levels 1 to 32)? The smoke of 12 Dec gives no reading: 96 pages. At the best pace measured on this card (the probe of 12 Dec, the compile on) the paper's smallest teaching is 97 days of card, and two or three days buy 211,000 or 316,000 pages. The size and the days are the owner's to say. The owner said them (12 Dec, 23:35): one full week, B for the first two or three days, then A (configs/gym.week_2026-12-13.toml). Until that run gives a number: open.
 
 ## 6. Every failure and defect on record (from the failure log's own headings)
 
@@ -316,5 +318,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 64
+28 Nov 19; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 65
 

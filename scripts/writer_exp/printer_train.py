@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -56,7 +57,7 @@ IST = PT0.IST
 # What this build reads from the gym's file. A setting it does not read stops the run at launch: a knob
 # that does nothing is worse than none (the owner: it must never go on silently).
 READ = {"run": {"window_steps"}, "optim": set(LC.OPTIM_KEYS), "walk": {"mode", "temperature"},
-        "corruption": {"hi", "lo"}, "signals": {"kind", "enabled", "weight", "alpha", "asked"}}
+        "corruption": {"hi", "lo"}, "signals": {"kind", "enabled", "weight", "alpha", "asked", "top_level"}}
 STRICT = ("run", "optim", "walk", "corruption", "pull_up", "plasticity")
 
 
@@ -85,6 +86,7 @@ class Readings:
     corrupt_lo: float = 0.1
     alpha: float = 0.0
     asked: str = "hole"
+    top_level: int | None = None           # the last level the lesson asks for. Not written: every level (the paper)
     clip: float = 1.0
     weight_decay: float = 0.1
     lr_scale: float = 1.0
@@ -104,18 +106,56 @@ class Readings:
                    lr=(float(o["lr"]) if o.get("lr") is not None else None), walk=str(w.get("mode", "soft")),
                    temperature=float(w.get("temperature", 1.0)),
                    hole_sizes=tuple(int(x) for x in (sizes or SIZES)),
-                   warmup=(int(o["warmup"]) if o.get("warmup") is not None else None))
+                   warmup=(int(o["warmup"]) if o.get("warmup") is not None else None),
+                   top_level=(int(s["top_level"]) if s.get("top_level") is not None else None))
 
     def in_words(self) -> str:
         own = "" if self.lr is None else f" x{self.lr:g}"
+        asks = "every level" if self.top_level is None else f"levels 1 to {self.top_level}"
         return (f"the codes weigh {self.weight:g}; corruption {self.corrupt_hi:g} at level 1 falling to {self.corrupt_lo:g} "
-                f"at the last; alpha {self.alpha:g}; asked: {self.asked}; clip {self.clip:g}; weight decay {self.weight_decay:g}; "
+                f"at the last; alpha {self.alpha:g}; asked: {self.asked}; asks {asks}; clip {self.clip:g}; weight decay {self.weight_decay:g}; "
                 f"learning rate x{self.lr_scale:g}{own}; walk {self.walk}")
 
 
 def level_weights(read: Readings, levels: list) -> list[float]:
     """The weight of ONE code position at each level (the paper, equation 10) times the signal's weight."""
     return [read.weight * w for w in PR.unit_weights(levels, read.alpha)]
+
+
+def asked_levels(read: Readings, k: int) -> list[int]:
+    """The levels ONE lesson asks for: 1 up to the last one named. Not named: every level, as the paper asks
+    (Algorithm 1). 32 is the sketch alone, the cheaper lesson (the owner, 12 Dec: the first days of the week's
+    run). A level this codebook does not have stops the run, by name."""
+    top = int(k) if read.top_level is None else int(read.top_level)
+    if not 1 <= top <= int(k):
+        raise StopRun(f"signal {SIGNAL}: top_level {top}: this codebook has {int(k)} levels")
+    return list(range(1, top + 1))
+
+
+def level_problem(cfg: dict, k: int) -> list[str]:
+    """The last-level setting against the codebook's own count: nothing, or the one reason. This is the check
+    the trainer hands to the door, which reads a file and cannot know a codebook."""
+    try:
+        asked_levels(Readings.from_config(cfg), k)
+    except StopRun as e:
+        return [str(e)]
+    return []
+
+
+def release_levels(release: Path) -> int:
+    """The codebook's count of levels, read from the release's own small config: no weights are loaded. 0 when
+    it cannot be read: a door then says the last level asked is not checked, and never guesses a count."""
+    try:
+        return len(json.loads((Path(release) / "config.json").read_text())["levels"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+
+
+def lesson_call(model, inp: dict, teacher: list, read: Readings, levels: list, k: int, scale: float, info: dict) -> None:
+    """What one micro-batch asks of the loss: the levels the file names, no more. Read at the window, so an
+    edit of the last level asked lands at the next window like every other setting, with no stop."""
+    PR.printer_loss(model, inp, teacher, level_weights(read, levels), asked_levels(read, k), backward_each=True,
+                    scale=scale, ask_all=read.asked == "all", info=info)
 
 
 def live_lrs(lrs: list[float], lr_scale: float, lr_cfg: float | None, launch_lr: float) -> list[float]:
@@ -154,7 +194,8 @@ def example_row(cfg: dict, n_levels: int) -> dict:
     row = {"step": None, "window_seconds": None, "training_seconds": None, "pages_a_second": None,
            "examples_seen_count": None, "train_loss_codes_nats": None, "train_loss_ce_codes_nats": None,
            "gym_config_version": None, "gym_phase_index": None, "card_memory_peak_mebibytes": None,
-           "sketch_codes_right_percent": None, "hole_tokens_right_percent": None, "holes_exact_percent": None}
+           "sketch_codes_right_percent": None, "hole_tokens_right_percent": None, "holes_exact_percent": None,
+           "asked_top_level": None}
     for name in (cfg.get("data", {}).get("sources") or {}):
         row[f"mix_{name}_asked_percent"], row[f"mix_{name}_served_percent"] = None, None
     for k in range(1, int(n_levels) + 1):
@@ -309,9 +350,22 @@ def checkpoint_payload(model_sd: dict, opt_sd: dict, step: int, examples: int, g
 
 
 def save_checkpoint(path: Path, payload: dict) -> None:
+    """Written under a temporary name, flushed to the drive, then put in place with one rename: a cut of the
+    power at any moment leaves the last good checkpoint whole under its name, never a half one. A write that
+    fails takes its half away and says so: the last good one stays."""
     path, tmp = Path(path), Path(path).with_suffix(".tmp")
-    torch.save(payload, tmp)
-    tmp.replace(path)
+    try:
+        with tmp.open("wb") as f:
+            torch.save(payload, f)
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(path)
+    except BaseException:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass                                            # the write's own error is the one to hear
+        raise
 
 
 # ---- the card -------------------------------------------------------------------------------------------
@@ -371,7 +425,7 @@ class Run:
         self.levels = [int(x) for x in self.rel.levels]
         self.n_codes = int(self.rel.config["model"]["codes"])
         self.K = len(self.levels)
-        self.which = list(range(1, self.K + 1))                 # every level asked (the paper, Algorithm 1)
+        self.every = list(range(1, self.K + 1))                  # the EXAM walks every level, whatever the lesson asks
         self.vq = self.rel.model.vq
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(BODY)
@@ -382,7 +436,8 @@ class Run:
         self.cache = Path(a.cache)
         self.cache.mkdir(parents=True, exist_ok=True)
         self.gen = torch.Generator(device=self.dev).manual_seed(int(a.seed))
-        self.gym = LC.Gym(Path(a.gym_config), frozen=self.frozen(), run_dir=self.out) if a.gym_config else None
+        self.gym = (LC.Gym(Path(a.gym_config), frozen=self.frozen(), run_dir=self.out,
+                           check=lambda cfg: level_problem(cfg, self.K)) if a.gym_config else None)   # the door knows the codebook's count
         cfg = self.gym.cfg if self.gym else {}
         bad = (unread(cfg) + unread_plan(cfg) + unwritten(cfg, example_row(cfg, self.K))
                + undeclared(example_row(cfg, self.K), self.registry))
@@ -395,6 +450,11 @@ class Run:
             if not change.accepted:
                 raise SystemExit(f"the first phase '{names[0]}' may not begin: {change.reasons}")
             self.gym.record(change, 0, self.out, origin=f"phase:{names[0]}")
+        self.asked_top = None                                   # the lesson's last level, as it was last said
+        if int(a.micro or 0) == 0 and asked_levels(self.readings(), self.K)[-1] < self.K:
+            raise SystemExit("--micro 0 fits the batch under the lesson as it stands, and this file asks for fewer levels "
+                             "than the codebook has: switched to more levels under the run, it could die on memory at "
+                             "the switch. Name --micro (8 fits every level on this card).")
         self.load_pages()
         self.load_bias()
 
@@ -452,6 +512,15 @@ class Run:
     def window_steps(self) -> int:
         return int(self.gym.cfg.get("run", {}).get("window_steps", 100)) if self.gym else int(self.a.window)
 
+    def lesson_top(self) -> int:
+        """The last level the NEXT window's lesson asks for; said aloud when it changes. The file's door has
+        already refused a level this codebook does not have, so what is left can only be a good one."""
+        top = asked_levels(self.readings(), self.K)[-1]
+        if top != self.asked_top:
+            self.say(f"the lesson now asks levels 1 to {top} of {self.K}")
+            self.asked_top = top
+        return top
+
     def inputs(self, codes: torch.Tensor, pages_np: np.ndarray, spans) -> dict:
         x = torch.as_tensor(np.asarray(pages_np, dtype=np.int64), device=self.dev)
         with autocast_ctx(self.dev, self.amp):
@@ -460,7 +529,7 @@ class Run:
 
     def micro(self, model, read: Readings, plan, scale: float, info: dict) -> None:
         """One micro-batch: the conditioning codes corrupted (the paper, Algorithm 1, step 2), the true codes
-        kept as labels, the loss sent backward a level at a time."""
+        kept as labels, the loss sent backward a level at a time, for the levels the file asks and no more."""
         model.train()
         idx = self.train_idx[np.asarray([p for p, _ in plan])]
         spans = [s for _, s in plan]
@@ -468,8 +537,7 @@ class Run:
         shown = PR.corrupt_codes(codes, self.levels, read.corrupt_hi, read.corrupt_lo, self.n_codes, self.gen)
         inp = self.inputs(shown, self.pool[idx], spans)
         with autocast_ctx(self.dev, self.amp):
-            PR.printer_loss(model, inp, TG.split_codes(codes, self.levels), level_weights(read, self.levels), self.which,
-                            backward_each=True, scale=scale, ask_all=read.asked == "all", info=info)
+            lesson_call(model, inp, TG.split_codes(codes, self.levels), read, self.levels, self.K, scale, info)
 
     def fit_micro(self, model, read: Readings) -> int:
         """The most pages that fit on the card at once, found by trying."""
@@ -489,7 +557,10 @@ class Run:
     def exam(self, model, read: Readings) -> dict:
         """THE NEEDLE. The printer walks all 48 levels on the judge pages' holes with nothing handed, its own
         codes feeding the next level. sketch_codes_right_percent: its coarse codes (levels 1 to 32) that equal
-        the codebook's. Then the reader spells the hole and its tokens are counted."""
+        the codebook's. Then the reader spells the hole and its tokens are counted.
+        Every level is walked whatever the lesson asks (the owner, 12 Dec: B, then A). The coarse levels never
+        look at the fine ones, so the needle is one quantity on both sides of a switch, and no true fine code
+        is ever handed to the reader: in B the token number reads LOW, and that is the truth about the product."""
         model.eval()
         right, units = [0] * self.K, [0] * self.K
         tok_right, exact = [], 0
@@ -500,7 +571,7 @@ class Run:
             spans = [JUDGE_HOLE] * len(pages_np)
             with autocast_ctx(self.dev, self.amp):
                 out = PR.walk(model, self.vq, self.inputs(codes, pages_np, spans), TG.split_codes(codes, self.levels),
-                              self.which, soft=read.walk == "soft", temperature=read.temperature)
+                              self.every, soft=read.walk == "soft", temperature=read.temperature)
                 truth = torch.as_tensor(np.asarray(pages_np, dtype=np.int64), device=self.dev)
                 toks = TG.readout_tokens(self.rel.model, out["z_hat"][:, JUDGE_HOLE.a:JUDGE_HOLE.b])
             eq = toks == truth[:, JUDGE_HOLE.a:JUDGE_HOLE.b]
@@ -599,7 +670,7 @@ class Run:
         first = {"step": state["step"], **self.exam(model, self.read)}
         self.write_row(dict(example_row(self.gym.cfg if self.gym else {}, self.K), **first,
                             gym_config_version=self.gym.version if self.gym else None, gym_phase_index=state["phase"],
-                            card_memory_peak_mebibytes=self.peak_mib()), ml)
+                            asked_top_level=self.lesson_top(), card_memory_peak_mebibytes=self.peak_mib()), ml)
         self.say(f"before the first step: the needle {first['sketch_codes_right_percent']} of 100 coarse codes right, "
                  f"the hole's tokens {first['hole_tokens_right_percent']}")
         t_window, t_train, pages_window, train_ce, train_units, windows = time.time(), 0.0, 0, 0.0, 0, 0
@@ -637,9 +708,11 @@ class Run:
             done = False
             try:
                 end_of_window(self.gym, state, row, self.out, self.say)
+                row["asked_top_level"] = self.lesson_top()   # the lesson the NEXT window runs on
             except Finished as e:                               # the last phase ended by its own gate: complete, not stopped
                 self.say(str(e))
                 done = True
+                row["asked_top_level"] = self.lesson_top()
             finally:
                 self.write_row(row, ml)
             windows += 1
@@ -709,13 +782,24 @@ def main(argv=None) -> int:
         apply_smoke(a)
     if int(a.steps) < 1 or int(a.pages) < 1 or int(a.micro or 0) < 0 or int(a.micro or 1) < 1:
         raise SystemExit("--steps and --pages are one or more; --micro is one or more, or 0 to let the first step say")
+    if a.gym_config and not Path(a.gym_config).is_file():
+        raise SystemExit(f"--gym-config: there is no file at {a.gym_config}")
     if a.gym_card:
         cfg, h = LC.load(Path(a.gym_config))
-        bad = ((LC.validate(cfg) or LC.plan_problems(cfg)) + unread(cfg) + unread_plan(cfg)
-               + unwritten(cfg, example_row(cfg, 0)))
+        k = release_levels(Path(a.release))                  # the codebook's count, from its own small config: no weights
+        count = (lambda c: level_problem(c, k)) if k else None
+        bad = list(LC.validate(cfg) or (level_problem(cfg, k) if k else []))   # a file already refused is not judged again through its plan
+        bad += (LC.plan_problems(cfg, None, count) if not bad else []) + unread(cfg) + unread_plan(cfg)
+        bad += ([] if k else ["the release's own config names no levels: the last level asked is not checked at this door"])
+        bad += unwritten(cfg, example_row(cfg, k))
+        try:
+            words = Readings.from_config(cfg).in_words()
+        except (TypeError, ValueError):                      # a word where a number belongs: the door's reasons say it
+            words = "(the readings cannot be put in words: the reasons below say why)"
         print(f"{a.gym_config} (version {h})")
-        for sec in ("run", "optim", "walk", "corruption"):
+        for sec in ("run", "optim", "walk", "corruption", "signals"):
             print(f"  [{sec}] {cfg.get(sec, {})}")
+        print(f"  codebook: {k or 'not read'} levels; {words}")
         print(f"  sources: {cfg.get('data', {}).get('sources', {})}")
         print(f"  phases: {[p.get('name') for p in cfg.get('phases', [])]}; beams: {list(cfg.get('beams', {}))}")
         print("  refused: " + ("; ".join(bad) if bad else "nothing"))
