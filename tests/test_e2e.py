@@ -327,8 +327,12 @@ def test_the_trainer_runs_end_to_end(tmp_path):
     assert "a right answer" not in ET.judge_line(quiet, 0.0) and "reading []" in ET.judge_line(quiet, 0.0)
     text = (out / "examples.txt").read_text()
     assert text.count("--- THE TRUTH") == 1 and "--- THE ANSWER" in text and "INSTRUCTION: " in text
+    taught = [f for r in rows for f, n in r["forms"].items() for _ in range(n)]
+    assert set(taught) == {"F1", "F2", "F3", "F4"} and len(taught) == 12, "the pool's order is walked, not one lesson again"
     with pytest.raises(SystemExit):
         tiny_run(w, ["--out", str(out), *RUN_ARGS])
+    with pytest.raises(SystemExit, match="did not fall"):                        # a run that taught nothing is no reading
+        tiny_run(w, ["--out", str(tmp_path / "flat"), *[x for x in RUN_ARGS if x not in ("--loss-fall", "-1")], "--loss-fall", "100000"])
 
 
 def test_the_smoke_flag_is_a_whole_run_in_twelve_steps(tmp_path):
@@ -369,7 +373,8 @@ def test_the_budget_cuts_the_steps_once_the_pace_is_measured(tmp_path, monkeypat
 def test_exam_b_is_the_judge_hole_in_the_judge_pages():
     """Catches: exam B walked with another hole than the judge's, without the page's context, or as a pool lesson."""
     pages = page_batch(3, seed=9).numpy()
-    hole = DT.Span(384, 640)
+    hole = ET.judge_hole(1024)
+    assert hole == DT.Span(384, 640) and ET.judge_hole(32) == DT.Span(12, 20)      # the record's own hole, and the tests' page
     items = ET.plain_lessons(pages, ["python", "c", "rust"], hole, MARKERS)
     assert [it.hole for it in items] == [256, 256, 256] and [it.span for it in items] == [(384, 640)] * 3
     assert [it.lang for it in items] == ["python", "c", "rust"] and [it.page_no for it in items] == [0, 1, 2]

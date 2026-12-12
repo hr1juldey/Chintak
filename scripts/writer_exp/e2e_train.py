@@ -29,6 +29,7 @@ import copy
 import json
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -210,6 +211,13 @@ def plain_lessons(judge_pages: np.ndarray, judge_langs: list, hole: DT.Span, mar
             for i, (pg, lang) in enumerate(zip(np.asarray(judge_pages), judge_langs, strict=True))]
 
 
+def judge_hole(page_len: int) -> DT.Span:
+    """Exam B's hole in a judge page: its middle 256 tokens when the page has them (384 to 640 in a page of 1,024), else
+    the middle two eighths (the tests' page of 32: 12 to 20)."""
+    size = min(EXAM_HOLE, page_len // 4)
+    return DT.Span((page_len - size) // 2, (page_len + size) // 2)
+
+
 class Pages:
     """The pages of the stack with the codebook's codes of each: the pool (F1 and F2 lessons), the judge pages, the
     reference pages (the head's start and the floors). `hole`: exam B's hole in a judge page."""
@@ -219,7 +227,7 @@ class Pages:
         self.pool, self.bank_pool = np.asarray(pool), bank_pool
         self.judge_pages, self.bank_judge, self.judge_langs, self.ref_bank = np.asarray(judge_pages), bank_judge, list(judge_langs), ref_bank
         self.markers, self.levels, self.n_codes, self.page_len = markers, list(levels), int(n_codes), int(page_len)
-        self.hole = hole or DT.Span(self.page_len * 3 // 8, self.page_len * 5 // 8)      # 384 to 640 in a page of 1,024
+        self.hole = hole or judge_hole(self.page_len)
 
 
 class Encoder:
@@ -384,31 +392,33 @@ class E2E:
         for g, lr in zip(self.opt.param_groups, self.lrs, strict=True):
             g["lr"] = lr_at(it, self.a.warmup, lr, total)
         self.opt.zero_grad(set_to_none=True)
-        loss, right, units = 0.0, 0, 0
+        loss, right, units, forms = 0.0, 0, 0, []
         for r in rows:
             one, out = self.walk_batch(batch_of([self.pool.train[r]], self.pool.codes[[r]], self.markers.pad), teach_at=k)
             (one / len(rows)).backward()
             hits, n = EE.hits(out, k)
-            loss, right, units = loss + float(one.detach()), right + hits, units + n
+            loss, right, units, forms = loss + float(one.detach()), right + hits, units + n, forms + [self.pool.train[r].form]
         norm = torch.nn.utils.clip_grad_norm_(self.trainables(), 1.0)
         self.opt.step()
         return {"step": it, "level": k, "loss": round(loss / len(rows), 4), "right_pct": round(100.0 * right / max(1, units), 2),
-                "units": units, "gnorm": round(float(norm), 4), "lr": [g["lr"] for g in self.opt.param_groups]}
+                "units": units, "gnorm": round(float(norm), 4), "lr": [g["lr"] for g in self.opt.param_groups], "forms": forms}
 
     def train(self, log, t0: float) -> dict:
         """The planned steps (the budget may cut them once the pace is measured), a row and an exam on their turns."""
-        planned, taught, peak, curve, row = int(self.a.steps), 0.0, 0.0, [], {}
+        planned, taught, peak, curve, row, forms = int(self.a.steps), 0.0, 0.0, [], {}, []
         it = 0
         while it < planned:
             it += 1
             t = time.time()
             row = self.step(it, planned)
             taught += time.time() - t
+            forms, row["forms"] = forms + row["forms"], dict(sorted(Counter(forms + row["forms"]).items()))   # since the last row
             row.update({"s_per_step": round(taught / it, 4), "elapsed_s": round(time.time() - t0, 1),
                         "gpu": PT.gpu_state() if self.dev.type == "cuda" else {"gpu_mib": None, "gpu_c": None}})
             peak = max(peak, torch.cuda.max_memory_allocated(self.dev) / 2 ** 30) if self.dev.type == "cuda" else peak
             if it % self.a.row_every == 0:
                 log.row(row)
+                forms = []
                 say(f"step {it}: loss {row['loss']}, own codes right {row['right_pct']} of 100 at level {row['level']}, "
                     f"{row['s_per_step']} s a step, card {row['gpu']}", self.run)
                 planned = cut_steps(row["s_per_step"], self.a.budget_minutes, planned) if it == self.a.row_every else planned
@@ -526,7 +536,7 @@ def load_pages(a, rel, markers: DT.Markers) -> Pages:
     codes_pool, codes_eval = bank[:len(pool)], bank[len(pool):]
     return Pages(pool, codes_pool, pages_eval[judge_idx], codes_eval[torch.as_tensor(judge_idx, device=dev)],
                  [str(langs[i]) for i in judge_idx], codes_eval[torch.as_tensor(teach_idx, device=dev)], markers,
-                 rel.levels, int(rel.config["model"]["codes"]), FRAME, DT.Span((FRAME - EXAM_HOLE) // 2, (FRAME + EXAM_HOLE) // 2))
+                 rel.levels, int(rel.config["model"]["codes"]), FRAME, judge_hole(FRAME))
 
 
 def load_pool(a, rel, markers: DT.Markers, pages: Pages) -> EP.Pool:
