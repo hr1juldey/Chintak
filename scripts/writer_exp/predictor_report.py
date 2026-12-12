@@ -47,6 +47,9 @@ def rung_lines(name: str, s: dict, writer: dict) -> list[str]:
     out.append(f"  free writing: own codes {spread_text(free)} percent of tokens right; the writer's is {writer['free']}; "
                f"the teacher's codes read {f(free['teacher']['mean']) if free else 'none'}"
                if free else "  free writing: not measured in this rung")
+    out.append(f"  against the writer, by the bounds: codes {place(exam['l32'], writer['level32'])}, "
+               f"gain {place(exam['gain'], writer['gain'])}"
+               + (f", free writing {place(free, writer['free'])}" if free else ""))
     out.append("  by language, level 32 percent: " + ", ".join(f"{k} {f(v.get('level32_pct') if isinstance(v, dict) else v)} ({v.get('pages', '?')} pages)" for k, v in exam["by_lang"].items()))
     held, seen = s.get("held240"), s.get("train240")
     out.append(f"  held-out gain {gain_text(held['gain']) if held else 'none'}; the same count of training pages "
@@ -167,15 +170,23 @@ def report_lines(order: list[str], summaries: dict[str, dict], w: dict | None = 
     return [f"{i}. {line}" if not line.startswith("  ") else line for i, line in enumerate(out, 1)]
 
 
+def place(spread: dict, writer: float) -> str:
+    """Where a mark sits against the writer's, by the bounds of its spread: above, below, or at it (inside)."""
+    if spread["low"] > writer:
+        return "above"
+    return "below" if spread["high"] < writer else "at"
+
+
 def ladder_reading(one: dict, two: dict) -> str:
-    """The plan's (b) and (c) from two exams, each with its l32 spread: (b) only the big rung beats, (c) neither.
-    Beating is predictor_train.codes_beat, the one definition."""
-    a, b = PT.codes_beat(one), PT.codes_beat(two)
-    if not a and b:
-        return "(b): the small rung does not beat the writer on codes, the big one does"
-    if not a and not b:
-        return "(c): neither rung beats the writer on codes: the body is not the missing part"
-    return "no reading (b) or (c): the small rung itself beats the writer on codes"
+    """The plan's (b) and (c) by their letter, from two exams. (b): rung 1 sits at the writer and rung 2 is above it.
+    (c): both sit at the writer, inside the spread. A rung that is above the writer by less than the plan's margin
+    is none of the two: said so. It is never bent into (c)."""
+    where = [place(one["l32"], PT.WRITER["level32"]), place(two["l32"], PT.WRITER["level32"])]
+    if where == ["at", "above"]:
+        return "(b): rung 1 sits at the writer, rung 2 is clearly above it on codes"
+    if where == ["at", "at"]:
+        return "(c): both rungs sit at the writer on codes, inside the spread"
+    return f"no reading (b) or (c) by the letter: on codes rung 1 sits {where[0]} the writer, rung 2 {where[1]}"
 
 
 def main(argv=None) -> int:

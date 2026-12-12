@@ -49,14 +49,17 @@ def test_r3_the_floor_is_told_with_its_cost_and_the_gain_s_meaning():
     assert "guessing itself sits about 0.23 under that line" in text
 
 
-def test_r4_the_ladder_s_reading_uses_the_low_bound_and_the_one_definition_of_beating():
-    beat = {"l32": {"low": 66.0, "mean": 70.0}}
-    weak = {"l32": {"low": 40.0, "mean": 69.0}}           # a mean past the bar inside a wide spread: no beating
-    assert PR.ladder_reading(weak, beat).startswith("(b)")
-    assert PR.ladder_reading(weak, weak).startswith("(c)")
-    assert PR.ladder_reading(beat, beat).startswith("no reading")
+def test_r4_the_ladder_s_reading_keeps_the_plan_s_own_words_and_the_bounds():
+    at = {"l32": {"low": 45.0, "high": 56.0}}        # the writer's 50.89 lies inside the spread
+    above = {"l32": {"low": 55.4, "high": 59.2}}     # above the writer, by less than the plan's 15 points
+    below = {"l32": {"low": 46.1, "high": 49.5}}     # under the writer, outside the spread
+    assert PR.place(at["l32"], 50.89) == "at" and PR.place(above["l32"], 50.89) == "above" and PR.place(below["l32"], 50.89) == "below"
+    assert PR.ladder_reading(at, above).startswith("(b)") and PR.ladder_reading(at, at).startswith("(c)")
+    assert PR.ladder_reading(below, above) == "no reading (b) or (c) by the letter: on codes rung 1 sits below the writer, rung 2 above"
+    assert PR.ladder_reading(above, above).startswith("no reading")     # what the 12 Dec runs did: never read as (c)
     lines = PR.report_lines(["r1", "r2"], {"r1": toy("1"), "r2": toy("2")})
     assert lines[-1].startswith(f"{len(lines)}. the ladder, rung 1 against rung 2")
+    assert "  against the writer, by the bounds: codes above, gain below, free writing at" in lines   # the toy: 55.0 past 50.89; 0.57 under 0.774; 21.19 inside 18 to 27
 
 
 def test_r5_the_report_has_no_branch_inside_a_branch_and_no_loop_inside_a_loop():
