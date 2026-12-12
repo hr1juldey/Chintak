@@ -29,6 +29,12 @@ def ladder(b: dict, f: int) -> tuple[str, str, dict | None]:
     return "notify", f"telling. No fix is planned for this alarm, window {min(spent, again)} of {again}", None
 
 
+def readings(rows: list[dict], metric, n: int) -> list[float]:
+    """A metric's values in the last `n` rows that HAVE one. A key present with no value (a window without
+    an exam) is not a reading. The alarms and the phases' gates both read through this."""
+    return [float(r[metric]) for r in rows[-n:] if r.get(metric) is not None] if metric else []
+
+
 def judge(cfg: dict, rows: list[dict], state: dict | None = None) -> list[dict]:
     """Every beam that fires on the last row. An event: beam, then (notify, apply or stop), message, reading,
     step, note, and fix when then is apply."""
@@ -42,7 +48,7 @@ def judge(cfg: dict, rows: list[dict], state: dict | None = None) -> list[dict]:
             st = state[name] = {"cascade": b.get("cascade", []), "fired": 0}     # a new plan starts over
         rule, metric = b.get("rule"), b.get("metric")
         n, fired, why = int(b.get("windows", 1)), False, ""
-        vals = [float(r[metric]) for r in rows[-n:] if metric in r] if metric else []
+        vals = readings(rows, metric, n)
         if rule == "flat" and len(vals) == n and n >= 2:
             tol = float(b.get("tolerance", 0.0))
             tolerance = tol * (sum(vals) / len(vals)) / 100.0 if b.get("percent") else tol

@@ -43,6 +43,18 @@ meaning = "Lessons the run has seen since its start. It only grows."
 high = "Late in the run."
 low = "Early in the run."
 
+[metric.training_seconds]
+unit = "seconds"
+meaning = "The window's steps alone, without the exam. pages_a_second is counted on these."
+high = "The card or the feeder is slow."
+low = "As designed."
+
+[metric.card_memory_peak_mebibytes]
+unit = "MiB"
+meaning = "The card's memory at its highest since the run began, as torch counts what it allocated."
+high = "Near the card's 12,288: the micro-batch is too large."
+low = "As designed."
+
 [metric.gym_config_version]
 unit = "a count"
 meaning = "Which version of gym.toml was live in that window. Version 0 is the file at launch."

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import math
 
+from scripts.writer_exp.beams import readings
+
 WAIT, FLAT, FLOOR, BUDGET = "wait", "flat", "floor", "budget"
 
 
@@ -24,7 +26,7 @@ def due(phase: dict, rows: list[dict], step: int, phase_start: int) -> tuple[str
     if int(phase.get("max_steps", 0)) > 0 and ran >= int(phase["max_steps"]):
         return BUDGET, f"the phase's budget is spent: {ran} steps"
     n, metric = int(g.get("windows", 1)), g.get("metric")
-    vals = [float(r[metric]) for r in rows[-n:] if metric in r] if metric else []
+    vals = readings(rows, metric, n)
     least = int(g.get("min_steps", 0))
     if ran < least:
         return WAIT, f"the phase has run {ran} of its least {least} steps"

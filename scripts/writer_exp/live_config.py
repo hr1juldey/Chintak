@@ -307,7 +307,9 @@ class Gym:
 
     def record(self, change: Change, step: int, run_dir: Path, origin: str = "hand") -> None:
         """One line in gym_changes.jsonl: when, what, whose (a hand edit or a beam's cascade), and the verdict."""
-        with open(Path(run_dir) / "gym_changes.jsonl", "a") as f:
+        run_dir = Path(run_dir)
+        run_dir.mkdir(parents=True, exist_ok=True)              # a folder removed under the run comes back for the record
+        with (run_dir / "gym_changes.jsonl").open("a") as f:
             f.write(json.dumps({"step": step, "origin": origin, "accepted": change.accepted,
                                 "reasons": change.reasons, "changes": change.diff,
                                 "from": change.old_hash, "to": change.new_hash}) + "\n")

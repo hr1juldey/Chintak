@@ -7,7 +7,9 @@ from scripts.writer_exp import live_config as LC
 from scripts.writer_exp import phases as PH
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = (ROOT / "configs" / "gym.example.toml").read_text()
+_TEXT = (ROOT / "configs" / "gym.example.toml").read_text()
+_HEAD, _PLAIN_BLOCK, _REST = _TEXT.split("[[phases]]\n")           # the example's own two phases are taken out:
+BASE = _HEAD + _REST[_REST.index("[optim]"):]                      # these tests bring their own
 METRIC = "sketch_codes_right_percent"
 PHASE = {"name": "plain", "max_steps": 500,
          "gate": {"metric": METRIC, "windows": 4, "tolerance": 0.5, "above": 6.0, "min_steps": 400}}
@@ -70,7 +72,7 @@ def test_a_phase_enters_through_the_same_door_and_keeps_the_file_as_its_truth(tm
     p = write(tmp_path, BASE + PLAIN + NEAR)
     gym = LC.Gym(p, run_dir=tmp_path)
     ch = gym.enter_phase("plain")
-    assert ch.accepted and ch.diff == ["corruption: added"] and gym.cfg["corruption"] == {"hi": 0.1}
+    assert ch.accepted and ch.diff == ["corruption.hi: 0.9 -> 0.1"] and gym.cfg["corruption"]["hi"] == 0.1
     ch = gym.enter_phase("near-miss")
     assert ch.accepted and gym.cfg["corruption"]["hi"] == 0.9 and gym.cfg["signals"]["ce_codes"]["weight"] == 0.5
     assert gym.enter_phase("plain").diff == [] and [e["phase"] for e in gym.overlay] == ["plain", "near-miss"]
@@ -85,10 +87,10 @@ def test_a_hand_edit_an_entered_phase_would_undo_is_refused_and_said(tmp_path):
     p = write(tmp_path, BASE + PLAIN + NEAR)
     gym = LC.Gym(p, run_dir=tmp_path)
     gym.enter_phase("near-miss")
-    p.write_text(p.read_text() + "\n[corruption]\nhi = 0.3\nlo = 0.1\n")
+    p.write_text(p.read_text().replace("hi = 0.9", "hi = 0.3", 1))                     # a hand edit of the plain value
     ch = gym.tick(200, {"step": 200})
     assert not ch.accepted
-    assert ch.reasons == ["corruption.hi: the file was just edited to 0.3 (before: nothing), but the entered "
+    assert ch.reasons == ["corruption.hi: the file was just edited to 0.3 (before: 0.9), but the entered "
                           "phase 'near-miss' sets it to 0.9: the edit would do nothing. Edit it in the phase's table"]
     assert gym.cfg["corruption"]["hi"] == 0.9                           # the last good one stays
 

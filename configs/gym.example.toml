@@ -2,9 +2,21 @@
 # A good edit is live from the next window. A broken edit is refused, with the reason in the log and in
 # gym_changes.jsonl, and the run keeps the last good file. Nothing here needs a stop.
 # A line that starts with # is an explanation, or a setting that is OFF.
+#
+# WHAT THE PRINTER TRAINER READS (scripts/writer_exp/printer_train.py): run.window_steps; data.sources
+# (kind, enabled, weight); data.mix.hole_sizes; signals.ce_codes (enabled, weight, alpha, asked);
+# corruption (hi, lo); optim (lr, lr_scale, clip, weight_decay); walk (mode, temperature); frozen; beams;
+# phases. Any other setting stops the run at launch and is named: a knob that does nothing is worse than none.
+# To see what a run would read, without running:
+#   uv run python scripts/writer_exp/printer_train.py --out x --gym-config <this file> --gym-card
 
 [run]
-window_steps = 100            # steps in a window. A row is written and this file is read at each window's end.
+window_steps = 100            # updates in a window. A row is written and this file is read at each window's end.
+
+[data.sources.local_pages]    # the pages already on this machine, with their codes. The only source with a feeder today.
+kind = "local_pages"
+enabled = false
+weight = 1.0
 
 [data.sources.our_pages]
 kind = "hub_stream"           # hub_stream, local_pages, synthetic_edits, real_commits
@@ -23,35 +35,57 @@ enabled = true
 weight = 0.25
 
 [data.mix]
-languages = { python = 1.0, c = 1.0, rust = 1.0 }   # equal thirds while every language can fill a third
-hole_sizes = [64, 128, 256, 512]                     # mixed (the owner, 8 Dec)
-surprise = 0.05                                      # one lesson in twenty is a random surprise
-disturbances = true                                  # confused instructions, noisy code, fill in the middle
+hole_sizes = [64, 128, 256, 512]                     # mixed (the owner, 8 Dec). One lesson in four is the judge's own hole.
 
 [signals.ce_codes]           # the printer's main food: cross-entropy on codes, all levels, true codes shown below
 kind = "ce_codes"
 enabled = true
 weight = 1.0
+alpha = 0.0                  # the paper's equation 10. 0: every code position the same. 1: every level the same.
+asked = "hole"               # hole: only the hole's units are asked. all: every unit.
 
-# [signals.tests]            # a score with no gradient, from a table another process writes (an offline signal)
-# kind = "table"
-# path = "runs/THE_RUN/signals_tests.toml"
-# weight = 0.1
+[corruption]
+hi = 0.9                     # the share of shown codes replaced at level 1 (the paper: a line falling by level)
+lo = 0.1                     # ... and at level 48. The mean is the paper's 0.50.
 
-# [signals.my_score]         # a small program dropped in a folder: it must hold def score(batch, ctx) -> a number
-# kind = "plugin"
-# path = "runs/THE_RUN/signals/my_score.py"
-# weight = 0.1
+# The phases (the owner, 12 Dec). Each a harder form of the same lesson, in order. A phase ends when the
+# needle stood still for its windows AND stands above its floor by `above`, or when its step budget is spent.
+# A needle ON its floor is never a pass: the alarms take it. Its settings are live the moment it begins.
+[[phases]]
+name = "plain"
+why = "Clean pages and a clean conditioning: what code looks like at each level, and what a hole holds."
+max_steps = 50000
+[phases.set]
+"corruption.hi" = 0.1
+"corruption.lo" = 0.0
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+above = 6.0                   # the old writer read 5 of 100: a plain form that cannot pass it has not begun
+min_steps = 5000
 
-[pull_up]
-# level_weights = [1.0, 1.0]   # 48 shares, one a level. A weak level is pulled up by giving it more.
-hand_through_level = 32       # how many true coarse levels a lesson hands the printer while it learns
-corrupt_share = 0.5           # the share of the handed codes that are spoiled
+[[phases]]
+name = "near-miss"
+why = "The paper's corruption, reached at last, and edits that change little: tell a right context from a near one."
+max_steps = 25000
+[phases.set]
+"corruption.hi" = 0.9
+"corruption.lo" = 0.1
+"data.sources.our_pages.weight" = 0.5
+"data.sources.synthetic_edits.weight" = 0.5
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+above = 6.0
+min_steps = 5000
 
 [optim]
-# lr = 0.0003                 # a number here scales the run's learning rates. A safe step is 0.8 or 1.2 times.
-# lr_scale = 1.0              # a plain factor on the learning rates at launch. The cascades use this one.
+# lr = 0.0003                 # a number here is the learning rate itself. Without it, the launch flag's number stands.
+# lr_scale = 1.0              # a plain factor on the learning rate. The cascades use this one.
 clip = 1.0
+# weight_decay = 0.1          # the paper's number is the default
 
 [walk]
 mode = "soft"                 # soft: carry a probability-weighted blend, never commit early. hard: as before.
@@ -71,9 +105,9 @@ tell_again = 10
 message = "The sketch is not learning. The fixes below are tried in order, one every few windows."
 cascade = [
   { set = "optim.lr_scale", to = 2.0, note = "twice the learning rate: it may be learning too slowly" },
-  { set = "pull_up.hand_through_level", to = 16, note = "hand fewer true levels: it may be leaning on them" },
+  { set = "signals.ce_codes.alpha", to = 1.0, note = "every level the same weight: the coarse levels, few units, count more" },
   { set = "optim.lr_scale", to = 0.5, note = "half the learning rate: it may be jumping over the answer" },
-  { set = "signals.ce_codes.weight", to = 2.0, note = "the codes count double" },
+  { set = "corruption.lo", to = 0.3, note = "less corruption at the fine levels: the conditioning may be too noisy" },
 ]
 
 [beams.loss_nan]

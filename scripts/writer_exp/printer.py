@@ -27,6 +27,9 @@ def corrupt_codes(codes: torch.Tensor, lengths: list[int], hi: float, lo: float,
     OTHER codes drawn uniformly from the same level's codebook. The caller keeps `codes` as labels."""
     if not 0.0 <= lo <= hi <= 1.0:
         raise ValueError(f"corruption from {hi} down to {lo}: each 0 to 1, the first not under the last")
+    if codes.numel() and (int(codes.min()) < 0 or int(codes.max()) >= int(n_codes)):
+        bad = int(codes[(codes < 0) | (codes >= int(n_codes))][0])
+        raise ValueError(f"code {bad} is outside the table, which holds {int(n_codes)} codes a level")
     parts, rates = TG.split_codes(codes, lengths), corrupt_rates(len(lengths), hi, lo)
     out = []
     for j, part in enumerate(parts):
@@ -121,6 +124,8 @@ class Printer(nn.Module):
     def forward(self, x_k: torch.Tensor, frame_k: torch.Tensor, hole: torch.Tensor, j: int) -> torch.Tensor:
         h = self.recon_proj(x_k.float()) + self.frame_proj(frame_k.float()) + self.level_emb[j] \
             + hole.float()[..., None] * self.hole_vec
+        if h.shape[1] > self.rope_cos.shape[0]:
+            raise ValueError(f"a level of {h.shape[1]} units: this generator was built for at most {self.rope_cos.shape[0]}")
         cos, sin = self.rope_cos[: h.shape[1]], self.rope_sin[: h.shape[1]]
         for block in self.blocks:
             h = block(h, cos, sin)
@@ -136,21 +141,45 @@ class Printer(nn.Module):
         return s if self.log_bias is None else s + self.log_bias[j]
 
 
-def printer_loss(model, inputs: dict, teacher: list, weights: list[float], which, chunk: int = 16384):
+def printer_loss(model, inputs: dict, teacher: list, weights: list[float], which, chunk: int = 16384,
+                 backward_each: bool = False, scale: float = 1.0, ask_all: bool = False,
+                 info: dict | None = None) -> torch.Tensor:
     """Cross-entropy on the asked units of the asked levels (1-based), a unit weighted by its level's
     weight (the paper, equation 10) times its hole share. The head is read in chunks of at most `chunk`
-    units, so a fine level's logits never sit on the card at once."""
+    units, so a fine level's logits never sit on the card at once, and only on the units that are asked:
+    a clear unit adds exactly nothing, so it is not run through the head at all.
+
+    `backward_each` is the card's way (predictor.band_loss): a level's part is sent backward at once, so
+    one level's graph is alive at a time. What comes back is then a plain number, and the caller must not
+    call backward on it again. `scale` multiplies every part (an update spread over micro-batches).
+    `ask_all`: every unit is asked, a weight of one (the setting `asked = "all"`).
+    `info`, when given, is filled with `ce` (the cross-entropy summed over the asked units, no level
+    weights) and `units` (how many were asked)."""
     total = torch.zeros((), device=inputs["x"][0].device)
+    ce_sum, units = 0.0, 0
     for k in which:
         j = k - 1
+        if weights[j] <= 0:
+            continue
+        mask = inputs["hole"][j].reshape(-1).float()
+        share_all = torch.ones_like(mask) if ask_all else mask
+        keep = share_all > 0
+        if not bool(keep.any()):
+            continue
         h = model(inputs["x"][j], inputs["frame"][j], inputs["hole"][j], j)
-        share = inputs["hole"][j].reshape(-1).float()
-        target = teacher[j].reshape(-1)
-        flat = h.reshape(-1, h.shape[-1])
+        flat = h.reshape(-1, h.shape[-1])[keep]
+        target, share = teacher[j].reshape(-1)[keep], share_all[keep]
         for a in range(0, flat.shape[0], int(chunk)):
             b = min(flat.shape[0], a + int(chunk))
             ce = F.cross_entropy(model.code_logits(flat[a:b], j).float(), target[a:b], reduction="none")
-            total = total + (ce * share[a:b] * weights[j]).sum()
+            part = (ce * share[a:b] * weights[j]).sum() * float(scale)
+            total = total + (part.detach() if backward_each else part)
+            if backward_each:
+                part.backward()
+            ce_sum += float((ce * share[a:b]).sum().detach())
+            units += int(share[a:b].sum())
+    if info is not None:
+        info["ce"], info["units"] = ce_sum, units
     return total
 
 
