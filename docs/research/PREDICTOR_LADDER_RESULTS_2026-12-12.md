@@ -224,3 +224,28 @@ Read on 12 Dec 2026 between 10:15 and 10:25 IST. How far each source was read is
 What follows for us, marked as inference: sources 1 and 2 support starting the head at the
 code frequencies instead of at zero. None of the four was run on our data. The hypothesis in
 section 4 stays a hypothesis until a run tests it.
+
+## 9. A fact found after the numbers (12 Dec, 15:28 IST)
+
+Measured on the files these four runs were fed. Nothing above is changed by hand; this section
+says what the numbers describe.
+
+1. The pool pages were Python only. `runs/predictor/cache/pages_6240.npz`: 60 pages decoded, a
+   spread over the file; 52 read as Python, 1 as C, none as Rust, 7 undecided (a keyword reading).
+   Cause: the shared cutter (`data.py`, `stack_pages`) took every block of the first Python shard
+   before C's or Rust's turn, while its own description promised a page of each language in turn.
+2. The judge pages were right. `eval_v2.npz`, 40 sampled a language: 34 Python, 31 C and 23 Rust
+   pages read as their own language (the others undecided or read as a neighbour).
+3. What it changes: the predictors were taught on Python pages and judged on all three languages.
+   The comparison between the small and the large predictor stands, because every arm read the
+   same pages. The absolute numbers (gain, level 32) describe a predictor taught Python only.
+4. The writer of record is not touched by point 1: its page lessons come from the codebook's eval
+   file (`writer_train.py`, `load`, the eval pages), not from that cutter.
+5. A second fault did touch it: the feed served every row of a synthetic file under the file's
+   name, and the file pinned as Python holds three languages (63,520 rows: about 26,090 Python,
+   19,194 Rust, the rest other). Its feed had the synthetic source on. How many of its lessons
+   were cut from a row of another language is not counted. Fixed in the feed (commit `cda537e`).
+6. The fix on the page side: `stack_pages` is the woven cut now (the same as `stack_pages_mixed`).
+   The ladder's page cache is named `pages_woven_{n}.npz`, so the Python-only file is never read
+   again by mistake; it is kept as the record of what these four runs were fed.
+7. Not done: the four runs were not repeated on mixed pages.

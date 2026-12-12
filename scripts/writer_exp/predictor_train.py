@@ -258,7 +258,7 @@ class Ladder:
         self.load_yardstick()
 
     def cached_pages(self, tok) -> np.ndarray:
-        f = self.cache / f"pages_{self.a.n_pages}.npz"
+        f = self.cache / f"pages_woven_{self.a.n_pages}.npz"     # named by the cut: pages_{n}.npz is the ladder's all-Python pool (12 Dec)
         if not f.exists():
             pool = DT.stack_pages(self.a.data, tok, FRAME, D.SEP_ID, self.a.n_pages)
             tmp = f.with_suffix(".tmp.npz")

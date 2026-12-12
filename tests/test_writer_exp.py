@@ -574,6 +574,18 @@ def test_stack_pages_tells_each_page_its_language(fake_data):
     assert len(langs) == len(cut) and len(langs) > len(pages), "the list ends with the pages returned, and no more"
 
 
+def test_stack_pages_opens_with_one_page_of_each_language_in_turn(fake_data):
+    """Catches: the budget filled by the first language's first file. Measured 12 Dec (13:34 and 15:28): the
+    shared cutter's 6,240 pages were all Python (52 of 60 sampled read as Python), so the predictor ladder's pool
+    taught one language while its plan said a third each. A small budget must still be mixed: the front alternates."""
+    whole: list = []
+    DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 10_000, langs_out=whole)
+    assert whole[:len(DT.LANGS)] == list(DT.LANGS), "the first pages are one of each language, in turn"
+    small: list = []
+    DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 6, langs_out=small)
+    assert set(small) == set(DT.LANGS) and small == whole[:6], "a budget of six pages still holds every language"
+
+
 def test_stack_pages_mixed_cuts_a_third_from_each_language(fake_data):
     """Catches: a page budget filled by the first language's file before any other is read. Measured 12 Dec 13:34 on
     the real stack: the 6,240 pages of the ladder's cache are all Python, cut from one shard."""
