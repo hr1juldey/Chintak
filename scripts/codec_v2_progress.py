@@ -950,6 +950,121 @@ def show_kinds(s: dict) -> None:
         print(f"every lesson, mixed: {s['pooled'][0]:.3f} -> {s['pooled'][1]:.3f}. This is the number that moves with the mix.")
 
 
+E2E_ROW = ("step", "level", "loss", "step_loss", "loss_steps", "right_pct", "s_per_step", "lr", "moved")
+E2E_END = ("steps_run", "steps_planned", "seconds", "taught_s", "pace_s_per_step", "peak_gb", "parameters", "dropped_cost", "last_train_loss")
+E2E_ARGS = ("budget_minutes", "steps", "row_every", "judge_every", "lr", "new_lr", "warmup", "mlflow")
+
+
+def _json_file(path: Path):
+    """What a JSON file holds, or None when it is not there."""
+    return json.loads(path.read_text()) if path.is_file() else None
+
+
+def _e2e_run(path: str | None) -> Path:
+    """The B run folder asked for, or the newest under runs/e2e (by the last write to its rows)."""
+    if path:
+        return Path(path)
+    runs = sorted((ROOT / "runs" / "e2e").glob("*/rows.jsonl"), key=lambda p: p.stat().st_mtime)
+    if not runs:
+        raise FileNotFoundError("no B run under runs/e2e: give the run folder")
+    return runs[-1].parent
+
+
+def _e2e_side(x: dict) -> dict:
+    """One exam: its step and, for each of its two parts (A the exam's lessons, B the judge holes), the holes exact,
+    how many were judged, the tokens right, the yardsticks and the verdict."""
+    out = {"step": x.get("step"), "seconds": x.get("seconds")}
+    for side in ("A", "B"):
+        a, ln = x[side]["answer"], x[side]["lines"]
+        out[side] = {"holes_exact": a["holes_exact"], "judged": a["judged"], "tokens_right": a["tokens_right"]["mean"],
+                     "p_right": a["p_right"], "ceiling": ln["ceiling"]["mean"], "blind": ln["blind_guess"]["mean"],
+                     "verdict": x[side]["verdict"]}
+    return out
+
+
+def _e2e_row(e: dict) -> dict:
+    """One exam as a line: the step, the tokens right on each exam, the holes exact on each."""
+    a, b = e["A"]["answer"], e["B"]["answer"]
+    return {"step": e["step"], "A": a["tokens_right"]["mean"], "B": b["tokens_right"]["mean"],
+            "A_exact": a["holes_exact"], "B_exact": b["holes_exact"]}
+
+
+def e2e_summary(run: Path, exams: int = 8) -> dict:
+    """A B run (scripts/writer_exp/e2e_train.py: rows.jsonl, exams.jsonl, exam_final.json, summary.json): the loss
+    from the first row to the last, the exam before the first lesson, the exams on the way, the final exam and the
+    best reading on the judge holes. The final exam is read from its own file, never taken for the last line of
+    exams.jsonl: a run stopped between two exams still has its last reading there."""
+    rows, way = read_jsonl(run / "rows.jsonl"), read_jsonl(run / "exams.jsonl")
+    args, summ, fin = _json_file(run / "args.json") or {}, _json_file(run / "summary.json"), _json_file(run / "exam_final.json")
+    table = [_e2e_row(e) for e in way] + ([_e2e_row(fin)] if fin else [])
+    loss, end, yard = None, None, None
+    if len(rows) >= 2:
+        loss = {"first": rows[0]["loss"], "last": rows[-1]["loss"], "fell": bool(rows[-1]["loss"] < rows[0]["loss"])}
+    if summ:
+        end = {k: summ.get(k) for k in E2E_END}
+    if fin:
+        yard = {"writer_of_record": fin["B"]["lines"]["writer_of_record_given_1_to_27"]["free"],
+                "codebook_own": fin["B"]["lines"]["codebook_own"]["mean"]}
+    return {"kind": "e2e", "run": str(run), "state": "finished" if summ else "running",
+            "args": {k: args[k] for k in E2E_ARGS if k in args},
+            "steps": {"planned": summ.get("steps_planned"), "run": summ.get("steps_run")} if summ
+            else {"planned": None, "run": rows[-1]["step"] if rows else 0},
+            "last_row": {k: rows[-1].get(k) for k in E2E_ROW} if rows else None,
+            "loss": loss, "before": _e2e_side(way[0]) if way and way[0].get("step") == 0 else None,
+            "last": _e2e_side(fin) if fin else None,
+            "best_B": max(table, key=lambda t: t["B"]) if table else None,
+            "n_exams": len(way), "exams": table[-exams:] if exams > 0 else [], "yard": yard, "end": end}
+
+
+def show_e2e(s: dict) -> None:
+    """B's page: the loss, the exams, the final exam, the yardsticks."""
+    print(f"B RUN {Path(s['run']).name}: {s['state']}")
+    steps = s["steps"]
+    print(f"steps: {steps['run']}" + (f" of {steps['planned']} planned" if steps["planned"] else " (the plan is cut at the first row)"))
+    loss = s["loss"]
+    if loss:
+        print(f"loss: {loss['first']} at the first row, {loss['last']} at the last (the mean over every taught level): "
+              + ("it fell" if loss["fell"] else "it did NOT fall: the run is no reading"))
+    row = s["last_row"]
+    if row:
+        print(f"last row: step {row['step']}, level {row['level']}, own codes right {row['right_pct']} of 100, "
+              f"{row['s_per_step']} s a step")
+    before = s["before"]
+    if before:
+        print(f"before any lesson: exam lessons {before['A']['tokens_right']} of 100, judge holes "
+              f"{before['B']['tokens_right']} of 100, {before['B']['holes_exact']} of {before['B']['judged']} exact")
+    print("exams (tokens right of 100; the final one included):")
+    for t in s["exams"]:
+        print(f"  step {t['step']}: lessons {t['A']}, judge holes {t['B']}, {t['B_exact']} of 48 exact")
+    best = s["best_B"]
+    if best:
+        print(f"best on the judge holes: {best['B']} of 100 at step {best['step']}")
+    last = s["last"]
+    if last:
+        print(f"final exam, step {last['step']}")
+        print(f"  exam lessons: {last['A']['tokens_right']} of 100 tokens right, {last['A']['holes_exact']} of "
+              f"{last['A']['judged']} exact (ceiling {last['A']['ceiling']})")
+        print(f"  judge holes: {last['B']['tokens_right']} of 100 tokens right, {last['B']['holes_exact']} of "
+              f"{last['B']['judged']} exact (blind {last['B']['blind']})")
+    yard = s["yard"]
+    if yard:
+        print(f"yardsticks on the judge holes: writer of record {yard['writer_of_record']}, the codebook's own "
+              f"{yard['codebook_own']} of 100")
+    end = s["end"]
+    if end:
+        print(f"end: {end['steps_run']} steps of {end['steps_planned']} planned, {end['seconds']} s, taught "
+              f"{end['taught_s']} s, {end['pace_s_per_step']} s a step, peak {end['peak_gb']} GB, "
+              f"{end['parameters']:,} parameters, the dropped levels cost {end['dropped_cost']} of 100")
+
+
+def show_e2e_or_json(s: dict, as_json: bool) -> None:
+    """B's page, or the same numbers as JSON for a program."""
+    if as_json:
+        print(json.dumps(clean(s), indent=1, allow_nan=False))
+    else:
+        show_e2e(s)
+
+
 def show_or_json(s: dict, as_json: bool) -> None:
     """The kinds page, or the same numbers as JSON for a program."""
     if as_json:
@@ -970,12 +1085,16 @@ def main(argv=None) -> int:
     ap.add_argument("--ramp", action="store_true", help="with --writer: also the ramp's history, the brake read as it read itself")
     ap.add_argument("--curve", action="store_true", help="with --writer: also section 8, a curve fitted to each judge line and read to the end of the run's clock")
     ap.add_argument("--kinds", nargs="?", type=int, const=500, default=None, help="the loss of every lesson by kind (kinds.jsonl): the first window of steps against the last; the window in steps (default 500)")
+    ap.add_argument("--e2e", action="store_true", help="read a B run (rows.jsonl, exams.jsonl, exam_final.json, summary.json): B's page; the run folder or the newest under runs/e2e")
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
     if a.kinds is not None and int(a.kinds) < 1:
         ap.error("--kinds takes a window in steps, 1 or more")
     if a.kinds is not None:
         show_or_json(kinds_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", int(a.kinds)), a.json)
+        return 0
+    if a.e2e:
+        show_e2e_or_json(e2e_summary(_e2e_run(a.run), a.exams), a.json)
         return 0
     if a.writer:
         whours: float | None = None if a.hours == "seg" or hours is None else float(hours)

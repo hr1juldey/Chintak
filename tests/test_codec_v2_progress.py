@@ -572,6 +572,70 @@ def nesting(source: str) -> dict:
     return counts
 
 
+def write_e2e(tmp_path):
+    """A B run as scripts/writer_exp/e2e_train.py writes it: rows every 50 steps with the loss 10.0, 8.0, 6.0; an
+    exam before the first lesson and one at step 300 (the judge holes 0.33, then 1.5 of 100; 0 of 48 exact); a
+    final exam at step 900 (3.0 and 2.5 of 100, 1 of 48 exact). No summary.json: the run is still going."""
+    def side(tokens, exact, judged):
+        return {"answer": {"holes_exact": exact, "judged": judged, "p_right": 0.0,
+                           "tokens_right": {"n": judged, "mean": tokens, "min": 0.0, "max": 100.0}},
+                "lines": {"ceiling": {"n": judged, "mean": 98.26}, "codebook_own": {"n": judged, "mean": 99.13},
+                          "blind_guess": {"n": judged, "mean": 0.03}, "blind_holes_exact": 0, "blind_is_blind": True,
+                          "writer_of_record_given_1_to_27": {"gain": 0.774, "level32": 50.89, "free": 21.19}},
+                "floor": 0.0, "verdict": ["answer above the blind guess"]}
+
+    def exam(step, a, b, a_exact, b_exact):
+        return {"step": step, "taken_at": step, "seconds": 100.0, "A": side(a, a_exact, 54), "B": side(b, b_exact, 48)}
+
+    run = tmp_path / "b2"
+    run.mkdir()
+    (run / "args.json").write_text(json.dumps({"steps": 3600, "budget_minutes": 52.0, "row_every": 50, "judge_every": 300, "mlflow": False}))
+    rows = [{"step": s, "level": 40 - i, "loss": loss, "step_loss": loss + 1.0, "loss_steps": 50, "right_pct": 3.0, "s_per_step": 3.1,
+             "lr": 1e-4, "moved": 0.1 * (i + 1)} for i, (s, loss) in enumerate(((50, 10.0), (100, 8.0), (150, 6.0)))]
+    (run / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (run / "exams.jsonl").write_text("".join(json.dumps(e) + "\n" for e in (exam(0, 0.41, 0.33, 0, 0), exam(300, 1.9, 1.5, 0, 0))))
+    (run / "exam_final.json").write_text(json.dumps(exam(900, 3.0, 2.5, 0, 1)))
+    return run
+
+
+def test_the_e2e_page_reads_a_b_run_its_final_exam_and_its_best_reading(tmp_path):
+    """A B run has no results.jsonl: its rows, its exams and its final exam are three files. The final exam is
+    read from exam_final.json and is never taken for the last line of exams.jsonl: a run stopped between two
+    exams still has its last reading there."""
+    s = P.e2e_summary(write_e2e(tmp_path), exams=8)
+    assert s["state"] == "running" and s["steps"] == {"planned": None, "run": 150}
+    assert s["loss"] == {"first": 10.0, "last": 6.0, "fell": True}
+    assert s["before"]["B"] == {"holes_exact": 0, "judged": 48, "tokens_right": 0.33, "p_right": 0.0, "ceiling": 98.26,
+                                "blind": 0.03, "verdict": ["answer above the blind guess"]}
+    assert s["last"]["step"] == 900 and s["last"]["B"]["tokens_right"] == 2.5 and s["last"]["B"]["holes_exact"] == 1
+    assert s["last"]["A"]["tokens_right"] == 3.0 and s["last"]["A"]["judged"] == 54
+    assert s["best_B"] == {"step": 900, "A": 3.0, "B": 2.5, "A_exact": 0, "B_exact": 1}
+    assert [t["step"] for t in s["exams"]] == [0, 300, 900] and s["n_exams"] == 2
+    assert s["yard"] == {"writer_of_record": 21.19, "codebook_own": 99.13} and s["end"] is None
+
+
+def test_a_finished_b_run_takes_its_end_from_summary_json(tmp_path):
+    run = write_e2e(tmp_path)
+    (run / "args.json").unlink()                       # a folder without args.json is still read
+    (run / "summary.json").write_text(json.dumps({"steps_planned": 1040, "steps_run": 1040, "seconds": 3300.0, "taught_s": 3100.0,
+                                                  "pace_s_per_step": 3.1, "peak_gb": 9.9, "parameters": 80347136, "dropped_cost": 0.68,
+                                                  "last_train_loss": 5.8}))
+    s = P.e2e_summary(run)
+    assert s["state"] == "finished" and s["steps"] == {"planned": 1040, "run": 1040} and s["args"] == {}
+    assert s["end"]["seconds"] == 3300.0 and s["end"]["parameters"] == 80347136 and s["end"]["dropped_cost"] == 0.68
+
+
+def test_the_e2e_flag_prints_the_final_exam_the_best_reading_and_the_last_two_exams(tmp_path, capsys):
+    run = write_e2e(tmp_path)
+    assert P.main(["--e2e", str(run), "--exams", "2"]) == 0
+    page = capsys.readouterr().out
+    assert "final exam, step 900" in page and "judge holes: 2.5 of 100 tokens right, 1 of 48 exact (blind 0.03)" in page
+    assert "best on the judge holes: 2.5 of 100 at step 900" in page
+    assert "step 300:" in page and "step 0:" not in page, "--exams 2 lists the last two exams"
+    assert P.main(["--e2e", str(run), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["best_B"]["step"] == 900
+
+
 def test_the_tool_s_nesting_is_what_it_was_before_the_kind_log():
     """The kind reading added no loop inside a loop and no branch inside a branch: 2 and 6, as on 11 December
     before it (commit 5c46779)."""
