@@ -1082,6 +1082,7 @@ PRINTER_BAR, PRINTER_FLOOR, PRINTER_FLAT = 80.0, 6.0, (10, 0.5)   # the needle's
 PRINTER_END = ("steps_run", "examples_seen", "pages_a_second", "seconds", "phase", "parameters", "compiled")
 PRINTER_LEVEL = (6, 20)                                             # "level_" and "_codes_right_percent", the two ends of a level's key
 PRINTER_STEP_LINE = re.compile(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) IST\] GATEWAY run=\S+: step (\d+): ")
+PRINTER_LAUNCH_LINE = re.compile(r"^=== \d{4}-\d\d-\d\d \d\d:\d\d:\d\d launch", re.M)   # the guard's banner, a launch a line
 
 
 def _r3(x):
@@ -1134,9 +1135,14 @@ def _printer_stamped(pairs: list) -> list:
 def _printer_clock(path: Path) -> dict:
     """The wall clock of every window, read from the trainer's own stamped lines in run.log: the step and when
     its row was written. A row carries no clock, and its window_seconds is training alone; the log's time holds
-    the exam's and the checkpoint's seconds too. After a relaunch the later line for a step wins."""
-    pairs = PRINTER_STEP_LINE.findall(path.read_text(errors="replace")) if path.is_file() else []
-    return dict(_printer_stamped(pairs))
+    the exam's and the checkpoint's seconds too. Only the lines after the last launch banner count: the minutes
+    a relaunch spent dead, or loading, are not training time, and a pace read across them is a lie. So for its
+    first window or two after a relaunch the pace is not read at all."""
+    text = path.read_text(errors="replace") if path.is_file() else ""
+    starts = [m.end() for m in PRINTER_LAUNCH_LINE.finditer(text)]
+    if starts:
+        text = text[starts[-1]:]
+    return dict(_printer_stamped(PRINTER_STEP_LINE.findall(text)))
 
 
 def _printer_pace(clock: dict, rows: list, window: int, last: int = 10) -> dict:

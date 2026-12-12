@@ -751,6 +751,31 @@ def test_a_printer_page_reads_the_clock_from_the_trainer_s_own_lines_and_the_lat
     assert s["pace"]["window_seconds"] == pytest.approx((1900 - 378) / 9)
 
 
+def test_a_relaunch_s_dead_minutes_are_never_read_as_training_time(tmp_path):
+    """The night of 13 Dec, as it happened: the run was cut just after step 600 and came back 25 minutes later.
+    The clock counts only the lines after the last launch banner, so the pace is that of the windows the
+    relaunched run wrote (1.9 s a step) and never the gap; with one stamped window after the banner the pace is
+    not read, and the hours ahead with it."""
+    run = write_printer(tmp_path, needles=[1.0 + 0.25 * i for i in range(1, 7)])            # steps 100 to 600
+    rows = [json.loads(x) for x in (run / "rows.jsonl").read_text().splitlines()]
+    rows.append(dict(rows[-1], step=700, sketch_codes_right_percent=1.39))
+    rows.append(dict(rows[-1], step=800, sketch_codes_right_percent=0.97))
+    (run / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    banner = "=== 2026-12-13 01:22:56 launch\n"
+    resumed = "=== [2026-12-13 01:23:05 IST] GATEWAY run=week: resumed from /x/checkpoint.pt: step 600, phase 0\n"
+    seven = "=== [2026-12-13 01:26:47 IST] GATEWAY run=week: step 700: 4.3 pages a second, phase 0, the needle 1.39\n"
+    eight = "=== [2026-12-13 01:29:53 IST] GATEWAY run=week: step 800: 4.6 pages a second, phase 0, the needle 0.97\n"
+    with (run / "run.log").open("a") as f:
+        f.write(banner + resumed + seven + eight)
+    s = P.printer_summary(run)
+    assert s["pace"]["seconds_a_step"] == pytest.approx(1.86) and s["pace"]["windows"] == 2
+    assert s["road"]["phase_hours"] == pytest.approx(round(41700 * 1.86 / 3600, 2))
+    (run / "run.log").write_text(banner + resumed + seven)                                   # one window after the relaunch
+    s = P.printer_summary(run)
+    assert s["pace"] == {"seconds_a_step": None, "window_seconds": None, "windows": 1, "pages_a_second": 4.5}
+    assert s["road"]["phase_hours"] is None and s["road"]["days_at_this_pace"] is None
+
+
 def test_a_flat_needle_and_a_stuck_run_are_flagged_and_a_rising_one_is_not(tmp_path):
     flat = P.printer_summary(write_printer(tmp_path, needles=[12.0] * 12))
     assert flat["needle"]["flat"] is True and flat["needle"]["moved"] == 0.0 and flat["needle"]["on_floor"] is False

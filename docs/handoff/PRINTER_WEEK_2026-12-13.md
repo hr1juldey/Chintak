@@ -92,7 +92,9 @@ uv run python scripts/codec_v2_progress.py --printer
 ```
 
 It prints the flags first, then the step, the phase, the needle, the pace and the road ahead. Its pace is read
-from the trainer's own stamped lines, the exam's and the checkpoint's seconds included.
+from the trainer's own stamped lines, the exam's and the checkpoint's seconds included. Only the lines after the
+last launch count: the dead minutes of a relaunch are never read as training time, and for its first window or two
+the pace says it is not read.
 
 The dashboard is MLflow at `http://127.0.0.1:5020`, experiment 19, `chintak.printer`. The live run is
 `bd0f50a9ee984629ace53208be94d32b`. The first launch of the night, `bb37ff6d602b`, is marked KILLED with the

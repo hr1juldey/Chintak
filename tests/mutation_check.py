@@ -56,8 +56,8 @@ PAGE_MUTANTS = {
           '            "flat": bool(abs(moved) <= tol and len(vals) > n), "on_floor": bool(vals[-1][1] < 0.0), "bar": PRINTER_BAR}  # THE MUTANT: never on the floor')]),
     "m11_the_first_launch_s_clock_wins_after_a_relaunch": (
         "scripts/codec_v2_progress.py",
-        [("return dict(_printer_stamped(pairs))",
-          "    return dict(reversed(_printer_stamped(pairs)))  # THE MUTANT: the earlier line for a step wins")]),
+        [("return dict(_printer_stamped(PRINTER_STEP_LINE.findall(text)))",
+          "    return dict(reversed(_printer_stamped(PRINTER_STEP_LINE.findall(text))))  # THE MUTANT: the earlier line wins")]),
     "m12_a_run_that_stopped_itself_is_read_as_going_on": (
         "scripts/codec_v2_progress.py",
         [('s = {"kind": "printer", "run": str(run), "state": "stopped" if stop else',
@@ -66,6 +66,13 @@ PAGE_MUTANTS = {
         "scripts/codec_v2_progress.py",
         [("return _r3(age) if span and age * 3600 > 3 * span else None",
           "    return None  # THE MUTANT: a stuck run is never flagged")]),
+    "m14_a_pace_that_counts_a_relaunch_s_dead_minutes": (
+        "scripts/codec_v2_progress.py",
+        [("text = text[starts[-1]:]", "        pass  # THE MUTANT: the clock reaches back across a cut")]),
+    "m15_a_clock_that_starts_again_at_every_line": (
+        "scripts/codec_v2_progress.py",
+        [('PRINTER_LAUNCH_LINE = re.compile(r"^=== \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d launch", re.M)',
+          'PRINTER_LAUNCH_LINE = re.compile(r"^=== ", re.M)  # THE MUTANT: every banner line is a launch')]),
 }
 
 
