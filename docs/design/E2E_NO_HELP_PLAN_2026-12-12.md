@@ -114,6 +114,36 @@ WHAT IS REPORTED on each exam:
    budget. A run whose loss does not fall stops and says it is no reading.
 6. The launcher is `scripts/e2e_launch.sh`. The smoke is `scripts/e2e_launch.sh --smoke <name>`.
 
+## 3b. As built on the card (14:40 IST, still before the first run's number; commits `3bace2d`, `27da59f`, `b0fa409`)
+
+1. The pool's pages are cut by B itself: 6,240 pages, a page of each language in turn (2,080 Python, 2,080 C,
+   2,080 Rust). The ladder's 6,240 pages were all Python (the shared cutter fills its budget from the first shard):
+   B never reads them.
+2. The pool as the card built it (`runs/e2e/cache/pool_v2_1500_4_256_s0.pt`, 12 Dec 14:13:23): 4,472 lessons.
+   F1 1,125, F2 504, F3 1,403, F4 1,440. C 1,351, Python 1,444, Rust 1,677. From pages 1,629, from real edit
+   rows 1,500, from synthetic rows 1,343. Section 3 says half from pages and half from edit rows: as built it is
+   1,629 from pages and 2,843 from rows.
+3. A synthetic row whose file is named for one language but whose own text is another's (the store's files are
+   named by their first row) is passed over where it sits: never a lesson, never an exam row. In building the
+   pool 76,313 such rows were read and passed over.
+4. The exam as built: 54 lessons never taught (F2 16, F3 13, F4 25; C 14, Python 16, Rust 24) and 48 plain judge
+   holes of 256 tokens. Section 5's prediction names 48 holes: the exam's lessons judge 54.
+5. Lessons not fitted, with the reason: no function 960; too long 12,254; hole too long 38,820; no hole 981; page
+   short 5,888; gave up 157; no change 17.
+6. The smoke on the card (run `smoke3`: 12 steps, 24 lessons, 5.4 minutes, peak 8.06 GB). Before any lesson:
+   tokens right 0.459 of 100 on the exam's lessons and 0.334 on the judge holes, 0 of 43 and 0 of 48 exact; the
+   written levels' true codes read 98.44, all 48 true codes 99.16, a head that knows only the frequencies 1.97 and
+   0.03. After 24 lessons: 1.91 and 0.65, still 0 exact.
+7. Three faults the processor's tests could not see, each found by the card and each now with a test that walks
+   the whole tiny road on the card: the walk's unit tables built on the processor while the holes sat on the card
+   (14:13:28); the smoke's small pool applied only after the full one was built (14:13); the LoRA's weights left
+   on the processor after injection (14:21).
+8. The first run (`b1`, launched 14:36:11 IST): 52 minutes of lessons by the clock, a row every 85 steps (five
+   turns of the 17 levels, so every row is taken at the same taught level), an exam every 300 steps. If its loss
+   does not fall the run says so and is no reading, but its final exam is kept.
+9. Pace as measured in the smoke: 1.5 to 3.2 s a step for two lessons, rising with the taught level (a lesson at
+   a higher level walks more levels). One exam costs about 100 s.
+
 ## 4. The readings, and what counts
 
 1. A RIGHT ANSWER: more holes exact than the blind guess's, and at least one.
