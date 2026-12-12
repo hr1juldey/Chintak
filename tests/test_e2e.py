@@ -278,8 +278,8 @@ def test_the_loss_guard_and_the_dropped_cost():
         ET.refuse_dropped_cost(lines, 1.0)
 
 
-def tiny_run(w: dict, argv: list):
-    """One whole run on the tiny world: the body is built here; the release, the pages and the pool come from `w`."""
+def tiny_parts(w: dict):
+    """The tiny world's body and pages, as a run on it takes them."""
     torch.manual_seed(0)
     cfg = Qwen2Config(vocab_size=257, hidden_size=H, num_hidden_layers=2, num_attention_heads=4,
                       num_key_value_heads=2, intermediate_size=64, max_position_embeddings=512, rope_theta=10000.0)
@@ -288,7 +288,28 @@ def tiny_run(w: dict, argv: list):
     bank = P1.encode_bank(w["rel"], np.asarray(w["pages"], dtype=np.int64), dev, False)
     jbank = P1.encode_bank(w["rel"], np.asarray(w["judge_pages"], dtype=np.int64), dev, False)
     world = ET.Pages(w["pages"], bank, w["judge_pages"], jbank, ["python"] * len(w["judge_pages"]), bank, MARKERS, LEVELS, V, PAGE)
+    return body, world
+
+
+def tiny_run(w: dict, argv: list):
+    """One whole run on the tiny world."""
+    body, world = tiny_parts(w)
     return ET.run(ET.build_parser().parse_args(argv), body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
+
+
+def test_a_lesson_scores_its_own_frame_s_codes(tmp_path):
+    """Catches: a lesson scored against the codebook's codes of another frame (the target would be another lesson's)."""
+    w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
+    w["rel"].tokenizer = CHAR
+    body, world = tiny_parts(w)
+    S = ET.E2E(ET.build_parser().parse_args(["--out", str(tmp_path / "s"), "--written", "1,3", "--device", "cpu", "--no-lora",
+                                             "--markers", TOKENIZER_IDS]), body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
+    for i in (0, 5, 9, 12):
+        loss, out = S.lesson(i, 3)
+        item = w["pool"].train[i]
+        units = EE.unit_tables(LEVELS, torch.tensor([item.span[0]]), torch.tensor([item.span[1]]))[3][0]
+        want = TG.split_codes(w["pool"].codes[[i]].long(), LEVELS)[2][0][units[0]]
+        assert torch.equal(out["targets"][3][0], want) and torch.isfinite(loss)
 
 
 RUN_ARGS = ["--steps", "6", "--pages", "2", "--written", "1,3", "--device", "cpu", "--no-lora", "--markers", TOKENIZER_IDS,

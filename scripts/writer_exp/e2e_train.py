@@ -383,9 +383,13 @@ class E2E:
         return PT.plain({**{k: v for k, v in rec.items() if k not in ("A", "B")},
                          **{name: {k: v for k, v in rec[name].items() if k != "keep"} for name in ("A", "B")}})
 
+    def lesson(self, r: int, k: int) -> tuple:
+        """One lesson of the pool at level k, walked on its own (no lesson sees another's hole): (the loss, the walk).
+        Nothing is handed: the written levels under k are the model's own codes over their own text."""
+        return self.walk_batch(batch_of([self.pool.train[r]], self.pool.codes[[r]], self.markers.pad), teach_at=k)
+
     def step(self, it: int, total: int) -> dict:
-        """One optimizer step: `pages` lessons in the pool's order, each at the level of its turn and each walked on
-        its own (no lesson sees another's hole)."""
+        """One optimizer step: `pages` lessons in the pool's order, each at the level of its turn."""
         window = [(it - 1) * self.a.pages + j for j in range(self.a.pages)]
         rows = [int(r) for r in self.order[np.asarray(window) % len(self.order)]]
         k = self.written[(it - 1) % len(self.written)]
@@ -394,7 +398,7 @@ class E2E:
         self.opt.zero_grad(set_to_none=True)
         loss, right, units, forms = 0.0, 0, 0, []
         for r in rows:
-            one, out = self.walk_batch(batch_of([self.pool.train[r]], self.pool.codes[[r]], self.markers.pad), teach_at=k)
+            one, out = self.lesson(r, k)
             (one / len(rows)).backward()
             hits, n = EE.hits(out, k)
             loss, right, units, forms = loss + float(one.detach()), right + hits, units + n, forms + [self.pool.train[r].form]
