@@ -116,11 +116,18 @@ Neither, then T5.
 4. The speed reason is weaker than it looked on 5 Dec. A real edit is small: median 49 tokens,
    nine of ten under 171 (`END_PRODUCT_PATH.md`, section 3). Token by token at 31.1 tokens a
    second that is 1.6 s and 5.5 s. One edit in 16 is page-sized.
-5. Token by token today, untaught, on the judge's 256-token holes: 13.13 of 100 tokens right;
-   best of 25 tries 26.45. On real tasks judged by their tests: never measured.
-6. So the fork is: A, keep the codebook (the unknown is the sketch: T1 to T5). B, write with
-   Qwen's tokens and judge by tests (the unknown is whether this small body can write a valid
-   edit). B's first test needs no training and about an hour; it needs the task set on this machine.
+5. ROAD B WAS ALREADY RUN. The owner said so at 19:20 and the record agrees:
+   a. 3 Dec: a plain text model on 49 real mined tasks, with the verifier. 0 of 49 passed under
+      both protocols, and only 6 of 100 outputs even parsed as code (the fair LM reference,
+      memory of 3 Dec, 15:20). So "does it parse" was used as a ruler that day.
+   b. 4 Dec: the plain baseline for comparison (F35). Four defects at its first launch. Its
+      result is not in the failure log.
+   c. 8 Dec: the text path, taught. One token in five. Ruled outside the system.
+   d. 9 to 11 Dec: the plain body alone on the judge's holes, 13.13 of 100; best of 25, 26.45.
+   So Road B is not a new road. The agent's suggestion of it on 12 Dec at 19:10 was a repeat.
+6. Soft decisions are not new here either. They were in the plan from the first week for the old
+   four-level head (`NCM_HEAD_PLACEMENT.md`, `NCM_ATTRIBUTION_PROTOCOL.md`). Whether they were
+   ever read on their own was not found. The current walk takes the hard code (`e2e.py:162`).
 
 ### E. Sources of this section
 `scripts/writer_exp/e2e.py` line 162; `docs/research/lit/ncm_verified_read.md` section 2;
