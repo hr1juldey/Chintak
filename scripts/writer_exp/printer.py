@@ -7,6 +7,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from scripts.writer_exp import p1_codes as P1
 from scripts.writer_exp import predictor as PD
 from scripts.writer_exp import targets as TG
 
@@ -44,3 +45,103 @@ def unit_weights(lengths: list[int], alpha: float) -> list[float]:
         raise ValueError(f"alpha {alpha}: 0 to 1")
     den = sum(float(n) ** (1.0 - alpha) for n in lengths)
     return [float(n) ** (-alpha) / den for n in lengths]
+
+
+class Printer(nn.Module):
+    """The paper's generator on our codebook: built from nothing, its head tied to the frozen tables,
+    every level asked. The blocks, the feed-forward and the rotary tables are predictor's own."""
+
+    def __init__(self, levels: list, n_codes: int, codebooks, width: int = 768, layers: int = 12,
+                 heads: int = 12, ffn: str = "gelu", dropout: float = 0.1, rope_base: float = PD.ROPE_BASE):
+        super().__init__()
+        tabs = codebooks.detach().float() if torch.is_tensor(codebooks) else torch.stack(
+            [c.detach().float() for c in codebooks])
+        if tuple(tabs.shape[:2]) != (len(levels), int(n_codes)):
+            raise ValueError(f"the codebook tables are {tuple(tabs.shape)}, the levels ask for {(len(levels), n_codes)}")
+        self.K, self.V, self.E, self.H = len(levels), int(n_codes), int(tabs.shape[-1]), int(width)
+        self.recon_proj = nn.Linear(self.E, width, bias=False)
+        self.frame_proj = nn.Linear(self.E, width, bias=False)
+        self.level_emb = nn.Parameter(torch.empty(self.K, width))
+        self.hole_vec = nn.Parameter(torch.empty(width))
+        nn.init.normal_(self.level_emb, std=0.02)
+        nn.init.normal_(self.hole_vec, std=0.02)
+        self.blocks = nn.ModuleList([PD.Block(width, heads, ffn, rope_base, dropout) for _ in range(layers)])
+        self.final = nn.RMSNorm(width, eps=1e-6)
+        self.log_temp = nn.Parameter(torch.zeros(self.K))
+        self.register_buffer("codebooks", tabs, persistent=False)
+        self.register_buffer("code_sq", (tabs ** 2).sum(-1), persistent=False)
+        self.register_buffer("d_scale", (tabs ** 2).sum(-1).mean(-1).clamp(min=1e-12), persistent=False)
+        cos, sin = PD.rope_tables(max(levels), width // heads, rope_base)
+        self.register_buffer("rope_cos", cos, persistent=False)
+        self.register_buffer("rope_sin", sin, persistent=False)
+
+    def n_parameters(self) -> int:
+        return sum(p.numel() for p in self.parameters())
+
+    def codebooks_buffers(self) -> list:
+        return [self.codebooks]
+
+    def forward(self, x_k: torch.Tensor, frame_k: torch.Tensor, hole: torch.Tensor, j: int) -> torch.Tensor:
+        h = self.recon_proj(x_k.float()) + self.frame_proj(frame_k.float()) + self.level_emb[j] \
+            + hole.float()[..., None] * self.hole_vec
+        cos, sin = self.rope_cos[: h.shape[1]], self.rope_sin[: h.shape[1]]
+        for block in self.blocks:
+            h = block(h, cos, sin)
+        return self.final(h)
+
+    def code_logits(self, h: torch.Tensor, j: int) -> torch.Tensor:
+        """The reference's tied head (`next_concept.py:9-35`), the inverse of the nearest-entry rule."""
+        z = h @ self.recon_proj.weight
+        s = (2.0 * (z @ self.codebooks[j].t()) - self.code_sq[j]) / self.d_scale[j]
+        return s * torch.exp(self.log_temp[j])
+
+
+def printer_loss(model, inputs: dict, teacher: list, weights: list[float], which, chunk: int = 16384):
+    """Cross-entropy on the asked units of the asked levels (1-based), a unit weighted by its level's
+    weight (the paper, equation 10) times its hole share. The head is read in chunks of at most `chunk`
+    units, so a fine level's logits never sit on the card at once."""
+    total = torch.zeros((), device=inputs["x"][0].device)
+    for k in which:
+        j = k - 1
+        h = model(inputs["x"][j], inputs["frame"][j], inputs["hole"][j], j)
+        share = inputs["hole"][j].reshape(-1).float()
+        target = teacher[j].reshape(-1)
+        flat = h.reshape(-1, h.shape[-1])
+        for a in range(0, flat.shape[0], int(chunk)):
+            b = min(flat.shape[0], a + int(chunk))
+            ce = F.cross_entropy(model.code_logits(flat[a:b], j).float(), target[a:b], reduction="none")
+            total = total + (ce * share[a:b] * weights[j]).sum()
+    return total
+
+
+def soft_embedding(logits: torch.Tensor, embeddings: torch.Tensor, temperature: float = 1.0) -> torch.Tensor:
+    """The reference's soft decision (`next_concept.py:510-518`): the codebook embedding the model
+    EXPECTS, probabilities times the table, instead of its best code. Hard codes are still kept for output."""
+    if not temperature > 0:
+        raise ValueError(f"soft temperature {temperature}: greater than zero")
+    return (logits.float() / temperature).softmax(dim=-1) @ embeddings
+
+
+@torch.no_grad()
+def walk(model, vq, inputs: dict, teacher: list, which, soft: bool = True, temperature: float = 1.0) -> dict:
+    """Free writing, level by level, over the levels `which` (1-based, rising). In the hole the generator's
+    own codes stand, everywhere else the teacher's. `soft`: inside the hole the next level is conditioned
+    on the embedding the generator EXPECTS (the reference's default), else on its best code. The codes
+    kept for output are always hard."""
+    j0 = which[0] - 1
+    z_hat, x, codes, right, units = P1.cum_latent(vq, teacher, j0), inputs["x"][j0], [], [], []
+    for k in which:
+        j = k - 1
+        rows = inputs["hole"][j] > 0
+        logits = model.code_logits(model(x, inputs["frame"][j], inputs["hole"][j], j)[rows], j)
+        code = teacher[j].clone()
+        code[rows] = logits.argmax(-1)
+        codes.append(code)
+        right.append(int(((code == teacher[j]) & rows).sum()))
+        units.append(int(rows.sum()))
+        embedded = vq.embeddings[j](code)
+        if soft:
+            expected = soft_embedding(logits, vq.embeddings[j].weight, temperature)
+            embedded = embedded.masked_scatter(rows[..., None].expand_as(embedded), expected)
+        z_hat, x = vq.get_next_autoregressive_input(j, z_hat, embedded)
+    return {"codes": codes, "z_hat": z_hat, "right": right, "units": units}
