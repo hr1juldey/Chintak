@@ -69,3 +69,23 @@ loader.
    batch agreeing to single precision. A kernel that is faster and differs is refused.
 5. The honest prior: a tenth to a half is plausible. A many-fold gain is not, unless the profile
    shows the time is not in the matrix products at all. The profile decides.
+
+## The first reading, 12 Dec 23:03 IST (the smoke gave its pace)
+
+1. The pace to beat: 1.0866 pages a second on the card, at the smoke's size (8 pages an update, compile
+   off), 85.6M parameters. MEASURED (`runs/printer_smoke/summary.json`), not projected.
+2. The profile: one printer step on the card, 8 pages. Plain matrix products take 54 percent of the
+   card's time, attention's backward about a tenth, copies about six. No ONE kernel stands out to write
+   by hand. MEASURED.
+3. What a gain is worth at this pace. The paper's smallest teaching is 109 days. A tenth saves 11 days,
+   two tenths save 22, three save 33. So the question is worth more than it looked this morning, and no
+   kernel turns 109 days into days. SUMS from the measured pace.
+4. The bigger lever is not a kernel. Nothing says the pace at a larger update is the smoke's. At twice
+   the pace the smallest teaching is 54 days; at four times, 27; at eight, 14. SUMS, NOT measurements.
+   The size of the update and `torch.compile` are to be measured first: neither needs a kernel written.
+5. So, in the owner's order (the gym first, the kernels below it): the next thing to measure is the pace
+   by size of update, with the compile off and on. A kernel is judged after that, against the best of them.
+
+Where the readings are: `runs/printer_smoke/summary.json` (the pace) and `runs/printer_smoke/baseline/`
+(the profile of the complete smoke). The first, crashed smoke's profile is kept in
+`~/.hermes/cache/scratch/printer_card_profile_crashed_2203/` (scratch: it does not survive a cleanup).
