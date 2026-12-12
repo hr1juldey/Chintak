@@ -1,6 +1,6 @@
 # THE REGISTER: every question already answered. Read it before you propose a test.
 
-Built 12 Dec 2026 18:40 IST by `scripts/register_build.py`. Do not edit by hand:
+Built 12 Dec 2026 19:32 IST by `scripts/register_build.py`. Do not edit by hand:
 add the line to that script and rebuild.
 
 THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any
@@ -90,18 +90,20 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
    Answer: 39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.  Where: MORNING_REPORT_2026-12-08 item 36
 29. 8 Dec: Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)
    Answer: Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.  Where: MORNING_REPORT_2026-12-08 item 37
+30. 12 Dec: The writer that writes CODES, read by hole size (16 to 256 tokens). Gate 1 of the plan of 12 Dec.
+   Answer: FAIL. Tokens right 22.14, 22.40, 21.09, 20.83, 20.85 at 16, 32, 64, 128, 256: flat, a smaller hole does not help it. The text writer of 8 Dec read 60.7, 50.7, 34.9 at 16, 32, 64. Control at 256: 20.85 against 21.19 on record.  Where: docs/research/CODES_BY_HOLE_SIZE_2026-12-12.md
 
 ## 4. Answered. What the paper itself did
 
-30. 3 Dec: What is the paper's predictor?
+31. 3 Dec: What is the paper's predictor?
    Answer: No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.  Where: docs/research/lit/ncm_verified_read.md
-31. 12 Dec: Teaching size: the paper against ours.
+32. 12 Dec: Teaching size: the paper against ours.
    Answer: Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.  Where: LEDGER section 6
 
 ## 5. Open. Asked, never answered. A new proposal may live only here.
 
 1. Is this method exact on code at the paper's size of teaching? Nobody has published it.
-2. The writer that writes CODES, read by hole size (16 to 256 tokens): not read. The 8 Dec reading by size is another writer's. One hour, no training.
+2. How good must a draft be for the reader to finish the job? True codes with a known share spoiled, then read. Not run; one point on record, true codes through level 32 read 82.
 3. Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.
 4. The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.
 5. The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.
@@ -181,6 +183,7 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 - R/CEILING_AND_LEVERS.md: The ceiling on exact code, and what could break it
 - R/CODEBOOK_LEVEL_ANALYSIS.md: Codebook v2: what each of the 32 levels carries, and where the pull goes
 - R/CODEBOOK_THREE_QUESTIONS.md: Codebook: three questions
+- R/CODES_BY_HOLE_SIZE_2026-12-12.md: The code writer by hole size (Gate 1 of the plan of 12 Dec 2026)
 - R/CURVE_FIT_TO_TUESDAY_NIGHT.md: Curve fit to Tuesday night: where exact page reconstruction is heading
 - R/CURVE_FIT_WRITER_NIGHT1_2026-12-09.md: Where the first night writer is heading: the curve fit (9 December 2026)
 - R/DECISION_TREES_PL003.md: DECISION TREES, pre-registered 2026-12-01 23:00
@@ -265,6 +268,7 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 - runs/codec_v2_ab (12 Dec): append48, blend45, commit, control, freeze, mini, mini24, smoke
 - runs/codec_v2_smoke (05 Dec): 
 - runs/e2e (12 Dec): b1, b2, cache, overfit1, overfit2, smoke1, smoke2, smoke3
+- runs/exam_by_size (12 Dec): s128, s16, s256, s32, s64
 - runs/exports (05 Dec): codebook
 - runs/func (12 Dec): cache, verify
 - runs/nib (12 Dec): 
@@ -296,5 +300,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-28 Nov 2; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 39
+28 Nov 1; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 41
 

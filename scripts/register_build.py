@@ -54,13 +54,14 @@ ANSWERED = [
     # --- what the paper itself did ---
     ("8 Dec", "Holes exact by size, first sample (the writer of its first night; 16 to 256 tokens).", "39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.", "MORNING_REPORT_2026-12-08 item 36"),
     ("8 Dec", "Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)", "Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.", "MORNING_REPORT_2026-12-08 item 37"),
+    ("12 Dec", "The writer that writes CODES, read by hole size (16 to 256 tokens). Gate 1 of the plan of 12 Dec.", "FAIL. Tokens right 22.14, 22.40, 21.09, 20.83, 20.85 at 16, 32, 64, 128, 256: flat, a smaller hole does not help it. The text writer of 8 Dec read 60.7, 50.7, 34.9 at 16, 32, 64. Control at 256: 20.85 against 21.19 on record.", "docs/research/CODES_BY_HOLE_SIZE_2026-12-12.md"),
     ("3 Dec", "What is the paper's predictor?", "No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.", "docs/research/lit/ncm_verified_read.md"),
     ("12 Dec", "Teaching size: the paper against ours.", "Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.", "LEDGER section 6"),
 ]
 # Asked, never answered. A proposal may live only here.
 OPEN = [
     "Is this method exact on code at the paper's size of teaching? Nobody has published it.",
-    "The writer that writes CODES, read by hole size (16 to 256 tokens): not read. The 8 Dec reading by size is another writer's. One hour, no training.",
+    "How good must a draft be for the reader to finish the job? True codes with a known share spoiled, then read. Not run; one point on record, true codes through level 32 read 82.",
     "Several samples with the TESTS choosing, then training on the keepers (the plan's third rung; 8 Dec arithmetic: four samples pass about 68 of 100 holes): never run.",
     "The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.",
     "The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.",
