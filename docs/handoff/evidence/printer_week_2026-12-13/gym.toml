@@ -1,0 +1,129 @@
+# THE WEEK'S RUN (the owner, 12 Dec, 23:35): "for the first two three days start with B and then go to A ... we train
+# for one full week and let's see what happens".
+# B = the sketch alone: the lesson asks levels 1 to 32 (signals.ce_codes.top_level = 32). About 4.23 pages a second.
+# A = every level (48). About 1.22 pages a second. The switch is a PHASE: the same model, the same optimizer, the
+# same schedule, no stop.
+# The exam walks EVERY level whatever the lesson asks: the needle is one quantity on both sides of the switch.
+# In B the hole's tokens read low, because the fine levels are not taught yet. Read the needle.
+# Edit this file while the run trains: a good edit is live from the next window (about three minutes in B, eleven in
+# A); a broken one is refused and named, and the run keeps the last good file.
+# To switch by hand, edit the ENTERED phase's table under its [phases.set]: a phase's setting wins over the line above.
+#
+# THE NUMBERS (measured on the card, 12 Dec: the switch smoke and the pace probe; scripts/writer_exp/printer_train.py):
+#   a window of 100 updates of 8 pages: 204 s in B, 672 s in A.
+#   B: 42,253 updates a day -> sketch-clean 42,500 (one day), sketch-paper 84,500 (two days).
+#   A: 12,860 updates a day -> whole-paper 51,500 (four days).
+#   Launch: scripts/printer_launch.sh (the guard; cron calls it every 5 minutes), which starts the trainer as the
+#           service printer-week with --steps 181500 (a ceiling above what the phases can use: 178,500) --pages 8
+#           --micro 8 --exam-every 100 --exam-batch 24 --save-every 5 --compile on --mlflow.
+#   A checkpoint (1.03 GB) every 5 windows: 87 GB written a day in B, 27 in A; a cut of the power loses at most
+#   17 minutes in B (56 in A), and the next guard resumes from it.
+#   The week shows about 1,430,000 pages: 13.9 percent of the paper's smallest teaching.
+
+[run]
+window_steps = 100            # updates in a window. A row is written, the needle is read, and this file is read at each window's end.
+
+[data.sources.local_pages]    # the pages already on this machine, with their codes. The only source with a feeder today.
+kind = "local_pages"
+enabled = true
+weight = 1.0
+
+[data.mix]
+hole_sizes = [64, 128, 256, 512]                     # mixed (the owner, 8 Dec). One lesson in four is the judge's own hole.
+
+[signals.ce_codes]           # the printer's main food: cross-entropy on codes, true codes shown below
+kind = "ce_codes"
+enabled = true
+weight = 1.0
+alpha = 0.0                  # the paper's equation 10. 0: every code position the same. 1: every level the same.
+asked = "hole"               # hole: only the hole's units are asked. all: every unit.
+top_level = 32               # THE SWITCH. The last level the lesson asks for. 32: the sketch alone (B). 48: every level (A).
+
+[corruption]
+hi = 0.9                     # the paper's: the share of shown codes replaced at level 1 (a line falling by level)
+lo = 0.1                     # ... and at level 48. The first phase sets its own clean conditioning at its entry.
+
+# THE PHASES. Each ends when the needle stood still for its windows AND stands above its floor, or when its step
+# budget is spent. A needle ON its floor is never a pass: the alarms take it.
+[[phases]]
+name = "sketch-clean"
+why = "B on a clean conditioning: what code looks like at each level of the sketch, and what a hole holds. One day."
+max_steps = 42500
+[phases.set]
+"corruption.hi" = 0.1
+"corruption.lo" = 0.0
+"signals.ce_codes.top_level" = 32
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+above = 6.0                   # the old writer read 5 of 100: a clean form that cannot pass it has not begun
+min_steps = 5000              # about three hours: no verdict before
+
+[[phases]]
+name = "sketch-paper"
+why = "B on the paper's corruption, reached at last. Two days: the sketch has three days in all, as the owner asked."
+max_steps = 84500
+[phases.set]
+"corruption.hi" = 0.9
+"corruption.lo" = 0.1
+"signals.ce_codes.top_level" = 32
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+above = 6.0
+min_steps = 42500             # a whole day of B: the switch to A comes at two days at the earliest, three at the latest
+
+[[phases]]
+name = "whole-paper"
+why = "A: every level, on the paper's corruption. The fine levels are asked for the first time; the sketch goes on being taught."
+max_steps = 51500             # four days
+[phases.set]
+"corruption.hi" = 0.9
+"corruption.lo" = 0.1
+"signals.ce_codes.top_level" = 48
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+above = 6.0
+min_steps = 51500             # the LAST phase ends by its budget alone: a still needle above its floor is the alarms' business, never the end of the week
+
+[optim]
+# lr = 0.0003                 # a number here is the learning rate itself. Without it, the launch flag's number stands.
+# lr_scale = 1.0              # a plain factor on the learning rate. The cascades use this one.
+clip = 1.0
+# weight_decay = 0.1          # the paper's number is the default
+
+[walk]
+mode = "soft"                 # soft: carry a probability-weighted blend, never commit early. hard: as before.
+temperature = 1.0
+
+# An alarm tells first for tell_for windows, then applies its fixes one by one and watches watch_after windows after
+# each, then tells again for tell_again windows, and stops only then. The last resort (the owner, 12 Dec).
+# THE WEEK'S TIMINGS: a window is 204 s in B and 672 s in A. So it tells at half an hour of stillness, watches each
+# fix for 68 minutes, and a stop would come only after about 7 hours in B (22 in A) of a needle that never moved.
+[beams.sketch_not_rising]
+rule = "flat"
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+then = "stop"
+tell_for = 10
+watch_after = 20
+tell_again = 30
+message = "The sketch is not learning. The fixes below are tried in order, one every watch_after windows."
+cascade = [
+  { set = "optim.lr_scale", to = 2.0, note = "twice the learning rate: it may be learning too slowly" },
+  { set = "signals.ce_codes.alpha", to = 1.0, note = "every level the same weight: the coarse levels, few units, count more" },
+  { set = "optim.lr_scale", to = 0.5, note = "half the learning rate: it may be jumping over the answer" },
+  { set = "corruption.hi", to = 0.1, note = "the clean conditioning of the first phase: under the paper's noise the conditioning may be too noisy for the sketch" },
+]
+
+[beams.loss_nan]
+rule = "nan"
+then = "stop"
+tell_for = 0
+tell_again = 0
+message = "A reading is not a number. The run stopped itself."

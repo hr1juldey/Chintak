@@ -1,0 +1,6 @@
+=== [2026-12-13 01:23:05 IST] GATEWAY run=week_b_then_a: resumed from /home/riju279/Documents/code/Chintak/runs/printer/week_b_then_a/checkpoint.pt: step 500, phase 0, taught by config 6be065d1aa23
+=== [2026-12-13 01:23:15 IST] GATEWAY run=week_b_then_a: starts: 85,581,360 parameters, torch.compile on, release b5020b273f24, 6000 training pages, 48 judge pages, 36652 codes walled
+=== [2026-12-13 01:23:16 IST] GATEWAY run=week_b_then_a: the run reads: the codes weigh 1; corruption 0.1 at level 1 falling to 0 at the last; alpha 0; asked: hole; asks levels 1 to 32; clip 1; weight decay 0.1; learning rate x1; walk soft; 6000 training pages, 48 judge pages; 36652 codes walled in all
+=== [2026-12-13 01:23:30 IST] GATEWAY run=week_b_then_a: the lesson now asks levels 1 to 32 of 48
+=== [2026-12-13 01:23:31 IST] GATEWAY run=week_b_then_a: before the first step: the needle 0.79 of 100 coarse codes right, the hole's tokens 1.912
+=== [2026-12-13 01:26:47 IST] GATEWAY run=week_b_then_a: step 600: 4.3338 pages a second, loss 5.200 nats a code, phase 0, the needle 1.392, the hole's tokens 2.848

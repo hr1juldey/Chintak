@@ -1,0 +1,5 @@
+2026-12-13 00:37:17 launch: gpu 1014 MiB in use before start, fresh start
+2026-12-13 01:05:01 hold: the door refuses the config; its reasons are in DOOR_REFUSED.txt
+2026-12-13 01:10:42 note: the starts of 00:55:19 and 01:00:01 were refused at the door (the fourth fix inside sketch-clean), not crashes; their lines are taken out so the count of launches in the hour is honest
+2026-12-13 01:10:42 hold: the door refuses the config; its reasons are in DOOR_REFUSED.txt
+2026-12-13 01:22:56 launch: gpu 1174 MiB in use before start, resuming

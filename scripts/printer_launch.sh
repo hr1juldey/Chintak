@@ -34,15 +34,15 @@ fi
 [ -f "$OUT/STOP_REASON.txt" ] && { say "hold: the run stopped itself: $(head -c 200 "$OUT/STOP_REASON.txt")"; exit 0; }
 [ -f "$OUT/summary.json" ] && { say "done: summary.json is there; nothing to launch"; exit 0; }
 if systemctl --user is-active --quiet "$UNIT"; then exit 0; fi
-if tail -n 2 "$LOG" 2>/dev/null | head -n 1 | grep -q "the run may not start on this config"; then
+if tail -n 2 "$LOG" 2>/dev/null | head -n 1 | grep -q "the run may not start on this config" && [ ! "$GYM" -nt "$LOG" ]; then
   # The door refused the file itself: the same launch would be refused again, and it is not a crash. It holds
-  # until the file is fixed and the note removed:
-  #   rm runs/printer/week_b_then_a/DOOR_REFUSED.txt && scripts/printer_launch.sh
+  # until the gym file is changed: a file newer than the refusal in the log is tried once more (the note goes).
   [ -f "$OUT/DOOR_REFUSED.txt" ] || {
     tail -n 2 "$LOG" | head -n 1 | sed 's/^.*: the run may not start on this config: //' > "$OUT/DOOR_REFUSED.txt"
     say "hold: the door refuses the config; its reasons are in DOOR_REFUSED.txt"; }
   exit 0
 fi
+rm -f "$OUT/DOOR_REFUSED.txt"
 n=$(grep ' launch: ' "$OUT/guard.log" 2>/dev/null | awk -v d="$(date -d '60 min ago' '+%F %T')" '$1" "$2 >= d' | wc -l)
 if [ "${n:-0}" -ge 4 ]; then say "hold: $n launches in the last hour; the owner reads $LOG"; exit 0; fi
 used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | head -1)

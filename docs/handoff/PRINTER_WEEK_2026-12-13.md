@@ -1,0 +1,137 @@
+# The printer's first week: B for three days, then A
+
+13 December 2026 to about 19 December 2026. Written while the run goes.
+
+## 1. What is running
+
+One small network (the printer, 85,581,360 parameters) is taught to write code level by level, with its head tied
+to the frozen codebook (release v2.0, `b5020b273f24`). It is taught by the Next Concept Modeling paper's recipe,
+inside one live gym.
+
+```
+day        1          2          3          4          5          6          7
+       | sketch-clean | sketch-paper         | whole-paper                        |
+       | B: levels 1 to 32, clean conditioning | B: levels 1 to 32, the paper's noise | A: levels 1 to 48 |
+           42,500 updates       84,500 updates             51,500 updates
+           about one day         about two days            about four days
+```
+
+Evidence: `configs/gym.week_2026-12-13.toml` (the three phases), `runs/printer/week_b_then_a/run.log`.
+
+## 2. The order this follows
+
+The owner, 12 December: "for the first two three days start with B and then go to A ... so we train for one
+full week and let's see what happens". The switch is one setting in the gym file,
+`signals.ce_codes.top_level`: 32 in B, 48 in A. A phase raises it; the run does not stop.
+Evidence: commit `6c30c64`; the switch smoke on the card, `evidence/printer_week_2026-12-13/switch_smoke/`.
+
+## 3. The failed gate comes first
+
+Gate 1 failed: the sketch is the wall. Nothing yet writes the coarse codes of unseen code well enough.
+The open question this week is about: can the paper's recipe, run as written, write the sketch of unseen code,
+80 of 100 codes right at levels 1 to 32? At birth the needle stood at 0.45 of 100. The bar is 80. About 5 is
+what common codes give for free.
+Evidence: `docs/gates/`, `docs/REGISTER.md` (the open lines), the first row of `rows.jsonl`.
+
+## 4. How the run is kept alive
+
+It is a service of its own, `printer-week`, under a ceiling of 40 GB of memory. It is never started from the
+agent's shell, whose jobs die quietly at 4 GB.
+
+```
+the power is cut, or the run dies
+        |
+        v
+the nurse (cron, every 5 minutes) calls scripts/printer_launch.sh
+        |
+        +-- the run stopped itself (STOP_REASON.txt)  -> HOLD: the owner decides, never a machine
+        +-- the run is complete (summary.json)        -> nothing to do
+        +-- the door refused the gym file             -> HOLD at once, with the reasons in DOOR_REFUSED.txt,
+        |                                                until the gym file is newer than the refusal
+        +-- it died without a word                     -> relaunch from runs/.../checkpoint.pt (always with --resume),
+                                                     at most three times in an hour
+the watchdog (cron, every 15 minutes, no agent, no credits) speaks only when something is wrong
+```
+
+A checkpoint (1.03 GB) is written every five windows and flushed to the drive before it is put in place.
+A cut loses at most seventeen minutes in B. It writes about 87 GB a day in B and 27 in A.
+
+Evidence: `scripts/printer_launch.sh`, `scripts/printer_watch.sh`, `runs/printer/week_b_then_a/guard.log`,
+the user's crontab (two lines: the nurse and `@reboot`), the cron jobs of the agent (section 7).
+
+## 5. The night's fault, plainly
+
+The run started at 00:37 on 13 December. It was cut on purpose at 00:55:09, as a test of the resume.
+It did not come back. The door refused the week's own file, eight seconds in.
+
+The cause was a mistake in the week's file. The sketch alarm's fourth fix set the low corruption rate to 0.3.
+That stands on the file, where the high rate is 0.9. It does not stand inside the first phase, where the
+conditioning is clean (0.1 and 0). The launch check had never judged a fix inside a phase, and the phase's
+live entry had accepted what the relaunch refused.
+
+What was changed:
+1. The door now judges every fix inside every phase, before the run and at every edit. Each wrong thing is
+   said once.
+2. The fourth fix is the clean conditioning of the first phase, which stands in every phase.
+3. The guard tells a refusal from a crash: a refusal holds at once.
+4. A reading page for the run was added to the progress tool.
+
+The proof: the run resumed at 01:23:05 from step 500. Step 500 is in the rows twice, before the cut and after
+it, with the same readings (the needle 0.79, the hole's tokens 1.91).
+Evidence: commit `0a1c02b`; `tests/test_live_config.py` (the four tests that carry the night);
+`evidence/printer_week_2026-12-13/guard_log.txt`, `evidence/printer_week_2026-12-13/run_log_resume.txt`.
+
+The card was idle from 00:55 to 01:23. Twenty-eight minutes, all of them mine.
+
+## 6. How to read the run
+
+One tool, and no other:
+
+```
+uv run python scripts/codec_v2_progress.py --printer
+```
+
+It prints the flags first, then the step, the phase, the needle, the pace and the road ahead. Its pace is read
+from the trainer's own stamped lines, the exam's and the checkpoint's seconds included.
+
+The dashboard is MLflow at `http://127.0.0.1:5020`, experiment 19, `chintak.printer`. The live run is
+`bd0f50a9ee984629ace53208be94d32b`. The first launch of the night, `bb37ff6d602b`, is marked KILLED with the
+reason. The page was opened in the owner's Firefox on the run's own model-metrics tab.
+
+## 7. The wake-ups armed
+
+| job | when | what it costs |
+|---|---|---|
+| `printer week watchdog` (`5643c56caea0`) | every 15 minutes | nothing: a script, no agent |
+| `printer week one hour check` (`e04fd655293f`) | 13 Dec, 02:26 | one small turn, read only |
+| `printer week daily brief` (`914ee8d87c60`) | every day, 08:05 | one small turn |
+| `printer week the switch to A` (`e5a711fe84ce`) | 15 Dec, 21:30 | one small turn |
+| `printer week the end` (`f7a1703d538a`) | 19 Dec, 22:00 | one turn; it fills section 9 |
+
+## 8. How to stop it, and how to let it go on
+
+Stop it by the guard and never by the service alone:
+
+```
+bash scripts/printer_launch.sh stop
+```
+
+That writes STOP and stops the service; the nurse holds from then on. To let it go on from its checkpoint:
+
+```
+rm runs/printer/week_b_then_a/STOP && bash scripts/printer_launch.sh
+```
+
+## 9. PLACEHOLDER: the week's curve
+
+This section is filled by the wake-up `printer week the end`, from the reading page's own output.
+Until then it holds nothing.
+
+## 10. What is not done
+
+1. A training signal that arrives as a small program dropped in a folder is not built. Its shape is the
+   owner's to say.
+2. Only one feeder exists, the local pages. The other three are switches without feeders.
+3. A smoke with a deliberately broken edit has been proven on the processor and in tests, not on the card.
+4. The alarm ladder stops a flat needle after about seven hours in B. The owner was told and has not ruled.
+5. About 5 GB of copied weights sit untracked under `runs/exam_by_size/`. They wait for the owner's word.

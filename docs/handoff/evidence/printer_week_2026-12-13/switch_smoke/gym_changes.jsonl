@@ -1,0 +1,2 @@
+{"step": 0, "origin": "phase:plain", "accepted": true, "reasons": [], "changes": ["corruption.hi: 0.9 -> 0.1", "corruption.lo: 0.1 -> 0.0"], "from": "2439e713e071", "to": "00f7e6b07876"}
+{"step": 8, "origin": "phase:near-miss", "accepted": true, "reasons": [], "changes": ["corruption.hi: 0.1 -> 0.9", "corruption.lo: 0.0 -> 0.1", "data.sources.synthetic_edits.weight: 0.25 -> 0.5", "signals.ce_codes.top_level: 32 -> 48"], "from": "00f7e6b07876", "to": "e6a60fdd27c2"}
