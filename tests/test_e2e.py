@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -295,6 +296,16 @@ def tiny_run(w: dict, argv: list):
     """One whole run on the tiny world."""
     body, world = tiny_parts(w)
     return ET.run(ET.build_parser().parse_args(argv), body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
+
+
+def test_a_hung_nvidia_smi_never_stops_the_lessons(monkeypatch):
+    """Catches: the card's reading waited for with no end (it hung 45 s once under the tests, 12 Dec 13:03)."""
+    monkeypatch.setattr(ET.PT, "gpu_state", lambda: time.sleep(30))
+    assert ET.gpu_state.__defaults__ == (3.0,), "on the card the reading is waited for three seconds, no longer"
+    t = time.time()
+    assert ET.gpu_state(wait=0.5) == {"gpu_mib": None, "gpu_c": None} and 0.5 <= time.time() - t < 2.0
+    monkeypatch.setattr(ET.PT, "gpu_state", lambda: {"gpu_mib": 1021, "gpu_c": 39})
+    assert ET.gpu_state() == {"gpu_mib": 1021, "gpu_c": 39}
 
 
 def test_a_lesson_scores_its_own_frame_s_codes(tmp_path):

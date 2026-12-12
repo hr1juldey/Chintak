@@ -28,6 +28,7 @@ import argparse
 import copy
 import json
 import sys
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -418,7 +419,7 @@ class E2E:
             taught += time.time() - t
             forms, row["forms"] = forms + row["forms"], dict(sorted(Counter(forms + row["forms"]).items()))   # since the last row
             row.update({"s_per_step": round(taught / it, 4), "elapsed_s": round(time.time() - t0, 1),
-                        "gpu": PT.gpu_state() if self.dev.type == "cuda" else {"gpu_mib": None, "gpu_c": None}})
+                        "gpu": gpu_state() if self.dev.type == "cuda" else {"gpu_mib": None, "gpu_c": None}})
             peak = max(peak, torch.cuda.max_memory_allocated(self.dev) / 2 ** 30) if self.dev.type == "cuda" else peak
             if it % self.a.row_every == 0:
                 log.row(row)
@@ -503,6 +504,17 @@ def say(text: str, run: str) -> str:
 def cut_steps(s_per_step: float, budget_minutes: float, planned: int) -> int:
     """The steps that fit the budget, never more than planned (predictor_train.fit_steps)."""
     return PT.fit_steps(s_per_step, float(budget_minutes) * 60.0, planned) if budget_minutes > 0 else planned
+
+
+def gpu_state(wait: float = 3.0) -> dict:
+    """The card's memory and heat, read beside the road. `nvidia-smi` hung once for 45 s under the tests (12 Dec,
+    13:03) although its own timeout is 10 s: the reading is waited for `wait` seconds and no longer. A card that
+    does not answer reads None and the lessons go on."""
+    box: dict = {}
+    reader = threading.Thread(target=lambda: box.update(PT.gpu_state()), daemon=True)
+    reader.start()
+    reader.join(wait)
+    return {"gpu_mib": box.get("gpu_mib"), "gpu_c": box.get("gpu_c")}
 
 
 def load_codes(mine: Path, theirs: Path, rel, pages: np.ndarray, dev, amp: bool) -> torch.Tensor:

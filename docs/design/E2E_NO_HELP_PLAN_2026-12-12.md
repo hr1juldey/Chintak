@@ -1,7 +1,8 @@
 # B: the end-to-end proof, nothing handed, with the instruction
 
-Written 12 December 2026, 12:55 IST, before any number existed. The rule and the predictions
-(section 4) are not edited after a number comes; what came is added under section 7.
+Written 12 December 2026, 12:23 IST (committed d919ebf), before any number existed. The rule and the predictions
+(section 4) are not edited after a number comes; what came is added under section 7. How it was built is written
+under section 3a, also before any number.
 
 ## 1. The owner's words
 
@@ -96,6 +97,22 @@ WHAT IS REPORTED on each exam:
   written levels, nothing at the dropped ones); the codebook's own reading with all 48 levels.
 - The writer of record, 21.19 tokens right on exam B's pages with the codes of levels 1 to 27
   handed. It never ran on exam A.
+
+## 3a. As built (13:30 IST, still before any number; sections 1 to 6 above are left as first written)
+
+1. The exam is larger than first written. The edit rows come from three stores (synthetic, commitpack, EditPackFT),
+   so exam A is F2 on 24 judge pages, F3 on 36 and F4 on 36: up to 96 lessons, not 72. A lesson that does not fit
+   the card (a frame over 1,024 tokens, a hole over 64 tokens for F3 and F4) is counted as dropped and named.
+   The prediction "0 to 6 of 72" was written for 72: the same proportion is 0 to 8 of 96.
+2. The body stays in eval mode on both roads, lessons and exam: its dropout is off everywhere. The walk keeps the
+   context's cache, and a pass with a cache cannot run under gradient checkpointing. So it is the same body that
+   teaches and that is judged.
+3. One lesson is walked at a time, four a step. The step's loss is the mean of the four.
+4. The card's reading (`nvidia-smi`) is waited for three seconds and no longer: it hung for 45 s once under the
+   tests. A card that does not answer reads none, and the lessons go on.
+5. The first run is cut by time, not by steps: the pace is measured at the first row and the steps are cut to the
+   budget. A run whose loss does not fall stops and says it is no reading.
+6. The launcher is `scripts/e2e_launch.sh`. The smoke is `scripts/e2e_launch.sh --smoke <name>`.
 
 ## 4. The readings, and what counts
 
