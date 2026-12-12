@@ -103,12 +103,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def smoke_of(a):
-    """--smoke: the whole road in 12 steps on a small pool. Proves the road; reads nothing."""
+    """--smoke: the whole road in 12 steps on a small pool. Proves the road; reads nothing. main() applies it BEFORE
+    the release, the pages and the pool are built (so the pool is built small); run() applies it again for a caller
+    that hands it --smoke directly. Applied once however many call: a second pass changes nothing."""
     if int(a.steps) < 1 or int(a.pages) < 1 or int(a.row_every) < 1 or int(a.judge_every) < 1:
         raise ValueError("--steps, --pages, --row-every and --judge-every are 1 or more")
-    if a.smoke:
+    if a.smoke and not getattr(a, "smoked", False):
         a.steps, a.judge_every, a.row_every, a.n_each, a.n_judge, a.warmup = 12, 12, 4, 12, 1, 2
         a.lr, a.new_lr, a.mlflow, a.budget_minutes, a.examples = a.lr * 10, a.new_lr * 10, False, 0.0, 2
+        a.smoked = True
     return a
 
 
@@ -660,7 +663,7 @@ def run(a, body=None, release=None, pages=None, pool=None, page_len: int = FRAME
 
 
 def main(argv=None) -> int:
-    a = build_parser().parse_args(argv)
+    a = smoke_of(build_parser().parse_args(argv))       # the smoke's small pool, BEFORE anything is built
     markers = markers_of(a)
     rel = R.load_release(a.release, verify_sha=True, device=a.device)
     pages = load_pages(a, rel, markers)

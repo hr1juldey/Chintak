@@ -281,23 +281,61 @@ def test_the_loss_guard_and_the_dropped_cost():
         ET.refuse_dropped_cost(lines, 1.0)
 
 
-def tiny_parts(w: dict):
-    """The tiny world's body and pages, as a run on it takes them."""
+def tiny_parts(w: dict, dev=None):
+    """The tiny world's body and pages, as a run on it takes them; on `dev` when one is given (the card too)."""
     torch.manual_seed(0)
     cfg = Qwen2Config(vocab_size=257, hidden_size=H, num_hidden_layers=2, num_attention_heads=4,
                       num_key_value_heads=2, intermediate_size=64, max_position_embeddings=512, rope_theta=10000.0)
-    body = Body(Qwen2ForCausalLM(cfg).eval())
-    dev = torch.device("cpu")
-    bank = P1.encode_bank(w["rel"], np.asarray(w["pages"], dtype=np.int64), dev, False)
-    jbank = P1.encode_bank(w["rel"], np.asarray(w["judge_pages"], dtype=np.int64), dev, False)
+    dev = torch.device(dev or "cpu")
+    cpu = torch.device("cpu")
+    bank = P1.encode_bank(w["rel"], np.asarray(w["pages"], dtype=np.int64), cpu, False).to(dev)
+    jbank = P1.encode_bank(w["rel"], np.asarray(w["judge_pages"], dtype=np.int64), cpu, False).to(dev)
+    w["rel"].model.to(dev)
     world = ET.Pages(w["pages"], bank, w["judge_pages"], jbank, ["python"] * len(w["judge_pages"]), bank, MARKERS, LEVELS, V, PAGE)
-    return body, world
+    return Body(Qwen2ForCausalLM(cfg).eval().to(dev)), world
 
 
 def tiny_run(w: dict, argv: list):
     """One whole run on the tiny world."""
     body, world = tiny_parts(w)
     return ET.run(ET.build_parser().parse_args(argv), body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
+
+
+def test_smoke_shrinks_the_pool_before_anything_is_built(tmp_path, monkeypatch):
+    """Catches: the smoke's small pool applied only inside the run, after the entry point has built the full one
+    (seen on the card 12 Dec 14:13: a 'smoke' built and kept the 1,500-a-form pool), or its learning rates scaled
+    twice."""
+    seen: dict = {}
+
+    def load_pages(a, *x):
+        seen["pool"] = (int(a.n_each), int(a.n_judge))
+        return "pages"
+
+    def run(a, **kw):
+        seen["run"] = (int(a.steps), int(a.n_each), round(float(a.lr) / LR[0], 6), round(float(a.new_lr) / LR[1], 6))
+        return {"step": 0}
+    LR = (ET.build_parser().parse_args(["--out", str(tmp_path / "s")]).lr, ET.build_parser().parse_args(["--out", str(tmp_path / "s")]).new_lr)
+    monkeypatch.setattr(ET.R, "load_release", lambda *x, **k: "release")
+    monkeypatch.setattr(ET, "load_pages", load_pages)
+    monkeypatch.setattr(ET, "load_pool", lambda a, *x: "pool")
+    monkeypatch.setattr(ET, "run", run)
+    assert ET.main(["--out", str(tmp_path / "smoke"), "--smoke", "--device", "cpu"]) == 0
+    assert seen["pool"] == (12, 1), "the pool is built small"
+    assert seen["run"] == (12, 12, 10.0, 10.0), "12 steps, and the learning rates scaled once"
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="no card on this machine")
+def test_the_whole_road_runs_on_the_card(tmp_path):
+    """Catches: a table the walk gathers with (the units, their rows) built on the processor while the holes sit on
+    the card (seen on the card 12 Dec 14:13:28: 'index is on cpu, different from other tensors on cuda:0'). The
+    processor-only tests cannot see it: the whole road must walk on the card too."""
+    w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
+    body, world = tiny_parts(w, dev="cuda")
+    rest = [x for x in RUN_ARGS if x not in ("--device", "cpu")]
+    final = ET.run(ET.build_parser().parse_args(["--out", str(tmp_path / "card"), "--device", "cuda", *rest]),
+                   body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
+    assert final["A"]["answer"]["judged"] > 0 and final["B"]["answer"]["judged"] > 0 and final["step"] == 6
+    assert all(q.device.type == "cuda" for q in body.m.parameters()) and world.ref_bank.device.type == "cuda"
 
 
 def test_the_hole_s_rows_are_the_hole_s_own_tokens():

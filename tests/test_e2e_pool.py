@@ -252,6 +252,21 @@ def test_a_synthetic_row_of_another_language_is_passed_over(tmp_path):
     assert len(real.last("real", "rust", 4)) == 4 and not any(real.other.values()), "the real datasets say their language in a column"
 
 
+def test_a_page_lesson_takes_its_own_page_s_row_when_a_bank_is_handed_in(tmp_path):
+    """On the card the pool's pages come already encoded (a bank), and a page lesson takes its own page's row from
+    it. Catches: every page lesson taking the bank's first row, a lesson left without codes."""
+    w = tiny_world(tmp_path)
+    rel, cpu = w["rel"], torch.device("cpu")
+    assert any(it.page_no not in (None, 0) for it in w["train"]), "lessons on more than the first page"
+
+    def encode(frames) -> torch.Tensor:
+        return P1.encode_bank(rel, np.asarray(frames, dtype=np.int64), cpu, False)
+    banks = {"pool": encode(w["pages"])}                # a page keeps its number in the whole array (as on the card)
+    handed = EP.codes_of(w["train"], encode, MARKERS.pad, PAGE, banks=banks)
+    plain = EP.codes_of(w["train"], encode, MARKERS.pad, PAGE)
+    assert handed.shape == plain.shape and torch.equal(handed, plain), "with a bank or without: each lesson its own codes"
+
+
 def test_the_exam_s_f2_tries_every_judge_page(tmp_path):
     """Catches: F2 lessons skipped on judge pages that have a function (on the real judge pages 15 of 48 give one)."""
     w = tiny_world(tmp_path, n_judge=2)

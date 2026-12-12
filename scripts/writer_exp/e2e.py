@@ -101,27 +101,29 @@ def hole_rows(z: torch.Tensor, a: torch.Tensor, b: torch.Tensor) -> torch.Tensor
     return z.gather(1, _hole_pos(a, b).unsqueeze(-1).expand(-1, -1, z.shape[-1]))
 
 
-def _pad_units(got: list) -> tuple:
-    """The unit table of one level over a batch: (units [B, U], valid [B, U], rows [B, U]). A sample with fewer
+def _pad_units(got: list, device=None) -> tuple:
+    """The unit table of one level over a batch: (units [B, U], valid [B, U], rows [B, U]), on `device` (where the
+    walk gathers with them: a table built on another device stops the walk on the card). A sample with fewer
     units than U repeats its last unit (valid False there); `rows` is each unit's last hole token as a place in the
     hole text (0 at a padding)."""
     n, U = len(got), max(len(u) for u, _ in got)
-    units = torch.zeros(n, U, dtype=torch.long)
-    valid = torch.zeros(n, U, dtype=torch.bool)
-    rows = torch.zeros(n, U, dtype=torch.long)
+    units = torch.zeros(n, U, dtype=torch.long, device=device)
+    valid = torch.zeros(n, U, dtype=torch.bool, device=device)
+    rows = torch.zeros(n, U, dtype=torch.long, device=device)
     for i, (u, p) in enumerate(got):
         m = len(u)
-        units[i, :m] = torch.as_tensor(np.asarray(u, dtype=np.int64))
+        units[i, :m] = torch.as_tensor(np.asarray(u, dtype=np.int64), device=device)
         valid[i, :m] = True
-        rows[i, :m] = torch.as_tensor(np.asarray(p, dtype=np.int64))
+        rows[i, :m] = torch.as_tensor(np.asarray(p, dtype=np.int64), device=device)
     return units, valid, rows
 
 
 def unit_tables(levels, a: torch.Tensor, b: torch.Tensor) -> dict:
-    """Per level k: (units, valid, rows) of every sample's hole (p1_codes.unit_rows a sample), padded to the widest."""
+    """Per level k: (units, valid, rows) of every sample's hole (p1_codes.unit_rows a sample), padded to the widest,
+    on the device the holes' bounds sit on."""
     left, right = [int(x) for x in a], [int(x) for x in b]
     page_len = int(levels[-1])
-    return {k: _pad_units([P1.unit_rows(L, page_len, DT.Span(x, y)) for x, y in zip(left, right, strict=True)])
+    return {k: _pad_units([P1.unit_rows(L, page_len, DT.Span(x, y)) for x, y in zip(left, right, strict=True)], a.device)
             for k, L in enumerate(levels, 1)}
 
 
