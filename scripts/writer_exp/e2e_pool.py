@@ -70,8 +70,8 @@ class Item:
 
 def row_of(source: str, spec: dict, lang: str, raw: dict) -> FT.Row:
     """A raw row as the feed's Row, as feed_sources.Reader.row_of builds it (the same id from the same place)."""
-    base = dict(rid=f"{source}|{lang}|{spec['repo'].replace('/', '--')}/{raw['file']}|{raw['row']}", lang=lang,
-                source=source, pass_no=1)
+    base = {"rid": f"{source}|{lang}|{spec['repo'].replace('/', '--')}/{raw['file']}|{raw['row']}", "lang": lang,
+                "source": source, "pass_no": 1}
     if spec["kind"] == "arrow":
         instruction, old, new = SRC.split_nextcoder(raw["old"], raw["new"])
         return FT.Row(instruction=instruction, old_code=old, new_code=new, **base)
@@ -127,9 +127,9 @@ def read_file(path: Path, spec: dict, rows: list) -> list[dict]:
     file's name, the row. The rows need not be neighbours (an arrow file is read over their span and picked)."""
     if spec["kind"] == "arrow":
         raw = SRC.arrow_rows(path, rows[0], rows[-1] - rows[0] + 1)
-        return [dict(old=raw[r - rows[0]]["prompt"], new=raw[r - rows[0]]["completion"], instr="", file=path.name, row=r) for r in rows]
+        return [{"old": raw[r - rows[0]]["prompt"], "new": raw[r - rows[0]]["completion"], "instr": "", "file": path.name, "row": r} for r in rows]
     got = SRC.read_parquet_rows(path, rows, [spec["new"], spec["old"], spec["instr"]])
-    return [dict(old=r[spec["old"]] or "", new=r[spec["new"]] or "", instr=r[spec["instr"]] or "", file=path.name, row=w)
+    return [{"old": r[spec["old"]] or "", "new": r[spec["new"]] or "", "instr": r[spec["instr"]] or "", "file": path.name, "row": w}
             for r, w in zip(got, rows, strict=True)]
 
 
@@ -313,7 +313,7 @@ def make_pool(maker, pages: np.ndarray, page_langs: list, edits: EditRows, n_eac
     first) and the front (the pool). A round `t` gives: an F1 and an F2 lesson on two pages, an F3 and an F4 lesson
     on the edit rows of one language (in turn) from one source (in turn). The exam: F2 on every other judge page,
     and F3 and F4 on the last n_judge rows of every (source, language)."""
-    kw = dict(page_len=page_len, max_hole=max_hole)
+    kw = {"page_len": page_len, "max_hole": max_hole}
     dropped, pool, exam = Counter(), [], []
     order = list(range(len(pages)))
     random.Random(f"pages|{seed}").shuffle(order)
@@ -367,7 +367,7 @@ class Pool:
 
     @classmethod
     def finish(cls, train: list, judge: list, encode, pad_id: int, page_len: int, banks: dict | None = None,
-               meta: dict | None = None) -> "Pool":
+               meta: dict | None = None) -> Pool:
         """The pool of lessons already made, with the codes of every frame and what did not fit."""
         return cls(train, codes_of(train, encode, pad_id, page_len, banks), judge, codes_of(judge, encode, pad_id, page_len, banks),
                    dict(meta or {}))

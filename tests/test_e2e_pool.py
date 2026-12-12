@@ -10,25 +10,23 @@ that changes between two builds, codes that belong to another frame, a file that
 from __future__ import annotations
 
 import ast
-import random
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.ipc as ipc
 import pyarrow.parquet as pq
 import pytest
 import torch
+from pyarrow import ipc
+from test_body_writer import LEVELS, MARKERS, PAGE, FakeCodec, FakeRelease, V
+from test_feed_sources import EDIT, NEXT, RATED
 
-from scripts.writer_exp import data as DT
 from scripts.writer_exp import e2e_pool as EP
 from scripts.writer_exp import feed_lessons as LS
 from scripts.writer_exp import feed_sources as SRC
 from scripts.writer_exp import feed_types as FT
 from scripts.writer_exp import p1_codes as P1
-from test_body_writer import LEVELS, MARKERS, PAGE, V, FakeCodec, FakeRelease
-from test_feed_sources import EDIT, NEXT, RATED
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOS = {"synthetic": [NEXT], "real": [RATED, EDIT]}
@@ -68,9 +66,8 @@ def fake_store(root: Path, n: int = 30, instruction: str | None = "add one to c 
         head = "" if instruction is None else instruction.format(i="{i}")
         table = pa.table({"prompt": [f"{head.format(i=i)}\n```{lang}\n{program(i, False)}```\n" for i in range(n)],
                           "completion": [f"```{lang}\n{program(i, True)}```" for i in range(n)]})
-        with pa.OSFile(str(path), "wb") as handle:
-            with ipc.new_file(handle, table.schema) as writer:
-                writer.write_table(table, max_chunksize=8)
+        with pa.OSFile(str(path), "wb") as handle, ipc.new_file(handle, table.schema) as writer:
+            writer.write_table(table, max_chunksize=8)
     return root
 
 
@@ -101,8 +98,8 @@ def tiny_world(tmp_path: Path, n_each: int = 6, n_judge: int = 1, seed: int = 0,
     rel = FakeRelease(FakeCodec())
     rel.config = {"model": {"codes": V}}
     pool = EP.Pool.finish(train, judge, encode_tiny(rel), MARKERS.pad, PAGE)
-    return dict(root=root, pages=pages, judge_pages=judge_pages, train=train, judge=judge, dropped=dropped,
-                pool=pool, rel=rel, edits=edits)
+    return {"root": root, "pages": pages, "judge_pages": judge_pages, "train": train, "judge": judge, "dropped": dropped,
+                "pool": pool, "rel": rel, "edits": edits}
 
 
 def nests(path: Path) -> list[int]:
@@ -215,7 +212,7 @@ def test_a_lesson_that_does_not_fit_is_counted_and_never_taught(tmp_path):
     assert all(it.span[1] - it.span[0] <= 16 for it in w["train"] + w["judge"])
     big = FT.Row(rid="real|python|m/0", lang="python", source="real", new_code="z = 1\n" * 20, old_code="q = 1\n",
                  instruction="write it")
-    one, _, dropped = EP.make_pool(LS.LessonMaker(CHAR, MARKERS), tiny_pages(2), ["python"] * 2, w["edits"], 0,
+    one, _, _dropped = EP.make_pool(LS.LessonMaker(CHAR, MARKERS), tiny_pages(2), ["python"] * 2, w["edits"], 0,
                                    tiny_pages(0, "g"), [], 0, n_judge=0, page_len=PAGE)
     assert one == []
     it = EP.fitted(Counter(), "F3", LS.LessonMaker(CHAR, MARKERS), big, 64, 0, 0, judge=False, page_len=PAGE)
@@ -224,7 +221,7 @@ def test_a_lesson_that_does_not_fit_is_counted_and_never_taught(tmp_path):
 
 def test_the_pool_is_a_pure_function_of_its_seed(tmp_path):
     """Catches: two builds of one seed giving different lessons, or a seed that changes nothing."""
-    keys = lambda w: [(it.form, it.rid, it.span) for it in w["train"] + w["judge"]]      # noqa: E731
+    keys = lambda w: [(it.form, it.rid, it.span) for it in w["train"] + w["judge"]]
     a, b, c = (tiny_world(tmp_path / f"store{i}", seed=s) for i, s in enumerate((0, 0, 1)))
     assert keys(a) == keys(b) and keys(a) != keys(c)
 
