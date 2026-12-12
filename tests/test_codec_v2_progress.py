@@ -646,6 +646,19 @@ def test_the_e2e_flag_prints_the_final_exam_the_best_reading_and_the_last_two_ex
     assert json.loads(capsys.readouterr().out)["best_B"]["step"] == 900
 
 
+def test_e2e_page_lists_the_final_exam_once_when_exams_jsonl_already_holds_it(tmp_path, capsys):
+    """The run writes its final exam into exams.jsonl as well as into exam_final.json. Catches: the same exam
+    listed twice on the page (seen 12 Dec 16:02 on b2: step 1046 twice)."""
+    run = write_e2e(tmp_path)
+    final = json.loads((run / "exam_final.json").read_text())
+    with (run / "exams.jsonl").open("a") as f:
+        f.write(json.dumps(final) + "\n")
+    s = P.e2e_summary(run)
+    assert [t["step"] for t in s["exams"]] == [0, 300, 900] and s["last"]["step"] == 900
+    assert P.main(["--e2e", str(run)]) == 0
+    assert capsys.readouterr().out.count("step 900:") == 1
+
+
 def test_the_tool_s_nesting_is_what_it_was_before_the_kind_log():
     """The kind reading added no loop inside a loop and no branch inside a branch: 2 and 6, as on 11 December
     before it (commit 5c46779)."""

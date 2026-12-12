@@ -999,7 +999,7 @@ def e2e_summary(run: Path, exams: int = 8) -> dict:
     exams.jsonl: a run stopped between two exams still has its last reading there."""
     rows, way = read_jsonl(run / "rows.jsonl"), read_jsonl(run / "exams.jsonl")
     args, summ, fin = _json_file(run / "args.json") or {}, _json_file(run / "summary.json"), _json_file(run / "exam_final.json")
-    table = [_e2e_row(e) for e in way] + ([_e2e_row(fin)] if fin else [])
+    table = [_e2e_row(e) for e in way] + ([_e2e_row(fin)] if fin and not (way and way[-1].get("step") == fin.get("step")) else [])
     loss, end, yard = None, None, None
     if len(rows) >= 2:
         loss = {"first": rows[0]["loss"], "last": rows[-1]["loss"], "fell": bool(rows[-1]["loss"] < rows[0]["loss"])}
