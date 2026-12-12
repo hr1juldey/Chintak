@@ -1,0 +1,167 @@
+"""Build docs/REGISTER.md: the list of every question already answered, so no test is repeated.
+
+Read this before proposing any test (the owner's no-repeat law, 12 Dec 2026).
+Rebuild:  uv run python scripts/register_build.py
+Add a line to ANSWED the same day a test gives its number. Never edit REGISTER.md by hand.
+"""
+import subprocess
+import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+OUT = DOCS / "REGISTER.md"
+
+# (date, the question, the answer, where the evidence is). Only numbers read from a file or a run.
+ANSWERED = [
+    # --- the reader: codebook and readout ---
+    ("26 Nov", "Does the paper's model run here?", "Yes. ROUGE-L 29.58 against their 29.57.", "docs/gates/GATES.md"),
+    ("Nov", "Does the paper's news codebook work on code?", "No. Replaced by our own.", "FAILURE_LOG F1"),
+    ("3 Dec", "Codebook v2 exam: code in, code back?", "Python 99.30, C 98.69, Rust 99.68 of 100 tokens exact.", "docs/design/CODEBOOK_V2.md"),
+    ("4 Dec", "Codebook v1 on edits: round trip and ceiling?", "53 of 100 gold edits exact; ceiling about 90.5 with the corrected recipe.", "FAILURE_LOG D7, D8, D9"),
+    ("5 Dec", "What is wrong in a nearly perfect page?", "Nine of ten wrong tokens are names.", "docs/research/CEILING_AND_LEVERS.md"),
+    ("11 Dec", "True codes through level 32 alone, through all 40?", "85.43 of 100 tokens; all 40 read 99.", "ONE_PAGE item 34"),
+    ("11 Dec", "What does one wrong sketch code cost?", "About 0.8 points. 25 wrong of 100 read 64.93.", "ONE_PAGE, 11 Dec 11:10"),
+    # --- the plain text road: token by token, no codebook in the writing ---
+    ("3 Dec", "A plain text model on 49 real tasks, with the verifier?", "0 of 49 pass, both protocols. 6 of 100 outputs parse as code.", "memory of 3 Dec 15:20, fair LM reference"),
+    ("4 Dec", "The plain comparison baseline.", "Built. Four defects at its first launch. Its result is not in the log.", "FAILURE_LOG F35"),
+    ("8 Dec", "The text path, taught (T1).", "One token in five. Ruled outside the system.", "docs/design/LEDGER_2026-12-12.md"),
+    ("9 Dec", "The plain body alone on the judge's 256-token holes?", "13.13 of 100. The same body through codes: 21.29.", "docs/research/MAP_CHECK_2026-12-09.md"),
+    ("10 Dec", "Plain body in small holes, 25 tries (Test P).", "A better draft exists on 154 of 216. It cannot pick: 36.3 against 38.6.", "ONE_PAGE item 7"),
+    ("11 Dec", "Plain body in 256-token holes, one try and 25 tries.", "One try 20.99 on 18 holes; best of 25: 26.45. Confidence and agreement pick nothing (20.18, 19.21).", "ONE_PAGE item 28"),
+    ("11 Dec", "A text draft laid under the writer?", "11.33. Not a sketch.", "ONE_PAGE, 11 Dec 11:10"),
+    # --- the writer inside the system: it writes codes ---
+    ("29 Nov", "First nib, taught by SFT.", "It learned to copy. 0 of 9 tasks.", "FAILURE_LOG F17; chronicle 001"),
+    ("29 Nov", "Three models, three zeros.", "The harness, not the models.", "FAILURE_LOG F19, F20; chronicle 002"),
+    ("4 Dec", "The second design (END marker, nib head).", "Collapses of its own.", "FAILURE_LOG F23, F24, F25"),
+    ("8 Dec", "Soft vectors against decoded text for handing codes to the body?", "Text ahead: level 32 at 14.14 against a floor of 1.28.", "skill chintak-writer, rules, item 11"),
+    ("9 Dec", "Can the head hold pages it is shown?", "8 pages after about 40 passes.", "docs/research/MEMORISE_CHECK_2026-12-09.md"),
+    ("9 Dec", "Writer of record, step 11,000, free writing on judge holes.", "21.19 of 100. Gain 0.774. Level 32: 50.89.", "PREDICTOR_LADDER_RESULTS section 1"),
+    ("10 Dec", "The writer's own coarse codes against the teacher's.", "5 of 100 equal.", "ONE_PAGE item 1"),
+    ("10 Dec", "More steps of the same lesson (the control).", "Flat: 21 to 20.", "ONE_PAGE item 2"),
+    ("10 Dec", "One lesson a page (Check 3).", "21 to 23. The gate was 8 points: fail.", "ONE_PAGE item 3"),
+    ("10 Dec", "The sketch taught alone (Check 5).", "Fail. Free writing fell 21 to 12.", "ONE_PAGE item 4"),
+    ("10 Dec", "Noise on its own codes (Check 4).", "21.29, 20.35, 19.66, 19.21: fail.", "ONE_PAGE item 5"),
+    ("10 Dec", "The writer draws 25 tries (Test C).", "0 of 600 beat the first answer. Best 16.15 against 20.28.", "ONE_PAGE item 6"),
+    ("11 Dec", "The writer draws at 1.0, 0.75, 0.5, 0.25.", "Best of 25: 16.15, 19.74, 22.79, 23.96. A blind pick gains at most 0.49.", "ONE_PAGE section F"),
+    ("11 Dec", "The loop given its own last text.", "21.47, 21.48, 21.48, 21.50: flat.", "ONE_PAGE, 11 Dec 11:10"),
+    ("11 Dec", "The writer's fine levels on a true sketch.", "81.72: its finishing costs 3.71.", "ONE_PAGE item 34"),
+    ("12 Dec", "Small fresh nets with the coarse codes handed (r1, r1g, r1b, r2).", "No gate fired. Level 32: 47.8 to 57.3. Free writing 25.3 to 26.7. Finest four levels 0.6 to 7.3. Still rising. Taught Python pages only.", "PREDICTOR_LADDER_RESULTS"),
+    ("12 Dec", "B: from nothing, no true code handed (b2).", "1.58 of 100 tokens on 48 unseen holes; 0 of 48 exact. 3.01 of 100 on 54 untaught lessons. 1,046 steps.", "runs/e2e/b2/summary.json"),
+    ("12 Dec", "Eight lessons shown about a hundred times (overfit1).", "Not held: loss 9.71 to 4.47; 0.99 of 100 on judge holes.", "runs/e2e/overfit1/summary.json"),
+    ("12 Dec", "One lesson, 300 steps (overfit2).", "Ended by hand as a repeat of the 9 Dec memorisation test. No reading.", "docs/design/CHECKPOINT_2026-12-12.md"),
+    ("12 Dec", "A plain text road as a new road?", "Already run: 3 Dec, 8 Dec, 11 Dec (the lines above). Not new.", "CHECKPOINT section F"),
+    # --- what the paper itself did ---
+    ("3 Dec", "What is the paper's predictor?", "No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.", "docs/research/lit/ncm_verified_read.md"),
+    ("12 Dec", "Teaching size: the paper against ours.", "Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.", "LEDGER section 6"),
+]
+# Asked, never answered. A proposal may live only here.
+OPEN = [
+    "Is this method exact on code at the paper's size of teaching? Nobody has published it.",
+    "The product's own test for the code road: real tasks judged by their tests. The task set is not on this machine.",
+    "The paper's soft blend on today's 32-level writer, read on its own. Planned in week one for the old four-level head; a reading was not found.",
+]
+
+
+def h1(path: Path) -> str:
+    for line in path.read_text(errors="replace").splitlines()[:40]:
+        if line.startswith("# "):
+            return line[2:].strip()
+    return "(no title)"
+
+
+def git(args: list[str]) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout
+
+
+def main() -> None:
+    short = {"docs/research/": "R/", "docs/design/": "D/", "docs/gates/": "G/"}
+    one_page = "docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11.md"
+    ladder = "docs/research/PREDICTOR_LADDER_RESULTS_2026-12-12.md"
+    ledger = "docs/design/LEDGER_2026-12-12.md"
+    lines = [
+        "# THE REGISTER: every question already answered. Read it before you propose a test.",
+        "",
+        f"Built {datetime.datetime.now():%d %b %Y %H:%M} IST by `scripts/register_build.py`. Do not edit by hand:",
+        "add the line to that script and rebuild.",
+        "",
+        "THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any",
+        "test. A new test names the line here it is nearest to, and says why it is not that line. A test keeps",
+        "the name of its question. A reading that cannot move the product is called a side reading.",
+        "",
+        "Where the names point: ONE_PAGE is `" + one_page + "`; PREDICTOR_LADDER_RESULTS is `" + ladder
+        + "`; LEDGER is `" + ledger + "`; FAILURE_LOG is `docs/research/FAILURE_LOG.md`; CHECKPOINT is",
+        "`docs/design/CHECKPOINT_2026-12-12.md`.",
+        "",
+        "## 1. Answered. The reader: codebook and readout",
+        "",
+    ]
+    heads = ["## 1. Answered. The reader: codebook and readout", "## 2. Answered. The plain text road, token by token",
+             "## 3. Answered. The writer inside the system: it writes codes", "## 4. Answered. What the paper itself did"]
+    part, n = 0, 0
+    for date, question, answer, where in ANSWERED:
+        if question.startswith("Does the paper's model run here?") or (part == 0 and question.startswith("A plain text model")):
+            if question.startswith("A plain text model"):
+                part, n = 1, 0
+                lines += ["", heads[part], ""]
+        elif part == 1 and question.startswith("First nib"):
+            part = 2
+            lines += ["", heads[part], ""]
+        elif part == 2 and question.startswith("What is the paper's predictor?"):
+            part = 3
+            lines += ["", heads[part], ""]
+        n += 1
+        lines.append(f"{n}. {date}: {question}")
+        lines.append(f"   Answer: {answer}  Where: {where}")
+    lines += ["", "## 5. Open. Asked, never answered. A new proposal may live only here.", ""]
+    lines += [f"{i}. {text}" for i, text in enumerate(OPEN, 1)]
+
+    lines += ["", "## 6. Every failure and defect on record (from the failure log's own headings)", ""]
+    log = DOCS / "research/FAILURE_LOG.md"
+    lines += [f"- {h[3:].strip()}" for h in log.read_text(errors="replace").splitlines() if h.startswith("## ")]
+
+    lines += ["", "## 7. The chronicle, one line a day (its files, in order)", ""]
+    for p in sorted((DOCS / "chronicle").glob("*.md")):
+        if p.name == "README.md":
+            continue
+        body = [l for l in p.read_text(errors="replace").splitlines() if l.strip() and not l.startswith("#")]
+        first = body[0].strip().strip("*") if body else ""
+        date = first[:60]
+        rest = body[1].strip()[:110] if len(body) > 1 else ""
+        lines.append(f"- {p.stem}: {rest} ({date})")
+
+    lines += ["", "## 8. Every result and design page (its title)", ""]
+    for sub in ("research", "design", "gates", "handoff"):
+        pages = sorted((DOCS / sub).glob("*.md"))
+        if pages:
+            lines.append(f"### {sub}/")
+            lines += [f"- {short.get('docs/' + sub + '/', sub + '/')}{p.name}: {h1(p)[:100]}" for p in pages]
+            lines.append("")
+
+    lines += ["", "## 9. Every run folder on disk (name, date of its last write)", ""]
+    runs = ROOT / "runs"
+    if runs.exists():
+        for p in sorted(runs.iterdir()):
+            if p.is_dir():
+                kids = sorted(k for k in p.iterdir() if k.is_dir() and not k.name.startswith("venvs"))
+                when = datetime.datetime.fromtimestamp(p.stat().st_mtime).strftime("%d %b")
+                lines.append(f"- runs/{p.name} ({when}): " + ", ".join(k.name for k in kids[:40]))
+    lines.append("")
+
+    lines += ["", "## 10. Commits a day since the campaign began", ""]
+    days = {}
+    for d in git(["log", "--since=2026-11-28", "--date=format:%d %b", "--pretty=%ad"]).splitlines():
+        days[d] = days.get(d, 0) + 1
+    order = sorted(days, key=lambda s: datetime.datetime.strptime(s + " 2026", "%d %b %Y"))
+    lines.append("; ".join(f"{d} {days[d]}" for d in order))
+    lines.append("")
+
+    missing = [w for *_, w in ANSWERED if w.startswith(("docs/", "runs/")) and not (ROOT / w).exists()]
+    OUT.write_text("\n".join(lines) + "\n")
+    print(f"REGISTER.md: {len(ANSWERED)} answered lines, {len(OPEN)} open, {len(lines)} lines, {OUT.stat().st_size} bytes")
+    print("evidence paths not found as written:", missing)
+    print("first lines:")
+    print("\n".join(lines[16:22]))
+
+
+main()
