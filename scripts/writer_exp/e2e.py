@@ -145,17 +145,15 @@ def walk(base, head, readout, vq, kv, ctx_len, ctx_valid, a, b, teacher, levels,
     codes = [t.clone() for t in teacher]
     z = torch.zeros(B, n, e, device=dev)
     was = base.training
-    base.eval()
-    try:
-        with torch.no_grad(), autocast_ctx(dev, amp):
+    base.eval()                # the body stays in eval mode: its dropout is off, so the context's cache and every pass are
+    try:                       # the same body on the training road and on the exam road (and a cached pass cannot run under
+        with torch.no_grad(), autocast_ctx(dev, amp):      # gradient checkpointing: the layer would drop the cache)
             text = readout(hole_rows(z, a, b))         # nothing is written yet: the readout's text for a blank hole
         for k in written:
             if upto is not None and k >= upto:
                 break
             j, grad = k - 1, teach_at == k
             units, valid, rows = tab[k]
-            if grad:
-                base.train()
             with contextlib.nullcontext() if grad else torch.no_grad(), autocast_ctx(dev, amp):
                 h = hole_pass(base, kv, ctx_len, ctx_valid, text)
                 scores = head(h.gather(1, rows.unsqueeze(-1).expand(-1, -1, h.shape[-1])), j)
@@ -164,7 +162,6 @@ def walk(base, head, readout, vq, kv, ctx_len, ctx_valid, a, b, teacher, levels,
             out["codes"][k], out["targets"][k], out["valid"][k], out["units"][k] = own, target, valid, int(valid.sum())
             if grad:
                 out["scores"] = scores
-            base.eval()
             with torch.no_grad(), autocast_ctx(dev, amp):
                 codes[j].scatter_(1, units, torch.where(valid, own.detach(), target))
                 z, _ = vq.get_next_autoregressive_input(j, z, vq.embeddings[j](codes[j]))

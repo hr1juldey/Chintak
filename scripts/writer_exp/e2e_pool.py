@@ -275,7 +275,7 @@ def next_fitting(maker, edits: EditRows, form: str, source: str, lang: str, hole
 def page_lessons(maker, pages: np.ndarray, page_langs: list, order: list, t: int, dropped: Counter, seed: int,
                  **kw) -> list:
     """An F1 lesson on one page and an F2 lesson on the next of `order` (from pages, F1 or F2: half each)."""
-    first, second = int(order[2 * t]), int(order[2 * t + 1])
+    first, second = int(order[(2 * t) % len(order)]), int(order[(2 * t + 1) % len(order)])    # the pages in turn, again when they end
     made = [fitted(dropped, form, maker, page_row(pages[i], page_langs[i], i, "pool"), FT.HOLES[(t + f) % len(FT.HOLES)], seed, t,
                    judge=False, page_no=i, bank="pool", **kw) for f, (form, i) in enumerate((("F1", first), ("F2", second)))]
     return [x for x in made if x is not None]

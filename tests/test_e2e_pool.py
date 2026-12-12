@@ -30,6 +30,7 @@ from scripts.writer_exp import p1_codes as P1
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOS = {"synthetic": [NEXT], "real": [RATED, EDIT]}
+FT_LANGS = tuple(FT.LANGS)
 
 
 class CharTok:
@@ -199,6 +200,9 @@ def test_the_exam_shares_nothing_with_the_pool(tmp_path):
     assert w["edits"].apart() and all(it.judge for it in w["judge"]) and not any(it.judge for it in w["train"])
     forms = Counter(it.form for it in w["judge"])
     assert forms["F2"] == 1 and forms["F3"] == forms["F4"] == len(FT.LANGS) * (1 + len(REPOS["real"])) * 1
+    small = tiny_world(tmp_path / "small", n_each=12, store_rows=6)      # a store the pool could drink dry
+    assert small["edits"].apart() and small["judge"]
+    assert not {it.rid for it in small["train"]} & {it.rid for it in small["judge"]}
 
 
 def test_a_lesson_that_does_not_fit_is_counted_and_never_taught(tmp_path):
