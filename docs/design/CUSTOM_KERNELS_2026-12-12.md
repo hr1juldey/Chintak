@@ -89,3 +89,43 @@ loader.
 Where the readings are: `runs/printer_smoke/summary.json` (the pace) and `runs/printer_smoke/baseline/`
 (the profile of the complete smoke). The first, crashed smoke's profile is kept in
 `~/.hermes/cache/scratch/printer_card_profile_crashed_2203/` (scratch: it does not survive a cleanup).
+
+## The second reading, 12 Dec 23:28 IST (the probe on the card: the owner said "probe 15 mins or more")
+
+Eight short runs at the paper's model size, each training the same 96 pages, the pace read from every step
+after the first. The rows and the logs are in `runs/printer_probe/`. Two runs of one setting differ by about
+four percent (the smoke 1.0866, its twin in the probe 1.0488), so a gain under that is no gain.
+
+| setting | pages a second | card memory at its highest | the paper's smallest teaching |
+|---|---|---|---|
+| 8 a batch, compile off | 1.0488 | 6,880 MiB | 113.0 days |
+| 8 a batch, compile ON | 1.2187 | 6,862 MiB | 97.2 days |
+| 12 a batch, compile off | 1.0637 | 8,854 MiB | 111.5 days |
+| 12 a batch, compile on | about 1.10, falling from 1.146 to 1.097 | 8,850 MiB | 107.8 days |
+| 16 a batch | one step at 1.086, then out of memory | 10,068 MiB | none |
+| 32 a batch | out of memory at once | none | none |
+| 8 a batch, 32 an update | 1.0625 | 6,896 MiB | 111.5 days |
+
+1. THE COMPILE is the one cheap gain: 16 percent, at no memory. With the same seed and the same pages its
+   loss agrees with the uncompiled run to about a part in a thousand at every step.
+2. THE BATCH is not a lever. Twelve fits and gains about one percent. Sixteen dies on memory at its second
+   step, and its one step gained three and a half. Thirty-two dies at once. The card is computing, not
+   waiting.
+3. THE UPDATE SIZE is not a lever for training. Thirty-two pages an update train at the same pace as eight.
+   It only decides how often a run stops to examine and to save.
+4. A batch of twelve WITH the compile is slower than eight, and falls as it runs: nine gigabytes in play
+   beside the compile's own buffers. Eight a batch and the compile on is the setting.
+5. THE CEILING, MEASURED. The card's fastest matrix product on this machine: 24.8 trillion operations a
+   second at 8,192 square, and 22.8 at the printer's own sizes. COUNTED, not measured: a page costs the
+   generator 13.13 trillion (10.95 in matrix products, 2.18 in attention) with all 48 levels and backward.
+   So this model, with every level, can never pass 1.74 to 1.89 pages a second on this card, and that only
+   if nothing else ran and every call hit its fastest. The compiled run stands at 1.2187.
+   ANSWER TO THE KERNELS QUESTION: no kernel multiplies this pace. The whole distance left is under a
+   half, and no kernel takes all of it. One or two tenths, as the first reading said.
+6. THE LEVER THAT IS NOT A KERNEL. Levels 33 to 48 hold 76.2 percent of a page's positions, 76.2 percent of
+   the matrix products and 85.2 percent of the attention, and they are no part of the sketch. A printer
+   asked for levels 1 to 32 only would cost, by the same count, 34 to 53 percent of a page (the share of
+   the frozen encoder's frame in a step is NOT measured), so about 2.3 to 3.6 pages a second: AN ESTIMATE.
+   That is not the paper's recipe. It is a choice, and it is the owner's.
+7. What a day buys, at the best measured setting: 105,296 pages. Two days 210,591; three days 315,887.
+   The paper's smallest teaching is 97.2 days; 500,000 pages are 4.75 days.
