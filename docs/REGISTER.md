@@ -1,6 +1,6 @@
 # THE REGISTER: every question already answered. Read it before you propose a test.
 
-Built 12 Dec 2026 20:56 IST by `scripts/register_build.py`. Do not edit by hand:
+Built 12 Dec 2026 21:23 IST by `scripts/register_build.py`. Do not edit by hand:
 add the line to that script and rebuild.
 
 THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any
@@ -92,16 +92,18 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
    Answer: Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.  Where: MORNING_REPORT_2026-12-08 item 37
 30. 12 Dec: The writer that writes CODES, read by hole size (16 to 256 tokens). Gate 1 of the plan of 12 Dec.
    Answer: FAIL. Tokens right 22.14, 22.40, 21.09, 20.83, 20.85 at 16, 32, 64, 128, 256: flat, a smaller hole does not help it. The text writer of 8 Dec read 60.7, 50.7, 34.9 at 16, 32, 64. Control at 256: 20.85 against 21.19 on record.  Where: docs/research/CODES_BY_HOLE_SIZE_2026-12-12.md
-31. 12 Dec: Does a trainer here run the Next Concept Modeling paper's training recipe as written?
+31. 12 Dec: Is the fast attention kernel in use in our trainers?
+   Answer: On this card (an RTX 3060, torch 2.15, CUDA 13.2) it is on by default and works: an attention of 1,024 units with its backward allocated 10 MiB. The big body's loader switches it off for the whole process (scripts/writer_exp/body.py:46), so the old writer and the body experiments ran without it. The printer loads only the codebook, so it keeps it. Whether a custom kernel helps the training is NOT answered: no profile of a printer step exists yet.  Where: docs/design/CUSTOM_KERNELS_2026-12-12.md
+32. 12 Dec: Does a trainer here run the Next Concept Modeling paper's training recipe as written?
    Answer: No. The nearest has the paper's shape (built from nothing, a distance head over the frozen codebook, attention inside one level, teacher forcing, AdamW 0.9 and 0.95, clip 1.0, peak 3e-4 falling to a tenth) and none of its teaching: no code corruption, 13 levels asked (28 to 40) and only the hole's units, 3.5M or 25.8M parameters against 88 to 120M, 16,000 or 32,000 pages seen against 10.24M at the paper's smallest, 6,240 clean local pages, weight decay 0 against 0.1, no dropout against 0.1, warm-up 100 against 500 to 1,000, no compile, a hard walk against soft decisions.  Where: docs/design/PRINTER_AGAINST_THE_PAPER_2026-12-12.md
-32. 3 Dec: Can this machine run a real task's tests, fail on the base code and pass on the gold fix? (our own mined tasks, not SWE-rebench)
+33. 3 Dec: Can this machine run a real task's tests, fail on the base code and pass on the gold fix? (our own mined tasks, not SWE-rebench)
    Answer: Yes. Verifier v10 judged 17,309 mined episodes (403 passing gold at the first 949). The judge was shown to fail on the base and pass the gold on the 49 load-bearing. A task's 16 tests ran in 51 seconds. An agent passed 1 of 5 (click 1551, 11 turns). pl006 with 4 tries: 1 of 28 parsed and passed. The agent harness gym/pi_harness holds 781 jobs of 3 and 4 Dec (glm-5.3-flash 680, nib-codes 42, dory 26, trunk-base 23). Lines 397 to 452.  Where: docs/chronicle/009-self-conditioning-judged-at-the-end.md
 
 ## 4. Answered. What the paper itself did
 
-33. 3 Dec: What is the paper's predictor?
+34. 3 Dec: What is the paper's predictor?
    Answer: No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.  Where: docs/research/lit/ncm_verified_read.md
-34. 12 Dec: Teaching size: the paper against ours.
+35. 12 Dec: Teaching size: the paper against ours.
    Answer: Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.  Where: LEDGER section 6
 
 ## 5. Open. Asked, never answered. A new proposal may live only here.
@@ -224,6 +226,7 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 - D/AST_REPRESENTATION.md: AST representation analysis (2026-11-26) — what happens to tokens, relations, code
 - D/CHECKPOINT_2026-12-12.md: CHECKPOINT: 12 Dec 2026, 18:25 IST, written before the context is cleaned
 - D/CODEBOOK_V2.md: Codebook v2: design gate (one page)
+- D/CUSTOM_KERNELS_2026-12-12.md: Custom kernels for the training of the codes: what is saved, and what is still to measure
 - D/DATA_AND_STORAGE_PLAN.md: Data and storage plan, for codebook v2 and the runs after it
 - D/E2E_NO_HELP_PLAN_2026-12-12.md: B: the end-to-end proof, nothing handed, with the instruction
 - D/EDIT_ENV_SWE_REBENCH_V2.md: The edit environment: SWE-rebench V2 (owner's decision, Saturday 5 December 2026, 08:55 IST)
@@ -304,5 +307,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 48
+29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 56
 
