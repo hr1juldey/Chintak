@@ -114,7 +114,7 @@ WHAT IS REPORTED on each exam:
    budget. A run whose loss does not fall stops and says it is no reading.
 6. The launcher is `scripts/e2e_launch.sh`. The smoke is `scripts/e2e_launch.sh --smoke <name>`.
 
-## 3b. As built on the card (14:40 IST, still before the first run's number; commits `3bace2d`, `27da59f`, `b0fa409`)
+## 3b. As built on the card (14:40 IST, changed 14:58 IST, still before the first run's number; commits `3bace2d`, `27da59f`, `b0fa409`, `bd7dc50`)
 
 1. The pool's pages are cut by B itself: 6,240 pages, a page of each language in turn (2,080 Python, 2,080 C,
    2,080 Rust). The ladder's 6,240 pages were all Python (the shared cutter fills its budget from the first shard):
@@ -138,11 +138,15 @@ WHAT IS REPORTED on each exam:
    the whole tiny road on the card: the walk's unit tables built on the processor while the holes sat on the card
    (14:13:28); the smoke's small pool applied only after the full one was built (14:13); the LoRA's weights left
    on the processor after injection (14:21).
-8. The first run (`b1`, launched 14:36:11 IST): 52 minutes of lessons by the clock, a row every 85 steps (five
-   turns of the 17 levels, so every row is taken at the same taught level), an exam every 300 steps. If its loss
-   does not fall the run says so and is no reading, but its final exam is kept.
-9. Pace as measured in the smoke: 1.5 to 3.2 s a step for two lessons, rising with the taught level (a lesson at
-   a higher level walks more levels). One exam costs about 100 s.
+8. The first run `b1` (launched 14:36:11 IST) was stopped by my hand at 14:50:40, after 170 steps at 3.35 s a step
+   for four lessons: its two rows read 3.942 and 4.0283, both at level 40. A row's loss was one step's mean over
+   four lessons at one level, so the end-of-run guard compared two noisy four-lesson numbers. A row's loss is now
+   the mean of the steps since the row before, over every taught level (commit `bd7dc50`).
+9. The first run that counts is `b2` (launched 14:54:05 IST): 52 minutes of lessons by the clock, a row every 50
+   steps (the mean of 200 lessons at every level), an exam every 300 steps. If its loss does not fall the run says
+   so and is no reading, but its final exam is kept.
+10. Pace as measured in the smoke: 1.5 to 3.2 s a step for two lessons, rising with the taught level (a lesson at
+    a higher level walks more levels). One exam costs about 100 s.
 
 ## 4. The readings, and what counts
 
