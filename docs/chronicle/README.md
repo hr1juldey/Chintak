@@ -119,6 +119,16 @@ one lesson that cost a night or a week.
   recipe: every kind flat, none rising, one fall in 21 readings, which
   is chance. The judge at 11,000 read 0.774 where the control read
   0.507 from the same weights: one judge row cannot tell them apart.
+- **020 — The Ladder That Answered a Narrower Question**
+  (2026-12-12, morning): four small code-only networks, built
+  tests-first the night before, trained in 115 minutes of card beside
+  the writer on its own 48 pages. The best names level 32 codes better
+  than the writer (57.31 against 50.89) and loses on probability
+  quality only where the writer itself is a blind guess. No reading of
+  the plan's rule fires; all four predictions on record missed; a
+  report line that bent the result into a reading was corrected before
+  anything was built on it. The owner's question exposed the blind
+  spot: levels 1 to 27 were handed to every model.
 
 ## Maintenance law
 

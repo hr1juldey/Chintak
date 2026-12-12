@@ -221,3 +221,19 @@ Rung 3, one hunk in `scripts/writer_exp/writer_train.py`, on the line that is ex
   feed's table and the processed copy of NextCoder. 2.06 GB under other dataset names
   stay for his word: bigcode/the-stack 1.60, codeparrot/github-code 0.29,
   bigcode/commitpackft 0.17.
+
+## 13. What came of the ladder (12 Dec, 11:00 IST)
+
+- The four runs, with every table made by the report tool:
+  `docs/research/PREDICTOR_LADDER_RESULTS_2026-12-12.md`.
+- By section 5 above, by its letter, no reading fires. (a) asks for codes 15 points and
+  free writing 10 points past the writer: the best run is 6.42 and 5.50 past. (b) and (c)
+  need a rung at the writer on codes: r1 sits 3.06 under it, r1b and r2 sit above it.
+- All four predictions of section 5 missed. They stay above, unedited.
+- A gap the owner named at about 11:00: the exam hands every model the true codes of
+  levels 1 to 27, and in the one-step test the true coarser codes of the band. No run has
+  asked a model to write a hole from nothing. That question is open. It is the owner's to
+  send to a test.
+- Section 4's rung 3, the writer on calm lessons, was not run.
+- The report tool read this result as "(c)" until 11:05, with a sentence the numbers do not
+  support. It reads (b) and (c) by their own words now. Nothing was built on the wrong line.
