@@ -50,7 +50,7 @@ from scripts.writer_exp.writer_train import BODY, FRAME, HOLE_JUDGE, TAUGHT
 
 RUNGS = {"1": (256, 4, 4, "swiglu", 2000), "1g": (256, 4, 4, "gelu", 2000),
          "1b": (256, 4, 4, "swiglu", 4000), "2": (512, 8, 8, "swiglu", 2000)}   # width, layers, heads, ffn, steps
-WRITER = {"gain": 0.774, "level32": 50.89, "free": 21.19, "teacher_free": 99.22}   # the writer at step 11,100
+WRITER = {"gain": 0.774, "level32": 50.89, "free": 21.19, "teacher_free": 99.22}   # the writer at step 11,000
 L_ADD, F_ADD, F_WEAK = 15.0, 10.0, 40.0                      # plan section 5, the numbers as written
 JUDGE_HOLE = DT.Span((FRAME - HOLE_JUDGE) // 2, (FRAME + HOLE_JUDGE) // 2)
 SIZES = (64, 128, 256, 512)                                  # the holes of training, mixed

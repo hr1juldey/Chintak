@@ -15,7 +15,7 @@ def toy(rung="1", free=True, l32=L32, held=True) -> dict:
     s = {"rung": rung, "spec": {"width": 256, "layers": 4, "heads": 4, "ffn": "swiglu", "steps": 2000}, "parameters": 3_545_648,
          "steps_run": 2000, "pace_s_per_step": 0.44, "writer": PT.WRITER,
          "rung0": {"gain": -0.232, "expected": {"gain": -0.229, "unseen_cost": 0.1434, "fair_gain": -0.1289}},
-         "exam48": {"row": {"floor32": 1.28, "level_gain": [1.0] * 48, "level_pct": [60.0] * 48}, "gain": SPREAD, "l32": l32, "by_lang": {"python": {"level32_pct": 63.0, "band_ce": 5.0, "pages": 16}, "rust": {"level32_pct": 58.0, "band_ce": 5.1, "pages": 16}}},
+         "exam48": {"row": {"floor32": 1.28, "above": 6, "level_gain": [1.0] * 48, "level_pct": [60.0] * 48}, "gain": SPREAD, "l32": l32, "by_lang": {"python": {"level32_pct": 63.0, "band_ce": 5.0, "pages": 16}, "rust": {"level32_pct": 58.0, "band_ce": 5.1, "pages": 16}}},
          "free": ({"n": 48, "mean": 22.5, "low": 18.0, "high": 27.0, "teacher": {"mean": 99.0, "low": 98.0, "high": 100.0}} if free else None),
          "held240": {"gain": {"n": 240, "mean": 0.4, "low": 0.3, "high": 0.5}} if held else None,
          "train240": {"gain": 0.5} if held else None,           # the card keeps the training pages' gain as ONE mean
@@ -79,6 +79,26 @@ def test_r7_the_band_level_by_level_puts_the_writer_first_and_keeps_the_lines_na
     assert lines[2] == "  28 " + "  writer +0.866" + "    1 +1.000" + "    2 +1.000"
     assert lines[2 + 13 + 2] == "  28 " + "  writer  10.1" + "    1  60.0" + "    2  60.0"   # after the gain block's 13 lines and the percent head
     assert len(lines) == 2 + 13 + 2 + 13 and max(len(ln) for ln in lines) < 70
+
+
+def full(rung="1") -> dict:
+    """The toy with what only finished runs keep: seconds, the floor's table, the curve."""
+    t = toy(rung)
+    t.update(seconds=942.0, baseline={"floor_pct": [1.0] * 48},
+             curve=[{"step": 0, "gain": -2.296, "level32_pct": 2.41}, {"step": 2000, "gain": 0.5123, "level32_pct": 61.2}])
+    return t
+
+
+def test_r8_the_markdown_tables_carry_the_same_numbers_for_the_research_page():
+    w = {"level_gain": [0.0] * 27 + [0.866] + [1.5] * 20, "level_pct": [0.0] * 27 + [10.06] + [50.0] * 20}
+    text = PR.markdown_tables(["r1", "r2"], {"r1": full("1"), "r2": full("2")}, w)
+    assert "| r1 | 3,545,648 | 2000 | 15.7 | 0.512 (0.450, 0.570) | 61.200 (55.000, 66.000) | 22.500 (18.000, 27.000) | 0.400 | 0.100 | 6 |" in text
+    assert "| 28 | +0.866 | +1.000 | +1.000 |" in text and "| 28 | 1.0 | 10.1 | 60.0 | 60.0 |" in text
+    assert "| r1 | 63.00 | 58.00 |" in text and "| r1 | 0, 2000 | -2.296, +0.512 | 2.41, 61.20 |" in text
+    assert "| writer | +12.866 | +6.000 | +1.451 |" in text and "| r1 | +9.000 | +4.000 | +1.000 |" in text   # 0.866 + 8 x 1.5; 4 x 1.5
+    assert text.count("\n\n| run |") == 3 and text.endswith("|\n") and "none" not in text   # marks, languages, curves each open with "| run |"
+    assert "||" not in text   # every separator row is well formed
+    assert PR.main(["--runs", "no-such-rung", "--markdown"]) == 2
 
 
 def test_r6_a_missing_summary_stops_with_the_names():

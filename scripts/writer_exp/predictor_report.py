@@ -2,6 +2,7 @@
 
     uv run python scripts/writer_exp/predictor_report.py --runs r1,r1g,r1b,r2          (the lines)
     uv run python scripts/writer_exp/predictor_report.py --runs r1,r1g,r1b,r2 --json   (the numbers, for a reader)
+    uv run python scripts/writer_exp/predictor_report.py --runs r1,r1g,r1b,r2 --markdown (the tables, for the research page)
 
 Every number comes from runs/predictor/<name>/summary.json. A rung with no file is said missing, never skipped
 in silence."""
@@ -14,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "runs" / "predictor"
-WRITER_ROW = ROOT / "runs" / "checks" / "kinds1100" / "judge.jsonl"   # the writer's own judge row, step 11,100
+WRITER_ROW = ROOT / "runs" / "checks" / "kinds1100" / "judge.jsonl"   # the writer's own judge row, step 11,000
 sys.path.insert(0, str(ROOT))
 from scripts.writer_exp import predictor_train as PT
 
@@ -83,6 +84,67 @@ def level_blocks(order: list[str], summaries: dict, w: dict) -> list[str]:
            ["the band level by level, codes right in percent:", head] + pcts
 
 
+def _pair(s: dict) -> str:
+    """'mean (low, high)' for a table cell."""
+    return f"{f(s['mean'])} ({f(s['low'])}, {f(s['high'])})"
+
+
+def _md_row(k: int, key: str, spec: str, leads: list[str], order: list[str], summaries: dict) -> str:
+    """One level's table row: the lead cells (the floor, the writer), then every rung."""
+    cells = leads + [format(summaries[name]["exam48"]["row"][key][k - 1], spec) for name in order]
+    return "| " + f"{k} | " + " | ".join(cells) + " |"
+
+
+def _lang_row(name: str, s: dict) -> str:
+    """One rung's row: level 32 codes right, a language."""
+    return f"| {name} | " + " | ".join(f"{v['level32_pct']:.2f}" for v in s["exam48"]["by_lang"].values()) + " |"
+
+
+def _curve_row(name: str, s: dict) -> str:
+    """One rung's curve: the exam steps, then the gain and the level 32 at those steps."""
+    c = s["curve"]
+    steps = ", ".join(str(p["step"]) for p in c)
+    gains = ", ".join(f"{p['gain']:+.3f}" for p in c)
+    pcts = ", ".join(f"{p['level32_pct']:.2f}" for p in c)
+    return f"| {name} | {steps} | {gains} | {pcts} |"
+
+
+def _split_row(name: str, gains: list) -> str:
+    """Where a model's band gain sits: summed over levels 28 to 36, over 37 to 40, and the band's mean."""
+    a, b = sum(gains[PT.TAUGHT[0] - 1:36]), sum(gains[36:PT.TAUGHT[-1]])
+    return f"| {name} | {a:+.3f} | {b:+.3f} | {(a + b) / len(PT.TAUGHT):+.3f} |"
+
+
+def markdown_tables(order: list[str], summaries: dict[str, dict], w: dict | None = None) -> str:
+    """The same reading as markdown tables, for the research page: made from the files again, never typed by hand."""
+    first = next(iter(summaries.values()))
+    floor, band = first["baseline"]["floor_pct"], range(PT.TAUGHT[0], PT.TAUGHT[-1] + 1)
+    marks = ["| run | parameters | steps | minutes | gain (low, high) | level 32 (low, high) | free writing (low, high) | held-out gain | memorise gap | levels above 0 |",
+             "|" + "---|" * 10]
+    for name in order:
+        s, e = summaries[name], summaries[name]["exam48"]
+        marks.append(f"| {name} | {s['parameters']:,} | {s['steps_run']} | {f(s['seconds'] / 60, 1)} | {_pair(e['gain'])} | {_pair(e['l32'])} | "
+                     f"{_pair(s['free'])} | {f(s['held240']['gain']['mean'])} | {f(s['memorise_gap'])} | {e['row']['above']} |")
+    cols = ["writer", *order]
+    gains = ["| level | " + " | ".join(cols) + " |", "|" + "---|" * (len(cols) + 1)]
+    gains += [_md_row(k, "level_gain", "+.3f", [f"{w['level_gain'][k - 1]:+.3f}" if w else "none"], order, summaries) for k in band]
+    pcols = ["the floor", *cols]
+    pcts = ["| level | " + " | ".join(pcols) + " |", "|" + "---|" * (len(pcols) + 1)]
+    pcts += [_md_row(k, "level_pct", ".1f", [f"{floor[k - 1]:.1f}", f"{w['level_pct'][k - 1]:.1f}" if w else "none"], order, summaries) for k in band]
+    where = ["| model | levels 28 to 36, gain summed | levels 37 to 40, gain summed | band mean |", "|" + "---|" * 4,
+             _split_row("writer", w["level_gain"]) if w else "| writer | none | none | none |"]
+    where += [_split_row(name, summaries[name]["exam48"]["row"]["level_gain"]) for name in order]
+    langs = ["| run | " + " | ".join(first["exam48"]["by_lang"]) + " |", "|" + "---|" * (len(first["exam48"]["by_lang"]) + 1)]
+    langs += [_lang_row(name, summaries[name]) for name in order]
+    curves = ["| run | exam steps | gain at those steps | level 32 at those steps |", "|" + "---|" * 4]
+    curves += [_curve_row(name, summaries[name]) for name in order]
+    titles = ("The marks (judge pages; low and high bound the mean over pages)", "The band level by level: gain in nats over the reference entropy",
+              "The band level by level: codes right in percent", "Where the band's gain sits",
+              "By language (level 32, codes right, judge pages a language)", "The curves")
+    blocks = [marks, gains, pcts, where, langs, curves]
+    return "\n\n".join(t + "\n\n" + "\n".join(b) for t, b in zip(titles, blocks, strict=True)) + "\n"
+
+
 def report_lines(order: list[str], summaries: dict[str, dict], w: dict | None = None) -> list[str]:
     """The whole ladder, short numbered lines. `order` are display names; `summaries` the parsed files;
     `w` the writer's judge row (level_blocks), when there is one."""
@@ -120,6 +182,7 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--runs", required=True, help="comma separated run names under runs/predictor/")
     p.add_argument("--json", action="store_true", help="the numbers as JSON instead of the lines")
+    p.add_argument("--markdown", action="store_true", help="the reading as markdown tables, for the research page")
     a = p.parse_args(argv)
     order, summaries, missing = [], {}, []
     for name in a.runs.split(","):
@@ -132,6 +195,9 @@ def main(argv=None) -> int:
     if missing:
         print("MISSING, no summary: " + ", ".join(missing), file=sys.stderr)
         return 2
+    if a.markdown:
+        print(markdown_tables(order, summaries, writer_row()), end="")
+        return 0
     if a.json:
         print(json.dumps({n: {k: summaries[n].get(k) for k in ("rung", "spec", "parameters", "steps_run", "pace_s_per_step", "exam48",
                                                                "free", "held240", "memorise_gap", "verdict", "rung0")} for n in order}, indent=1))
