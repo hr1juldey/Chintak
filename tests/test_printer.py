@@ -143,3 +143,63 @@ def test_the_walk_keeps_the_teacher_outside_the_hole_and_writes_hard_codes_insid
         assert ((0 <= hard["codes"][k][rows]) & (hard["codes"][k][rows] < 20)).all()
     assert torch.equal(hard["codes"][0], soft["codes"][0])   # level 1 is conditioned by nothing of its own
     assert hard["z_hat"].shape == soft["z_hat"].shape == (2, 4, 8)
+
+
+def _bank(pages, lengths, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    return torch.cat([torch.randint(0, 20, (pages, n), generator=g) for n in lengths], dim=1)
+
+
+def test_a_code_never_assigned_is_dead_only_where_the_reference_is_large_enough():
+    lengths = [2, 4000]                                       # 2 units a page at level 1, 4,000 at level 2
+    counts = PR.live_counts(_bank(60, lengths), lengths, 20)    # 120 units against 240,000
+    valid = PR.valid_mask(counts)
+    assert bool(valid[0].all())                               # 120 units for 20 codes: no evidence, nothing is dead
+    assert int((~valid[1]).sum()) == int((counts[1] == 0).sum())
+    assert [int(c) for c in counts.sum(-1)] == [120, 240000]
+
+
+def test_the_bias_makes_a_dead_code_impossible_and_starts_at_the_codes_shares():
+    bank = _bank(50, [200])
+    bank[bank == 7] = 8                                       # code 7 is never assigned
+    counts = PR.live_counts(bank, [200], 20)
+    valid = PR.valid_mask(counts)
+    bias = PR.prior_bias(counts, valid)
+    assert not bool(valid[0][7]) and bias[0][7] == pytest.approx(PR.WALL)
+    share = (counts[0] + 0.5) / (counts[0].sum() + 10.0)
+    share = share / share[valid[0]].sum()                     # only the valid codes' chances add up to one
+    assert torch.allclose(bias[0].exp()[valid[0]], share[valid[0]])
+    assert float(bias[0].exp().sum()) == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="every code is dead"):
+        PR.prior_bias(torch.zeros(1, 20, dtype=torch.long), torch.zeros(1, 20, dtype=torch.bool))
+
+
+def test_the_generator_never_gives_a_dead_code_a_chance_whatever_it_reads():
+    torch.manual_seed(0)
+    bank = _bank(400, [200])
+    bank[bank == 7] = 8
+    counts = PR.live_counts(bank, [200], 20)
+    m = PR.Printer([4], 20, torch.randn(1, 20, 8), width=8, layers=1, heads=2, dropout=0.0,
+                   log_bias=PR.prior_bias(counts, PR.valid_mask(counts)))
+    out = m.code_logits(torch.randn(500, 8), 0)
+    assert bool((out[:, 7].exp() == 0).all()) and bool((out.argmax(-1) != 7).all())
+    assert "log_bias" in dict(m.named_buffers())                # it travels inside the model
+
+
+def test_a_generator_that_reads_nothing_starts_on_the_most_common_code():
+    torch.manual_seed(0)
+    bank = _bank(400, [200])
+    bank[bank == 7] = 8
+    bank[bank == 3] = 5                                       # and two other codes pour into 5:
+    bank[bank == 9] = 5                                       # it is now the most common by far
+    counts = PR.live_counts(bank, [200], 20)
+    valid = PR.valid_mask(counts)
+    tabs = torch.nn.functional.normalize(torch.randn(1, 20, 8), dim=-1)   # one norm for every entry
+    m = PR.Printer([4], 20, tabs, width=8, layers=1, heads=2, dropout=0.0, log_bias=PR.prior_bias(counts, valid))
+    with torch.no_grad():
+        m.recon_proj.weight.zero_()                           # the head reads nothing back
+    out = m.code_logits(torch.randn(100, 8), 0)
+    assert bool((out.argmax(-1) == 5).all())
+    share = (counts[0] + 0.5) / (counts[0].sum() + 10.0)
+    share = share / share[valid[0]].sum()                     # only the valid codes' chances add up to one
+    assert torch.allclose(out[0].softmax(-1)[valid[0]], share[valid[0]])

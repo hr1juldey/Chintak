@@ -47,17 +47,53 @@ def unit_weights(lengths: list[int], alpha: float) -> list[float]:
     return [float(n) ** (-alpha) / den for n in lengths]
 
 
+DEAD_AFTER = 50         # a code is called dead only where the reference holds this many units a code
+WALL = -1e4             # the bias of a dead code: its probability is exactly zero, whatever is read
+
+
+def live_counts(bank: torch.Tensor, lengths: list[int], n_codes: int) -> torch.Tensor:
+    """[levels, codes] how often the codebook assigned each code of each level over the bank's pages."""
+    out, o = [], 0
+    for n in lengths:
+        out.append(torch.bincount(bank[:, o:o + n].reshape(-1).long(), minlength=int(n_codes)))
+        o += n
+    return torch.stack(out)
+
+
+def valid_mask(counts: torch.Tensor, dead_after: int = DEAD_AFTER) -> torch.Tensor:
+    """[levels, codes] True where a code may be written. A code the reference never assigned is dead only
+    where the reference holds at least `dead_after` units a code. Elsewhere there is not enough evidence
+    that it is dead, and it stays valid: a hole may yet need it."""
+    enough = counts.sum(-1, keepdim=True) >= dead_after * counts.shape[-1]
+    return (~enough) | (counts > 0)
+
+
+def prior_bias(counts: torch.Tensor, valid: torch.Tensor, wall: float = WALL) -> torch.Tensor:
+    """[levels, codes] the log of each live code's share of its level, a half counted for every code so a
+    rare code is never impossible, and a wall for a dead one."""
+    if bool((~valid).all(-1).any()):
+        raise ValueError("a level where every code is dead: the reference or the rule is wrong")
+    n = counts.sum(-1, keepdim=True).float()
+    share = (counts.float() + 0.5) / (n + 0.5 * counts.shape[-1])
+    live = torch.where(valid, share, torch.zeros_like(share)).sum(-1, keepdim=True)
+    share = share / live                                      # the valid codes' chances add up to one
+    return torch.where(valid, share.log(), torch.full_like(share, wall))
+
+
 class Printer(nn.Module):
     """The paper's generator on our codebook: built from nothing, its head tied to the frozen tables,
     every level asked. The blocks, the feed-forward and the rotary tables are predictor's own."""
 
     def __init__(self, levels: list, n_codes: int, codebooks, width: int = 768, layers: int = 12,
-                 heads: int = 12, ffn: str = "gelu", dropout: float = 0.1, rope_base: float = PD.ROPE_BASE):
+                 heads: int = 12, ffn: str = "gelu", dropout: float = 0.1, rope_base: float = PD.ROPE_BASE,
+                 log_bias: torch.Tensor | None = None):
         super().__init__()
         tabs = codebooks.detach().float() if torch.is_tensor(codebooks) else torch.stack(
             [c.detach().float() for c in codebooks])
         if tuple(tabs.shape[:2]) != (len(levels), int(n_codes)):
             raise ValueError(f"the codebook tables are {tuple(tabs.shape)}, the levels ask for {(len(levels), n_codes)}")
+        if log_bias is not None and tuple(log_bias.shape) != (len(levels), int(n_codes)):
+            raise ValueError(f"the bias is {tuple(log_bias.shape)}, the levels ask for {(len(levels), n_codes)}")
         self.K, self.V, self.E, self.H = len(levels), int(n_codes), int(tabs.shape[-1]), int(width)
         self.recon_proj = nn.Linear(self.E, width, bias=False)
         self.frame_proj = nn.Linear(self.E, width, bias=False)
@@ -68,6 +104,7 @@ class Printer(nn.Module):
         self.blocks = nn.ModuleList([PD.Block(width, heads, ffn, rope_base, dropout) for _ in range(layers)])
         self.final = nn.RMSNorm(width, eps=1e-6)
         self.log_temp = nn.Parameter(torch.zeros(self.K))
+        self.register_buffer("log_bias", log_bias, persistent=True)   # a level's valid codes and their shares
         self.register_buffer("codebooks", tabs, persistent=False)
         self.register_buffer("code_sq", (tabs ** 2).sum(-1), persistent=False)
         self.register_buffer("d_scale", (tabs ** 2).sum(-1).mean(-1).clamp(min=1e-12), persistent=False)
@@ -90,10 +127,13 @@ class Printer(nn.Module):
         return self.final(h)
 
     def code_logits(self, h: torch.Tensor, j: int) -> torch.Tensor:
-        """The reference's tied head (`next_concept.py:9-35`), the inverse of the nearest-entry rule."""
+        """The reference's tied head (`next_concept.py:9-35`), the inverse of the nearest-entry rule, and the
+        level's bias: a code the codebook never assigns gets a wall (the owner, 12 Dec: only valid codes),
+        and every live code starts at its own share of the level."""
         z = h @ self.recon_proj.weight
         s = (2.0 * (z @ self.codebooks[j].t()) - self.code_sq[j]) / self.d_scale[j]
-        return s * torch.exp(self.log_temp[j])
+        s = s * torch.exp(self.log_temp[j])
+        return s if self.log_bias is None else s + self.log_bias[j]
 
 
 def printer_loss(model, inputs: dict, teacher: list, weights: list[float], which, chunk: int = 16384):
