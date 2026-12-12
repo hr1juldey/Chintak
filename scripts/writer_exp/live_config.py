@@ -10,7 +10,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-SECTIONS = ("run", "data", "signals", "pull_up", "optim", "walk", "beams", "plasticity", "frozen")
+SECTIONS = ("run", "data", "signals", "pull_up", "optim", "walk", "beams", "plasticity", "frozen", "corruption",
+            "phases")
 SIGNAL_KINDS = ("ce_codes", "ce_tokens", "own_walk", "reward", "table", "score", "plugin")
 SOURCE_KINDS = ("hub_stream", "local_pages", "synthetic_edits", "real_commits")
 RULES = ("flat", "below", "above", "nan", "missing")
@@ -62,11 +63,18 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
     bad = [f"unknown section [{k}]" for k in cfg if k not in SECTIONS]
     if int(cfg.get("run", {}).get("window_steps", 100)) < 1:
         bad.append("run.window_steps: one or more steps in a window")
+    cor = cfg.get("corruption", {})
+    if not 0.0 <= float(cor.get("lo", 0.0)) <= float(cor.get("hi", 0.0)) <= 1.0:
+        bad.append("corruption.hi and corruption.lo: each 0 to 1, lo not above hi")
     for name, s in cfg.get("signals", {}).items():
         if s.get("kind") not in SIGNAL_KINDS:
             bad.append(f"signal {name}: kind {s.get('kind')!r} is not one of {SIGNAL_KINDS}")
         if float(s.get("weight", 1.0)) < 0:
             bad.append(f"signal {name}: the weight is negative")
+        if not 0.0 <= float(s.get("alpha", 0.0)) <= 1.0:
+            bad.append(f"signal {name}: alpha 0 to 1")
+        if s.get("asked", "hole") not in ("hole", "all"):
+            bad.append(f"signal {name}: asked is hole or all")
         if s.get("kind") in ("table", "plugin") and not Path(str(s.get("path", ""))).is_file():
             bad.append(f"signal {name}: the file is not there: {s.get('path')!r}")
     for name, src in cfg.get("data", {}).get("sources", {}).items():
@@ -113,6 +121,15 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
                 bad.append(f"beam {name}: fix {i}: {f['set']} is not a setting of this config")
             if "to" not in f:
                 bad.append(f"beam {name}: fix {i} has no to (its value)")
+    names = [p.get("name") for p in cfg.get("phases", [])]
+    if "" in names or None in names or len(set(names)) != len(names):
+        bad.append("phases: every phase has a name, and no two share one")
+    for i, ph in enumerate(cfg.get("phases", []), 1):
+        bad += [f"phase {i}: {d} is not a setting of this config" for d in ph.get("set", {}) if not _path_ok(cfg, str(d))]
+        if not ph.get("gate", {}).get("metric") or int(ph.get("gate", {}).get("windows", 1)) < 1:
+            bad.append(f"phase {i}: its gate needs a metric and one window or more")
+        if int(ph.get("max_steps", 0)) < 1:
+            bad.append(f"phase {i}: max_steps is one or more")
     if frozen:
         for key in RESTART_ONLY:
             new = cfg.get("frozen", {}).get(key)

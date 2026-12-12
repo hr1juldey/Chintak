@@ -49,6 +49,12 @@ meaning = "Which version of gym.toml was live in that window. Version 0 is the f
 high = "The file was edited that many times."
 low = "No edit was taken."
 
+[metric.gym_phase_index]
+unit = "a count"
+meaning = "Which phase of the training was live in that window. 0 is the first phase."
+high = "The run is in a late phase: the job itself."
+low = "The run is in an early phase: the plain form."
+
 [pattern.level_codes]
 regex = '^level_[0-9]+_codes_right_percent$'
 unit = "percent of codes at that level"

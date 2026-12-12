@@ -133,3 +133,44 @@ def test_a_resume_keeps_the_fixes_that_are_still_owed(tmp_path):
     gym.take_fix("sketch_not_rising", gym.cfg["beams"]["sketch_not_rising"]["cascade"][1])
     again = Gym(p, run_dir=tmp_path)                                    # a resume reads the overlay back
     assert again.cfg["optim"]["lr_scale"] == 2.0 and len(again.overlay) == 1
+
+
+def test_the_corruption_and_the_weight_are_settings(tmp_path):
+    bad = GOOD.replace("weight = 1.0\n\n[beams", 'weight = 1.0\nalpha = 2.0\nasked = "sides"\n\n[corruption]\nhi = 1.2\nlo = 0.1\n\n[beams')
+    cfg, _ = load(write(tmp_path, bad))
+    assert validate(cfg) == ["corruption.hi and corruption.lo: each 0 to 1, lo not above hi",
+                             "signal ce_codes: alpha 0 to 1", "signal ce_codes: asked is hole or all"]
+
+
+PHASES = GOOD + """
+[[phases]]
+name = "plain"
+max_steps = 100
+[phases.set]
+"corruption.hi" = 0.1
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 4
+
+[[phases]]
+name = "near-miss"
+max_steps = 100
+[phases.set]
+"signals.ce_codes.weight" = 0.5
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 4
+"""
+
+
+def test_phases_are_checked_like_the_rest(tmp_path):
+    cfg, _ = load(write(tmp_path, PHASES))
+    assert validate(cfg) == [] and [p["name"] for p in cfg["phases"]] == ["plain", "near-miss"]
+    bad = PHASES.replace('name = "near-miss"\nmax_steps = 100', 'name = "plain"\nmax_steps = 0').replace(
+        '"signals.ce_codes.weight" = 0.5', '"frozen.batch" = 16').replace(
+        'metric = "sketch_codes_right_percent"\nwindows = 4\n', 'windows = 4\n', 1)
+    cfg, _ = load(write(tmp_path, bad))
+    assert validate(cfg) == ["phases: every phase has a name, and no two share one",
+                             "phase 1: its gate needs a metric and one window or more",
+                             "phase 2: frozen.batch is not a setting of this config",
+                             "phase 2: max_steps is one or more"]
