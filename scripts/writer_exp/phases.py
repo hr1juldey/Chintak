@@ -23,6 +23,8 @@ def due(phase: dict, rows: list[dict], step: int, phase_start: int) -> tuple[str
     """(WAIT | FLAT | FLOOR | BUDGET, the words for the log). FLAT and BUDGET end the phase."""
     g = phase.get("gate", {})
     ran = int(step) - int(phase_start)
+    if ran < 0:
+        return WAIT, f"the phase began at step {phase_start}, ahead of step {step}: no verdict until they agree"
     if int(phase.get("max_steps", 0)) > 0 and ran >= int(phase["max_steps"]):
         return BUDGET, f"the phase's budget is spent: {ran} steps"
     n, metric = int(g.get("windows", 1)), g.get("metric")

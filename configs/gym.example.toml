@@ -5,7 +5,7 @@
 #
 # WHAT THE PRINTER TRAINER READS (scripts/writer_exp/printer_train.py): run.window_steps; data.sources
 # (kind, enabled, weight); data.mix.hole_sizes; signals.ce_codes (enabled, weight, alpha, asked);
-# corruption (hi, lo); optim (lr, lr_scale, clip, weight_decay); walk (mode, temperature); frozen; beams;
+# corruption (hi, lo); optim (lr, lr_scale, clip, weight_decay, warmup); walk (mode, temperature); frozen; beams;
 # phases. Any other setting stops the run at launch and is named: a knob that does nothing is worse than none.
 # To see what a run would read, without running:
 #   uv run python scripts/writer_exp/printer_train.py --out x --gym-config <this file> --gym-card
@@ -15,23 +15,23 @@ window_steps = 100            # updates in a window. A row is written and this f
 
 [data.sources.local_pages]    # the pages already on this machine, with their codes. The only source with a feeder today.
 kind = "local_pages"
-enabled = false
+enabled = true
 weight = 1.0
 
-[data.sources.our_pages]
+[data.sources.our_pages]      # a switch without a wire today: its feeder is not built. Off, so the run tells the truth.
 kind = "hub_stream"           # hub_stream, local_pages, synthetic_edits, real_commits
-enabled = true
+enabled = false               # the day its feeder exists: true
 weight = 0.5                  # its share of the lessons, against the other sources' weights
-dataset = "bigcode/the-stack-dedup"
+# dataset = "bigcode/the-stack-dedup"   # its feeder will read this. Nothing reads it today, so it stays a comment.
 
 [data.sources.synthetic_edits]
 kind = "synthetic_edits"
-enabled = true
+enabled = false               # no feeder yet
 weight = 0.25
 
 [data.sources.real_commits]
 kind = "real_commits"
-enabled = true
+enabled = false               # no feeder yet
 weight = 0.25
 
 [data.mix]

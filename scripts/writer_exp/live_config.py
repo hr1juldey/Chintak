@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,20 +59,55 @@ def _path_ok(cfg: dict, dotted: str) -> bool:
     return True
 
 
+HOLE_MAX = 1024                                                  # a page's length in tokens: no hole is longer
+
+
+def _num(bad: list[str], what: str, v, default):
+    """A setting as a number. Absent: its default. A word, a list, a thing that is not a finite number:
+    the default, and the reason said. The door refuses where it used to crash on a tired hand's file."""
+    if v is None:
+        return default
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        bad.append(f"{what}: a number, not {v!r}")
+        return default
+    if not math.isfinite(n):
+        bad.append(f"{what}: a finite number, not {v!r}")
+        return default
+    return n
+
+
+def _int(bad: list[str], what: str, v, default: int) -> int:
+    """A setting as a whole number, the same way."""
+    if v is None:
+        return default
+    n = _num(bad, what, v, None)
+    if n is None:
+        return default
+    if n != int(n):
+        bad.append(f"{what}: a whole number, not {v!r}")
+        return default
+    return int(n)
+
+
 def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
-    """Every reason the config may not be used, in plain words. An empty list means it may."""
+    """Every reason the config may not be used, in plain words. An empty list means it may. A value of the
+    wrong kind is a reason and never a crash: this runs at every window of a run nobody is watching."""
     bad = [f"unknown section [{k}]" for k in cfg if k not in SECTIONS]
-    if int(cfg.get("run", {}).get("window_steps", 100)) < 1:
+    if _int(bad, "run.window_steps", cfg.get("run", {}).get("window_steps"), 100) < 1:
         bad.append("run.window_steps: one or more steps in a window")
     cor = cfg.get("corruption", {})
-    if not 0.0 <= float(cor.get("lo", 0.0)) <= float(cor.get("hi", 0.0)) <= 1.0:
+    lo = _num(bad, "corruption.lo", cor.get("lo"), 0.0)
+    hi = _num(bad, "corruption.hi", cor.get("hi"), 0.0)
+    if not 0.0 <= lo <= hi <= 1.0:
         bad.append("corruption.hi and corruption.lo: each 0 to 1, lo not above hi")
     for name, s in cfg.get("signals", {}).items():
         if s.get("kind") not in SIGNAL_KINDS:
             bad.append(f"signal {name}: kind {s.get('kind')!r} is not one of {SIGNAL_KINDS}")
-        if float(s.get("weight", 1.0)) < 0:
+        if _num(bad, f"signal {name}: the weight", s.get("weight"), 1.0) < 0:
             bad.append(f"signal {name}: the weight is negative")
-        if not 0.0 <= float(s.get("alpha", 0.0)) <= 1.0:
+        if not 0.0 <= _num(bad, f"signal {name}: alpha", s.get("alpha"), 0.0) <= 1.0:
             bad.append(f"signal {name}: alpha 0 to 1")
         if s.get("asked", "hole") not in ("hole", "all"):
             bad.append(f"signal {name}: asked is hole or all")
@@ -80,22 +116,46 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
     for name, src in cfg.get("data", {}).get("sources", {}).items():
         if src.get("kind") not in SOURCE_KINDS:
             bad.append(f"source {name}: kind {src.get('kind')!r} is not one of {SOURCE_KINDS}")
-        if float(src.get("weight", 1.0)) < 0:
+        if _num(bad, f"source {name}: the weight", src.get("weight"), 1.0) < 0:
             bad.append(f"source {name}: the weight is negative")
-    for k in cfg.get("optim", {}):
+    sizes = cfg.get("data", {}).get("mix", {}).get("hole_sizes")
+    if sizes is not None and not isinstance(sizes, list):
+        bad.append(f"data.mix.hole_sizes: a list of hole sizes in tokens, not {sizes!r}")
+    elif isinstance(sizes, list):
+        if not sizes:
+            bad.append("data.mix.hole_sizes: a list of hole sizes in tokens, one or more")
+        bad += [f"data.mix.hole_sizes: {x!r} is not a size of a hole in tokens (1 to {HOLE_MAX})"
+                for x in sizes if not (isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= HOLE_MAX)]
+    o = cfg.get("optim", {})
+    for k in o:
         if k not in OPTIM_KEYS:
             bad.append(f"optim.{k}: not a setting the run can change while it trains")
-    if cfg.get("walk", {}).get("mode", "soft") not in ("soft", "hard"):
+    for k in ("lr", "lr_scale", "clip", "weight_decay"):
+        v = _num(bad, f"optim.{k}", o.get(k), None)
+        if v is None:
+            continue
+        if k in ("lr", "clip") and not v > 0:
+            bad.append(f"optim.{k}: above zero" + (" (a clip of zero zeroes every gradient)" if k == "clip"
+                                                   else " (a learning rate of zero teaches nothing)"))
+        if k in ("lr_scale", "weight_decay") and v < 0:
+            bad.append(f"optim.{k}: not negative")
+    if _int(bad, "optim.warmup", o.get("warmup"), 0) < 0:
+        bad.append("optim.warmup: not negative")
+    w = cfg.get("walk", {})
+    if w.get("mode", "soft") not in ("soft", "hard"):
         bad.append("walk.mode: soft or hard")
+    if not _num(bad, "walk.temperature", w.get("temperature"), 1.0) > 0:
+        bad.append("walk.temperature: above zero (a temperature of zero has no softmax to take)")
     pull = cfg.get("pull_up", {})
     w = pull.get("level_weights")
-    if w is not None and (len(w) != 48 or any(float(x) < 0 for x in w)):
+    if w is not None and (not isinstance(w, list) or len(w) != 48
+                          or any(_num(bad, "pull_up.level_weights", x, -1.0) < 0 for x in w)):
         bad.append("pull_up.level_weights: 48 shares, none negative, one a level")
-    if not 0 <= int(pull.get("hand_through_level", 32)) <= 32:
+    if not 0 <= _int(bad, "pull_up.hand_through_level", pull.get("hand_through_level"), 32) <= 32:
         bad.append("pull_up.hand_through_level: 0 to 32")
-    if not 0.0 <= float(pull.get("corrupt_share", 0.5)) <= 1.0:
+    if not 0.0 <= _num(bad, "pull_up.corrupt_share", pull.get("corrupt_share"), 0.5) <= 1.0:
         bad.append("pull_up.corrupt_share: 0 to 1")
-    if float(cfg.get("plasticity", {}).get("perturb_scale", 0.0)) < 0:
+    if _num(bad, "plasticity.perturb_scale", cfg.get("plasticity", {}).get("perturb_scale"), 0.0) < 0:
         bad.append("plasticity.perturb_scale: not negative")
     for name, b in cfg.get("beams", {}).items():
         bad += [f"beam {name}: unknown key {k}" for k in b if k not in BEAM_KEYS]
@@ -107,12 +167,19 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
             bad.append(f"beam {name}: no message, so it cannot say what to fix")
         if b.get("rule") != "nan" and not b.get("metric"):
             bad.append(f"beam {name}: no metric to read")
-        if int(b.get("tell_for", 10)) < 0:
+        if _int(bad, f"beam {name}: tell_for", b.get("tell_for"), 10) < 0:
             bad.append(f"beam {name}: tell_for is a count of windows, not negative")
-        if int(b.get("watch_after", 6)) < 1:
+        if _int(bad, f"beam {name}: watch_after", b.get("watch_after"), 6) < 1:
             bad.append(f"beam {name}: watch_after is one window or more")
-        if int(b.get("tell_again", 10)) < 0:
+        if _int(bad, f"beam {name}: tell_again", b.get("tell_again"), 10) < 0:
             bad.append(f"beam {name}: tell_again is a count of windows, not negative")
+        if _int(bad, f"beam {name}: windows", b.get("windows"), 1) < 1:
+            bad.append(f"beam {name}: windows is one window or more")
+        for k in ("bar", "tolerance"):
+            if b.get(k) is not None:
+                _num(bad, f"beam {name}: {k}", b[k], None)
+        if b.get("after_step") is not None:
+            _int(bad, f"beam {name}: after_step", b["after_step"], 0)
         for i, f in enumerate(b.get("cascade", []), 1):
             if "set" not in f:
                 bad.append(f"beam {name}: fix {i} has no set (the setting it changes)")
@@ -128,9 +195,21 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
         bad += [f"phase {i}: {d} is not a setting of this config" for d in ph.get("set", {}) if not _path_ok(cfg, str(d))]
         bad += [f"phase {i}: unknown gate key {k}" for k in ph.get("gate", {})
                 if k not in ("metric", "windows", "tolerance", "percent", "above", "min_steps")]
-        if not ph.get("gate", {}).get("metric") or int(ph.get("gate", {}).get("windows", 1)) < 1:
+        g = ph.get("gate", {})
+        before = len(bad)
+        n_gate = _int(bad, f"phase {i}: its gate's windows", g.get("windows"), 1)
+        if not g.get("metric") or n_gate < 1:
             bad.append(f"phase {i}: its gate needs a metric and one window or more")
-        if int(ph.get("max_steps", 0)) < 1:
+        elif len(bad) == before and n_gate < 2:
+            bad.append(f"phase {i}: its gate needs two windows or more: one window cannot say the needle stood still")
+        tol = None if g.get("tolerance") is None else _num(bad, f"phase {i}: its gate's tolerance", g.get("tolerance"), None)
+        if tol is not None and not tol > 0:
+            bad.append(f"phase {i}: its gate's tolerance is above zero: at zero the needle can never stand still")
+        if g.get("above") is not None:
+            _num(bad, f"phase {i}: its gate's above", g["above"], None)
+        if g.get("min_steps") is not None:
+            _int(bad, f"phase {i}: its gate's min_steps", g["min_steps"], 0)
+        if _int(bad, f"phase {i}: max_steps", ph.get("max_steps"), 0) < 1:
             bad.append(f"phase {i}: max_steps is one or more")
     if frozen:
         for key in RESTART_ONLY:
@@ -161,6 +240,22 @@ def phase_fixes(cfg: dict, name: str) -> list[dict]:
         if p.get("name") == name:
             return [{"set": str(k), "to": v} for k, v in p.get("set", {}).items()]
     return []
+
+
+def plan_problems(cfg: dict, frozen: dict | None = None) -> list[str]:
+    """What has not happened yet, checked on paper: every fix of every cascade and every phase's settings,
+    each applied to the file as it stands, must leave a config the door would take. Said before the run
+    starts and at every edit, never on the day it is time to apply it."""
+    out = []
+    for name, b in cfg.get("beams", {}).items():
+        for i, f in enumerate(b.get("cascade", []), 1):
+            if "set" in f and "to" in f:
+                out += [f"beam {name}: fix {i}, applied: {r}" for r in validate(apply_fixes(cfg, [f]), frozen)]
+    for ph in cfg.get("phases", []):
+        fixes = phase_fixes(cfg, str(ph.get("name")))
+        if fixes:
+            out += [f"phase {ph.get('name')}, its settings applied: {r}" for r in validate(apply_fixes(cfg, fixes), frozen)]
+    return out
 
 
 def shadowed(old: dict, new: dict, overlay: list[dict] | None) -> list[str]:
@@ -235,7 +330,7 @@ class Gym:
             self.overlay = json.loads(self.overlay_path.read_text())
         self.base = load(self.path)[0]                 # the file's own table at the last accepted read
         self.cfg, self.overlay = overlay_of(self.base, self.overlay)
-        reasons = validate(self.cfg, self.frozen)
+        reasons = validate(self.cfg, self.frozen) or plan_problems(self.cfg, self.frozen)
         if reasons:
             raise SystemExit(f"{self.path}: the run may not start on this config: {reasons}")
         self.hash, self.version, self.history, self.last = hash_of(self.cfg), 0, [], None
@@ -258,7 +353,7 @@ class Gym:
         new_hash = hash_of(cfg)
         if not reasons and new_hash == self.hash:
             return None
-        reasons = reasons or validate(cfg, self.frozen)
+        reasons = reasons or validate(cfg, self.frozen) or plan_problems(cfg, self.frozen)
         changes = diff(self.cfg, cfg)
         if reasons:
             self.last = Change(False, reasons, changes, self.hash, new_hash)

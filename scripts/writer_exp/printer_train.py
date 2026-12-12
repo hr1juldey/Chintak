@@ -92,6 +92,7 @@ class Readings:
     walk: str = "soft"
     temperature: float = 1.0
     hole_sizes: tuple = SIZES
+    warmup: int | None = None                # the file's warm-up when it names one, else the launch flag's
 
     @classmethod
     def from_config(cls, cfg: dict, name: str = SIGNAL) -> Readings:
@@ -102,7 +103,8 @@ class Readings:
                    weight_decay=float(o.get("weight_decay", 0.1)), lr_scale=float(o.get("lr_scale", 1.0)),
                    lr=(float(o["lr"]) if o.get("lr") is not None else None), walk=str(w.get("mode", "soft")),
                    temperature=float(w.get("temperature", 1.0)),
-                   hole_sizes=tuple(int(x) for x in (sizes or SIZES)))
+                   hole_sizes=tuple(int(x) for x in (sizes or SIZES)),
+                   warmup=(int(o["warmup"]) if o.get("warmup") is not None else None))
 
     def in_words(self) -> str:
         own = "" if self.lr is None else f" x{self.lr:g}"
@@ -121,6 +123,13 @@ def live_lrs(lrs: list[float], lr_scale: float, lr_cfg: float | None, launch_lr:
     launch number). The cascades change the rate through `optim.lr_scale`."""
     ratio = (float(lr_cfg) / float(launch_lr)) if lr_cfg else 1.0
     return [float(x) * float(lr_scale) * ratio for x in lrs]
+
+
+def step_rates(read: Readings, step: int, launch_lr: float, launch_warmup: int, steps: int) -> list[float]:
+    """The learning rate now, under the warm-up in force: the file's when it names one, else the launch
+    flag's. (The file's `optim.warmup` used to pass every door and be read by nothing.)"""
+    warm = launch_warmup if read.warmup is None else int(read.warmup)
+    return live_lrs([lr_at(step, warm, launch_lr, int(steps))], read.lr_scale, read.lr, launch_lr)
 
 
 def mix_shares(cfg: dict) -> dict[str, float]:
@@ -168,18 +177,27 @@ def undeclared(row: dict, registry: Registry) -> list[str]:
     return out
 
 
+SOURCE_KEYS = ("kind", "enabled", "weight")                       # what this build reads of a source of lessons
+
+
 def _unread_key(dotted: str) -> bool:
     parts = str(dotted).split(".")
     if parts[0] == "signals":
         return len(parts) != 3 or parts[1] != SIGNAL or parts[2] not in READ["signals"]
     if parts[0] == "data":
-        return not ((parts[1] == "sources" and len(parts) == 4) or (parts[1] == "mix" and len(parts) == 3 and parts[2] == "hole_sizes"))
+        if len(parts) < 2:
+            return True                                             # "data" on its own names nothing
+        of_a_source = parts[1] == "sources" and len(parts) == 4 and parts[3] in SOURCE_KEYS
+        of_the_mix = parts[1] == "mix" and len(parts) == 3 and parts[2] == "hole_sizes"
+        return not (of_a_source or of_the_mix)
     return len(parts) != 2 or parts[0] not in READ or parts[1] not in READ[parts[0]]
 
 
 def unread(cfg: dict) -> list[str]:
     """A setting in the live config that this build does not read."""
     out = [f"{sec}.{k}" for sec in STRICT for k in cfg.get(sec, {}) if k not in READ.get(sec, set())]
+    out += [f"data.sources.{name}.{k}" for name, s in (cfg.get("data", {}).get("sources") or {}).items()
+            for k in s if k not in SOURCE_KEYS]
     out += [f"signals.{name}" for name, s in cfg.get("signals", {}).items()
             if (name != SIGNAL and s.get("enabled", True)) or any(k not in READ["signals"] for k in s)]
     out += [f"data.mix.{k}" for k in cfg.get("data", {}).get("mix", {}) if k != "hole_sizes"]
@@ -195,6 +213,16 @@ def unread_plan(cfg: dict) -> list[str]:
     out = [f"beam {name}: fix {i}: {f['set']}" for name, b in cfg.get("beams", {}).items()
            for i, f in enumerate(b.get("cascade", []), 1) if _unread_key(str(f.get("set")))]
     return out + [u for ph in cfg.get("phases", []) for u in unread_phase(ph)]
+
+
+def unwritten(cfg: dict, row: dict) -> list[str]:
+    """An alarm or a gate on a name the run never writes: an alarm that could never ring, or one that
+    rings from its first window. Said at the door, by name."""
+    out = [f"beam {name}: its metric {b['metric']!r} is not a name this run writes"
+           for name, b in cfg.get("beams", {}).items() if b.get("metric") and b["metric"] not in row]
+    return out + [f"phase {p.get('name')}: its gate reads {p['gate']['metric']!r}, which this run does not write"
+                  for p in cfg.get("phases", [])
+                  if p.get("gate", {}).get("metric") and p["gate"]["metric"] not in row]
 
 
 def lesson_plan(seed: int, step: int, n_train: int, pages: int, sizes=SIZES, judge_every: int = 4) -> list[tuple[int, DT.Span]]:
@@ -213,7 +241,8 @@ def guard_batch(info: dict, step: int) -> None:
     """What a micro-batch must be before the optimizer moves: units were asked, and the loss is a number."""
     if info.get("units", 0) == 0:
         raise StopRun(f"no unit was asked in a micro-batch at step {step}: every hole of it was empty")
-    if not math.isfinite(float(info.get("ce", float("nan")))):
+    ce = BM.as_number(info.get("ce"))
+    if ce is None or not math.isfinite(ce):
         raise StopRun(f"the training loss is not a number at step {step}: {info.get('ce')}")
 
 
@@ -235,14 +264,19 @@ def end_of_window(gym: LC.Gym | None, state: dict, row: dict, run_dir: Path, say
         if word in (PH.FLAT, PH.BUDGET):
             if state["phase"] + 1 >= len(phases):
                 raise Finished(f"the last phase '{phases[state['phase']]['name']}' ended: {why}. The run is complete")
-            name = phases[state["phase"] + 1]["name"]
+            old, name = phases[state["phase"]]["name"], phases[state["phase"] + 1]["name"]
             change = gym.enter_phase(name)
             gym.record(change, step, run_dir, origin=f"phase:{name}")
-            say(f"phase '{phases[state['phase']]['name']}' ended ({why}). Phase '{name}' begins: "
-                + ("its settings are live" if change.accepted else "REFUSED: " + "; ".join(change.reasons)))
-            state["phase"], state["phase_start"] = state["phase"] + 1, step
-            (run_dir / "phase.json").write_text(json.dumps({"phase": state["phase"], "phase_start": step, "name": name}))
-            row["gym_phase_index"] = state["phase"]
+            if change.accepted:
+                say(f"phase '{old}' ended ({why}). Phase '{name}' begins: its settings are live")
+                state["phase"], state["phase_start"] = state["phase"] + 1, step
+                (run_dir / "phase.json").write_text(json.dumps({"phase": state["phase"], "phase_start": step, "name": name}))
+                row["gym_phase_index"] = state["phase"]
+            else:
+                # To go on as if the harder lesson were live would be to go on in silence under the wrong one.
+                say(f"phase '{old}' ended ({why}), but phase '{name}' could NOT be entered: REFUSED: "
+                    + "; ".join(change.reasons)
+                    + f". The run stays in '{old}' and says so at every window until the file is mended")
     events = BM.judge(gym.cfg, gym.history, state["beams"])
     for ev in events:
         row[f"beam_{ev['beam']}_fired"] = 1
@@ -251,7 +285,7 @@ def end_of_window(gym: LC.Gym | None, state: dict, row: dict, run_dir: Path, say
             change = gym.take_fix(ev["beam"], ev["fix"])
             gym.record(change, step, run_dir, origin=f"beam:{ev['beam']}")
             say("  its fix " + ("is live: " + ", ".join(change.diff) if change.accepted else "was REFUSED: " + "; ".join(change.reasons)))
-    bad = unread(gym.cfg) + unread_plan(gym.cfg)
+    bad = unread(gym.cfg) + unread_plan(gym.cfg) + unwritten(gym.cfg, row)
     row["gym_config_version"] = gym.version                         # the version the NEXT window runs on
     if bad:
         raise StopRun("the file now holds what this build does not read: " + ", ".join(bad))
@@ -344,7 +378,8 @@ class Run:
         self.gen = torch.Generator(device=self.dev).manual_seed(int(a.seed))
         self.gym = LC.Gym(Path(a.gym_config), frozen=self.frozen(), run_dir=self.out) if a.gym_config else None
         cfg = self.gym.cfg if self.gym else {}
-        bad = unread(cfg) + unread_plan(cfg) + undeclared(example_row(cfg, self.K), self.registry)
+        bad = (unread(cfg) + unread_plan(cfg) + unwritten(cfg, example_row(cfg, self.K))
+               + undeclared(example_row(cfg, self.K), self.registry))
         if bad:
             raise SystemExit(f"this run may not start: {bad}")
         self.state = {"phase": 0, "phase_start": 0, "beams": {}, "step": 0, "examples": 0}
@@ -564,7 +599,7 @@ class Run:
         t_window, t_train, pages_window, train_ce, train_units, windows = time.time(), 0.0, 0, 0.0, 0, 0
         for step in range(state["step"] + 1, int(a.steps) + 1):
             plan = lesson_plan(a.seed, step, len(self.train_idx), int(a.pages), self.read.hole_sizes)
-            lrs = live_lrs([lr_at(step, a.warmup, a.lr, int(a.steps))], self.read.lr_scale, self.read.lr, a.lr)
+            lrs = step_rates(self.read, step, a.lr, a.warmup, a.steps)
             for g, lr_ in zip(opt.param_groups, lrs, strict=True):
                 g["lr"], g["weight_decay"] = lr_, self.read.weight_decay
             t_step = time.time()
@@ -670,7 +705,8 @@ def main(argv=None) -> int:
         raise SystemExit("--steps and --pages are one or more; --micro is one or more, or 0 to let the first step say")
     if a.gym_card:
         cfg, h = LC.load(Path(a.gym_config))
-        bad = LC.validate(cfg) + unread(cfg) + unread_plan(cfg)
+        bad = ((LC.validate(cfg) or LC.plan_problems(cfg)) + unread(cfg) + unread_plan(cfg)
+               + unwritten(cfg, example_row(cfg, 0)))
         print(f"{a.gym_config} (version {h})")
         for sec in ("run", "optim", "walk", "corruption"):
             print(f"  [{sec}] {cfg.get(sec, {})}")
