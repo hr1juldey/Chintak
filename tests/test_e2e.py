@@ -301,6 +301,21 @@ def tiny_run(w: dict, argv: list):
     return ET.run(ET.build_parser().parse_args(argv), body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
 
 
+def test_the_overfit_check_teaches_only_the_first_k_lessons_again_and_again(tmp_path):
+    """--pool-k K: only the first K lessons of the pool's order are taught, again and again. The check it serves: can
+    this road learn at all (the loss on K lessons must fall to near nothing). Catches: a flag that changes nothing."""
+    w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
+    whole, few = tmp_path / "whole", tmp_path / "few"
+    tiny_run(w, ["--out", str(whole), *RUN_ARGS])
+    tiny_run(w, ["--out", str(few), "--pool-k", "3", *RUN_ARGS])
+    rows_whole = [json.loads(x) for x in (whole / "rows.jsonl").read_text().splitlines()]
+    rows_few = [json.loads(x) for x in (few / "rows.jsonl").read_text().splitlines()]
+    assert all(r["lessons"] == 3 for r in rows_few), "three lessons, and no other"
+    assert rows_whole[-1]["lessons"] > 3 and rows_whole[-1]["lessons"] > rows_whole[0]["lessons"], "the whole pool: lesson after lesson"
+    with pytest.raises(ValueError, match="pool-k"):
+        tiny_run(w, ["--out", str(tmp_path / "bad"), "--pool-k", "-1", *RUN_ARGS])
+
+
 def test_smoke_shrinks_the_pool_before_anything_is_built(tmp_path, monkeypatch):
     """Catches: the smoke's small pool applied only inside the run, after the entry point has built the full one
     (seen on the card 12 Dec 14:13: a 'smoke' built and kept the 1,500-a-form pool), or its learning rates scaled

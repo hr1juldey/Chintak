@@ -91,6 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the stop: the dropped levels (2 to 24) cost more than this many points of tokens right")
     p.add_argument("--loss-fall", type=float, default=0.05, help="the stop: the training loss did not fall by this many nats")
     p.add_argument("--examples", type=int, default=4, help="exam lessons shown as they are in examples.txt")
+    p.add_argument("--pool-k", type=int, default=0, help="the overfit check: only the first K lessons of the pool's order are taught, again and again (0: the whole pool)")
     p.add_argument("--mlflow", action="store_true", help="a long run: MLflow on (the owner's rule). Off, json files")
     p.add_argument("--smoke", action="store_true",
                    help="the whole road in 12 steps on a small pool: proves the road, reads nothing, keeps no model")
@@ -108,6 +109,8 @@ def smoke_of(a):
     that hands it --smoke directly. Applied once however many call: a second pass changes nothing."""
     if int(a.steps) < 1 or int(a.pages) < 1 or int(a.row_every) < 1 or int(a.judge_every) < 1:
         raise ValueError("--steps, --pages, --row-every and --judge-every are 1 or more")
+    if int(a.pool_k) < 0:
+        raise ValueError("--pool-k is 0 (the whole pool) or more")
     if a.smoke and not getattr(a, "smoked", False):
         a.steps, a.judge_every, a.row_every, a.n_each, a.n_judge, a.warmup = 12, 12, 4, 12, 1, 2
         a.lr, a.new_lr, a.mlflow, a.budget_minutes, a.examples = a.lr * 10, a.new_lr * 10, False, 0.0, 2
@@ -283,6 +286,7 @@ class E2E:
         self.P = pages if pages is not None else load_pages(a, self.rel, self.markers)
         self.pool = pool if pool is not None else load_pool(a, self.rel, self.markers, self.P)
         self.order = self.pool.order(a.seed)
+        self.order = self.order[: int(a.pool_k)] if int(a.pool_k) > 0 else self.order      # the overfit check: K lessons, again and again
         torch.manual_seed(a.seed)
         self.body = body if body is not None else load_body(a)
         self.base = self.body.m.model
@@ -412,19 +416,22 @@ class E2E:
         norm = torch.nn.utils.clip_grad_norm_(self.trainables(), 1.0)
         self.opt.step()
         return {"step": it, "level": k, "loss": round(loss / len(rows), 4), "right_pct": round(100.0 * right / max(1, units), 2),
-                "units": units, "gnorm": round(float(norm), 4), "lr": [g["lr"] for g in self.opt.param_groups], "forms": forms}
+                "units": units, "gnorm": round(float(norm), 4), "lr": [g["lr"] for g in self.opt.param_groups], "forms": forms, "rows": rows}
 
     def train(self, log, t0: float) -> dict:
         """The planned steps (the budget may cut them once the pace is measured), a row and an exam on their turns."""
         planned, taught, peak, curve, row, forms = int(self.a.steps), 0.0, 0.0, [], {}, []
         start = [q.detach().clone() for q in self.trainables()]           # how far the weights have moved since
         since, since_n = 0.0, 0          # the steps' losses since the last row, every taught level: what a row's loss is made of
+        drawn: set = set()
         it = 0
         while it < planned:
             it += 1
             t = time.time()
             row = self.step(it, planned)
             taught += time.time() - t
+            drawn.update(row.pop("rows"))               # how many different lessons the run has taught so far
+            row["lessons"] = len(drawn)
             forms, row["forms"] = forms + row["forms"], dict(sorted(Counter(forms + row["forms"]).items()))   # since the last row
             since, since_n = since + float(row["loss"]), since_n + 1
             row["step_loss"], row["loss_steps"] = row["loss"], since_n
