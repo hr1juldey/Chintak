@@ -975,10 +975,13 @@ def _e2e_side(x: dict) -> dict:
     how many were judged, the tokens right, the yardsticks and the verdict."""
     out = {"step": x.get("step"), "seconds": x.get("seconds")}
     for side in ("A", "B"):
-        a, ln = x[side]["answer"], x[side]["lines"]
+        a, ln, w = x[side]["answer"], x[side]["lines"], x[side]["watched"]
         out[side] = {"holes_exact": a["holes_exact"], "judged": a["judged"], "tokens_right": a["tokens_right"]["mean"],
                      "p_right": a["p_right"], "ceiling": ln["ceiling"]["mean"], "blind": ln["blind_guess"]["mean"],
-                     "verdict": x[side]["verdict"]}
+                     "verdict": x[side]["verdict"],
+                     "by_form": {k: v["tokens_right"] for k, v in a["by_form"].items()},
+                     "by_lang": {k: v["tokens_right"] for k, v in a["by_lang"].items()},
+                     "own_codes_right": dict(zip([int(l) for l in w["levels"]], [float(p) for p in w["codes_right_pct"]], strict=True))}
     return out
 
 
@@ -1046,6 +1049,12 @@ def show_e2e(s: dict) -> None:
               f"{last['A']['judged']} exact (ceiling {last['A']['ceiling']})")
         print(f"  judge holes: {last['B']['tokens_right']} of 100 tokens right, {last['B']['holes_exact']} of "
               f"{last['B']['judged']} exact (blind {last['B']['blind']})")
+        print("  exam lessons by form: " + ", ".join(f"{k} {v}" for k, v in last['A']['by_form'].items()) + " of 100")
+        print("  judge holes by language: " + ", ".join(f"{k} {v}" for k, v in last['B']['by_lang'].items()) + " of 100")
+        parts = [f"{k}: {v}" for k, v in last['B']['own_codes_right'].items()]
+        print("  own codes right by level, the judge holes: " + ", ".join(parts[:6]))
+        for i in range(6, len(parts), 6):
+            print("      " + ", ".join(parts[i:i + 6]))
     yard = s["yard"]
     if yard:
         print(f"yardsticks on the judge holes: writer of record {yard['writer_of_record']}, the codebook's own "

@@ -578,10 +578,15 @@ def write_e2e(tmp_path):
     final exam at step 900 (3.0 and 2.5 of 100, 1 of 48 exact). No summary.json: the run is still going."""
     def side(tokens, exact, judged):
         return {"answer": {"holes_exact": exact, "judged": judged, "p_right": 0.0,
-                           "tokens_right": {"n": judged, "mean": tokens, "min": 0.0, "max": 100.0}},
+                           "tokens_right": {"n": judged, "mean": tokens, "min": 0.0, "max": 100.0},
+                           "by_form": {"F2": {"holes_exact": 0, "judged": 20, "tokens_right": 1.0}, "F3": {"holes_exact": 0, "judged": 30, "tokens_right": 2.0}},
+                           "by_lang": {"c": {"holes_exact": 0, "judged": 16, "tokens_right": 0.5}, "rust": {"holes_exact": 0, "judged": 20, "tokens_right": 1.5}},
+                           "hole_len": {"min": 4, "median": 64, "max": 161}},
                 "lines": {"ceiling": {"n": judged, "mean": 98.26}, "codebook_own": {"n": judged, "mean": 99.13},
                           "blind_guess": {"n": judged, "mean": 0.03}, "blind_holes_exact": 0, "blind_is_blind": True,
                           "writer_of_record_given_1_to_27": {"gain": 0.774, "level32": 50.89, "free": 21.19}},
+                "watched": {"levels": [1, 25], "codes_right_pct": [0.0, 50.0], "floor_pct": [0.0, 1.5], "units": [1, 88],
+                            "judged": judged, "read_after_pct": [0, 0]},
                 "floor": 0.0, "verdict": ["answer above the blind guess"]}
 
     def exam(step, a, b, a_exact, b_exact):
@@ -606,9 +611,12 @@ def test_the_e2e_page_reads_a_b_run_its_final_exam_and_its_best_reading(tmp_path
     assert s["state"] == "running" and s["steps"] == {"planned": None, "run": 150}
     assert s["loss"] == {"first": 10.0, "last": 6.0, "fell": True}
     assert s["before"]["B"] == {"holes_exact": 0, "judged": 48, "tokens_right": 0.33, "p_right": 0.0, "ceiling": 98.26,
-                                "blind": 0.03, "verdict": ["answer above the blind guess"]}
+                                "blind": 0.03, "verdict": ["answer above the blind guess"],
+                                "by_form": {"F2": 1.0, "F3": 2.0}, "by_lang": {"c": 0.5, "rust": 1.5},
+                                "own_codes_right": {1: 0.0, 25: 50.0}}
     assert s["last"]["step"] == 900 and s["last"]["B"]["tokens_right"] == 2.5 and s["last"]["B"]["holes_exact"] == 1
     assert s["last"]["A"]["tokens_right"] == 3.0 and s["last"]["A"]["judged"] == 54
+    assert s["last"]["B"]["own_codes_right"] == {1: 0.0, 25: 50.0} and s["last"]["A"]["by_form"] == {"F2": 1.0, "F3": 2.0}
     assert s["best_B"] == {"step": 900, "A": 3.0, "B": 2.5, "A_exact": 0, "B_exact": 1}
     assert [t["step"] for t in s["exams"]] == [0, 300, 900] and s["n_exams"] == 2
     assert s["yard"] == {"writer_of_record": 21.19, "codebook_own": 99.13} and s["end"] is None
@@ -631,6 +639,8 @@ def test_the_e2e_flag_prints_the_final_exam_the_best_reading_and_the_last_two_ex
     page = capsys.readouterr().out
     assert "final exam, step 900" in page and "judge holes: 2.5 of 100 tokens right, 1 of 48 exact (blind 0.03)" in page
     assert "best on the judge holes: 2.5 of 100 at step 900" in page
+    assert "exam lessons by form: F2 1.0, F3 2.0 of 100" in page and "judge holes by language: c 0.5, rust 1.5 of 100" in page
+    assert "own codes right by level, the judge holes: 1: 0.0, 25: 50.0" in page
     assert "step 300:" in page and "step 0:" not in page, "--exams 2 lists the last two exams"
     assert P.main(["--e2e", str(run), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["best_B"]["step"] == 900
