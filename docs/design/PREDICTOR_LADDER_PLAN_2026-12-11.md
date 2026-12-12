@@ -193,3 +193,31 @@ Rung 3, one hunk in `scripts/writer_exp/writer_train.py`, on the line that is ex
 - D2. Data: 6,000 real pages, python, c and rust, no synthetic. Agreed?
 - D3. Rung 3, the writer on calm lessons: tonight with the ladder, or tomorrow?
 - D4. MLflow off for these runs, as they are short. Say if any should have it on.
+
+## 12. Record of the build night, 12 Dec 2026 (what was measured, what changed)
+
+- Stages A to D built; 54 tests green; committed on main, 5cd083d.
+- Mutation check on a scratch copy: 48 breaks, 44 caught at once. 3 deaf checks repaired
+  and each caught on re-run: beating judged by the low bound when the mean is past the
+  bar; a page's gain as the band's mean; no free writing invented for a rung that never
+  wrote. 1 survivor is equivalent (a clear unit's cross-entropy is already zero).
+- The floor is not 0 on this yardstick. Measured: gain -0.232; from the banks alone
+  -0.229; 0.143 of it the cost of codes the reference pages never showed; a fair,
+  add-one guesser -0.129. So a gain is nats over the reference pages' entropy, and
+  every model compared shares that line. Rung 0's guard is this computed number,
+  within 0.02.
+- Pace on the card: 0.487 s a step at rung 1 (8 pages, 13 levels), in half precision
+  with the backward a level at a time. Full precision kept 13 levels alive and asked
+  for 10 GB. The head reads the hole's units only.
+- The dry run found the full exam's memorise check reading a key the judge row never
+  keeps. It is `memorise_gap` now: nats a held-out page costs more than a trained
+  page; 0 is nothing memorised.
+- Time: the plan's estimate was wrong in kind. The agent's own tool-call limit stopped
+  the night at 01:13, before the card. The runs were launched at 09:05 on the owner's
+  word, each with a time budget, all inside the hours before 11:50.
+- D4 was not answered: MLflow was left ON, so the four runs are on record in the
+  experiment chintak.predictor.
+- Feed datasets deleted on the owner's word: 6.37 GB, the three repositories of the
+  feed's table and the processed copy of NextCoder. 2.06 GB under other dataset names
+  stay for his word: bigcode/the-stack 1.60, codeparrot/github-code 0.29,
+  bigcode/commitpackft 0.17.
