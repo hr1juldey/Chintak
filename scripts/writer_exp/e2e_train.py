@@ -635,15 +635,17 @@ def run(a, body=None, release=None, pages=None, pool=None, page_len: int = FRAME
         return None
     final = S.final_exam(ran["steps_run"])
     rows = [json.loads(line) for line in log.rows.read_text().splitlines()]
+    (S.out / "exam_final.json").write_text(json.dumps(S.exam_row(final), indent=1))     # the exam is kept whatever the loss did
+    (S.out / "examples.txt").write_text(S.examples(final, a.examples) + "\n")
     if not loss_fell(rows, a.loss_fall):
+        say(f"NO READING: the training loss did not fall from the first row ({rows[0]['loss'] if rows else None}) to the last "
+            f"({rows[-1]['loss'] if rows else None}) by {a.loss_fall}; the final exam is kept in exam_final.json", S.run)
         raise SystemExit(f"the training loss did not fall from the first row ({rows[0]['loss'] if rows else None}) to the last "
                          f"({rows[-1]['loss'] if rows else None}) by {a.loss_fall}: this run taught nothing and is no reading")
     if ran["steps_run"] % a.judge_every != 0:
         log.exam(S.exam_row(final))
     if getattr(S, "said_exam", None) != ran["steps_run"]:
         say(judge_line(final, dropped_cost(final["B"]["lines"])), S.run)
-    (S.out / "exam_final.json").write_text(json.dumps(S.exam_row(final), indent=1))
-    (S.out / "examples.txt").write_text(S.examples(final, a.examples) + "\n")
     summary = PT.plain({"written": list(S.written), "parameters": S.n_trainable(), "steps_planned": a.steps, "steps_run": ran["steps_run"],
                         "lessons": {**S.pool.counts(), "dropped": S.pool.meta.get("dropped")}, "pace_s_per_step": ran["pace_s_per_step"],
                         "peak_gb": ran["peak_gb"], "taught_s": ran["taught_s"], "seconds": round(time.time() - t0, 1),

@@ -521,6 +521,9 @@ def test_the_trainer_runs_end_to_end(tmp_path):
         tiny_run(w, ["--out", str(out), *RUN_ARGS])
     with pytest.raises(SystemExit, match="did not fall"):                        # a run that taught nothing is no reading
         tiny_run(w, ["--out", str(tmp_path / "flat"), *[x for x in RUN_ARGS if x not in ("--loss-fall", "-1")], "--loss-fall", "100000"])
+    kept = tmp_path / "flat"
+    assert (kept / "exam_final.json").exists() and (kept / "examples.txt").exists(), "the final exam is kept, whatever the loss did"
+    assert not (kept / "summary.json").exists() and not (kept / "model.pt").exists(), "and nothing of it counts as a reading"
 
 
 def test_the_smoke_flag_is_a_whole_run_in_twelve_steps(tmp_path):
