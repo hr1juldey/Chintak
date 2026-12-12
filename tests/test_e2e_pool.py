@@ -51,8 +51,10 @@ def program(i: int, changed: bool) -> str:
     return f"a = {i}\nb = 2\nc = x {'+' if changed else '-'} 1\n"
 
 
-def fake_store(root: Path, n: int = 30, instruction: str | None = "add one to c in {i}") -> Path:
-    """The three datasets as the feed's tests shape them, n rows a language each. `root` is what transit_edits is."""
+def fake_store(root: Path, n: int = 30, instruction: str | None = "add one to c in {i}", foreign: dict | None = None) -> Path:
+    """The three datasets as the feed's tests shape them, n rows a language each. `root` is what transit_edits is.
+    `foreign`: {language: the rows, by number, of its synthetic file whose own fence names another language} (the
+    real store's files hold several languages; the file is named by its first row)."""
     rows = [(lang, program(i, False), program(i, True), "" if instruction is None else instruction.format(i=i))
             for lang in FT.LANGS for i in range(n)]
     for spec, columns in ((RATED, ("language", "input", "output", "instruction")),
@@ -65,8 +67,10 @@ def fake_store(root: Path, n: int = 30, instruction: str | None = "add one to c 
         path = root / NEXT["repo"].replace("/", "--") / f"{lang}.arrow"
         path.parent.mkdir(parents=True, exist_ok=True)
         head = "" if instruction is None else instruction.format(i="{i}")
-        table = pa.table({"prompt": [f"{head.format(i=i)}\n```{lang}\n{program(i, False)}```\n" for i in range(n)],
-                          "completion": [f"```{lang}\n{program(i, True)}```" for i in range(n)]})
+        elsewhere = set((foreign or {}).get(lang, ()))
+        marks = ["kotlin" if i in elsewhere else lang for i in range(n)]
+        table = pa.table({"prompt": [f"{head.format(i=i)}\n```{marks[i]}\n{program(i, False)}```\n" for i in range(n)],
+                          "completion": [f"```{marks[i]}\n{program(i, True)}```" for i in range(n)]})
         with pa.OSFile(str(path), "wb") as handle, ipc.new_file(handle, table.schema) as writer:
             writer.write_table(table, max_chunksize=8)
     return root
@@ -199,7 +203,7 @@ def test_the_exam_shares_nothing_with_the_pool(tmp_path):
     assert by_cell and all(max(c["train"]) < min(c["judge"]) for c in by_cell.values())
     assert w["edits"].apart() and all(it.judge for it in w["judge"]) and not any(it.judge for it in w["train"])
     forms = Counter(it.form for it in w["judge"])
-    assert forms["F2"] == 1 and forms["F3"] == forms["F4"] == len(FT.LANGS) * (1 + len(REPOS["real"])) * 1
+    assert forms["F2"] == len(w["judge_pages"]) and forms["F3"] == forms["F4"] == len(FT.LANGS) * (1 + len(REPOS["real"])) * 1
     small = tiny_world(tmp_path / "small", n_each=12, store_rows=6)      # a store the pool could drink dry
     assert small["edits"].apart() and small["judge"]
     assert not {it.rid for it in small["train"]} & {it.rid for it in small["judge"]}
@@ -230,15 +234,51 @@ def test_the_pool_is_a_pure_function_of_its_seed(tmp_path):
     assert keys(a) == keys(b) and keys(a) != keys(c)
 
 
+def test_a_synthetic_row_of_another_language_is_passed_over(tmp_path):
+    """Catches: a synthetic row taken for the language its FILE is named by. Measured 12 Dec 13:44: the file named
+    python holds 26,090 Python rows, then 19,194 Rust, then 18,237 of other languages, and the feed names a file by
+    its first row. An exam cut from that file's tail would be Kotlin lessons called Python."""
+    root = fake_store(tmp_path, n=30, foreign={"python": [3, 28, 29]})
+    edits = EP.EditRows(root, repositories=REPOS)
+    rows = edits.last("synthetic", "python", 2)
+    assert [r.rid.rsplit("|", 1)[1] for r in rows] == ["26", "27"], "the exam takes the last rows that ARE Python"
+    got = [r.rid.rsplit("|", 1)[1] for r in edits.take("synthetic", "python", 30)]
+    assert got == [str(i) for i in range(26) if i != 3], "the pool never hands out a row of another language, front or tail"
+    assert edits.apart() and {k: len(v) for k, v in edits.other.items()} == {("synthetic", "python"): 3}
+    fresh = EP.EditRows(root, repositories=REPOS)
+    exam = EP.exam_lessons(LS.LessonMaker(CHAR, MARKERS), fresh, "synthetic", "python", 1, Counter(), 0, page_len=PAGE, max_hole=PAGE)
+    assert {it.rid.rsplit("|", 1)[1] for it in exam} == {"27"} and {it.form for it in exam} == {"F3", "F4"}
+    real = EP.EditRows(root, repositories=REPOS)
+    assert len(real.last("real", "rust", 4)) == 4 and not any(real.other.values()), "the real datasets say their language in a column"
+
+
+def test_the_exam_s_f2_tries_every_judge_page(tmp_path):
+    """Catches: F2 lessons skipped on judge pages that have a function (on the real judge pages 15 of 48 give one)."""
+    w = tiny_world(tmp_path, n_judge=2)
+    f2 = [it for it in w["judge"] if it.form == "F2"]
+    assert len(f2) == len(w["judge_pages"]) == 4 and [it.page_no for it in f2] == [0, 1, 2, 3]
+
+
+def test_a_page_without_a_language_stops_the_pool(tmp_path):
+    """Catches: a pool page called by any word but one of the three languages. F2 then finds no function on any page
+    and the pool is a whole form poorer, without one line that says so (seen on the real data, 12 Dec 13:32)."""
+    w = tiny_world(tmp_path / "w", n_each=2)
+    with pytest.raises(ValueError, match="language"):
+        EP.make_pool(LS.LessonMaker(CHAR, MARKERS), w["pages"], ["stack"] * len(w["pages"]), w["edits"], 2, w["judge_pages"],
+                     ["python"] * len(w["judge_pages"]), 0, n_judge=1, page_len=PAGE, max_hole=PAGE)
+
+
 def test_the_codes_follow_their_lessons(tmp_path):
     """Catches: the codes of another frame under a lesson (a shifted index), a short frame padded with the wrong id,
     a page lesson encoded again instead of taking the page's own codes."""
     w = tiny_world(tmp_path)
     pool, rel = w["pool"], w["rel"]
     assert pool.codes.shape == (len(w["train"]), sum(LEVELS)) and pool.judge_codes.shape[0] == len(w["judge"])
-    f1 = next(it for it in w["train"] if it.form == "F1")
-    want = P1.encode_bank(rel, np.asarray(w["pages"][f1.page_no], dtype=np.int64)[None], torch.device("cpu"), False)[0]
-    assert torch.equal(pool.codes[w["train"].index(f1)].long(), want)
+    on_pages = [(i, it) for i, it in enumerate(w["train"]) if it.form in ("F1", "F2")]
+    assert any(it.page_no != 0 for _, it in on_pages), "the lessons sit on more than the first page"
+    for i, it in on_pages:                      # every page lesson carries its own page's codes
+        want = P1.encode_bank(rel, np.asarray(w["pages"][it.page_no], dtype=np.int64)[None], torch.device("cpu"), False)[0]
+        assert torch.equal(pool.codes[i].long(), want), f"{it.form} on page {it.page_no} carries another page's codes"
     short = next(it for it in w["train"] if it.form == "F4")
     frame = np.concatenate([short.page, np.full(PAGE - len(short.page), MARKERS.pad, dtype=np.int32)])
     got = P1.encode_bank(rel, np.asarray(frame, dtype=np.int64)[None], torch.device("cpu"), False)[0]

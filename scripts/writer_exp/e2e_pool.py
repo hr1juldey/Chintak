@@ -33,10 +33,10 @@ import torch
 from scripts.writer_exp import feed_sources as SRC
 from scripts.writer_exp import feed_types as FT
 
-VERSION = 1
+VERSION = 2                 # 2: a synthetic row counts for a language only when its own prompt names it; F2 on every judge page
 MAX_HOLE = 256                  # a hole longer than this is left out: the pass that keeps a gradient must fit the card
 JUDGE_HOLE = 64                 # the exam's F3 and F4 lessons: the first 64 tokens of the new code
-EXAM_F2_EVERY = 2               # the exam's F2 lessons: every other judge page
+EXAM_F2_EVERY = 1               # the exam's F2 lessons: every judge page (a page with no function gives none)
 EDIT_SOURCES = ("synthetic", "real")
 CHUNK = 256                     # positions of a sequence read at a time
 TRIES = 200                     # rows looked at, at most, for one lesson of a form
@@ -99,7 +99,9 @@ def _arrow_files(base: Path, names: list, spec: dict, lang: str) -> list:
 
 def files_of(root, spec: dict, lang: str) -> list:
     """[(path, the language's rows in it)] of one dataset for one language, in the feed's file order. An arrow file
-    holds ONE language: the feed pins the file a language, or names a file by the fence of its first prompt."""
+    is NAMED by the fence of its first prompt (or pinned a language): deeper rows may be other languages, which
+    EditRows passes over (measured 12 Dec 13:44: the file named python holds 26,090 Python rows, then 19,194 Rust,
+    then 18,237 of other languages)."""
     base = Path(root) / spec["repo"].replace("/", "--") / spec["folder"]
     names = sorted(p.name for p in base.iterdir() if p.suffix in FILES) if base.exists() else []
     if spec["kind"] == "arrow":
@@ -138,10 +140,17 @@ def raw_rows(root, spec: dict, lang: str, first: int, count: int) -> list[dict]:
     return [raw for path, rows in locate(files_of(root, spec, lang), first, count) for raw in read_file(path, spec, rows)]
 
 
+def of_language(spec: dict, lang: str, raw: dict) -> bool:
+    """Whether a raw row is of the language it was asked for. The real datasets say so in a column. A synthetic
+    (arrow) row says so in its own prompt, by the feed's reading (feed_sources.fence_language)."""
+    return spec["kind"] != "arrow" or SRC.fence_language(raw["old"]) == lang
+
+
 class EditRows:
     """The edit rows of the store on disk. A language's rows of a source form one sequence (its datasets woven in
     turn). The front of the sequence teaches (`take`), the tail of every dataset judges (`last`), and `apart` says
-    whether the ids of the two still meet nowhere."""
+    whether the ids of the two still meet nowhere. A synthetic row of another language is passed over, wherever it
+    sits, and counted in `other`."""
 
     def __init__(self, root, repositories=None):
         self.root, self.repositories = Path(root), repositories or SRC.REPOSITORIES
@@ -151,6 +160,7 @@ class EditRows:
         self.waiting: dict = {}       # (source, lang) -> [(position, Row)] read and not yet handed out
         self.given: dict = {}         # (source, lang) -> the ids handed out (the pool's)
         self.kept: dict = {}          # (source, lang) -> the ids kept for the exam
+        self.other: dict = {}         # (source, lang) -> the positions of another language, passed over (each counted once)
 
     def files(self, source: str, lang: str) -> list:
         """[(spec, path, the language's rows in the path)] of a source, its datasets in turn. Listed once."""
@@ -181,24 +191,32 @@ class EditRows:
         ds, loc, _ = self.flat(source, lang)
         part = {int(d): files[d][2][loc[np.flatnonzero(ds[start:stop] == d) + start]].tolist() for d in np.unique(ds[start:stop])}
         got = {d: read_file(files[d][1], files[d][0], rows) for d, rows in part.items()}
-        return [row_of(source, files[int(d)][0], lang, got[int(d)].pop(0)) for d in ds[start:stop]]
+        raws = [got[int(d)].pop(0) for d in ds[start:stop]]
+        specs = [files[int(d)][0] for d in ds[start:stop]]
+        self.other.setdefault((source, lang), set()).update(
+            int(p) for p, spec, raw in zip(range(start, stop), specs, raws, strict=True) if not of_language(spec, lang, raw))
+        return [row_of(source, spec, lang, raw) if of_language(spec, lang, raw) else None
+                for spec, raw in zip(specs, raws, strict=True)]      # None: a row of another language, at its place
 
     def _at(self, source: str, lang: str, picks: list) -> list:
-        """The Rows at the sequence's positions `picks` (sorted), in that order."""
+        """The Rows at the sequence's positions `picks` (sorted), in that order; None where the row is of another
+        language."""
         if not picks:
             return []
         runs = np.split(np.asarray(picks, dtype=np.int64), np.flatnonzero(np.diff(picks) > 1) + 1)
         return [r for run in runs for r in self._run(source, lang, int(run[0]), int(run[-1]) + 1)]
 
     def _fill(self, source: str, lang: str, want: int) -> None:
-        """Read the next `want` positions from the front (the exam's reserved rows are passed over)."""
+        """Read the next `want` positions from the front (the exam's reserved rows, and rows of another language, are
+        passed over)."""
         key = (source, lang)
         start = self.front.get(key, 0)
         stop = min(start + int(want), self.count(source, lang))
         reserved = self.flat(source, lang)[2]
         rows = self._at(source, lang, list(range(start, stop)))
         self.front[key] = stop
-        self.waiting[key] = self.waiting.get(key, []) + [(p, r) for p, r in zip(range(start, stop), rows, strict=True) if not reserved[p]]
+        self.waiting[key] = self.waiting.get(key, []) + [(p, r) for p, r in zip(range(start, stop), rows, strict=True)
+                                                         if not reserved[p] and r is not None]
 
     def take(self, source: str, lang: str, n: int) -> list:
         """The next n rows of a language from the front of a source, its datasets in turn; fewer when it runs dry."""
@@ -210,16 +228,28 @@ class EditRows:
         self.given[key] = self.given.get(key, set()) | {r.rid for _, r in out}
         return [r for _, r in out]
 
+    def _tail(self, source: str, lang: str, d: int, per: int, reserved: np.ndarray) -> list:
+        """The last `per` unreserved positions of dataset `d` whose row is of the language, read backwards in chunks."""
+        ds = self.flat(source, lang)[0]
+        open_ = np.flatnonzero((ds == d) & ~reserved)[::-1]
+        found: list = []
+        step = max(4 * per, 32)
+        for s in range(0, len(open_), step):
+            seen = sorted(int(p) for p in open_[s:s + step])               # the reader takes positions in order
+            found += [p for p, r in zip(seen, self._at(source, lang, seen), strict=True) if r is not None][::-1]
+            if len(found) >= per:
+                break
+        return found[:per]                                                    # the latest first
+
     def last(self, source: str, lang: str, n: int) -> list:
         """The last n rows of a language in a source, each dataset's own tail kept for the exam (the same number of
-        rows from every dataset); they are never handed out afterwards."""
+        rows from every dataset); they are never handed out afterwards. A row of another language is passed over."""
         key = (source, lang)
-        files = self.files(source, lang)
-        ds, _, reserved = self.flat(source, lang)
-        per = -(-int(n) // len(files))
-        picks = sorted(int(p) for d in range(len(files)) for p in np.flatnonzero((ds == d) & ~reserved)[::-1][:per])
+        reserved = self.flat(source, lang)[2]
+        per = -(-int(n) // len(self.files(source, lang)))
+        picks = sorted(p for d in range(len(self.files(source, lang))) for p in self._tail(source, lang, d, per, reserved.copy()))
         reserved[picks] = True
-        rows = self._at(source, lang, picks)
+        rows = [r for r in self._at(source, lang, picks) if r is not None]
         self.waiting[key] = [w for w in self.waiting.get(key, []) if not reserved[w[0]]]
         self.kept[key] = self.kept.get(key, set()) | {r.rid for r in rows}
         return rows
@@ -299,7 +329,7 @@ def exam_lessons(maker, edits: EditRows, source: str, lang: str, n: int, dropped
 
 def exam_page_lessons(maker, judge_pages: np.ndarray, judge_langs: list, dropped: Counter, seed: int, **kw) -> list:
     """The exam's F2 lessons: a function of every other judge page broken by one mutation, the vague instruction."""
-    picked = list(range(1, len(judge_pages), EXAM_F2_EVERY))
+    picked = list(range(len(judge_pages)))
     made = [fitted(dropped, "F2", maker, page_row(judge_pages[i], judge_langs[i], i, "judge"), FT.HOLES[0], seed, i, judge=True,
                    page_no=i, bank="judge", **kw) for i in picked]
     return [x for x in made if x is not None]
@@ -314,6 +344,10 @@ def make_pool(maker, pages: np.ndarray, page_langs: list, edits: EditRows, n_eac
     on the edit rows of one language (in turn) from one source (in turn). The exam: F2 on every other judge page,
     and F3 and F4 on the last n_judge rows of every (source, language)."""
     kw = {"page_len": page_len, "max_hole": max_hole}
+    if page_langs is None or len(page_langs) != len(pages) or any(x not in FT.LANGS for x in page_langs):
+        raise ValueError(f"every pool page needs one of the three languages {FT.LANGS} (the feed's rules read it; a page "
+                         f"called by any other name gives no F2 lesson and nothing says so): {len(page_langs)} names for "
+                         f"{len(pages)} pages")
     dropped, pool, exam = Counter(), [], []
     order = list(range(len(pages)))
     random.Random(f"pages|{seed}").shuffle(order)
@@ -327,7 +361,8 @@ def make_pool(maker, pages: np.ndarray, page_langs: list, edits: EditRows, n_eac
                              FT.HOLES[(t + 1) % len(FT.HOLES)], t, dropped, seed, **kw)
     if not edits.apart():
         raise RuntimeError("an exam row is among the taught rows: the store is too small for this pool")
-    return pool, exam, dict(dropped)
+    passed = sum(len(v) for v in edits.other.values())        # rows of another language, passed over where they sat
+    return pool, exam, {**dict(dropped), "rows_of_another_language": passed}
 
 
 # ---- the codes and the pool ----------------------------------------------------------------------------------

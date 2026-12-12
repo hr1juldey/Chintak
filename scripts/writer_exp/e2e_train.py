@@ -224,8 +224,9 @@ class Pages:
     reference pages (the head's start and the floors). `hole`: exam B's hole in a judge page."""
 
     def __init__(self, pool, bank_pool, judge_pages, bank_judge, judge_langs, ref_bank, markers, levels, n_codes,
-                 page_len: int = FRAME, hole=None):
+                 page_len: int = FRAME, hole=None, pool_langs=None):
         self.pool, self.bank_pool = np.asarray(pool), bank_pool
+        self.pool_langs = list(pool_langs) if pool_langs is not None else None      # a language a pool page (the feed's rules read it)
         self.judge_pages, self.bank_judge, self.judge_langs, self.ref_bank = np.asarray(judge_pages), bank_judge, list(judge_langs), ref_bank
         self.markers, self.levels, self.n_codes, self.page_len = markers, list(levels), int(n_codes), int(page_len)
         self.hole = hole or judge_hole(self.page_len)
@@ -365,7 +366,7 @@ class E2E:
         """Both exams at a step, each with its lines and its reading: exam A (the exam's lessons) and exam B (the
         judge pages, the judge's hole). The blind guess is the same walk with the head that knows only the frequencies."""
         t = time.time()
-        out = {"step": int(step)}
+        out = {"step": int(step), "taken_at": int(step)}      # the step this exam was taken at (the last one is new)
         for name, items, codes, floor in (("A", self.pool.judge, self.pool.judge_codes, self.floor_a),
                                           ("B", self.items_b, self.codes_b, self.floor_b)):
             exam = self.exam_of(items, codes, floor)
@@ -374,7 +375,7 @@ class E2E:
                      "blind_holes_exact": blind["answer"]["holes_exact"],
                      "blind_is_blind": bool(float(self.blind.w.weight.abs().sum()) == 0.0)}
             out[name] = {"answer": exam["answer"], "watched": exam["watched"], "lines": lines, "keep": exam["keep"],
-                         "verdict": verdict(exam["answer"], exam["watched"], lines)}
+                         "floor": [float(x) for x in floor], "verdict": verdict(exam["answer"], exam["watched"], lines)}
         out["seconds"] = round(time.time() - t, 1)
         self.last_exam = out
         return out
@@ -411,6 +412,7 @@ class E2E:
     def train(self, log, t0: float) -> dict:
         """The planned steps (the budget may cut them once the pace is measured), a row and an exam on their turns."""
         planned, taught, peak, curve, row, forms = int(self.a.steps), 0.0, 0.0, [], {}, []
+        start = [q.detach().clone() for q in self.trainables()]           # how far the weights have moved since
         it = 0
         while it < planned:
             it += 1
@@ -420,6 +422,7 @@ class E2E:
             forms, row["forms"] = forms + row["forms"], dict(sorted(Counter(forms + row["forms"]).items()))   # since the last row
             row.update({"s_per_step": round(taught / it, 4), "elapsed_s": round(time.time() - t0, 1),
                         "gpu": gpu_state() if self.dev.type == "cuda" else {"gpu_mib": None, "gpu_c": None}})
+            row["moved"] = round(sum(float((q.detach() - s).abs().sum()) for q, s in zip(self.trainables(), start, strict=True)), 6)
             peak = max(peak, torch.cuda.max_memory_allocated(self.dev) / 2 ** 30) if self.dev.type == "cuda" else peak
             if it % self.a.row_every == 0:
                 log.row(row)
@@ -531,28 +534,41 @@ def load_codes(mine: Path, theirs: Path, rel, pages: np.ndarray, dev, amp: bool)
 
 
 def load_pages(a, rel, markers: DT.Markers) -> Pages:
-    """The pages of the stack and their codes: 6,240 pool pages, the 624 eval pages (192 reference, 16 judge a
-    language). No eval page sits in the pool (A25)."""
+    """The pages of the stack and their codes: 6,240 pool pages, a third a language and woven (B's own cut: the
+    ladder's pages are all Python), the 624 eval pages (192 reference, 16 judge a language). No eval page sits in
+    the pool (A25). Made once and kept under the cache."""
     from transformers import AutoTokenizer
     dev, amp = torch.device(a.device), torch.device(a.device).type == "cuda"
     cache = Path(a.cache)
     cache.mkdir(parents=True, exist_ok=True)
-    pool = None
-    for f in (cache / f"pages_{N_PAGES}.npz", PRED_CACHE / f"pages_{N_PAGES}.npz"):
-        if pool is None and f.exists():
-            pool = np.load(f)["pages"]
-    if pool is None:
-        pool = DT.stack_pages(a.data, AutoTokenizer.from_pretrained(BODY), FRAME, D.SEP_ID, N_PAGES)
-        np.savez(cache / f"pages_{N_PAGES}.npz", pages=pool)
+    kept = cache / f"pages_mixed_{N_PAGES}.npz"
+    if kept.exists():
+        names, pool = [str(x) for x in np.load(kept)["langs"]], np.load(kept)["pages"]
+    else:
+        names = []
+        pool = DT.stack_pages_mixed(a.data, AutoTokenizer.from_pretrained(BODY), FRAME, D.SEP_ID, N_PAGES, langs_out=names)
+        np.savez(kept, pages=pool, langs=np.asarray(names))
+        say(f"the pool pages are cut, a page of each language in turn, and kept as {kept.name}: {dict(Counter(names))}", "e2e")
     pages_eval, langs = DT.eval_pages_array(DT.load_eval_pages(a.data), EVAL_PER_LANG)
+    name = f"codes_{(rel.sha256 or 'noverify')[:12]}_{len(pool) + len(pages_eval)}_mixed.pt"   # B's own pages, never the ladder's file
+    bank = load_codes(cache / name, cache / name, rel, np.concatenate([pool, pages_eval]), dev, amp)
+    return page_world(a, rel, markers, pool, names, pages_eval, langs, bank)
+
+
+def page_world(a, rel, markers: DT.Markers, pool, pool_langs: list, pages_eval, langs: list, bank: torch.Tensor,
+               per_lang: int = EVAL_PER_LANG, ref: int = REF_PER_LANG, page_len: int = FRAME) -> Pages:
+    """The pages as the run keeps them, from what was read: the pool with its codes and a language a page, the judge
+    pages (the pages of each language after the first `ref`), the reference pages (the first `ref` of a language:
+    the head's start and the floors), exam B's hole. Nothing is read here."""
+    dev = torch.device(a.device)
+    pool, pages_eval = np.asarray(pool), np.asarray(pages_eval)
     PT.guard_never(pool, pages_eval)
-    teach_idx, judge_idx = P1.split_by_language(langs, REF_PER_LANG)
-    name = f"codes_{(rel.sha256 or 'noverify')[:12]}_{len(pool) + len(pages_eval)}.pt"
-    bank = load_codes(cache / name, PRED_CACHE / name, rel, np.concatenate([pool, pages_eval]), dev, amp)
-    codes_pool, codes_eval = bank[:len(pool)], bank[len(pool):]
-    return Pages(pool, codes_pool, pages_eval[judge_idx], codes_eval[torch.as_tensor(judge_idx, device=dev)],
-                 [str(langs[i]) for i in judge_idx], codes_eval[torch.as_tensor(teach_idx, device=dev)], markers,
-                 rel.levels, int(rel.config["model"]["codes"]), FRAME, judge_hole(FRAME))
+    teach_idx, judge_idx = P1.split_by_language(list(langs), ref)
+
+    def rows(idx) -> torch.Tensor:
+        return bank[len(pool) + torch.as_tensor(list(idx), device=dev)]
+    return Pages(pool, bank[:len(pool)], pages_eval[judge_idx], rows(judge_idx), [str(langs[i]) for i in judge_idx], rows(teach_idx),
+                 markers, rel.levels, int(rel.config["model"]["codes"]), page_len, judge_hole(page_len), pool_langs=list(pool_langs))
 
 
 def load_pool(a, rel, markers: DT.Markers, pages: Pages) -> EP.Pool:
@@ -562,7 +578,7 @@ def load_pool(a, rel, markers: DT.Markers, pages: Pages) -> EP.Pool:
         pool = EP.load(f)
         EP.guard_apart(pool)
         return pool
-    train, judge, dropped = EP.make_pool(LS.LessonMaker(rel.tokenizer, markers), pages.pool, ["stack"] * len(pages.pool),
+    train, judge, dropped = EP.make_pool(LS.LessonMaker(rel.tokenizer, markers), pages.pool, pages.pool_langs,
                                          EP.EditRows(a.edits), a.n_each, pages.judge_pages, pages.judge_langs, a.seed,
                                          n_judge=a.n_judge, page_len=FRAME, max_hole=a.max_hole)
     pool = EP.Pool.finish(train, judge, Encoder(rel, a.device), markers.pad, FRAME,

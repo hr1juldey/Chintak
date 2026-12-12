@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import functools
 import json
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +27,7 @@ from test_body_writer import (
     page_batch,
     tiny_body,
 )
-from test_e2e_pool import CHAR, FT_LANGS, nests, tiny_world
+from test_e2e_pool import CHAR, FT_LANGS, REPOS, nests, tiny_pages, tiny_world
 from transformers import Qwen2Config, Qwen2ForCausalLM
 
 from scripts.writer_exp import body_writer as BW
@@ -296,6 +298,120 @@ def tiny_run(w: dict, argv: list):
     """One whole run on the tiny world."""
     body, world = tiny_parts(w)
     return ET.run(ET.build_parser().parse_args(argv), body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
+
+
+def test_the_hole_s_rows_are_the_hole_s_own_tokens():
+    """Catches: the hole's tokens read at other rows than their own (the first row everywhere, or one off), a padded
+    hole token repeating anything but the hole's last token, a unit read outside the hole or past its end."""
+    w = ragged()
+    marks = torch.arange(32).view(1, 32, 1).expand(2, 32, 8).clone()
+    got = EE.hole_rows(marks, w["a"], w["b"])[:, :, 0]
+    assert got.tolist() == [[5, 6, 7, 8, 9, 10, 11, 12, 12, 12, 12], list(range(9, 20))]
+    assert EE.in_hole(w["a"], w["b"]).sum(1).tolist() == [8, 11]
+    for k in WRITTEN:
+        _, valid, rows = EE.unit_tables(LEVELS, w["a"], w["b"])[k]
+        for i, (x, y) in enumerate(HOLES):
+            mine = [int(r) for r, ok in zip(rows[i], valid[i], strict=True) if ok]
+            rest = [int(r) for r, ok in zip(rows[i], valid[i], strict=True) if not ok]
+            assert mine == sorted(mine) and all(0 <= r < y - x for r in mine) and mine[-1] == y - x - 1, "in the hole, to its last token"
+            assert all(0 <= r < y - x for r in rest), "a padded unit's row stays inside the hole (it is never read)"
+
+
+def test_hits_count_the_model_s_own_codes_that_equal_the_codebook_s():
+    """Catches: hits counted for every unit (the codebook's codes against themselves) or over the padding."""
+    out = {"codes": {2: torch.tensor([[3, 1, 2, 0]])}, "targets": {2: torch.tensor([[3, 0, 2, 0]])},
+           "valid": {2: torch.tensor([[True, True, True, False]])}}
+    assert EE.hits(out, 2) == (2, 3)
+
+
+def test_a_right_answer_reads_one_hundred_and_nothing_less_is_exact():
+    """The judge's reading on answers made to order. Catches: a reading after a level that counts a padded token
+    (the truth itself would then read 8 of 11), an exact read from a part of the hole, a start that jumps a wrong
+    token."""
+    w = ragged()
+    truth = torch.stack([torch.nn.functional.pad(w["pages"][0][5:13], (0, 3)), w["pages"][1][9:20]])
+    real = EE.in_hole(w["a"], w["b"])
+    assert not (truth == 250).any() and real.sum(1).tolist() == [8, 11]
+    right = truth.masked_fill(~real, 250)                              # the truth, something else where the hole is padded
+    late = right.clone()
+    late[0, 7] = 250                                                    # sample 0's last real token wrong
+    first = right.clone()
+    first[1, 0] = 250                                                   # sample 1's first token wrong
+    for text, share, exact, start in ((right, [1.0, 1.0], [True, True], [8, 11]), (late, [0.875, 1.0], [False, True], [7, 11]),
+                                      (first, [1.0, 10 / 11], [True, False], [8, 0])):
+        m = EE.answer_marks(text, truth, real)
+        assert m["tokens_right"].tolist() == pytest.approx(share) and m["exact"].tolist() == exact and m["right_start"].tolist() == start
+    out = EE.walk(w["base"], w["head"], lambda z: right, w["codec"].vq, w["kv"], w["clen"], w["valid"], w["a"], w["b"],
+                  w["teacher"], LEVELS, WRITTEN, truth=truth)
+    assert all(out["read"][k].tolist() == [1.0, 1.0] for k in WRITTEN), "a right answer reads 100 after every level"
+
+
+def test_the_truth_of_a_hole_is_the_hole_and_nothing_else(tmp_path):
+    """Catches: the truth of a hole read from the frame's start, or padded with a token the answer may hold."""
+    w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
+    inside = [it for it in w["train"] + w["judge"] if it.span[0] > 0]
+    assert inside, "this world has holes that do not start the frame (F1 and F2)"
+    for it in w["train"] + w["judge"]:
+        t = ET.truth_of([it])
+        a, b = int(it.span[0]), int(it.span[1])
+        assert t.shape == (1, it.hole) and t[0].tolist() == [int(x) for x in it.page[a:b]]
+    mixed = ET.truth_of([inside[0], w["train"][0]])
+    longest = max(inside[0].hole, w["train"][0].hole)
+    assert mixed.shape == (2, longest) and (mixed == -1).sum().item() == longest - inside[0].hole + longest - w["train"][0].hole
+
+
+def test_the_page_world_keeps_the_judge_hole_and_the_reference_pages(tmp_path):
+    """Catches: exam B's hole moved on a real page; a reference page also set to judge; the pool kept without the
+    language of each of its pages; an eval page left in the pool (A25)."""
+    rel = tiny_world(tmp_path / "w")["rel"]
+    a = ET.build_parser().parse_args(["--out", str(tmp_path / "pw"), "--device", "cpu"])
+    pool, ev = tiny_pages(6), tiny_pages(6, "g")
+    langs = ["python"] * 2 + ["c"] * 2 + ["rust"] * 2
+    bank = torch.arange(12 * 3, dtype=torch.int32).reshape(12, 3) + 1
+    world = ET.page_world(a, rel, MARKERS, pool, ["python", "c", "rust"] * 2, ev, langs, bank, per_lang=2, ref=1, page_len=PAGE)
+    assert world.hole == ET.judge_hole(PAGE) == DT.Span(12, 20) and world.pool_langs == ["python", "c", "rust"] * 2
+    assert world.judge_langs == ["python", "c", "rust"] and len(world.ref_bank) == 3 and len(world.bank_judge) == 3
+    assert torch.equal(world.bank_judge[0], bank[6 + 1]) and torch.equal(world.bank_pool[-1], bank[5]) and world.page_len == PAGE
+    with pytest.raises(ValueError, match="eval page"):
+        ET.page_world(a, rel, MARKERS, ev, ["python"] * 6, ev, langs, bank, per_lang=2, ref=1, page_len=PAGE)
+
+
+def test_the_rows_say_what_was_taught_and_how_far_the_weights_moved(tmp_path):
+    """Catches: a taught level that never changes with the step, a lesson that moves no weight (nothing is learned),
+    a final exam that is an old one, two exams sharing one frequency floor."""
+    w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
+    out = tmp_path / "run"
+    final = tiny_run(w, ["--out", str(out), *RUN_ARGS])
+    rows = [json.loads(x) for x in (out / "rows.jsonl").read_text().splitlines()]
+    assert [r["step"] for r in rows] == [2, 4, 6] and [r["level"] for r in rows] == [3, 3, 3], "the level cycles with the step"
+    assert all(r["moved"] > 0 for r in rows), "every row's weights moved from the start"
+    assert final["step"] == final["taken_at"] == 6
+    assert final["A"]["floor"] != final["B"]["floor"] and len(final["B"]["floor"]) == len(LEVELS), "each exam its own floor"
+    odd = tiny_run(w, ["--out", str(tmp_path / "odd"), "--steps", "5", "--row-every", "1", "--judge-every", "3", "--written", "1,3",
+                       "--device", "cpu", "--no-lora", "--markers", TOKENIZER_IDS, "--pages", "2", "--warmup", "0",
+                       "--loss-fall", "-1", "--drop-cost-max", "100", "--examples", "0", "--budget-minutes", "0"])
+    steps = [json.loads(x)["step"] for x in (tmp_path / "odd" / "exams.jsonl").read_text().splitlines()]
+    assert odd["step"] == 5 and odd["taken_at"] == 5 and steps == [0, 3, 5], "the final exam is taken at the last step"
+
+
+def test_the_pool_loader_gives_each_page_its_language(tmp_path, monkeypatch):
+    """The card script's own loader (not the tests' world): every page lesson carries the language of its page.
+    Catches: pages handed to the feed under the store's name, where F2 finds no function (12 Dec 13:32, real data)."""
+    w = tiny_world(tmp_path / "w", n_each=2)
+    w["rel"].tokenizer = CHAR
+    body, world = tiny_parts(w)
+    world.pool_langs = ["python"] * len(world.pool)
+    del body                                                               # the loader keeps the body out of this
+    monkeypatch.setattr(ET.EP, "EditRows", functools.partial(ET.EP.EditRows, repositories=REPOS))
+    monkeypatch.setattr(ET, "FRAME", PAGE)                                    # the loader pads to the page it is given
+    a = ET.build_parser().parse_args(["--out", str(tmp_path / "load"), "--n-each", "2", "--n-judge", "1", "--device", "cpu",
+                                      "--cache", str(tmp_path / "cache")])
+    a.edits, a.max_hole = str(w["root"]), PAGE                                # the tiny store, laid out as the feed's tests shape it
+    pool = ET.load_pool(a, w["rel"], MARKERS, world)
+    forms = Counter(it.form for it in pool.train)
+    assert forms["F2"] == 2 and forms["F1"] == 2, f"{dict(forms)}"
+    assert all(it.lang == "python" and it.bank == "pool" for it in pool.train if it.form in ("F1", "F2"))
+    assert ET.load_pool(a, w["rel"], MARKERS, world).counts() == pool.counts(), "kept under the cache, read back the same"
 
 
 def test_a_hung_nvidia_smi_never_stops_the_lessons(monkeypatch):

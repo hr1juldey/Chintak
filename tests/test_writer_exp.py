@@ -558,6 +558,34 @@ def test_stack_pages_and_the_heldout_split(fake_data):
     assert arr.shape == (6, CTX) and langs == ["python", "python", "c", "c", "rust", "rust"]
 
 
+def test_stack_pages_tells_each_page_its_language(fake_data):
+    """Catches: pages kept without the language of the file each was cut from. The write feed's rules read a
+    language (F2's function heads): called by the store's name, a page gives no function and no lesson says why."""
+    langs: list = []
+    pages = DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 40, langs_out=langs)
+    assert len(langs) == len(pages) and set(langs) <= set(DT.LANGS)
+    own = {ln: {pg.tobytes() for pg in DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 10_000, langs=[ln])} for ln in DT.LANGS}
+    assert all(pg.tobytes() in own[lang] for pg, lang in zip(pages, langs, strict=True)), "a page is not a window of a file of its language"
+    whole: list = []
+    DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 10_000, langs_out=whole)
+    assert langs == whole[:len(pages)] and set(whole) == set(DT.LANGS), "the names are the whole cut's first names, in order"
+    assert np.array_equal(DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 40), pages), "telling the languages changes no page"
+    cut = DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 1_000, langs_out=langs)
+    assert len(langs) == len(cut) and len(langs) > len(pages), "the list ends with the pages returned, and no more"
+
+
+def test_stack_pages_mixed_cuts_a_third_from_each_language(fake_data):
+    """Catches: a page budget filled by the first language's file before any other is read. Measured 12 Dec 13:34 on
+    the real stack: the 6,240 pages of the ladder's cache are all Python, cut from one shard."""
+    langs: list = []
+    pages = DT.stack_pages_mixed(fake_data, T.ByteTok(), CTX, 0, 40, langs_out=langs)
+    assert pages.shape == (40, CTX) and langs == ["python", "c", "rust"] * 13 + ["python"]
+    own = {ln: {pg.tobytes() for pg in DT.stack_pages(fake_data, T.ByteTok(), CTX, 0, 10_000, langs=[ln])} for ln in DT.LANGS}
+    assert all(pg.tobytes() in own[lang] for pg, lang in zip(pages, langs, strict=True)), "a page is not a window of a file of its language"
+    short = DT.stack_pages_mixed(fake_data, T.ByteTok(), CTX, 0, 40, langs=["python", "rust"])
+    assert short.shape == (40, CTX) and set(np.asarray(short[0]).tolist()) != set(), "two languages asked, two cut"
+
+
 # ---- the trainer end to end ----------------------------------------------------------------------
 
 def _repair_fn(body):

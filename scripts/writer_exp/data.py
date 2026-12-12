@@ -13,6 +13,7 @@ codec_v2_data.file_to_blocks, which drops the held-out files by content hash (co
 """
 from __future__ import annotations
 
+import itertools
 import random
 import sys
 from dataclasses import dataclass
@@ -133,11 +134,14 @@ def load_eval_pages(data_dir) -> dict[str, np.ndarray]:
     return out
 
 
-def stack_pages(data_dir, tok, ctx: int, sep_id: int, max_pages: int, langs=LANGS) -> np.ndarray:
+def stack_pages(data_dir, tok, ctx: int, sep_id: int, max_pages: int, langs=LANGS, langs_out: list | None = None) -> np.ndarray:
     """Training pages from The Stack parquet files, read-only, in sorted file order, through the trainer's own
     block cutter (codec_v2_data.file_to_blocks: in-file windows, a quarter as many packed windows, held-out
     files dropped). Stops as soon as max_pages exist. Languages are interleaved by taking one file of each in
-    turn so a small max_pages is still mixed."""
+    turn so a small max_pages is still mixed. A list given as `langs_out` receives the language of every page
+    returned, in order (the file each page was cut from)."""
+    if langs_out is not None:
+        langs_out[:] = []                                         # the list says the pages returned, whatever it held
     base = Path(data_dir) / "dedup" / "data"
     files = {l: sorted((base / l).glob("*.parquet")) for l in langs}
     if not any(files.values()):
@@ -148,10 +152,42 @@ def stack_pages(data_dir, tok, ctx: int, sep_id: int, max_pages: int, langs=LANG
             if rounds < len(files[l]) and len(out) < max_pages:
                 blocks, _, _ = D.file_to_blocks(files[l][rounds], tok, ctx, 0, sep_id)
                 out.extend(blocks)
+                if langs_out is not None:
+                    langs_out.extend([l] * len(blocks))
         rounds += 1
     if not out:
         raise ValueError("the parquet files gave no pages")
+    if langs_out is not None:
+        langs_out[max_pages:] = []                              # the list ends with the pages returned, and no more
     return np.stack([np.asarray(b, dtype=np.int32) for b in out[:max_pages]])
+
+
+def _weave(turn: list, stop: int) -> list:
+    """[(language, page)] of one round's files: one page of each language in turn, until `stop` pages exist."""
+    rows = itertools.zip_longest(*[[(lang, pg) for pg in blocks] for lang, blocks in turn], fillvalue=None)
+    return [x for row in rows for x in row if x is not None][:stop]
+
+
+def stack_pages_mixed(data_dir, tok, ctx: int, sep_id: int, max_pages: int, langs=LANGS, langs_out: list | None = None) -> np.ndarray:
+    """Training pages from The Stack parquet files, read-only, a page of each language in turn, through the trainer's
+    own block cutter: as near as can be to a third of the pages from each language's files in sorted order.
+    `stack_pages` fills its budget with the first file's blocks before the next language's turn (measured 12 Dec
+    13:34: its 6,240 pages are all Python, from one shard). A list given as `langs_out` receives a language a page."""
+    base = Path(data_dir) / "dedup" / "data"
+    files = {l: sorted((base / l).glob("*.parquet")) for l in langs}
+    if not any(files.values()):
+        raise ValueError(f"no parquet files under {base}")
+    out, rounds = [], 0
+    while len(out) < max_pages and any(rounds < len(files[l]) for l in langs):
+        turn = [(l, D.file_to_blocks(files[l][rounds], tok, ctx, 0, sep_id)[0]) for l in langs if rounds < len(files[l])]
+        out += _weave(turn, max_pages - len(out))
+        rounds += 1
+    if not out:
+        raise ValueError("the parquet files gave no pages")
+    out = out[:max_pages]
+    if langs_out is not None:
+        langs_out[:] = [lang for lang, _ in out]
+    return np.stack([np.asarray(b, dtype=np.int32) for _, b in out])
 
 
 def split_by_index(n: int, every: int = HELDOUT_EVERY) -> tuple[np.ndarray, np.ndarray]:
