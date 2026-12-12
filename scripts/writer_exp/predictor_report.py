@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "runs" / "predictor"
+WRITER_ROW = ROOT / "runs" / "checks" / "kinds1100" / "judge.jsonl"   # the writer's own judge row, step 11,100
 sys.path.insert(0, str(ROOT))
 from scripts.writer_exp import predictor_train as PT
 
@@ -28,6 +29,11 @@ def spread_text(s: dict | None) -> str:
     return "none" if not s else f"{f(s['mean'])} (low {f(s['low'])}, high {f(s['high'])}, n {s['n']})"
 
 
+def gain_text(g) -> str:
+    """A gain as a summary file keeps it: a spread (mean, low, high), or one mean with no spread."""
+    return spread_text(g) if isinstance(g, dict) else f"{f(g)} (one mean, no spread kept)"
+
+
 def rung_lines(name: str, s: dict, writer: dict) -> list[str]:
     """One rung's marks, the writer's beside each."""
     spec, exam = s["spec"], s["exam48"]
@@ -40,17 +46,46 @@ def rung_lines(name: str, s: dict, writer: dict) -> list[str]:
     out.append(f"  free writing: own codes {spread_text(free)} percent of tokens right; the writer's is {writer['free']}; "
                f"the teacher's codes read {f(free['teacher']['mean']) if free else 'none'}"
                if free else "  free writing: not measured in this rung")
-    out.append("  by language, level 32 percent: " + ", ".join(f"{k} {f(v.get('mean') if isinstance(v, dict) else v)}" for k, v in exam["by_lang"].items()))
+    out.append("  by language, level 32 percent: " + ", ".join(f"{k} {f(v.get('level32_pct') if isinstance(v, dict) else v)} ({v.get('pages', '?')} pages)" for k, v in exam["by_lang"].items()))
     held, seen = s.get("held240"), s.get("train240")
-    out.append(f"  held-out gain {spread_text(held['gain']) if held else 'none'}; the same count of training pages "
-               f"{spread_text(seen['gain']) if seen else 'none'}; the memorise gap {f(s.get('memorise_gap'))} nats")
+    out.append(f"  held-out gain {gain_text(held['gain']) if held else 'none'}; the same count of training pages "
+               f"{gain_text(seen['gain']) if seen else 'none'}; a held-out page costs {f(s.get('memorise_gap'))} nats more")
     verdict = s.get("verdict") or ["none of the plan's readings"]
     out.append(f"  reading: {verdict}; the last training loss {f(s.get('last_train_loss'))}")
     return out
 
 
-def report_lines(order: list[str], summaries: dict[str, dict]) -> list[str]:
-    """The whole ladder, short numbered lines. `order` are display names; `summaries` the parsed files."""
+def writer_row() -> dict | None:
+    """The writer's own judge row (its level by level table), or None when the file is away."""
+    if not WRITER_ROW.exists():
+        return None
+    rows = [json.loads(line) for line in WRITER_ROW.read_text().splitlines() if line.strip()]
+    return next((r for r in rows if r.get("kind") == "judge"), rows[0] if rows else None)
+
+
+def _level_line(k: int, key: str, spec: str, rest: list[str], order: list[str], summaries: dict, w: dict) -> str:
+    """One level's line: the writer first, then every rung under its rung's short name."""
+    cells = [f"  writer {format(w[key][k - 1], spec)}"]
+    for n, name in zip(rest, order, strict=True):
+        cells.append(f"  {n:>3} {format(summaries[name]['exam48']['row'][key][k - 1], spec)}")
+    return "  " + f"{k:<3d}" + "".join(cells)
+
+
+def level_blocks(order: list[str], summaries: dict, w: dict) -> list[str]:
+    """The taught band a level a line, the writer first: the gain in nats, then the codes right in percent.
+    Narrow on purpose (68 characters with four rungs): the owner reads this in a terminal."""
+    rest = [name[1:] if name[1:] in PT.RUNGS else name for name in order]
+    band = range(PT.TAUGHT[0], PT.TAUGHT[-1] + 1)
+    head = "  lvl  writer" + "".join(f"  {n:>3}" for n in rest)
+    gains = [_level_line(k, "level_gain", "+.3f", rest, order, summaries, w) for k in band]
+    pcts = [_level_line(k, "level_pct", "5.1f", rest, order, summaries, w) for k in band]
+    return ["the band level by level, gain in nats over the reference entropy:", head] + gains + \
+           ["the band level by level, codes right in percent:", head] + pcts
+
+
+def report_lines(order: list[str], summaries: dict[str, dict], w: dict | None = None) -> list[str]:
+    """The whole ladder, short numbered lines. `order` are display names; `summaries` the parsed files;
+    `w` the writer's judge row (level_blocks), when there is one."""
     first = next(iter(summaries.values()))
     writer = first["writer"]
     floor = first["rung0"]
@@ -65,6 +100,8 @@ def report_lines(order: list[str], summaries: dict[str, dict]) -> list[str]:
         one = next(summaries[n] for n in summaries if str(summaries[n]["rung"]) == "1")
         two = next(summaries[n] for n in summaries if str(summaries[n]["rung"]) == "2")
         out.append(f"the ladder, rung 1 against rung 2 on the codes alone: {ladder_reading(one['exam48'], two['exam48'])}")
+    if w is not None:
+        out += level_blocks(order, summaries, w)
     return [f"{i}. {line}" if not line.startswith("  ") else line for i, line in enumerate(out, 1)]
 
 
@@ -99,7 +136,7 @@ def main(argv=None) -> int:
         print(json.dumps({n: {k: summaries[n].get(k) for k in ("rung", "spec", "parameters", "steps_run", "pace_s_per_step", "exam48",
                                                                "free", "held240", "memorise_gap", "verdict", "rung0")} for n in order}, indent=1))
         return 0
-    print("\n".join(report_lines(order, summaries)))
+    print("\n".join(report_lines(order, summaries, writer_row())))
     return 0
 
 

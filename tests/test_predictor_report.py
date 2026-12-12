@@ -15,10 +15,10 @@ def toy(rung="1", free=True, l32=L32, held=True) -> dict:
     s = {"rung": rung, "spec": {"width": 256, "layers": 4, "heads": 4, "ffn": "swiglu", "steps": 2000}, "parameters": 3_545_648,
          "steps_run": 2000, "pace_s_per_step": 0.44, "writer": PT.WRITER,
          "rung0": {"gain": -0.232, "expected": {"gain": -0.229, "unseen_cost": 0.1434, "fair_gain": -0.1289}},
-         "exam48": {"row": {"floor32": 1.28}, "gain": SPREAD, "l32": l32, "by_lang": {"python": {"mean": 63.0}, "rust": {"mean": 58.0}}},
+         "exam48": {"row": {"floor32": 1.28, "level_gain": [1.0] * 48, "level_pct": [60.0] * 48}, "gain": SPREAD, "l32": l32, "by_lang": {"python": {"level32_pct": 63.0, "band_ce": 5.0, "pages": 16}, "rust": {"level32_pct": 58.0, "band_ce": 5.1, "pages": 16}}},
          "free": ({"n": 48, "mean": 22.5, "low": 18.0, "high": 27.0, "teacher": {"mean": 99.0, "low": 98.0, "high": 100.0}} if free else None),
          "held240": {"gain": {"n": 240, "mean": 0.4, "low": 0.3, "high": 0.5}} if held else None,
-         "train240": {"gain": {"n": 240, "mean": 0.5, "low": 0.4, "high": 0.6}} if held else None,
+         "train240": {"gain": 0.5} if held else None,           # the card keeps the training pages' gain as ONE mean
          "memorise_gap": 0.1 if held else None, "verdict": ["a"], "last_train_loss": 5.5}
     return s
 
@@ -29,8 +29,8 @@ def test_r1_the_lines_carry_the_file_s_numbers_with_the_writer_beside():
     assert "gain 0.512 (low 0.450, high 0.570, n 4) nats; the writer's is 0.774" in text
     assert "level 32 61.200 (low 55.000, high 66.000, n 48) percent of codes right; the writer's is 50.89, the floor 1.28" in text
     assert "free writing: own codes 22.500 (low 18.000, high 27.000, n 48) percent of tokens right; the writer's is 21.19; the teacher's codes read 99.000" in text
-    assert "held-out gain 0.400 (low 0.300, high 0.500, n 240); the same count of training pages 0.500 (low 0.400, high 0.600, n 240); the memorise gap 0.100 nats" in text
-    assert "reading: ['a']; the last training loss 5.500" in text and "python 63.000, rust 58.000" in text
+    assert "held-out gain 0.400 (low 0.300, high 0.500, n 240); the same count of training pages 0.500 (one mean, no spread kept); a held-out page costs 0.100 nats more" in text
+    assert "reading: ['a']; the last training loss 5.500" in text and "python 63.000 (16 pages), rust 58.000 (16 pages)" in text
     numbered = [ln for ln in lines if not ln.startswith(" ")]            # numbered: 3 yardstick lines, then one a rung
     assert [ln.split(".")[0] for ln in numbered] == [str(i) for i in range(1, len(numbered) + 1)] and len(numbered) == 4
 
@@ -38,7 +38,8 @@ def test_r1_the_lines_carry_the_file_s_numbers_with_the_writer_beside():
 def test_r2_a_missing_mark_says_none_never_a_zero():
     text = "\n".join(PR.report_lines(["r1"], {"r1": toy(free=False, held=False)}))
     assert "free writing: not measured in this rung" in text
-    assert "held-out gain none; the same count of training pages none; the memorise gap none nats" in text
+    assert "held-out gain none; the same count of training pages none; a held-out page costs none nats more" in text
+    assert PR.gain_text({"mean": 0.4, "low": 0.3, "high": 0.5, "n": 240}).startswith("0.400 (low 0.300")   # a spread still reads as one
     assert PR.f(None) == "none" and PR.f(0.0) == "0.000" and PR.spread_text(None) == "none" and PR.spread_text({}) == "none"
 
 
@@ -69,6 +70,15 @@ def test_r5_the_report_has_no_branch_inside_a_branch_and_no_loop_inside_a_loop()
                 raise AssertionError(f"a {kind} inside a {kind} at line {getattr(child, 'lineno', '?')}")
             walk(child, kind or inside)
     walk(tree, None)
+
+
+def test_r7_the_band_level_by_level_puts_the_writer_first_and_keeps_the_lines_narrow():
+    w = {"level_gain": [0.0] * 27 + [0.866] + [1.5] * 20, "level_pct": [0.0] * 27 + [10.06] + [50.0] * 20}
+    lines = PR.level_blocks(["r1", "r2"], {"r1": toy("1"), "r2": toy("2")}, w)
+    assert lines[0].startswith("the band level by level, gain") and lines[1] == "  lvl  writer" + "    1" + "    2"
+    assert lines[2] == "  28 " + "  writer +0.866" + "    1 +1.000" + "    2 +1.000"
+    assert lines[2 + 13 + 2] == "  28 " + "  writer  10.1" + "    1  60.0" + "    2  60.0"   # after the gain block's 13 lines and the percent head
+    assert len(lines) == 2 + 13 + 2 + 13 and max(len(ln) for ln in lines) < 70
 
 
 def test_r6_a_missing_summary_stops_with_the_names():
