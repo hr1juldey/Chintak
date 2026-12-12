@@ -96,7 +96,7 @@ class Block(nn.Module):
     """Pre-norm: x + attention(ln(x)), then + feed-forward(ln(.)). Softmax attention over the units of one level,
     every unit sees every unit, rotary positions. No bias anywhere."""
 
-    def __init__(self, width: int, heads: int, ffn: str, rope_base: float = ROPE_BASE):
+    def __init__(self, width: int, heads: int, ffn: str, rope_base: float = ROPE_BASE, dropout: float = 0.0):
         super().__init__()
         if width % heads:
             raise ValueError(f"width {width} is not divisible by {heads} heads")
@@ -106,6 +106,9 @@ class Block(nn.Module):
         self.o = nn.Linear(width, width, bias=False)
         self.ln2 = nn.RMSNorm(width, eps=1e-6)
         self.ffn = FeedForward(width, ffn)
+        self.attn_drop = nn.Dropout(dropout)                 # the reference's resid_dropout on the attention's output (common.py:136)
+        self.drop = nn.Dropout(dropout)                      # and its dropout on the feed-forward's output (common.py:159, 168)
+        self.attn_p = float(dropout)                         # and inside the attention itself (common.py:133)
 
     def forward(self, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
         pages, units, width = x.shape
@@ -114,9 +117,9 @@ class Block(nn.Module):
         q = apply_rope(q.view(shape).transpose(1, 2), cos, sin)
         k = apply_rope(k.view(shape).transpose(1, 2), cos, sin)
         v = v.view(shape).transpose(1, 2)
-        a = F.scaled_dot_product_attention(q, k, v)
-        h = x + self.o(a.transpose(1, 2).reshape(pages, units, width))
-        return h + self.ffn(self.ln2(h))
+        a = F.scaled_dot_product_attention(q, k, v, dropout_p=self.attn_p if self.training else 0.0)
+        h = x + self.attn_drop(self.o(a.transpose(1, 2).reshape(pages, units, width)))
+        return h + self.drop(self.ffn(self.ln2(h)))
 
 
 class CodePredictor(nn.Module):
