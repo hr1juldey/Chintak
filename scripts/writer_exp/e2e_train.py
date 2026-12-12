@@ -132,7 +132,9 @@ def verdict(answer: dict, watched: dict, lines: dict) -> list:
 
 
 def loss_fell(rows: list, by: float = 0.05) -> bool:
-    """True when the training loss fell by `by` nats from the first row to the last (two rows needed at least)."""
+    """True when the training loss fell by `by` nats from the first row to the last (two rows needed at least). A row's
+    loss is the mean of its steps since the row before, over every taught level: the first row's steps against the last
+    row's. (One step's loss is a few lessons at one level: two of those compared are noise. Seen 12 Dec, 14:50.)"""
     return len(rows) >= 2 and bool(rows[-1]["loss"] < rows[0]["loss"] - float(by))
 
 
@@ -416,6 +418,7 @@ class E2E:
         """The planned steps (the budget may cut them once the pace is measured), a row and an exam on their turns."""
         planned, taught, peak, curve, row, forms = int(self.a.steps), 0.0, 0.0, [], {}, []
         start = [q.detach().clone() for q in self.trainables()]           # how far the weights have moved since
+        since, since_n = 0.0, 0          # the steps' losses since the last row, every taught level: what a row's loss is made of
         it = 0
         while it < planned:
             it += 1
@@ -423,15 +426,18 @@ class E2E:
             row = self.step(it, planned)
             taught += time.time() - t
             forms, row["forms"] = forms + row["forms"], dict(sorted(Counter(forms + row["forms"]).items()))   # since the last row
+            since, since_n = since + float(row["loss"]), since_n + 1
+            row["step_loss"], row["loss_steps"] = row["loss"], since_n
+            row["loss"] = round(since / since_n, 4)        # the mean over every level since the row before (one step is a few lessons at one level)
             row.update({"s_per_step": round(taught / it, 4), "elapsed_s": round(time.time() - t0, 1),
                         "gpu": gpu_state() if self.dev.type == "cuda" else {"gpu_mib": None, "gpu_c": None}})
             row["moved"] = round(sum(float((q.detach() - s).abs().sum()) for q, s in zip(self.trainables(), start, strict=True)), 6)
             peak = max(peak, torch.cuda.max_memory_allocated(self.dev) / 2 ** 30) if self.dev.type == "cuda" else peak
             if it % self.a.row_every == 0:
                 log.row(row)
-                forms = []
-                say(f"step {it}: loss {row['loss']}, own codes right {row['right_pct']} of 100 at level {row['level']}, "
-                    f"{row['s_per_step']} s a step, card {row['gpu']}", self.run)
+                forms, since, since_n = [], 0.0, 0
+                say(f"step {it}: loss {row['loss']} (the mean of {row['loss_steps']} steps), own codes right {row['right_pct']} of 100 at "
+                    f"level {row['level']}, {row['s_per_step']} s a step, card {row['gpu']}", self.run)
                 planned = cut_steps(row["s_per_step"], self.a.budget_minutes, planned) if it == self.a.row_every else planned
             if it % self.a.judge_every == 0:
                 rec = self.exam_all(it)

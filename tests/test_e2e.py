@@ -425,11 +425,13 @@ def test_the_rows_say_what_was_taught_and_how_far_the_weights_moved(tmp_path):
     rows = [json.loads(x) for x in (out / "rows.jsonl").read_text().splitlines()]
     assert [r["step"] for r in rows] == [2, 4, 6] and [r["level"] for r in rows] == [3, 3, 3], "the level cycles with the step"
     assert all(r["moved"] > 0 for r in rows), "every row's weights moved from the start"
+    assert all(r["loss_steps"] == 2 for r in rows), "a row's loss is the mean of the steps since the row before, every level"
+    assert any(r["loss"] != r["step_loss"] for r in rows), "not one step's own loss (a few lessons at one level is noise)"
     assert final["step"] == final["taken_at"] == 6
     assert final["A"]["floor"] != final["B"]["floor"] and len(final["B"]["floor"]) == len(LEVELS), "each exam its own floor"
     odd = tiny_run(w, ["--out", str(tmp_path / "odd"), "--steps", "5", "--row-every", "1", "--judge-every", "3", "--written", "1,3",
                        "--device", "cpu", "--no-lora", "--markers", TOKENIZER_IDS, "--pages", "2", "--warmup", "0",
-                       "--loss-fall", "-1", "--drop-cost-max", "100", "--examples", "0", "--budget-minutes", "0"])
+                       "--loss-fall", "-1000", "--drop-cost-max", "100", "--examples", "0", "--budget-minutes", "0"])
     steps = [json.loads(x)["step"] for x in (tmp_path / "odd" / "exams.jsonl").read_text().splitlines()]
     assert odd["step"] == 5 and odd["taken_at"] == 5 and steps == [0, 3, 5], "the final exam is taken at the last step"
 
@@ -479,8 +481,8 @@ def test_a_lesson_scores_its_own_frame_s_codes(tmp_path):
         assert torch.equal(out["targets"][3][0], want) and torch.isfinite(loss)
 
 
-RUN_ARGS = ["--steps", "6", "--pages", "2", "--written", "1,3", "--device", "cpu", "--no-lora", "--markers", TOKENIZER_IDS,
-            "--row-every", "2", "--judge-every", "6", "--warmup", "0", "--loss-fall", "-1", "--drop-cost-max", "100",
+RUN_ARGS = ["--steps", "6", "--pages", "2", "--written", "1,3", "--device", "cpu", "--no-lora", "--markers", TOKENIZER_IDS,   # -1000: a toy world's loss need not fall in six steps
+            "--row-every", "2", "--judge-every", "6", "--warmup", "0", "--loss-fall", "-1000", "--drop-cost-max", "100",
             "--examples", "1", "--budget-minutes", "0"]
 
 
@@ -520,7 +522,7 @@ def test_the_trainer_runs_end_to_end(tmp_path):
     with pytest.raises(SystemExit):
         tiny_run(w, ["--out", str(out), *RUN_ARGS])
     with pytest.raises(SystemExit, match="did not fall"):                        # a run that taught nothing is no reading
-        tiny_run(w, ["--out", str(tmp_path / "flat"), *[x for x in RUN_ARGS if x not in ("--loss-fall", "-1")], "--loss-fall", "100000"])
+        tiny_run(w, ["--out", str(tmp_path / "flat"), *[x for x in RUN_ARGS if x not in ("--loss-fall", "-1000")], "--loss-fall", "100000"])
     kept = tmp_path / "flat"
     assert (kept / "exam_final.json").exists() and (kept / "examples.txt").exists(), "the final exam is kept, whatever the loss did"
     assert not (kept / "summary.json").exists() and not (kept / "model.pt").exists(), "and nothing of it counts as a reading"
@@ -530,7 +532,7 @@ def test_the_smoke_flag_is_a_whole_run_in_twelve_steps(tmp_path):
     """Catches: a smoke that skips the exam or the lines (a smoke must run the whole road once)."""
     w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
     final = tiny_run(w, ["--out", str(tmp_path / "smoke"), "--smoke", "--written", "1,3", "--device", "cpu", "--no-lora",
-                         "--markers", TOKENIZER_IDS, "--loss-fall", "-1", "--drop-cost-max", "100"])
+                         "--markers", TOKENIZER_IDS, "--loss-fall", "-1000", "--drop-cost-max", "100"])
     s = json.loads((tmp_path / "smoke" / "summary.json").read_text())
     assert s["steps_run"] == 12 and final["step"] == 12 and final["A"]["answer"]["judged"] > 0
     assert final["B"]["answer"]["judged"] > 0 and s["pace_s_per_step"] is not None and s["pace_s_per_step"] > 0
@@ -556,7 +558,7 @@ def test_the_budget_cuts_the_steps_once_the_pace_is_measured(tmp_path, monkeypat
     w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
     monkeypatch.setattr(ET, "cut_steps", lambda pace, minutes, planned: 4)
     final = tiny_run(w, ["--out", str(tmp_path / "cut"), "--steps", "12", "--written", "1,3", "--device", "cpu", "--no-lora",
-                         "--markers", TOKENIZER_IDS, "--row-every", "1", "--judge-every", "6", "--warmup", "0", "--loss-fall", "-1",
+                         "--markers", TOKENIZER_IDS, "--row-every", "1", "--judge-every", "6", "--warmup", "0", "--loss-fall", "-1000",
                          "--drop-cost-max", "100", "--budget-minutes", "1", "--examples", "0"])
     assert final["step"] == 4
 

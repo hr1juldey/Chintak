@@ -252,6 +252,13 @@ def test_a_synthetic_row_of_another_language_is_passed_over(tmp_path):
     assert len(real.last("real", "rust", 4)) == 4 and not any(real.other.values()), "the real datasets say their language in a column"
 
 
+def test_the_exam_s_rows_come_from_the_tail_of_a_long_store(tmp_path):
+    """Catches: the exam's rows taken from the front, where the pool teaches. A store longer than one read (32 rows):
+    in a 30-row store the front and the tail are the same rows, and the break cannot be seen."""
+    edits = EP.EditRows(fake_store(tmp_path, n=80), repositories=REPOS)
+    assert [r.rid.rsplit("|", 1)[1] for r in edits.last("synthetic", "python", 3)] == ["77", "78", "79"], "the last rows"
+
+
 def test_a_page_lesson_takes_its_own_page_s_row_when_a_bank_is_handed_in(tmp_path):
     """On the card the pool's pages come already encoded (a bank), and a page lesson takes its own page's row from
     it. Catches: every page lesson taking the bank's first row, a lesson left without codes."""
