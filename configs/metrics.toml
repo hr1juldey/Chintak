@@ -1,0 +1,99 @@
+# Every metric the live gym logs. A metric without unit, meaning, high and low is refused.
+# Families (level_<k>_..., train_loss_<signal>_..., and so on) are declared once, under [pattern].
+
+[metric.hole_tokens_right_percent]
+unit = "percent of the hole's tokens"
+meaning = "With nothing handed, the printer walks all levels and the reader spells the hole. The share of the hole's tokens that equal the true text, over the held-out judge pages."
+high = "The sketch is right."
+low = "About 21 is the old writer, about 2 is from nothing at small teaching: the coarse levels sit on the common-code floor."
+
+[metric.sketch_codes_right_percent]
+unit = "percent of the hole's coarse codes"
+meaning = "THE NEEDLE. The printer's own coarse codes, levels 1 to 32, that equal the codebook's codes for the true text. The bar is 80."
+high = "The reader can finish the job."
+low = "About 5: it guesses the most common code."
+
+[metric.train_loss_codes_nats]
+unit = "nats a code"
+meaning = "Cross-entropy on codes, all levels, the true codes shown below, the window's mean."
+high = "It is far from the codes, or it is early."
+low = "It predicts the codes; check that held-out pages agree, or it memorises."
+
+[metric.holes_exact_percent]
+unit = "percent of held-out holes"
+meaning = "Held-out holes with every token right."
+high = "Whole edits come back right."
+low = "Some token is always wrong; read the needle first."
+
+[metric.window_seconds]
+unit = "seconds"
+meaning = "How long the window took."
+high = "The feed, the disk or the card is slow."
+low = "As designed."
+
+[metric.pages_a_second]
+unit = "pages a second"
+meaning = "Lessons served in the window, divided by its seconds. It feeds the cost model."
+high = "As designed, or better."
+low = "Half the first window for three windows is the beam pace_slow."
+
+[metric.examples_seen_count]
+unit = "count"
+meaning = "Lessons the run has seen since its start. It only grows."
+high = "Late in the run."
+low = "Early in the run."
+
+[metric.gym_config_version]
+unit = "a count"
+meaning = "Which version of gym.toml was live in that window. Version 0 is the file at launch."
+high = "The file was edited that many times."
+low = "No edit was taken."
+
+[pattern.level_codes]
+regex = '^level_[0-9]+_codes_right_percent$'
+unit = "percent of codes at that level"
+meaning = "The printer's own codes at this level, on held-out pages, that equal the codebook's codes for the true text."
+high = "This level is being written."
+low = "This level is guessed. Within one point of its floor, it is not written at all."
+
+[pattern.level_floor]
+regex = '^level_[0-9]+_common_code_floor_percent$'
+unit = "percent of codes at that level"
+meaning = "The share of the most common code at this level. A printer with no idea sits on this line."
+high = "Few codes carry the level."
+low = "Many codes share the level."
+
+[pattern.signal_loss]
+regex = '^train_loss_[a-z0-9_]+_nats$'
+unit = "nats"
+meaning = "One enabled signal's own loss in the window. The signal's name is in the middle."
+high = "It is early, or the signal is being ignored."
+low = "The signal is satisfied."
+
+[pattern.mix_served]
+regex = '^mix_[a-z0-9_]+_served_percent$'
+unit = "percent of the window's lessons"
+meaning = "What the mixer served from this source, against what the config asked."
+high = "More than asked: another source ran dry."
+low = "Less than asked: this source ran dry, or its weight fell."
+
+[pattern.mix_asked]
+regex = '^mix_[a-z0-9_]+_asked_percent$'
+unit = "percent of the window's lessons"
+meaning = "What the config asked of this source in the window."
+high = "Its weight is large."
+low = "Its weight is small, or it is off."
+
+[pattern.beam_fired]
+regex = '^beam_[a-z0-9_]+_fired$'
+unit = "0 or 1"
+meaning = "That alarm fired in that window. Its message is in beams.jsonl."
+high = "Look at the message: it says what to fix."
+low = "Quiet."
+
+[pattern.invariant]
+regex = '^invariant_[a-z0-9_]+_ok$'
+unit = "0 or 1"
+meaning = "An inbound of the experiment card. 1 holds, 0 is broken."
+high = "The run is as designed."
+low = "The run is broken in that way. A beam watches each one."
