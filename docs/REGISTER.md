@@ -8,7 +8,7 @@ test. A new test names the line here it is nearest to, and says why it is not th
 the name of its question. A reading that cannot move the product is called a side reading.
 
 Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11.md`; PREDICTOR_LADDER_RESULTS is `docs/research/PREDICTOR_LADDER_RESULTS_2026-12-12.md`; LEDGER is `docs/design/LEDGER_2026-12-12.md`; FAILURE_LOG is `docs/research/FAILURE_LOG.md`; CHECKPOINT is
-`docs/design/CHECKPOINT_2026-12-12.md`.
+`docs/design/CHECKPOINT_2026-12-12.md`; MORNING_REPORT_2026-12-08 is `docs/handoff/MORNING_REPORT_2026-12-08.md`.
 
 ## 1. Answered. The reader: codebook and readout
 
@@ -87,9 +87,9 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 27. 12 Dec: A plain text road as a new road?
    Answer: Already run: 3 Dec, 8 Dec, 11 Dec (the lines above). Not new.  Where: CHECKPOINT section F
 28. 8 Dec: Holes exact by size, first sample (the writer of its first night; 16 to 256 tokens).
-   Answer: 39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.  Where: docs/handoff/MORNING_REPORT_2026-12-08.md item 36
+   Answer: 39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.  Where: MORNING_REPORT_2026-12-08 item 36
 29. 8 Dec: Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)
-   Answer: Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.  Where: docs/handoff/MORNING_REPORT_2026-12-08.md item 37
+   Answer: Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.  Where: MORNING_REPORT_2026-12-08 item 37
 
 ## 4. Answered. What the paper itself did
 
@@ -296,5 +296,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-28 Nov 2; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 38
+28 Nov 2; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 39
 

@@ -52,8 +52,8 @@ ANSWERED = [
     ("12 Dec", "One lesson, 300 steps (overfit2).", "Ended by hand as a repeat of the 9 Dec memorisation test. No reading.", "docs/design/CHECKPOINT_2026-12-12.md"),
     ("12 Dec", "A plain text road as a new road?", "Already run: 3 Dec, 8 Dec, 11 Dec (the lines above). Not new.", "CHECKPOINT section F"),
     # --- what the paper itself did ---
-    ("8 Dec", "Holes exact by size, first sample (the writer of its first night; 16 to 256 tokens).", "39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.", "docs/handoff/MORNING_REPORT_2026-12-08.md item 36"),
-    ("8 Dec", "Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)", "Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.", "docs/handoff/MORNING_REPORT_2026-12-08.md item 37"),
+    ("8 Dec", "Holes exact by size, first sample (the writer of its first night; 16 to 256 tokens).", "39, 25, 15, 8 and 3 of 100 holes exact. The teacher-forced rate is flat at every size (83 to 90): the fall is compounding alone. A median real edit (49 tokens): about one hole in five. Tokens right 60.7 at 16-token holes, 50.7 at 32, 34.9 at 64.", "MORNING_REPORT_2026-12-08 item 36"),
+    ("8 Dec", "Is the true token of a wrong hole token elsewhere on the same page? (the pointer's ceiling)", "Yes, for 81 of 100 wrong tokens. A perfect pointer lifts tokens right to about 90 at 16, 32 and 64-token holes.", "MORNING_REPORT_2026-12-08 item 37"),
     ("3 Dec", "What is the paper's predictor?", "No ready-made model. A small net, 88 to 120M, built from nothing, head tied to the codebook.", "docs/research/lit/ncm_verified_read.md"),
     ("12 Dec", "Teaching size: the paper against ours.", "Its smallest saw 10.24 million examples; our largest 32,000. 320 times more.", "LEDGER section 6"),
 ]
@@ -95,7 +95,7 @@ def main() -> None:
         "",
         "Where the names point: ONE_PAGE is `" + one_page + "`; PREDICTOR_LADDER_RESULTS is `" + ladder
         + "`; LEDGER is `" + ledger + "`; FAILURE_LOG is `docs/research/FAILURE_LOG.md`; CHECKPOINT is",
-        "`docs/design/CHECKPOINT_2026-12-12.md`.",
+        "`docs/design/CHECKPOINT_2026-12-12.md`; MORNING_REPORT_2026-12-08 is `docs/handoff/MORNING_REPORT_2026-12-08.md`.",
         "",
         "## 1. Answered. The reader: codebook and readout",
         "",
