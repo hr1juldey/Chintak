@@ -126,6 +126,8 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
         bad.append("phases: every phase has a name, and no two share one")
     for i, ph in enumerate(cfg.get("phases", []), 1):
         bad += [f"phase {i}: {d} is not a setting of this config" for d in ph.get("set", {}) if not _path_ok(cfg, str(d))]
+        bad += [f"phase {i}: unknown gate key {k}" for k in ph.get("gate", {})
+                if k not in ("metric", "windows", "tolerance", "percent", "above", "min_steps")]
         if not ph.get("gate", {}).get("metric") or int(ph.get("gate", {}).get("windows", 1)) < 1:
             bad.append(f"phase {i}: its gate needs a metric and one window or more")
         if int(ph.get("max_steps", 0)) < 1:
@@ -149,11 +151,50 @@ def apply_fixes(cfg: dict, fixes: list[dict]) -> dict:
     return out
 
 
+def phase_names(cfg: dict) -> set:
+    return {p.get("name") for p in cfg.get("phases", [])}
+
+
+def phase_fixes(cfg: dict, name: str) -> list[dict]:
+    """A phase's settings as fixes, read from the file's CURRENT table for it."""
+    for p in cfg.get("phases", []):
+        if p.get("name") == name:
+            return [{"set": str(k), "to": v} for k, v in p.get("set", {}).items()]
+    return []
+
+
+def shadowed(old: dict, new: dict, overlay: list[dict] | None) -> list[str]:
+    """A setting the file's plain value was JUST edited on, while an entered phase sets it. The phase would
+    win, so the hand edit would do nothing. That is said here, never silent. `old` and `new` are the file's
+    own tables, before and after the edit, without the overlay."""
+    out = []
+    for entry in overlay or []:
+        if "phase" not in entry:
+            continue
+        for f in phase_fixes(new, entry["phase"]):
+            parts, a, b = str(f["set"]).split("."), old, new
+            for part in parts:
+                a = a.get(part) if isinstance(a, dict) else None
+                b = b.get(part) if isinstance(b, dict) else None
+            if b is not None and a != b:
+                before = "nothing" if a is None else repr(a)
+                out.append(f"{f['set']}: the file was just edited to {b!r} (before: {before}), but the entered "
+                           f"phase '{entry['phase']}' sets it to {f['to']!r}: the edit would do nothing. "
+                           "Edit it in the phase's table")
+    return out
+
+
 def overlay_of(cfg: dict, overlay: list[dict] | None) -> tuple[dict, list[dict]]:
-    """The file's config with the fixes the cascades still owe. A fix lives while its beam's cascade is the
-    same: edit that cascade, or remove the beam, and its fixes drop off. Returns both."""
+    """The file's config with what the run still owes. A beam's fix lives while its beam's cascade is the
+    same: edit that cascade, or remove the beam, and its fixes drop off. An entered phase lives while it is
+    in the file, and its settings are always the file's current ones for it. A later entry wins."""
     kept, eff = [], copy.deepcopy(cfg)
     for entry in overlay or []:
+        if "phase" in entry:
+            if entry["phase"] in phase_names(cfg):
+                eff = apply_fixes(eff, phase_fixes(cfg, entry["phase"]))
+                kept.append(entry)
+            continue
         b = cfg.get("beams", {}).get(entry.get("beam"))
         if b is None or b.get("cascade", []) != entry.get("cascade"):
             continue
@@ -192,7 +233,8 @@ class Gym:
         self.overlay: list[dict] = []
         if self.overlay_path is not None and self.overlay_path.is_file():
             self.overlay = json.loads(self.overlay_path.read_text())
-        self.cfg, self.overlay = overlay_of(load(self.path)[0], self.overlay)
+        self.base = load(self.path)[0]                 # the file's own table at the last accepted read
+        self.cfg, self.overlay = overlay_of(self.base, self.overlay)
         reasons = validate(self.cfg, self.frozen)
         if reasons:
             raise SystemExit(f"{self.path}: the run may not start on this config: {reasons}")
@@ -212,17 +254,41 @@ class Gym:
             self.last = Change(False, [f"the file cannot be read: {e}"], [], self.hash, self.hash)
             return self.last
         cfg, kept = overlay_of(on_disk, self.overlay)
+        reasons = shadowed(self.base, on_disk, self.overlay)   # a hand edit an entered phase would undo: said
         new_hash = hash_of(cfg)
-        if new_hash == self.hash:
+        if not reasons and new_hash == self.hash:
             return None
-        reasons, changes = validate(cfg, self.frozen), diff(self.cfg, cfg)
+        reasons = reasons or validate(cfg, self.frozen)
+        changes = diff(self.cfg, cfg)
         if reasons:
             self.last = Change(False, reasons, changes, self.hash, new_hash)
             return self.last
         old = self.hash
-        self.cfg, self.overlay, self.hash, self.version = cfg, kept, new_hash, self.version + 1
+        self.base, self.cfg, self.overlay = on_disk, cfg, kept
+        self.hash, self.version = new_hash, self.version + 1
         self._keep_overlay()
         self.last = Change(True, [], changes, old, new_hash)
+        return self.last
+
+    def enter_phase(self, name: str) -> Change:
+        """A phase begins: its settings go in through the same door as a hand edit. The run remembers only
+        that the phase was ENTERED: its settings are always the file's current ones for it."""
+        if name not in phase_names(self.cfg):
+            self.last = Change(False, [f"phase {name!r} is not in the file"], [], self.hash, self.hash)
+            return self.last
+        if any(e.get("phase") == name for e in self.overlay):
+            self.last = Change(True, [], [], self.hash, self.hash)
+            return self.last
+        cfg = apply_fixes(self.cfg, phase_fixes(self.cfg, name))
+        reasons = validate(cfg, self.frozen)
+        if reasons:
+            self.last = Change(False, reasons, [], self.hash, self.hash)
+            return self.last
+        old, changes = self.hash, diff(self.cfg, cfg)
+        self.overlay = self.overlay + [{"phase": name}]
+        self.cfg, self.hash, self.version = cfg, hash_of(cfg), self.version + 1
+        self._keep_overlay()
+        self.last = Change(True, [], changes, old, self.hash)
         return self.last
 
     def take_fix(self, beam: str, fix: dict) -> Change:
