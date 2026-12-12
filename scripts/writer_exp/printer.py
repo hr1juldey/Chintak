@@ -185,10 +185,12 @@ def printer_loss(model, inputs: dict, teacher: list, weights: list[float], which
 
 def soft_embedding(logits: torch.Tensor, embeddings: torch.Tensor, temperature: float = 1.0) -> torch.Tensor:
     """The reference's soft decision (`next_concept.py:510-518`): the codebook embedding the model
-    EXPECTS, probabilities times the table, instead of its best code. Hard codes are still kept for output."""
+    EXPECTS, probabilities times the table, instead of its best code. Hard codes are still kept for output.
+    The probabilities are taken in single precision and the product is struck in the table's own kind, so the
+    result is of that kind on any device, under autocast or without it."""
     if not temperature > 0:
         raise ValueError(f"soft temperature {temperature}: greater than zero")
-    return (logits.float() / temperature).softmax(dim=-1) @ embeddings
+    return (logits.float() / temperature).softmax(dim=-1).to(embeddings.dtype) @ embeddings
 
 
 @torch.no_grad()
@@ -210,7 +212,9 @@ def walk(model, vq, inputs: dict, teacher: list, which, soft: bool = True, tempe
         units.append(int(rows.sum()))
         embedded = vq.embeddings[j](code)
         if soft:
-            expected = soft_embedding(logits, vq.embeddings[j].weight, temperature)
+            # Under autocast the product comes back in half precision while the lookup stays in single (the
+            # card's first smoke died here). The seam speaks the lookup's kind.
+            expected = soft_embedding(logits, vq.embeddings[j].weight, temperature).to(embedded.dtype)
             embedded = embedded.masked_scatter(rows[..., None].expand_as(embedded), expected)
         z_hat, x = vq.get_next_autoregressive_input(j, z_hat, embedded)
     return {"codes": codes, "z_hat": z_hat, "right": right, "units": units}

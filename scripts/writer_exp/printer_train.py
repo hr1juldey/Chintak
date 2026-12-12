@@ -252,6 +252,7 @@ def end_of_window(gym: LC.Gym | None, state: dict, row: dict, run_dir: Path, say
             gym.record(change, step, run_dir, origin=f"beam:{ev['beam']}")
             say("  its fix " + ("is live: " + ", ".join(change.diff) if change.accepted else "was REFUSED: " + "; ".join(change.reasons)))
     bad = unread(gym.cfg) + unread_plan(gym.cfg)
+    row["gym_config_version"] = gym.version                         # the version the NEXT window runs on
     if bad:
         raise StopRun("the file now holds what this build does not read: " + ", ".join(bad))
     stops = [e for e in events if e["then"] == "stop"]

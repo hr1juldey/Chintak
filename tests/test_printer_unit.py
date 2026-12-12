@@ -216,3 +216,32 @@ def test_the_walk_is_cold_at_birth_and_warms_on_one_page():
     m.eval()
     warm = PR.walk(m, vq, inp, teacher, [1, 2, 3], soft=False)
     assert sum(warm["right"]) > cold and sum(warm["units"]) == 10
+
+
+def test_the_soft_walk_under_autocast_stamps_its_hard_codes_in_the_lookup_s_own_kind():
+    """The card's own case. Its exam runs under autocast: the lookup of a code stays in single precision and
+    the blend, a matrix product, comes back in half. The first smoke on the card died at its first exam on it."""
+    m, tabs = tiny(seed=9)
+    inp, teacher = inputs_for((1, 2, 4))
+    m.eval()
+    with torch.no_grad():
+        full = PR.walk(m, FakeVQ(tabs), inp, teacher, [1, 2, 3], soft=True)
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            half = PR.walk(m, FakeVQ(tabs), inp, teacher, [1, 2, 3], soft=True)
+    assert half["z_hat"].dtype == full["z_hat"].dtype and half["z_hat"].shape == full["z_hat"].shape
+    assert bool(torch.isfinite(half["z_hat"].float()).all()) and sum(half["units"]) == 10
+    assert all(torch.equal(c[~(inp["hole"][j] > 0)], teacher[j][~(inp["hole"][j] > 0)]) for j, c in enumerate(half["codes"]))
+
+
+def test_the_soft_walk_stamps_its_hard_codes_into_a_table_of_another_precision():
+    """A table kept in half precision: the lookup comes back in half, and the blend must be stamped in that kind."""
+    m, tabs = tiny(seed=8)
+    half = FakeVQ(tabs)
+    half.embeddings.to(torch.bfloat16)
+    inp, teacher = inputs_for((1, 2, 4))
+    m.eval()
+    out = PR.walk(m, half, inp, teacher, [1, 2, 3], soft=True)
+    assert sum(out["units"]) == 10 and bool(torch.isfinite(out["z_hat"].float()).all())
+    full = PR.walk(m, FakeVQ(tabs), inp, teacher, [1, 2, 3], soft=True)
+    assert all(torch.equal(a, b) for a, b in zip(out["codes"], full["codes"], strict=True))   # the same walk: every hard code the same
+    assert torch.allclose(out["z_hat"].float(), full["z_hat"].float(), atol=0.06)   # and the same latent, to half precision
