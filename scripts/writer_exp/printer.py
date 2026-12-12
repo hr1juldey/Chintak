@@ -154,9 +154,10 @@ def printer_loss(model, inputs: dict, teacher: list, weights: list[float], which
     call backward on it again. `scale` multiplies every part (an update spread over micro-batches).
     `ask_all`: every unit is asked, a weight of one (the setting `asked = "all"`).
     `info`, when given, is filled with `ce` (the cross-entropy summed over the asked units, no level
-    weights) and `units` (how many were asked)."""
+    weights) and `units` (how many were asked: a unit at half share counts half. A real number, and the
+    same whatever the chunk size)."""
     total = torch.zeros((), device=inputs["x"][0].device)
-    ce_sum, units = 0.0, 0
+    ce_sum, units = 0.0, 0.0
     for k in which:
         j = k - 1
         if weights[j] <= 0:
@@ -177,7 +178,7 @@ def printer_loss(model, inputs: dict, teacher: list, weights: list[float], which
             if backward_each:
                 part.backward()
             ce_sum += float((ce * share[a:b]).sum().detach())
-            units += int(share[a:b].sum())
+            units += float(share[a:b].sum())                # whole: never cut at a chunk's edge
     if info is not None:
         info["ce"], info["units"] = ce_sum, units
     return total

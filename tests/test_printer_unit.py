@@ -165,6 +165,27 @@ def test_one_page_is_a_batch():
     assert math.isfinite(float(loss)) and 0 < info["units"] <= 7 and any(p.grad is not None for p in m.parameters())
 
 
+def test_the_head_is_asked_in_chunks_and_only_for_the_asked_units():
+    """The card's memory hangs on this: a fine level's logits never sit on the card at once, and a clear
+    unit is never run through the head. The numbers are the same either way, so only this sees it."""
+    m, tabs = tiny(seed=5)
+    inp, teacher = inputs_for((1, 2, 4))
+    seen, real = [], m.code_logits
+    m.code_logits = lambda h, j: (seen.append(int(h.shape[0])), real(h, j))[1]
+    info = {}
+    PR.printer_loss(m, inp, teacher, PR.unit_weights([1, 2, 4], 0.0), [1, 2, 3], chunk=3, info=info)
+    assert seen == [2, 3, 1, 3, 1]                 # two asked at level 1; four at each of the others, in three and one
+    assert sum(seen) == 10                         # of fourteen units on the two pages: four clear ones never reach the head
+    counted = {}
+    for size in (1, 3, 10 ** 6):
+        counted[size] = {}
+        PR.printer_loss(m, inp, teacher, PR.unit_weights([1, 2, 4], 0.0), [1, 2, 3], chunk=size, info=counted[size])
+    for size in (1, 10 ** 6):                      # the chunk is a knob for the card's memory: it must move no number
+        assert counted[size]["units"] == pytest.approx(counted[3]["units"])
+        assert counted[size]["ce"] == pytest.approx(counted[3]["ce"])
+    assert counted[3]["units"] == pytest.approx(sum(float(t.sum()) for t in inp["hole"][:3]))   # the asked shares, whole
+
+
 # ---- the walk --------------------------------------------------------------------------------------------
 
 def test_a_uniform_guess_names_code_zero_and_feeds_the_table_s_mean():

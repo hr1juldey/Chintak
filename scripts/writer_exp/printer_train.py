@@ -246,6 +246,12 @@ def guard_batch(info: dict, step: int) -> None:
         raise StopRun(f"the training loss is not a number at step {step}: {info.get('ce')}")
 
 
+def per_asked(ce: float, units: float) -> float | None:
+    """The cross-entropy for one asked unit. None when nothing was asked: a missing number is never a zero,
+    and a real half is never rounded up to a whole to divide by."""
+    return None if not units > 0 else ce / units
+
+
 def end_of_window(gym: LC.Gym | None, state: dict, row: dict, run_dir: Path, say) -> list[dict]:
     """The gym's hands, once a window, after the row's readings are in it and BEFORE it is written: the file,
     the phase, then the alarms. `state` is the run's own memory. Fills the row's version, phase and alarm
@@ -559,7 +565,7 @@ class Run:
         except Exception:                                         # a reading, not the run: never stop for it
             sha = ""
         (d / "loss_one_batch.json").write_text(json.dumps(PT0.plain({
-            "nats_a_code": info["ce"] / max(1, info["units"]), "units": info["units"], "pages": len(plan), "git": sha,
+            "nats_a_code": per_asked(info["ce"], info["units"]), "units": info["units"], "pages": len(plan), "git": sha,
             "readings": read.in_words()}), indent=1))
         from torch.profiler import ProfilerActivity, profile
         with profile(activities=[ProfilerActivity.CPU] + ([ProfilerActivity.CUDA] if self.amp else [])) as prof:
@@ -619,8 +625,8 @@ class Run:
             row = dict(example_row(self.gym.cfg if self.gym else {}, self.K), step=step,
                        window_seconds=round(time.time() - t_window, 2), training_seconds=round(t_train, 2),
                        pages_a_second=(pages_window / t_train) if t_train > 0 else None,
-                       examples_seen_count=state["examples"], train_loss_codes_nats=train_ce / max(1, train_units),
-                       train_loss_ce_codes_nats=train_ce / max(1, train_units), gym_phase_index=state["phase"],
+                       examples_seen_count=state["examples"], train_loss_codes_nats=per_asked(train_ce, train_units),
+                       train_loss_ce_codes_nats=per_asked(train_ce, train_units), gym_phase_index=state["phase"],
                        card_memory_peak_mebibytes=self.peak_mib())
             served = 100.0 * pages_window / max(1, pages_window)
             for name, asked in shares.items():
