@@ -316,6 +316,30 @@ def test_the_overfit_check_teaches_only_the_first_k_lessons_again_and_again(tmp_
         tiny_run(w, ["--out", str(tmp_path / "bad"), "--pool-k", "-1", *RUN_ARGS])
 
 
+def test_mlflow_gets_every_exam_and_every_row_as_the_run_goes(tmp_path, monkeypatch):
+    """The owner's rule: a long run is tracked live. MLflow gets each exam at its own step (the judge holes' tokens
+    right and holes exact, and the exam lessons') and each row's training loss. Before this it sent three numbers
+    when the run ended. Catches: logging only at the end; a test that writes into the repo's own store."""
+    pytest.importorskip("mlflow")
+    monkeypatch.setattr(ET, "MLFLOW_DB", tmp_path / "mlflow.db")
+    monkeypatch.setattr(ET, "EXPERIMENT", "e2e.test")
+    w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
+    out = tmp_path / "run"
+    tiny_run(w, ["--out", str(out), "--mlflow", *RUN_ARGS])
+    from mlflow.tracking import MlflowClient
+    client = MlflowClient(tracking_uri=f"sqlite:///{tmp_path / 'mlflow.db'}")
+    rid = json.loads((out / "mlflow_run.json").read_text())["run_id"]
+    history = {k: {m.step: m.value for m in client.get_metric_history(rid, k)}
+               for k in ("judge_tokens_right", "judge_holes_exact", "examA_tokens_right", "train_loss")}
+    assert sorted(history["judge_tokens_right"]) == [0, 6], "the exam before the first lesson and the final one, each at its step"
+    assert sorted(history["train_loss"]) == [2, 4, 6], "every row at its own step"
+    assert sorted(history["judge_holes_exact"]) == [0, 6] and sorted(history["examA_tokens_right"]) == [0, 6]
+    assert history["judge_holes_exact"][0] == 0
+    assert client.get_run(rid).info.status == "FINISHED"
+    kept = {f.path for f in client.list_artifacts(rid)}
+    assert kept >= {"summary.json", "exam_final.json", "examples.txt", "rows.jsonl", "exams.jsonl"}, kept
+
+
 def test_smoke_shrinks_the_pool_before_anything_is_built(tmp_path, monkeypatch):
     """Catches: the smoke's small pool applied only inside the run, after the entry point has built the full one
     (seen on the card 12 Dec 14:13: a 'smoke' built and kept the 1,500-a-form pool), or its learning rates scaled

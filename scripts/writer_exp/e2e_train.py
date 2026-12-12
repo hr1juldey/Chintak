@@ -59,6 +59,35 @@ JUDGE_BATCH = 8                    # lessons walked together at an exam
 EXAM_HOLE = 256                    # exam B's hole: the middle 256 tokens of a judge page (the record's own)
 N_PAGES, EVAL_PER_LANG, REF_PER_LANG = 6240, 208, 192      # as the predictor ladder: 16 judge pages and 64 reference pages a language
 EXPERIMENT = "chintak.e2e"
+MLFLOW_DB = ROOT / "runs" / "mlflow.db"            # the writer's own store; a test points this at its own folder
+
+
+class Ml:
+    """What MLflow gets as a run goes (the owner's rule: a long run is tracked live): every row and every exam at
+    its own step. Sends nothing when MLflow is off."""
+
+    def __init__(self, ml):
+        self.ml = ml
+
+    def row(self, row: dict) -> None:
+        """A training row: the loss (the mean over every taught level since the row before), the own codes right, the pace."""
+        if self.ml is not None:
+            self.ml.log_metrics({"train_loss": float(row["loss"]), "own_codes_right_pct": float(row["right_pct"]),
+                                 "s_per_step": float(row["s_per_step"])}, step=int(row["step"]))
+
+    def exam(self, rec: dict) -> None:
+        """An exam: the judge holes and the exam's lessons, the tokens right and the holes exact, each at the exam's step."""
+        if self.ml is not None:
+            a, b = rec["A"]["answer"], rec["B"]["answer"]
+            self.ml.log_metrics({"judge_tokens_right": float(b["tokens_right"]["mean"]), "judge_holes_exact": int(b["holes_exact"]),
+                                 "examA_tokens_right": float(a["tokens_right"]["mean"]), "examA_holes_exact": int(a["holes_exact"])},
+                                step=int(rec["step"]))
+
+
+def close_ml(ml, status: str) -> None:
+    """End this process's MLflow run with how it ended. Nothing is sent when MLflow is off."""
+    if ml is not None:
+        ml.end_run(status)
 PRED_CACHE = ROOT / "runs" / "predictor" / "cache"          # the ladder's own pages and codes, read only
 CONTRACT = "docs/design/E2E_NO_HELP_PLAN_2026-12-12.md"
 
@@ -418,8 +447,9 @@ class E2E:
         return {"step": it, "level": k, "loss": round(loss / len(rows), 4), "right_pct": round(100.0 * right / max(1, units), 2),
                 "units": units, "gnorm": round(float(norm), 4), "lr": [g["lr"] for g in self.opt.param_groups], "forms": forms, "rows": rows}
 
-    def train(self, log, t0: float) -> dict:
+    def train(self, log, t0: float, track: Ml | None = None) -> dict:
         """The planned steps (the budget may cut them once the pace is measured), a row and an exam on their turns."""
+        track = track or Ml(None)
         planned, taught, peak, curve, row, forms = int(self.a.steps), 0.0, 0.0, [], {}, []
         start = [q.detach().clone() for q in self.trainables()]           # how far the weights have moved since
         since, since_n = 0.0, 0          # the steps' losses since the last row, every taught level: what a row's loss is made of
@@ -442,6 +472,7 @@ class E2E:
             peak = max(peak, torch.cuda.max_memory_allocated(self.dev) / 2 ** 30) if self.dev.type == "cuda" else peak
             if it % self.a.row_every == 0:
                 log.row(row)
+                track.row(row)
                 forms, since, since_n = [], 0.0, 0
                 say(f"step {it}: loss {row['loss']} (the mean of {row['loss_steps']} steps), own codes right {row['right_pct']} of 100 at "
                     f"level {row['level']}, {row['s_per_step']} s a step, card {row['gpu']}", self.run)
@@ -449,6 +480,7 @@ class E2E:
             if it % self.a.judge_every == 0:
                 rec = self.exam_all(it)
                 log.exam(self.exam_row(rec))
+                track.exam(self.exam_row(rec))
                 curve.append({"step": it, "A": rec["A"]["answer"], "B": rec["B"]["answer"]})
                 say(judge_line(rec, dropped_cost(rec["B"]["lines"])), self.run)
                 self.said_exam = it
@@ -615,7 +647,7 @@ def open_mlflow(a, S: E2E):
     import mlflow
 
     from src.tracking import git_sha
-    mlflow.set_tracking_uri(f"sqlite:///{ROOT / 'runs' / 'mlflow.db'}")
+    mlflow.set_tracking_uri(f"sqlite:///{MLFLOW_DB}")
     mlflow.set_experiment(EXPERIMENT)
     run = mlflow.start_run(run_name=f"e2e.{S.run}")
     mlflow.log_params({"out": str(S.out), "steps": a.steps, "pages": a.pages, "written": list(S.written), "lr": a.lr, "new_lr": a.new_lr,
@@ -641,10 +673,13 @@ def run(a, body=None, release=None, pages=None, pool=None, page_len: int = FRAME
     say(judge_line(before, dropped_cost(before["B"]["lines"])), S.run)
     refuse_dropped_cost(before["B"]["lines"], a.drop_cost_max)
     ml = open_mlflow(a, S) if a.mlflow else (None, None)
+    track = Ml(ml[0])
+    track.exam(S.exam_row(before))
     try:
-        ran = S.train(log, t0)
+        ran = S.train(log, t0, track)
     except KeyboardInterrupt:
         say("STOPPED by a signal: nothing of this run counts as a reading", S.run)
+        close_ml(ml[0], "KILLED")
         return None
     final = S.final_exam(ran["steps_run"])
     rows = [json.loads(line) for line in log.rows.read_text().splitlines()]
@@ -653,10 +688,12 @@ def run(a, body=None, release=None, pages=None, pool=None, page_len: int = FRAME
     if not loss_fell(rows, a.loss_fall):
         say(f"NO READING: the training loss did not fall from the first row ({rows[0]['loss'] if rows else None}) to the last "
             f"({rows[-1]['loss'] if rows else None}) by {a.loss_fall}; the final exam is kept in exam_final.json", S.run)
+        close_ml(ml[0], "FAILED")
         raise SystemExit(f"the training loss did not fall from the first row ({rows[0]['loss'] if rows else None}) to the last "
                          f"({rows[-1]['loss'] if rows else None}) by {a.loss_fall}: this run taught nothing and is no reading")
     if ran["steps_run"] % a.judge_every != 0:
         log.exam(S.exam_row(final))
+        track.exam(S.exam_row(final))
     if getattr(S, "said_exam", None) != ran["steps_run"]:
         say(judge_line(final, dropped_cost(final["B"]["lines"])), S.run)
     summary = PT.plain({"written": list(S.written), "parameters": S.n_trainable(), "steps_planned": a.steps, "steps_run": ran["steps_run"],
@@ -670,9 +707,8 @@ def run(a, body=None, release=None, pages=None, pool=None, page_len: int = FRAME
         torch.save({"schema": "e2e", "step": ran["steps_run"], "written": list(S.written), "lora": lora_state_dict(S.body.m),
                     "head": S.head.state_dict()}, S.out / "model.pt")
     if ml[0] is not None:
-        ml[0].log_metrics({"examA_holes_exact": final["A"]["answer"]["holes_exact"], "examA_tokens_right": final["A"]["answer"]["tokens_right"]["mean"],
-                           "examB_tokens_right": final["B"]["answer"]["tokens_right"]["mean"]}, step=ran["steps_run"])
-        ml[0].log_artifact(str(S.out / "summary.json"))
+        for name in ("summary.json", "exam_final.json", "examples.txt", "rows.jsonl", "exams.jsonl"):
+            ml[0].log_artifact(str(S.out / name))          # the run's own files: what it read and what it wrote
         ml[0].end_run()
     a, b = final["A"]["answer"], final["B"]["answer"]
     say(f"B DONE: {ran['steps_run']} steps in {(time.time() - t0) / 60:.1f} min ({ran['pace_s_per_step']} s a step, peak "
