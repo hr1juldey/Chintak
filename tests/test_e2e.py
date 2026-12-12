@@ -327,13 +327,15 @@ def test_smoke_shrinks_the_pool_before_anything_is_built(tmp_path, monkeypatch):
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="no card on this machine")
 def test_the_whole_road_runs_on_the_card(tmp_path):
     """Catches: a table the walk gathers with (the units, their rows) built on the processor while the holes sit on
-    the card (seen on the card 12 Dec 14:13:28: 'index is on cpu, different from other tensors on cuda:0'). The
-    processor-only tests cannot see it: the whole road must walk on the card too."""
+    the card (seen on the card 12 Dec 14:13:28: 'index is on cpu, different from other tensors on cuda:0'), and the
+    LoRA's own weights left on the processor after they are injected into a body that sits on the card (seen on the
+    card 12 Dec 14:21: 'mat2 is on cpu'). The processor-only tests cannot see either: the whole road must walk on the
+    card too, with the LoRA as the card runs it."""
     w = tiny_world(tmp_path / "w", n_each=4, n_judge=1)
     body, world = tiny_parts(w, dev="cuda")
-    rest = [x for x in RUN_ARGS if x not in ("--device", "cpu")]
-    final = ET.run(ET.build_parser().parse_args(["--out", str(tmp_path / "card"), "--device", "cuda", *rest]),
-                   body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
+    rest = [x for x in RUN_ARGS if x not in ("--device", "cpu", "--no-lora")]     # with the LoRA, as the card runs
+    a = ET.build_parser().parse_args(["--out", str(tmp_path / "card"), "--device", "cuda", *rest])
+    final = ET.run(a, body=body, release=w["rel"], pages=world, pool=w["pool"], page_len=PAGE)
     assert final["A"]["answer"]["judged"] > 0 and final["B"]["answer"]["judged"] > 0 and final["step"] == 6
     assert all(q.device.type == "cuda" for q in body.m.parameters()) and world.ref_bank.device.type == "cuda"
 

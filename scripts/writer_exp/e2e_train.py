@@ -476,9 +476,14 @@ class E2E:
 
 
 def inject(a, model):
-    """The writer of record's LoRA (writer_train.build_model): r, alpha, dropout 0.05, on the transformer body."""
+    """The writer of record's LoRA (writer_train.build_model): r, alpha, dropout 0.05, on the transformer body.
+    The adapters are born on the processor (src/lora.LoRALinear): each goes where its own base weight sits, at once
+    (a body already on the card would otherwise multiply the card's states by the processor's weights)."""
     from src.lora import inject_lora
-    return inject_lora(model, a.r, a.alpha, 0.05)
+    loras = inject_lora(model, a.r, a.alpha, 0.05)
+    for m in loras:
+        m.to(m.base.weight.device)
+    return loras
 
 
 def load_body(a) -> Body:
