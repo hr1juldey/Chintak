@@ -93,6 +93,11 @@ DESCRIPTION = ("The first night of the TEXT path (contract: docs/design/WRITER_N
 
 
 # ---- pure parts: the judges' readings and the red lines --------------------------------------------------
+def hole_span(size: int) -> DT.Span:
+    """The exam's hole: `size` tokens, centred in the page. The judge's own hole is HOLE_JUDGE."""
+    return DT.Span((FRAME - size) // 2, (FRAME + size) // 2)
+
+
 def judge_steps(max_step: int) -> list[int]:
     """The steps at which the judges run (the contract, section 3)."""
     return [s for s in sorted(set(JUDGE_FIRST) | set(range(JUDGE_EVERY, max_step + 1, JUDGE_EVERY))) if s <= max_step]
@@ -587,7 +592,7 @@ class Run:
 
     @property
     def judge_span(self) -> DT.Span:
-        return DT.Span((FRAME - HOLE_JUDGE) // 2, (FRAME + HOLE_JUDGE) // 2)
+        return hole_span(getattr(self.a, "hole_size", 0) or HOLE_JUDGE)      # --hole-size, 0 = the judge's own
 
     def judge_contexts(self) -> np.ndarray:
         return np.stack([DT.build_context(pg, "span", self.markers, span=self.judge_span)[0] for pg in self.judge_pages]).astype(np.int64)
@@ -1481,6 +1486,7 @@ def main(argv=None) -> int:
     p.add_argument("--dry-run", action="store_true", help="no model, no card: the pipeline alone, lessons counted")
     p.add_argument("--no-mlflow", action="store_true")
     p.add_argument("--judge-only", action="store_true", help="run the judges once on the checkpoint's weights, write one judge row, exit")
+    p.add_argument("--hole-size", type=int, default=0, help="the judge hole's size in tokens, centred in the page; 0 = the judge's own 256")
     p.add_argument("--ramp-restart", action="store_true",
                    help="on a resume: start the ramp over from the checkpoint's step (d begins at 0 and rises again; the brake's readings are forgotten)")
     p.add_argument("--show", type=_count, default=0,
