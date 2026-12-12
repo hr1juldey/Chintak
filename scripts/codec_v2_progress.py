@@ -8,6 +8,7 @@
     uv run python scripts/codec_v2_progress.py --fit-target "12-09 00:00"   # where the exam curve points by then (default: that Tuesday night)
     uv run python scripts/codec_v2_progress.py --writer --curve         # the writer's page and section 8: each judge line's fitted curve and prediction
     uv run python scripts/codec_v2_progress.py runs/checks/x --kinds    # the writer's kind log: each lesson kind's loss, first window against last
+    uv run python scripts/codec_v2_progress.py --printer               # the printer's page: the live run under runs/printer (or give the run folder)
 
 With --kinds the tool reads <run>/kinds.jsonl, the writer's log of every lesson's own loss by kind (form,
 language, source, hole size, each disturbance; docs/design/KIND_LOSS_PLAN_2026-12-11.md), and prints one line
@@ -32,7 +33,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
+import time
+import tomllib
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -1074,6 +1078,256 @@ def show_e2e_or_json(s: dict, as_json: bool) -> None:
         show_e2e(s)
 
 
+PRINTER_BAR, PRINTER_FLOOR, PRINTER_FLAT = 80.0, 6.0, (10, 0.5)   # the needle's bar; the floor of the common codes; (exams, tolerance) of "flat"
+PRINTER_END = ("steps_run", "examples_seen", "pages_a_second", "seconds", "phase", "parameters", "compiled")
+PRINTER_LEVEL = (6, 20)                                             # "level_" and "_codes_right_percent", the two ends of a level's key
+PRINTER_STEP_LINE = re.compile(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) IST\] GATEWAY run=\S+: step (\d+): ")
+
+
+def _r3(x):
+    """A reading rounded to three places; None stays None."""
+    return None if x is None else round(float(x), 3)
+
+
+def _printer_run(path: str | None) -> Path:
+    """The printer run folder asked for, or the newest under runs/printer (by the last write to its rows)."""
+    if path:
+        return Path(path)
+    runs = sorted((ROOT / "runs" / "printer").glob("*/rows.jsonl"), key=lambda p: p.stat().st_mtime)
+    if not runs:
+        raise FileNotFoundError("no printer run under runs/printer: give the run folder")
+    return runs[-1].parent
+
+
+def _printer_plan(phases: list) -> list:
+    """The phases in order, each budget counted from its own start: the step it begins at and ends at, and the
+    last level its lesson asks."""
+    out, start = [], 0
+    for p in phases:
+        n = int(p["max_steps"])
+        out.append({"name": str(p["name"]), "budget": n, "from_step": start, "to_step": start + n,
+                    "top_level": p.get("set", {}).get("signals.ce_codes.top_level")})
+        start += n
+    return out
+
+
+def _printer_phases(path: str | None) -> list:
+    """The gym file's phases; a file that cannot be read gives an empty list, never a guess."""
+    if not path or not Path(path).is_file():
+        return []
+    try:
+        return _printer_plan(tomllib.loads(Path(path).read_text())["phases"])
+    except (KeyError, TypeError, ValueError, OSError):              # a half-written file is among the errors
+        return []
+
+
+def _printer_stamped(pairs: list) -> list:
+    out = []
+    for when, step in pairs:
+        try:
+            out.append((int(step), datetime.strptime(when, "%Y-%m-%d %H:%M:%S")))
+        except ValueError:
+            pass                                                   # a line the power cut in half
+    return out
+
+
+def _printer_clock(path: Path) -> dict:
+    """The wall clock of every window, read from the trainer's own stamped lines in run.log: the step and when
+    its row was written. A row carries no clock, and its window_seconds is training alone; the log's time holds
+    the exam's and the checkpoint's seconds too. After a relaunch the later line for a step wins."""
+    pairs = PRINTER_STEP_LINE.findall(path.read_text(errors="replace")) if path.is_file() else []
+    return dict(_printer_stamped(pairs))
+
+
+def _printer_pace(clock: dict, rows: list, window: int, last: int = 10) -> dict:
+    """The wall pace over the last windows that have a clock: seconds a step and a window, the exam and the
+    checkpoint included. Fewer than two stamped windows: None, never a guess."""
+    steps = sorted({r["step"] for r in rows if r.get("step") in clock})
+    if len(steps) < 2:
+        return {"seconds_a_step": None, "window_seconds": None, "windows": len(steps)}
+    first, end = (steps[-last] if len(steps) >= last else steps[0]), steps[-1]
+    span = (clock[end] - clock[first]).total_seconds() / (end - first)
+    return {"seconds_a_step": span, "window_seconds": span * window, "windows": len(steps)}
+
+
+def _printer_needle(exams: list) -> dict:
+    """The needle over the exams: its last reading and its best, how far it moved over the last PRINTER_FLAT
+    exams, and the two things a person must hear: flat (it moved no more than the tolerance) and on its floor."""
+    if not exams:
+        return {"last": None, "at_step": None, "best": None, "best_step": None, "moved": None, "flat": None, "on_floor": None,
+                "bar": PRINTER_BAR}
+    vals = [(e["step"], float(e["sketch_codes_right_percent"])) for e in exams]
+    n, tol = PRINTER_FLAT
+    back = vals[-1 - n] if len(vals) > n else vals[0]
+    best = max(vals, key=lambda t: t[1])
+    moved = vals[-1][1] - back[1]
+    return {"last": _r3(vals[-1][1]), "at_step": vals[-1][0], "best": _r3(best[1]), "best_step": best[0], "moved": _r3(moved),
+            "flat": bool(abs(moved) <= tol and len(vals) > n), "on_floor": bool(vals[-1][1] <= PRINTER_FLOOR), "bar": PRINTER_BAR}
+
+
+def _printer_level(row: dict, k: int):
+    return row.get(f"level_{k}_codes_right_percent")
+
+
+def _printer_levels(row: dict) -> int | None:
+    """The codebook's count of levels: the largest level the exam row carries a key for."""
+    ks = [int(k[PRINTER_LEVEL[0]:-PRINTER_LEVEL[1]]) for k in row if k.startswith("level_") and k.endswith("_codes_right_percent")]
+    return max(ks) if ks else None
+
+
+def _printer_by_level(row: dict) -> dict:
+    """The last exam by level: the mean over the coarse levels (1 to 32) and over the fine ones (33 to 48), each
+    over the levels the row holds a reading for; None when it holds none of them."""
+    coarse = [v for k in range(1, 33) if (v := _printer_level(row, k)) is not None]
+    fine = [v for k in range(33, 49) if (v := _printer_level(row, k)) is not None]
+    return {"coarse_1_32": _r3(sum(coarse) / len(coarse)) if coarse else None, "fine_33_48": _r3(sum(fine) / len(fine)) if fine else None}
+
+
+def _printer_phase(phases: list, idx, step: int) -> dict:
+    """The phase the run is in, by the row's own index; nothing is guessed when the file is not read."""
+    cur = phases[idx] if idx is not None and 0 <= idx < len(phases) else None
+    return {"index": idx, "name": cur["name"] if cur else None, "of": len(phases) or None, "budget": cur["budget"] if cur else None,
+            "step_in_phase": step - cur["from_step"] if cur else None, "left": max(cur["to_step"] - step, 0) if cur else None,
+            "top_level": cur["top_level"] if cur else None}
+
+
+def _printer_road(phase: dict, phases: list, step: int, pace: dict) -> dict:
+    """What is ahead: the steps left in the phase the run is in and the hours they take at the present pace, and
+    the steps after it. The hours of the later phases are not guessed: a pace is known only for a phase that ran."""
+    left = max(phases[-1]["to_step"] - step, 0) if phases else None
+    in_phase, s = phase["left"], pace["seconds_a_step"]
+    return {"phase_left": in_phase, "phase_hours": round(in_phase * s / 3600, 2) if in_phase is not None and s else None,
+            "steps_after": left - in_phase if left is not None and in_phase is not None else None,
+            "days_at_this_pace": round(left * s / 86400, 2) if left is not None and s else None}
+
+
+def _printer_stale(run: Path, window, live: list, now: float) -> float | None:
+    """The age of the last row in hours when it is older than three windows: then the run is stopped or stuck.
+    None when it is fresh, when no window has been paced, or when there is no row to judge."""
+    if not (run / "rows.jsonl").is_file():
+        return None
+    span = window or (live[-1].get("window_seconds") + 20 if live else None)
+    age = (now - (run / "rows.jsonl").stat().st_mtime) / 3600
+    return _r3(age) if span and age * 3600 > 3 * span else None
+
+
+def _printer_beams(rows: list) -> list:
+    """The beams that have fired, by name, from the rows' own flags."""
+    return sorted({k[5:-6] for r in rows for k, v in r.items() if k.startswith("beam_") and k.endswith("_fired") and v})
+
+
+def _printer_changes(changes: list) -> dict:
+    return {"accepted": sum(bool(c.get("accepted")) for c in changes), "refused": sum(not c.get("accepted") for c in changes)}
+
+
+def _printer_exam(e: dict) -> dict:
+    return {"step": e["step"], "needle": _r3(e["sketch_codes_right_percent"]), "hole_tokens": _r3(e.get("hole_tokens_right_percent"))}
+
+
+def _printer_flags(s: dict) -> list:
+    """What a person must hear first, in plain words; an empty list when there is nothing to flag."""
+    n, out = s["needle"], []
+    out = out + ([f"stopped by itself: {s['stop']}"] if s["stop"] else [])
+    out = out + ([f"the needle is on the floor ({_n(n['last'])} of 100): the common codes, not learning yet"] if n["on_floor"] else [])
+    out = out + ([f"the needle has not moved over the last {PRINTER_FLAT[0]} exams"] if n["flat"] else [])
+    out = out + ([f"the last row is {s['stale_hours']} hours old: the run is stopped or stuck"]
+                 if s["stale_hours"] is not None and s["state"] == "running" else [])
+    return out + ([f"a beam fired: {', '.join(s['beams'])}"] if s["beams"] else [])
+
+
+def printer_summary(run: Path, exams: int = 8, now: float | None = None) -> dict:
+    """A printer run (scripts/writer_exp/printer_train.py: rows.jsonl, run.log, gym.toml, gym_changes.jsonl,
+    summary.json): where it is, the lesson it asks, the needle, the pace and the road ahead. A number that cannot
+    be read stays None: never a zero, never a guess."""
+    rows, args = read_jsonl(run / "rows.jsonl"), _json_file(run / "args.json") or {}
+    phases, clock = _printer_phases(args.get("gym_config")), _printer_clock(run / "run.log")
+    last = rows[-1] if rows else {}
+    exam_rows = [r for r in rows if r.get("sketch_codes_right_percent") is not None]
+    live = [r for r in rows if r.get("pages_a_second")]
+    stop = (run / "STOP_REASON.txt").read_text().strip() if (run / "STOP_REASON.txt").is_file() else None
+    summ = _json_file(run / "summary.json")
+    s = {"kind": "printer", "run": str(run), "state": "stopped" if stop else ("finished" if summ else "running"), "stop": stop,
+         "steps": {"ceiling": args.get("steps"), "planned": phases[-1]["to_step"] if phases else None, "run": last.get("step", 0),
+                   "percent": round(100.0 * last.get("step", 0) / phases[-1]["to_step"], 2) if phases else None},
+         "phase": _printer_phase(phases, last.get("gym_phase_index"), last.get("step", 0)),
+         "lesson_top_level": last.get("asked_top_level"), "levels": _printer_levels(exam_rows[-1]) if exam_rows else None,
+         "window": args.get("window"),
+         "needle": _printer_needle(exam_rows), "hole_tokens": _r3(exam_rows[-1].get("hole_tokens_right_percent")) if exam_rows else None,
+         "loss": _r3(live[-1].get("train_loss_codes_nats")) if live else None,
+         "by_level": _printer_by_level(exam_rows[-1]) if exam_rows else {"coarse_1_32": None, "fine_33_48": None},
+         "pace": dict(_printer_pace(clock, rows, int(args.get("window") or 100)), pages_a_second=live[-1]["pages_a_second"] if live else None),
+         "stale_hours": None, "beams": _printer_beams(rows), "changes": _printer_changes(read_jsonl(run / "gym_changes.jsonl")),
+         "n_exams": len(exam_rows), "exams": [_printer_exam(e) for e in (exam_rows[-exams:] if exams > 0 else [])],
+         "end": {k: summ.get(k) for k in PRINTER_END} if summ else None}
+    s["road"] = _printer_road(s["phase"], phases, s["steps"]["run"], s["pace"])
+    s["stale_hours"] = _printer_stale(run, s["pace"]["window_seconds"], live, now or time.time())
+    s["flags"] = _printer_flags(s)
+    return s
+
+
+def _n(x, nd: int = 2) -> str:
+    """A number for the page; what was not read says so."""
+    return "not read" if x is None else str(round(float(x), nd))
+
+
+def _i(x) -> str:
+    """A whole number for the page, thousands apart; what was not read says so."""
+    return "not read" if x is None else f"{int(x):,}"
+
+
+def _printer_kind(s: dict) -> str:
+    """B or A, by the last level the lesson asks against the codebook's count; not read when either is missing."""
+    top, k = s["lesson_top_level"], s["levels"]
+    if not top or not k:
+        return "not read"
+    return "A, every level" if top >= k else "B, the sketch alone"
+
+
+def show_printer(s: dict) -> None:
+    """The printer's page: what must be heard first, then where the run is, the needle, the pace and the road."""
+    st, ph, n, p, r = s["steps"], s["phase"], s["needle"], s["pace"], s["road"]
+    print(f"PRINTER RUN {Path(s['run']).name}: {s['state']}")
+    flags = s["flags"] or ["nothing to flag"]
+    for f in flags:
+        print(f"FLAG: {f}")
+    plan = f" of {_i(st['planned'])} planned ({_n(st['percent'])} percent; the ceiling {_i(st['ceiling'])})" if st["planned"] else ""
+    print(f"now: step {_i(st['run'])}{plan}")
+    where = f"phase {_i(ph['index'] + 1)} of {_i(ph['of'])} ({ph['name']}): {_i(ph['step_in_phase'])} steps into its {_i(ph['budget'])}"
+    print(where if ph["name"] else "phase: not read from the gym file")
+    print(f"the lesson asks levels 1 to {_i(s['lesson_top_level'])} of {_i(s['levels'])}: {_printer_kind(s)}")
+    needle = (f"the needle: {_n(n['last'])} of 100 coarse codes right at step {_i(n['at_step'])}; its best {_n(n['best'])} "
+              f"at step {_i(n['best_step'])}; the bar is {_i(n['bar'])}, the floor of the common codes about {_i(PRINTER_FLOOR)}")
+    print(needle if n["last"] is not None else "the needle: not read (no exam yet)")
+    moved = f"over the last {PRINTER_FLAT[0]} exams it moved {_n(n['moved'])}" + (", flat" if n["flat"] else "")
+    print(moved if n["moved"] is not None else "")
+    print(f"the hole's tokens: {_n(s['hole_tokens'])} of 100; the loss {_n(s['loss'])} nats a code")
+    b = s["by_level"]
+    print(f"by level, the last exam: coarse 1 to 32 mean {_n(b['coarse_1_32'])}; fine 33 to 48 mean {_n(b['fine_33_48'])}")
+    pace = (f"pace: {_n(p['pages_a_second'], 4)} pages a second; {_n(p['seconds_a_step'])} s a step, a window of {_i(s['window'])} "
+            f"updates {_n(p['window_seconds'])} s (the exam and the checkpoint included), over the last {p['windows']} windows")
+    print(pace)
+    road = (f"the road: this phase has {_i(r['phase_left'])} steps left, about {_n(r['phase_hours'])} hours at this pace; "
+            f"{_i(r['steps_after'])} steps stand after it")
+    print(road if r["phase_left"] is not None and r["phase_hours"] is not None else "the road: not read (no pace yet, or no gym file)")
+    ahead = f"        every phase at this pace: {_n(r['days_at_this_pace'])} days; the fine phases run slower, so the truth is longer"
+    print(ahead if r["days_at_this_pace"] is not None else "")
+    print("last exams (the needle of 100 coarse codes right; the hole's tokens of 100):")
+    for e in s["exams"]:
+        print(f"  step {_i(e['step'])}: needle {_n(e['needle'])}, the hole's tokens {_n(e['hole_tokens'])}")
+    e = s["end"]
+    if e:
+        print(f"end: {_i(e['steps_run'])} steps, {_i(e['seconds'])} s, {_n(e['pages_a_second'], 4)} pages a second, phase "
+              f"{e['phase']}, {_i(e['parameters'])} parameters, compiled {e['compiled']}")
+
+
+def show_printer_or_json(s: dict, as_json: bool) -> None:
+    """The printer's page, or the same numbers as JSON for a program."""
+    if as_json:
+        print(json.dumps(clean(s), indent=1, allow_nan=False))
+    else:
+        show_printer(s)
+
+
 def show_or_json(s: dict, as_json: bool) -> None:
     """The kinds page, or the same numbers as JSON for a program."""
     if as_json:
@@ -1095,6 +1349,7 @@ def main(argv=None) -> int:
     ap.add_argument("--curve", action="store_true", help="with --writer: also section 8, a curve fitted to each judge line and read to the end of the run's clock")
     ap.add_argument("--kinds", nargs="?", type=int, const=500, default=None, help="the loss of every lesson by kind (kinds.jsonl): the first window of steps against the last; the window in steps (default 500)")
     ap.add_argument("--e2e", action="store_true", help="read a B run (rows.jsonl, exams.jsonl, exam_final.json, summary.json): B's page; the run folder or the newest under runs/e2e")
+    ap.add_argument("--printer", action="store_true", help="read a printer run (rows.jsonl, run.log, gym.toml, summary.json): the printer's page; the run folder or the newest under runs/printer")
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
     if a.kinds is not None and int(a.kinds) < 1:
@@ -1104,6 +1359,9 @@ def main(argv=None) -> int:
         return 0
     if a.e2e:
         show_e2e_or_json(e2e_summary(_e2e_run(a.run), a.exams), a.json)
+        return 0
+    if a.printer:
+        show_printer_or_json(printer_summary(_printer_run(a.run), a.exams), a.json)
         return 0
     if a.writer:
         whours: float | None = None if a.hours == "seg" or hours is None else float(hours)

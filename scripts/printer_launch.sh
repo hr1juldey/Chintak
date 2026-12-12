@@ -8,6 +8,11 @@
 # while every health signal reads normal (the chronicle of 30 Nov). Read the trainer's own line, "resumed from".
 # Prove the job left the agent's cage (long-run, law 32): on the trainer's PID,
 #   cat /sys/fs/cgroup$(cut -d: -f3 /proc/<pid>/cgroup)/memory.max      -> 42949672960, never 4294967296
+# To stop the run by hand, use the guard and not the service alone:
+#   scripts/printer_launch.sh stop      writes STOP and stops the service; the nurse holds from then on.
+#                                       (A service stopped without STOP dies without a stop reason, and the nurse
+#                                       would bring it back from its checkpoint within five minutes.)
+#   rm runs/printer/week_b_then_a/STOP && scripts/printer_launch.sh      lets it go on, from its checkpoint.
 UNIT=printer-week
 ROOT=/home/riju279/Documents/code/Chintak
 UV=/home/riju279/.local/bin/uv
@@ -18,11 +23,26 @@ FLAGS="--pages 8 --micro 8 --steps 181500 --exam-every 100 --exam-batch 24 --sav
 export XDG_RUNTIME_DIR=/run/user/$(id -u)      # cron has no bus for systemctl --user without this
 mkdir -p "$OUT"
 say() { echo "$(date '+%F %T') $*" >> "$OUT/guard.log"; }
+if [ "${1:-}" = "stop" ]; then              # the owner's off switch, safe under the nurse: STOP first, then the service
+  echo "$(date '+%F %T') by hand" > "$OUT/STOP"
+  say "stop: STOP written by hand; the service stopped"
+  systemctl --user stop "$UNIT" 2>/dev/null
+  exit 0
+fi
 [ -f "$GYM" ] || { say "hold: there is no gym file at $GYM"; exit 0; }
 [ -f "$OUT/STOP" ] && { say "hold: STOP present"; exit 0; }
 [ -f "$OUT/STOP_REASON.txt" ] && { say "hold: the run stopped itself: $(head -c 200 "$OUT/STOP_REASON.txt")"; exit 0; }
 [ -f "$OUT/summary.json" ] && { say "done: summary.json is there; nothing to launch"; exit 0; }
 if systemctl --user is-active --quiet "$UNIT"; then exit 0; fi
+if tail -n 2 "$LOG" 2>/dev/null | head -n 1 | grep -q "the run may not start on this config"; then
+  # The door refused the file itself: the same launch would be refused again, and it is not a crash. It holds
+  # until the file is fixed and the note removed:
+  #   rm runs/printer/week_b_then_a/DOOR_REFUSED.txt && scripts/printer_launch.sh
+  [ -f "$OUT/DOOR_REFUSED.txt" ] || {
+    tail -n 2 "$LOG" | head -n 1 | sed 's/^.*: the run may not start on this config: //' > "$OUT/DOOR_REFUSED.txt"
+    say "hold: the door refuses the config; its reasons are in DOOR_REFUSED.txt"; }
+  exit 0
+fi
 n=$(grep ' launch: ' "$OUT/guard.log" 2>/dev/null | awk -v d="$(date -d '60 min ago' '+%F %T')" '$1" "$2 >= d' | wc -l)
 if [ "${n:-0}" -ge 4 ]; then say "hold: $n launches in the last hour; the owner reads $LOG"; exit 0; fi
 used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | head -1)

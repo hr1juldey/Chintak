@@ -1,5 +1,7 @@
 """The live config: a good file is taken, a broken one is refused, the last good stays."""
-from scripts.writer_exp.live_config import Gym, apply_fixes, diff, load, validate
+import pytest
+
+from scripts.writer_exp.live_config import Gym, apply_fixes, diff, load, plan_problems, validate
 
 GOOD = """
 [run]
@@ -189,3 +191,57 @@ def test_phases_are_checked_like_the_rest(tmp_path):
                              "phase 1: its gate needs a metric and one window or more",
                              "phase 2: frozen.batch is not a setting of this config",
                              "phase 2: max_steps is one or more"]
+
+
+WEEK = PHASES.replace("weight = 1.0\n\n[beams", "weight = 1.0\n\n[corruption]\nhi = 0.9\nlo = 0.1\n\n[beams").replace(
+    'message = "The sketch is not learning."\n',
+    'message = "The sketch is not learning."\ntell_for = 1\nwatch_after = 1\ntell_again = 1\nthen = "notify"\n'
+    'cascade = [{ set = "corruption.hi", to = 0.9 }, { set = "corruption.lo", to = 0.3 }]\n')
+BROKEN = "beam sketch_not_rising: fix 2, applied inside phase plain: corruption.hi and corruption.lo: each 0 to 1, lo not above hi"
+
+
+def test_a_fix_is_judged_inside_every_phase_not_only_on_the_file_as_it_stands(tmp_path):
+    """The crash test of 13 Dec: the week's file passed the door fresh, and a relaunch inside its first phase was
+    refused (the sketch alarm's fix put the low rate above the phase's clean high rate). On paper, before the
+    run, a fix is judged inside every phase the run can be in when it fires."""
+    cfg, _ = load(write(tmp_path, WEEK))
+    assert WEEK != PHASES and validate(cfg) == []
+    assert plan_problems(cfg) == [BROKEN]
+
+
+def test_a_phase_s_own_door_judges_the_plan_inside_it_however_the_run_got_there(tmp_path):
+    """One door, and no path in forgets one: with the paper check complete, no file reaches a run with a broken
+    ladder. The phase's own door is still asked, on a state made by hand, and it refuses."""
+    fixed = WEEK.replace('{ set = "corruption.lo", to = 0.3 }', '{ set = "corruption.hi", to = 0.1 }')
+    gym = Gym(write(tmp_path, fixed))
+    assert gym.version == 0
+    ladder = gym.cfg["beams"]["sketch_not_rising"]["cascade"]
+    ladder[1] = {"set": "corruption.lo", "to": 0.3}
+    change = gym.enter_phase("plain")
+    assert change.accepted is False and change.reasons == [BROKEN]          # said once, where it breaks
+    assert gym.cfg["corruption"] == {"hi": 0.9, "lo": 0.1}, "a refused phase leaves the run on its last good lesson"
+    ladder[1] = {"set": "corruption.hi", "to": 0.1}
+    assert gym.enter_phase("plain").accepted is True and gym.enter_phase("near-miss").accepted is True
+
+
+def test_a_fix_that_stands_in_every_phase_passes_the_paper_and_every_entry(tmp_path):
+    """The clean conditioning as the fourth fix: 0.1 is valid on the file and inside each phase."""
+    fixed = WEEK.replace('{ set = "corruption.lo", to = 0.3 }', '{ set = "corruption.hi", to = 0.1 }')
+    cfg, _ = load(write(tmp_path, fixed))
+    assert fixed != WEEK and plan_problems(cfg) == []
+    gym = Gym(write(tmp_path, fixed))
+    assert gym.enter_phase("plain").accepted is True and gym.enter_phase("near-miss").accepted is True
+
+
+def test_a_relaunch_inside_a_phase_meets_the_door_the_phase_s_entry_met(tmp_path):
+    """The night of 13 Dec, written down: the guard relaunched the week's run after a cut and the door refused
+    it, eight seconds in, while the same state had been accepted live."""
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "gym.overlay.json").write_text('[{"phase": "plain"}]')
+    p = write(tmp_path, WEEK)
+    with pytest.raises(SystemExit, match=r"fix 2, applied: corruption\.hi and corruption\.lo"):
+        Gym(p, run_dir=run)
+    p.write_text(WEEK.replace('{ set = "corruption.lo", to = 0.3 }', '{ set = "corruption.hi", to = 0.1 }'))
+    gym = Gym(p, run_dir=run)
+    assert gym.cfg["corruption"] == {"hi": 0.1, "lo": 0.1}           # the file's, with the entered phase's settings live

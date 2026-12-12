@@ -246,23 +246,34 @@ def phase_fixes(cfg: dict, name: str) -> list[dict]:
 
 def plan_problems(cfg: dict, frozen: dict | None = None, check=None) -> list[str]:
     """What has not happened yet, checked on paper: every fix of every cascade and every phase's settings,
-    each applied to the file as it stands, must leave a config the door would take. Said before the run
-    starts and at every edit, never on the day it is time to apply it. `check` is the caller's own door
-    (the trainer's knows the codebook's count): what it would refuse is said here, before the run."""
+    each applied to the file as it stands, must leave a config the door would take; and every fix must also
+    stand inside every phase, for the run may be in a phase when the fix fires. Said before the run starts and
+    at every edit, never on the day it is time to apply it. `check` is the caller's own door (the trainer's knows
+    the codebook's count): what it would refuse is said here, before the run. The night of 13 Dec is the reason
+    the phases are here: a fix that stood on the file broke inside the first phase, and a relaunch there, which
+    judges the plan on the config it resumes, was refused while the phase's live entry had been taken."""
     out = []
 
-    def judged(fixes: list[dict]) -> list[str]:
-        after = apply_fixes(cfg, fixes)
+    def judged(on: dict, fixes: list[dict]) -> list[str]:
+        after = apply_fixes(on, fixes)
         return validate(after, frozen) + (list(check(after)) if check else [])
 
-    for name, b in cfg.get("beams", {}).items():
-        for i, f in enumerate(b.get("cascade", []), 1):
-            if "set" in f and "to" in f:
-                out += [f"beam {name}: fix {i}, applied: {r}" for r in judged([f])]
+    def fixes_of(on: dict) -> list[tuple[str, int, dict]]:
+        """Every fix of every cascade, named by its beam and its place."""
+        return [(name, i, f) for name, b in on.get("beams", {}).items()
+                for i, f in enumerate(b.get("cascade", []), 1) if "set" in f and "to" in f]
+
+    said = {(name, i): judged(cfg, [f]) for name, i, f in fixes_of(cfg)}
+    out += [f"beam {name}: fix {i}, applied: {r}" for (name, i), rs in said.items() for r in rs]
     for ph in cfg.get("phases", []):
         fixes = phase_fixes(cfg, str(ph.get("name")))
+        bad = judged(cfg, fixes)
         if fixes:
-            out += [f"phase {ph.get('name')}, its settings applied: {r}" for r in judged(fixes)]
+            out += [f"phase {ph.get('name')}, its settings applied: {r}" for r in bad]
+        if fixes and not bad:                    # a phase that is itself refused is not searched further, and a
+            inside = apply_fixes(cfg, fixes)     # reason already said on the file is not said again for it
+            out += [f"beam {name}: fix {i}, applied inside phase {ph.get('name')}: {r}"
+                    for name, i, f in fixes_of(inside) for r in judged(inside, [f]) if r not in said.get((name, i), [])]
     return out
 
 
@@ -391,10 +402,10 @@ class Gym:
             self.last = Change(True, [], [], self.hash, self.hash)
             return self.last
         cfg = apply_fixes(self.cfg, phase_fixes(self.cfg, name))
-        reasons = self._judge(cfg)
-        if reasons:
-            self.last = Change(False, reasons, [], self.hash, self.hash)
-            return self.last
+        reasons = self._judge(cfg) or self._judge(self.cfg, planned=True)
+        if reasons:                                   # the phase's own settings, then the plan as it stands: it judges
+            self.last = Change(False, reasons, [], self.hash, self.hash)   # every fix inside every phase, this one
+            return self.last                                                          # included, once
         old, changes = self.hash, diff(self.cfg, cfg)
         self.overlay = self.overlay + [{"phase": name}]
         self.cfg, self.hash, self.version = cfg, hash_of(cfg), self.version + 1

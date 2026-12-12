@@ -10,7 +10,7 @@ from pathlib import Path
 # Run from anywhere: uv run python tests/mutation_check.py. The copies are made under $CHINTAK_MUTANTS_DIR, else under $TMPDIR.
 REPO = Path(__file__).resolve().parents[1]                       # the repository this file lives in
 SCRATCH = Path(os.environ.get("CHINTAK_MUTANTS_DIR") or Path(os.environ.get("TMPDIR") or "/tmp") / "chintak_mutants")
-TESTS = ["tests/test_printer_unit.py", "tests/test_printer.py", "tests/test_printer_train.py"]
+TESTS = ["tests/test_printer_unit.py", "tests/test_printer.py", "tests/test_printer_train.py", "tests/test_codec_v2_progress.py"]
 MUTANTS = {
     "m1_a_corruption_that_can_return_the_true_code": (
         "other = other + (other >= part).long()", "        pass  # THE MUTANT: the true code may come back"),
@@ -39,6 +39,33 @@ TRAIN_MUTANTS = {
         "scripts/writer_exp/printer_train.py",
         [("return list(range(1, top + 1))",
           "    return list(range(1, min(int(k), top + 1) + 1))  # THE MUTANT: one level past the last asked")]),
+}
+# The reading page (the progress tool's --printer): wrong ideas that would still print a page, in
+# scripts/codec_v2_progress.py. A page that lies is worse than no page: the owner reads it and decides.
+PAGE_MUTANTS = {
+    "m8_a_pace_that_forgets_the_exam_s_and_the_checkpoint_s_seconds": (
+        "scripts/codec_v2_progress.py",
+        [("span = (clock[end] - clock[first]).total_seconds()",
+          "    span = float(rows[-1].get('window_seconds') or 0) / window  # THE MUTANT: training alone")]),
+    "m9_a_plan_whose_every_phase_is_counted_from_step_zero": (
+        "scripts/codec_v2_progress.py",
+        [("start += n", "        pass  # THE MUTANT: every phase counted from step zero")]),
+    "m10_a_floor_that_can_never_be_reached": (
+        "scripts/codec_v2_progress.py",
+        [('"flat": bool(abs(moved) <= tol and len(vals) > n), "on_floor": bool(vals[-1][1] <= PRINTER_FLOOR), "bar": PRINTER_BAR}',
+          '            "flat": bool(abs(moved) <= tol and len(vals) > n), "on_floor": bool(vals[-1][1] < 0.0), "bar": PRINTER_BAR}  # THE MUTANT: never on the floor')]),
+    "m11_the_first_launch_s_clock_wins_after_a_relaunch": (
+        "scripts/codec_v2_progress.py",
+        [("return dict(_printer_stamped(pairs))",
+          "    return dict(reversed(_printer_stamped(pairs)))  # THE MUTANT: the earlier line for a step wins")]),
+    "m12_a_run_that_stopped_itself_is_read_as_going_on": (
+        "scripts/codec_v2_progress.py",
+        [('s = {"kind": "printer", "run": str(run), "state": "stopped" if stop else',
+          '    s = {"kind": "printer", "run": str(run), "state": "finished" if summ else "running", "stop": stop,  # THE MUTANT: a stop is not a state')]),
+    "m13_a_stuck_run_is_never_flagged": (
+        "scripts/codec_v2_progress.py",
+        [("return _r3(age) if span and age * 3600 > 3 * span else None",
+          "    return None  # THE MUTANT: a stuck run is never flagged")]),
 }
 
 
@@ -93,7 +120,8 @@ if code != 0 or failed or errored:
     raise SystemExit(1)
 caught = 0
 every = ([(name, "scripts/writer_exp/printer.py", idea) for name, idea in MUTANTS.items()]
-         + [(name, file, idea) for name, (file, idea) in TRAIN_MUTANTS.items()])
+         + [(name, file, idea) for name, (file, idea) in TRAIN_MUTANTS.items()]
+         + [(name, file, idea) for name, (file, idea) in PAGE_MUTANTS.items()])
 for name, file, wrong_idea in every:
     d = fresh(name)
     f = d / file

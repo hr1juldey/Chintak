@@ -1,6 +1,6 @@
 # THE REGISTER: every question already answered. Read it before you propose a test.
 
-Built 13 Dec 2026 00:23 IST by `scripts/register_build.py`. Do not edit by hand:
+Built 13 Dec 2026 01:10 IST by `scripts/register_build.py`. Do not edit by hand:
 add the line to that script and rebuild.
 
 THE RULE (the owner, 12 Dec 2026): after any context loss, read this before designing or running any
@@ -304,6 +304,7 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 - runs/p1_text_freq_crashed_2053 (08 Dec): 
 - runs/predictor (12 Dec): cache, r1, r1b, r1g, r2, smoke
 - runs/prep (11 Dec): stop_2026-12-08, talks
+- runs/printer (13 Dec): week_b_then_a
 - runs/printer_probe (12 Dec): accum8x32, m12, m12_compile, m16, m16_compile, m32, m8, m8_compile
 - runs/printer_smoke (12 Dec): baseline
 - runs/t1_dry (08 Dec): 
@@ -318,5 +319,5 @@ Where the names point: ONE_PAGE is `docs/design/ONE_PAGE_FOR_THE_ROAD_2026-12-11
 
 ## 10. Commits a day since the campaign began
 
-28 Nov 19; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 65
+28 Nov 19; 29 Nov 19; 30 Nov 10; 01 Dec 27; 02 Dec 51; 03 Dec 73; 04 Dec 57; 05 Dec 31; 06 Dec 25; 07 Dec 17; 08 Dec 35; 09 Dec 47; 10 Dec 21; 11 Dec 39; 12 Dec 65; 13 Dec 1
 

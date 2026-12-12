@@ -109,7 +109,7 @@ cascade = [
   { set = "optim.lr_scale", to = 2.0, note = "twice the learning rate: it may be learning too slowly" },
   { set = "signals.ce_codes.alpha", to = 1.0, note = "every level the same weight: the coarse levels, few units, count more" },
   { set = "optim.lr_scale", to = 0.5, note = "half the learning rate: it may be jumping over the answer" },
-  { set = "corruption.lo", to = 0.3, note = "less corruption at the fine levels: the conditioning may be too noisy" },
+  { set = "corruption.hi", to = 0.1, note = "the clean conditioning of the first phase: under the paper's noise the conditioning may be too noisy for the sketch" },
 ]
 
 [beams.loss_nan]

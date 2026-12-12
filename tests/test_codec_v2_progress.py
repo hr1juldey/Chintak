@@ -3,6 +3,9 @@ every number is checked against what was written, so each test can fail. The mut
 bucket with itself) fails the third test; a segment splitter that ignores the uptime clock fails the fourth."""
 import ast
 import json
+import os
+import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -663,3 +666,153 @@ def test_the_tool_s_nesting_is_what_it_was_before_the_kind_log():
     """The kind reading added no loop inside a loop and no branch inside a branch: 2 and 6, as on 11 December
     before it (commit 5c46779)."""
     assert nesting((ROOT / "scripts" / "codec_v2_progress.py").read_text()) == {"for": 2, "if": 6}
+
+
+PRINTER_GYM = """[[phases]]
+name = "sketch-clean"
+why = "one day"
+max_steps = 42500
+[phases.set]
+"signals.ce_codes.top_level" = 32
+[[phases]]
+name = "sketch-paper"
+why = "two days"
+max_steps = 84500
+[phases.set]
+"signals.ce_codes.top_level" = 32
+[[phases]]
+name = "whole-paper"
+why = "four days"
+max_steps = 51500
+[phases.set]
+"signals.ce_codes.top_level" = 48
+"""
+
+
+def write_printer(tmp_path, needles=None):
+    """A printer run as scripts/writer_exp/printer_train.py writes it: a row at birth (no pace), then one every 100
+    steps, the needle 1.25, 1.5, ... of 100 unless needles are given; the trainer's own stamped line in run.log
+    for every window, 189 s apart (176.4 s of training, the exam and the checkpoint after it). The gym file holds
+    the week's three phases: 42,500 steps on levels 1 to 32, 84,500 on 1 to 32, 51,500 on 1 to 48."""
+    run = tmp_path / "week"
+    run.mkdir(parents=True)
+    (run / "gym.toml").write_text(PRINTER_GYM)
+    (run / "args.json").write_text(json.dumps({"steps": 181500, "pages": 8, "window": 100, "exam_every": 100, "save_every": 5,
+                                               "gym_config": str(run / "gym.toml")}))
+    vals = needles or [1.0 + 0.25 * i for i in range(1, 13)]
+    rows = [{"step": 0, "gym_phase_index": 0, "asked_top_level": 32, "sketch_codes_right_percent": 0.45, "hole_tokens_right_percent": 1.278}]
+    t0 = datetime.strptime("2026-12-13 00:42:13", "%Y-%m-%d %H:%M:%S")
+    lines = []
+    for i, v in enumerate(vals, 1):
+        rows.append({"step": 100 * i, "gym_phase_index": 0, "asked_top_level": 32, "sketch_codes_right_percent": v,
+                     "hole_tokens_right_percent": 2.0 + 0.1 * i, "pages_a_second": 4.5, "window_seconds": 176.4,
+                     "train_loss_codes_nats": 6.5 - 0.01 * i, "level_32_codes_right_percent": 2.0, "level_48_codes_right_percent": 50.0})
+        at = t0 + timedelta(seconds=189 * (i - 1))
+        lines.append(f"=== [{at:%Y-%m-%d %H:%M:%S} IST] GATEWAY run=week: step {100 * i}: 4.5 pages a second, phase 0, the needle {v}")
+    (run / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (run / "run.log").write_text("".join(line + "\n" for line in lines))
+    (run / "gym_changes.jsonl").write_text(json.dumps({"step": 0, "origin": "phase:sketch-clean", "accepted": True, "reasons": [],
+                                                       "changes": ["corruption.hi: 0.9 -> 0.1"]}) + "\n")
+    return run
+
+
+def test_the_printer_page_reads_a_live_run_its_plan_its_needle_and_its_road(tmp_path):
+    """Every number against what the fake run holds: the plan ends at 178,500 (42,500 + 84,500 + 51,500), the run
+    is 1,200 steps into the first phase; the needle rose 2.5 over the last ten exams and sits on the floor; the
+    pace is 1.89 s a step, the exam's seconds included (the rows alone would say 1.76)."""
+    s = P.printer_summary(write_printer(tmp_path), exams=3)
+    assert s["kind"] == "printer" and s["state"] == "running" and s["stop"] is None and s["end"] is None
+    assert s["steps"] == {"ceiling": 181500, "planned": 178500, "run": 1200, "percent": 0.67}
+    assert s["phase"] == {"index": 0, "name": "sketch-clean", "of": 3, "budget": 42500, "step_in_phase": 1200, "left": 41300,
+                          "top_level": 32}
+    assert s["lesson_top_level"] == 32 and s["levels"] == 48
+    n = s["needle"]
+    assert (n["last"], n["at_step"], n["best"], n["best_step"], n["moved"]) == (4.0, 1200, 4.0, 1200, 2.5)
+    assert n["flat"] is False and n["on_floor"] is True and n["bar"] == 80.0
+    assert s["hole_tokens"] == pytest.approx(3.2) and s["loss"] == pytest.approx(6.38)
+    assert s["by_level"] == {"coarse_1_32": 2.0, "fine_33_48": 50.0}
+    assert s["pace"]["seconds_a_step"] == pytest.approx(1.89) and s["pace"]["window_seconds"] == pytest.approx(189.0)
+    assert s["pace"]["pages_a_second"] == 4.5 and s["pace"]["windows"] == 12
+    assert s["road"] == {"phase_left": 41300, "phase_hours": 21.68, "steps_after": 136000, "days_at_this_pace": 3.88}
+    assert s["stale_hours"] is None and s["beams"] == [] and s["changes"] == {"accepted": 1, "refused": 0}
+    assert [e["step"] for e in s["exams"]] == [1000, 1100, 1200] and s["n_exams"] == 13
+    assert len(s["flags"]) == 1 and "on the floor" in s["flags"][0]
+
+
+def test_a_printer_page_reads_the_clock_from_the_trainer_s_own_lines_and_the_later_launch_wins(tmp_path):
+    """A row carries no clock, and its window_seconds is training alone (176.4 of the window's 189): the pace is
+    read from the stamped lines in run.log, the exam's and the checkpoint's seconds included; and after a
+    relaunch the later line for a step is the one that counts."""
+    run = write_printer(tmp_path)
+    with (run / "run.log").open("a") as f:
+        f.write("=== [2026-12-13 01:13:53 IST] GATEWAY run=week: step 1200: 4.4 pages a second\n")
+    s = P.printer_summary(run)
+    assert s["pace"]["seconds_a_step"] == pytest.approx((1900 - 378) / 900)      # 01:13:53 is 1,900 s after the first stamp
+    assert s["pace"]["window_seconds"] == pytest.approx((1900 - 378) / 9)
+
+
+def test_a_flat_needle_and_a_stuck_run_are_flagged_and_a_rising_one_is_not(tmp_path):
+    flat = P.printer_summary(write_printer(tmp_path, needles=[12.0] * 12))
+    assert flat["needle"]["flat"] is True and flat["needle"]["moved"] == 0.0 and flat["needle"]["on_floor"] is False
+    assert flat["flags"] == ["the needle has not moved over the last 10 exams"]
+    rising = P.printer_summary(write_printer(tmp_path / "rising", needles=[10 + 0.25 * i for i in range(1, 13)]))
+    assert rising["flags"] == [] and rising["stale_hours"] is None
+    stuck = write_printer(tmp_path / "stuck", needles=[10 + 0.25 * i for i in range(1, 13)])
+    old = time.time() - 7200
+    os.utime(stuck / "rows.jsonl", (old, old))
+    s = P.printer_summary(stuck)
+    assert s["stale_hours"] == pytest.approx(2.0, abs=0.02)
+    assert s["flags"] == [f"the last row is {s['stale_hours']} hours old: the run is stopped or stuck"]
+
+
+def test_a_printer_run_that_stopped_itself_is_read_as_stopped_with_its_reason_first(tmp_path):
+    run = write_printer(tmp_path, needles=[12.0] * 12)
+    (run / "STOP_REASON.txt").write_text("beam sketch_not_rising: The sketch is not learning\n")
+    s = P.printer_summary(run)
+    assert s["state"] == "stopped" and s["stop"] == "beam sketch_not_rising: The sketch is not learning"
+    assert s["flags"][0] == "stopped by itself: beam sketch_not_rising: The sketch is not learning"
+
+
+def test_a_finished_printer_run_takes_its_end_from_summary_json(tmp_path):
+    run = write_printer(tmp_path, needles=[10 + 0.25 * i for i in range(1, 13)])
+    (run / "summary.json").write_text(json.dumps({"steps_run": 1200, "examples_seen": 9600, "pages_a_second": 4.4, "seconds": 2400.0,
+                                                  "phase": "sketch-clean", "parameters": 85581360, "compiled": "on"}))
+    s = P.printer_summary(run)
+    assert s["state"] == "finished" and s["flags"] == []
+    assert s["end"] == {"steps_run": 1200, "examples_seen": 9600, "pages_a_second": 4.4, "seconds": 2400.0, "phase": "sketch-clean",
+                        "parameters": 85581360, "compiled": "on"}
+
+
+def test_a_printer_run_whose_plan_and_log_cannot_be_read_shows_none_never_a_zero(tmp_path, capsys):
+    run = write_printer(tmp_path)
+    (run / "gym.toml").unlink()
+    (run / "run.log").unlink()
+    s = P.printer_summary(run)
+    assert s["state"] == "running" and s["phase"]["name"] is None and s["phase"]["budget"] is None
+    assert s["steps"] == {"ceiling": 181500, "planned": None, "run": 1200, "percent": None}
+    assert s["pace"] == {"pages_a_second": 4.5, "seconds_a_step": None, "window_seconds": None, "windows": 0}
+    assert s["road"] == {"phase_left": None, "phase_hours": None, "steps_after": None, "days_at_this_pace": None}
+    assert P.main(["--printer", str(run)]) == 0 and "not read" in capsys.readouterr().out
+
+
+def test_the_printer_flag_prints_the_page_and_the_json(tmp_path, capsys):
+    run = write_printer(tmp_path)
+    assert P.main(["--printer", str(run), "--exams", "3"]) == 0
+    page = capsys.readouterr().out
+    assert "PRINTER RUN week: running" in page
+    assert "now: step 1,200 of 178,500 planned (0.67 percent; the ceiling 181,500)" in page
+    assert "phase 1 of 3 (sketch-clean): 1,200 steps into its 42,500" in page
+    assert "the lesson asks levels 1 to 32 of 48: B, the sketch alone" in page
+    assert "the needle: 4.0 of 100 coarse codes right at step 1,200" in page and "the bar is 80" in page
+    assert "over the last 10 exams it moved 2.5" in page
+    assert "1.89 s a step" in page and "a window of 100 updates 189.0 s" in page
+    assert "this phase has 41,300 steps left, about 21.68 hours at this pace; 136,000 steps stand after it" in page
+    assert "  step 1,000: needle 3.5, the hole's tokens 3.0" in page and "step 900:" not in page
+    assert P.main(["--printer", str(run), "--json"]) == 0
+    j = json.loads(capsys.readouterr().out)
+    assert j["needle"]["last"] == 4.0 and j["pace"]["seconds_a_step"] == pytest.approx(1.89)
+    rows = [json.loads(line) for line in (run / "rows.jsonl").read_text().splitlines()]
+    rows[-1]["asked_top_level"] = 48                         # A, switched by the plan: the page says which
+    (run / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert P.main(["--printer", str(run)]) == 0
+    assert "the lesson asks levels 1 to 48 of 48: A, every level" in capsys.readouterr().out
