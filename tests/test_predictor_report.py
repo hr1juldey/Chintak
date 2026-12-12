@@ -1,0 +1,75 @@
+"""The morning report says what the files say: every line is checked against a toy summary built here."""
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+from scripts.writer_exp import predictor_report as PR
+from scripts.writer_exp import predictor_train as PT
+
+SPREAD = {"n": 4, "mean": 0.5123, "min": 0.4, "max": 0.6, "low": 0.45, "high": 0.57}
+L32 = {"n": 48, "mean": 61.2, "min": 40.0, "max": 80.0, "low": 55.0, "high": 66.0}
+
+
+def toy(rung="1", free=True, l32=L32, held=True) -> dict:
+    s = {"rung": rung, "spec": {"width": 256, "layers": 4, "heads": 4, "ffn": "swiglu", "steps": 2000}, "parameters": 3_545_648,
+         "steps_run": 2000, "pace_s_per_step": 0.44, "writer": PT.WRITER,
+         "rung0": {"gain": -0.232, "expected": {"gain": -0.229, "unseen_cost": 0.1434, "fair_gain": -0.1289}},
+         "exam48": {"row": {"floor32": 1.28}, "gain": SPREAD, "l32": l32, "by_lang": {"python": {"mean": 63.0}, "rust": {"mean": 58.0}}},
+         "free": ({"n": 48, "mean": 22.5, "low": 18.0, "high": 27.0, "teacher": {"mean": 99.0, "low": 98.0, "high": 100.0}} if free else None),
+         "held240": {"gain": {"n": 240, "mean": 0.4, "low": 0.3, "high": 0.5}} if held else None,
+         "train240": {"gain": {"n": 240, "mean": 0.5, "low": 0.4, "high": 0.6}} if held else None,
+         "memorise_gap": 0.1 if held else None, "verdict": ["a"], "last_train_loss": 5.5}
+    return s
+
+
+def test_r1_the_lines_carry_the_file_s_numbers_with_the_writer_beside():
+    lines = PR.report_lines(["r1"], {"r1": toy()})
+    text = "\n".join(lines)
+    assert "gain 0.512 (low 0.450, high 0.570, n 4) nats; the writer's is 0.774" in text
+    assert "level 32 61.200 (low 55.000, high 66.000, n 48) percent of codes right; the writer's is 50.89, the floor 1.28" in text
+    assert "free writing: own codes 22.500 (low 18.000, high 27.000, n 48) percent of tokens right; the writer's is 21.19; the teacher's codes read 99.000" in text
+    assert "held-out gain 0.400 (low 0.300, high 0.500, n 240); the same count of training pages 0.500 (low 0.400, high 0.600, n 240); the memorise gap 0.100 nats" in text
+    assert "reading: ['a']; the last training loss 5.500" in text and "python 63.000, rust 58.000" in text
+    numbered = [ln for ln in lines if not ln.startswith(" ")]            # numbered: 3 yardstick lines, then one a rung
+    assert [ln.split(".")[0] for ln in numbered] == [str(i) for i in range(1, len(numbered) + 1)] and len(numbered) == 4
+
+
+def test_r2_a_missing_mark_says_none_never_a_zero():
+    text = "\n".join(PR.report_lines(["r1"], {"r1": toy(free=False, held=False)}))
+    assert "free writing: not measured in this rung" in text
+    assert "held-out gain none; the same count of training pages none; the memorise gap none nats" in text
+    assert PR.f(None) == "none" and PR.f(0.0) == "0.000" and PR.spread_text(None) == "none" and PR.spread_text({}) == "none"
+
+
+def test_r3_the_floor_is_told_with_its_cost_and_the_gain_s_meaning():
+    text = "\n".join(PR.report_lines(["r1"], {"r1": toy()}))
+    assert "the floor, a frequency-only head, measured: gain -0.232; the banks alone say -0.229, of which 0.143 is the cost" in text
+    assert "guessing itself sits about 0.23 under that line" in text
+
+
+def test_r4_the_ladder_s_reading_uses_the_low_bound_and_the_one_definition_of_beating():
+    beat = {"l32": {"low": 66.0, "mean": 70.0}}
+    weak = {"l32": {"low": 40.0, "mean": 69.0}}           # a mean past the bar inside a wide spread: no beating
+    assert PR.ladder_reading(weak, beat).startswith("(b)")
+    assert PR.ladder_reading(weak, weak).startswith("(c)")
+    assert PR.ladder_reading(beat, beat).startswith("no reading")
+    lines = PR.report_lines(["r1", "r2"], {"r1": toy("1"), "r2": toy("2")})
+    assert lines[-1].startswith(f"{len(lines)}. the ladder, rung 1 against rung 2")
+
+
+def test_r5_the_report_has_no_branch_inside_a_branch_and_no_loop_inside_a_loop():
+    tree = ast.parse(Path(PR.__file__).read_text())
+    kinds = {ast.If: "branch", ast.For: "loop", ast.While: "loop", ast.comprehension: "loop"}
+
+    def walk(node, inside):
+        for child in ast.iter_child_nodes(node):
+            kind = kinds.get(type(child))
+            if kind and inside == kind:
+                raise AssertionError(f"a {kind} inside a {kind} at line {getattr(child, 'lineno', '?')}")
+            walk(child, kind or inside)
+    walk(tree, None)
+
+
+def test_r6_a_missing_summary_stops_with_the_names():
+    assert PR.main(["--runs", "no-such-rung"]) == 2
