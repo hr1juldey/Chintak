@@ -81,8 +81,27 @@ Two settings in the gym's file, under the signal:
 ```toml
 [signals.ce_codes]
 own_share = 0.125      # the share of micro-batches taught on the generator's OWN codes. Not written: 0.
-own_upto = 18          # the ceiling: the last level an own lesson asks. Not written: 0.
+own_upto = 10          # the ceiling: the last level an own lesson asks. Not written: 0.
 ```
+
+Where the first ceiling sits is the owner's number. Two things were measured for it on 13 December.
+
+In the exam, at step 36,500, of 100 codes right when the printer stands on its own codes: floors 1 to
+10 about 32 (floor 2: 50, floor 10: 32), floors 11 to 18 about 15 (floor 12: 19, floor 16: 12, floor 18:
+9), floors 19 to 26 about 3, floors 27 to 32 about 2. The reading steps down once between floor 10 and
+floor 12, and falls off between floor 18 and floor 19.
+
+In an own lesson every code weighs the same (the file's alpha is 0), so the ceiling also decides where
+the new lesson's weight goes. In the exam's hole, with the ceiling at 10, all 100 of its codes fall on
+floors that read about 3 in 10. With the ceiling at 18, 25 fall on floors 1 to 10, 24 on floors 11 to
+14, and 51 on floors 15 to 18, which read 9 to 13 of 100. With the ceiling at 32, 72 of its 100 codes
+fall on floors that read 2 of 100, and under 6 on floors 1 to 18: the plain class's own imbalance,
+copied into the new lesson.
+
+So the first ceiling is advised at 10, the firm ground only. It rises, by the owner's word, when the
+floors under it stand right in the exam: then 18, then further. The ceiling at 18 at once is the
+owner's to choose, knowing that half of that lesson would stand on floors at about one in ten. A
+ceiling of 48 is refused in this phase: the lesson asks to level 32.
 
 With the share at zero nothing changes anywhere: no generator is drawn, the lesson is the old one.
 
@@ -174,14 +193,17 @@ code meets a setting it does not know and stops the run. The phase's set carries
 
 ## 8. The reading rule of the leg, written before any number
 
-- The start: the levels 2 to 18 as the tool reads them at the end of the first phase. On 13 December,
-  in the exam, level 2 about 46 of 100 and falling steadily to about 10 at level 18.
+- The start: the levels 2 to the ceiling as the tool reads them at the switch. On 13 December at step
+  36,500, in the exam: floor 2 at 50 of 100 and floor 10 at 32, with floors 3 to 8 near 30.
 - Read with the one tool only: `uv run python scripts/codec_v2_progress.py --printer --levels 60`, and
   the windows of 40 beside it.
-- ALIVE: at least three of levels 2 to 18 UP by the tool's own rule in two of three windows, within six
-  hours of the phase's start (about 5,600 steps). Then the leg runs on.
-- The needle is expected to move LITTLE while the ceiling is at 18: three quarters of it is levels 27
-  to 32, which this leg does not ask on own codes. A flat needle here is not by itself a failure.
+- ALIVE: at least three of the levels 2 to the ceiling UP by the tool's own rule in two of three
+  windows, within six hours of the switch (about 5,600 steps). Then the leg runs on.
+- HARM: at least two of the levels ABOVE the ceiling DOWN by the tool's own rule in two of three
+  windows. That is the lesson of 10 December arriving: the printer learning to trust the codes under it
+  less. Roll back at once (the share to 0.0, in the entered phase's table), and tell the owner.
+- The needle is expected to move LITTLE while the ceiling is low: three quarters of it is levels 27 to
+  32, which this leg does not ask on own codes. A flat needle alone is not a failure.
 - WEAK: one or two coarse levels up, or a move in one window only. The owner decides: keep it, or raise
   the share to 0.25, one change, by the file.
 - FLAT for six hours: this share of own lessons does not move the coarse levels. Tell the owner. Touch
