@@ -99,7 +99,24 @@ every 500 steps, so the restart was timed: a command waited for its next save, w
 stopped and relaunched the run within two seconds of it. The trainer resumed at 02:29:07 from step 2,500, the
 step that had just been saved, so no step was lost. Its exam before the first step repeated the last exam before
 the stop exactly (the needle 2.596, the hole's tokens 2.417). The run's own record now says `save_minutes 55`.
-The first clocked save was due about 03:25; a read-only wake-up checks it at 03:33.
+The first clocked save landed at 03:26:23, at step 4,300, fifty-seven minutes after the resume: the rule of
+section 4 working as built (a save waits for the end of its window).
+
+### The morning of 13 December: a flat needle, the ladder at work, the other side's news
+
+The needle has not moved since the night: 2.66 of 100 coarse codes right at step 18,000 (its best 3.07 at step
+7,200), below the floor of the common codes, about 6. The alarm `sketch_not_rising` has told since 05:36:57 and
+holds its first fix, twice the learning rate, since step 12,600 (the run's own `gym_changes.jsonl` says so). By
+its rule the other three fixes follow, one every twenty windows, and a stop is the last resort (section 10, item
+4). Nothing was done by hand.
+
+The other side's agent posted #540 to #542 between 05:42 and 06:04: every all-at-once head of its study failed,
+the CfC cell too, and a block-wise writer beat its one-by-one head on its own test, in a unit it has not named.
+The owner ruled at about 10:40: our run is neither stopped nor patched live because of a result that is not yet
+proven; we wait; the trainer, which takes live changes, is patched or redirected when a finding arrives with a
+high delta. Hermes Chintak posted our side in two parts, #543 and #544, read back identical: the run, the ladder,
+the decision, and five questions (the unit, the blind floor, the frozen states and the hidden block, equal
+training steps, our 768 exam pages in our unit). A read-only look at the room is armed for 18:40.
 
 ## 6. How to read the run
 
@@ -128,8 +145,10 @@ reason. The page was opened in the owner's Firefox on the run's own model-metric
 | `printer week daily brief` (`914ee8d87c60`) | every day, 08:05 | one small turn |
 | `printer week the switch to A` (`e5a711fe84ce`) | 15 Dec, 21:30 | one small turn |
 | `printer week the end` (`f7a1703d538a`) | 19 Dec, 22:00 | one turn; it fills section 9 |
+| `printer week: did the room answer` (`e74b528a5bce`) | 13 Dec, 08:40, once, done | one small turn, read only |
+| `printer week: did the room answer 2` (`c6a5863b47d6`) | 13 Dec, 18:40, once | one small turn, read only |
 
-All six deliver into the owner's chat and nowhere else. No other channel is connected on this machine: a test
+All eight deliver into the owner's chat and nowhere else. No other channel is connected on this machine: a test
 line sent to `all` at 01:34 and to `telegram` at 01:37 both resolved to no target, while the jobs looked armed
 in the scheduler's list. A third test line, sent on the chat's road at 01:42, arrived. So the watchdog's lines
 appear in the chat at the owner's next turn, or when he reopens it; they are not a push to a phone.
@@ -160,7 +179,12 @@ Until then it holds nothing.
    owner's to say.
 2. Only one feeder exists, the local pages. The other three are switches without feeders.
 3. A smoke with a deliberately broken edit has been proven on the processor and in tests, not on the card.
-4. The alarm ladder stops a flat needle after about seven hours in B. The owner was told and has not ruled.
+4. The alarm ladder is at work since 05:36 on 13 December, the needle being flat: its first fix, twice the
+   learning rate, is in since step 12,600; three fixes follow, one every twenty windows; a stop is the last
+   resort, by the owner's cascade ruling of 12 December. On 13 December the owner ruled that the other side's
+   unproven result is no reason to stop the run or to patch it live (section 5). One flaw is seen and not
+   touched: after a brief rise the ladder starts over at its first fix, which is already in place, and spends
+   its watch on nothing new.
 5. The old weight files under `runs/` were removed on 13 December at 02:18, on the owner's word ("Okay to clean
    them up no problem"): 38 files, 27.7 GB, each by its path (the list is
    `evidence/printer_week_2026-12-13/cleanup_removed_2026-12-13.txt`). Six weight files stay, about 6 GB: this run's
