@@ -2,6 +2,8 @@
 
 13 December 2026. Built on the processor while the week's run went on, off by default.
 The owner's decision that day, about 16:30: "B with scales and tests". The branch is `own-lesson`.
+Corrected the same evening, about seven, on the owner's word. The first shape is kept below, in section
+3, because a wrong shape that is written down is not tried a third time.
 
 ## 1. The question
 
@@ -35,102 +37,161 @@ owner's word at 15:45. Four faults in its build:
    of 100 moved because the batch held 4 pages instead of 1;
 4. the reward's weight was not saved in the checkpoint.
 
+And one in its design: `FIRST = 28`. The own codes began at level 28; the levels 1 to 27 were handed
+the truth every time.
+
 Evidence: `docs/chronicle/018-the-nineteen-were-batch-shape-and-the-leg-ran-blind.md`,
 `docs/design/OWN_CODES_PLAN_2026-12-11.md`.
 
 So the thing that failed is random noise. The thing that was tried on own codes was weak once, in a
 flawed build, and never run longer. That is what this lesson does differently, rule by rule.
 
-## 3. The lesson
+## 3. The first shape, and why it was wrong
 
-One setting in the gym's file, under the signal:
+The first shape (pull request 1, merged at 18:21) put the own codes at the bottom and the truth in the
+middle. In a drawn micro-batch the generator wrote the levels 1 to d itself, and the lesson asked for
+every level above d. Each asked level read its own codes from 1 to d, and the TRUE codes from d + 1 up
+to itself. The depth d was drawn flat.
+
+The owner read it and said, about seven:
+
+"Are you repeating the same mistake? Are you not simulating the inference time compute or steps during
+training time?"
+
+"Its own code will be mostly wrong at the fine levels because the course levels are already wrong. You
+cannot build on SA build a whole castle on sand. If the fundamentals are wrong, the fine codes will be
+for obviously wrong. First, the course codes have to be right, then the fine codes will be right."
+
+He was right, and the first shape's own numbers say it. A level was asked whenever d lay below it, so
+the asked levels were mostly the upper ones. Counted for a share of 0.125, a level's own lessons against
+all its lessons:
+
+- level 32: one lesson in eight;
+- level 18: one in about fourteen;
+- level 2: one in about two hundred and twenty.
+
+And no asked level stood on all its own codes: the truth sat right under it. That is not the exam. The
+lesson of 11 December handed the truth to the bottom 27 levels; the first shape handed it to the middle.
+Neither made the foundation stand on its own.
+
+## 4. The lesson, corrected: the exam done slowly, with the answer marked
+
+Two settings in the gym's file, under the signal:
 
 ```toml
 [signals.ce_codes]
 own_share = 0.125      # the share of micro-batches taught on the generator's OWN codes. Not written: 0.
+own_upto = 18          # the ceiling: the last level an own lesson asks. Not written: 0.
 ```
 
 With the share at zero nothing changes anywhere: no generator is drawn, the lesson is the old one.
 
-With a share above zero, every update draws one depth for each of its micro-batches. The draw is a pure
-function of (seed, step, share, the count of micro-batches, the last level asked), from a generator of
-its own, so the same run draws the same lessons and the corruption's draws never move. A micro-batch
-drawn at depth 0 is taught as before. One drawn at depth d is an OWN lesson, in two halves:
+With a share above zero, every update draws one flag for each of its micro-batches. The draw is a pure
+function of (seed, step, share, the count of micro-batches), from a generator of its own, so the same
+run draws the same lessons and the corruption's draws never move. A micro-batch drawn False is taught as
+before. One drawn True is an OWN lesson, in two halves:
 
-1. First the generator writes. By the exam's own function, `printer.walk`, call for call: soft or hard
-   as the file says, in eval mode, no gradient, over the levels 1 to d of the hole. Its own codes stand
-   in the hole, the conditioning codes everywhere else.
-2. Then the lesson asks for the levels above d, and only those. What each asked level reads is built
-   from the walk's own latent, which holds the generator's codes in the hole, by the same call the
-   lesson always used to build a level's input (`printer.carry_inputs`). The labels stay the teacher's
-   true codes.
+1. First the generator writes, exactly as in the exam. By the exam's own function, `printer.walk`, call
+   for call: soft or hard as the file says, in eval mode, no gradient, from level 1 up to one under the
+   ceiling. Its own codes stand in the hole, the TRUE codes everywhere else. Nothing is corrupted.
+2. Then the lesson asks for the levels 1 to the ceiling, and only those. Each asked level reads exactly
+   what it read in the walk: its own codes below it in the hole, nothing handed. The labels are the
+   teacher's true codes.
+
+So it is the exam, done slowly, with the right code marked at every floor. And it is coarse first: the
+levels above the ceiling are never asked on own codes while the ground under them is wrong. The ceiling
+is one line in the file and is read at every window, so it rises without a restart, when the levels
+under it come out right in the exam.
 
 What is not in it: no reward term; no second road to the own codes; no change to the exam; no change to
-the corruption. One thing changed in the leg.
+the corruption of the plain lesson. One thing changed in the leg.
 
-The depth is drawn flat between 1 and one below the last level asked. So level 1 is never asked in an
-own lesson, and the fine levels mostly stand on many own levels below them. A different draw would be
-another change, for another day.
+The door refuses, and never crashes: a share or a ceiling that is not a number, a negative ceiling, and
+a share above zero with a ceiling under 2, which leaves no level with anything below it to stand on, or
+above the lesson's last level.
 
-## 4. Where each rule is a test
+## 5. Where each rule is a test
 
 | Rule, from the record | The test that holds it |
 |---|---|
 | A share of zero draws nothing anywhere, so the old lesson stands bit for bit | `test_an_own_lesson_is_drawn_from_a_generator_of_its_own_and_a_share_of_zero_draws_nothing` (a stand in for the generator raises if it is called at share zero) |
-| The same step draws the same depths; the share is served, one in eight over many steps | the same test |
-| The share is a reading of the file, and the door refuses a word, a share out of range, and a share that leaves an own lesson nothing to ask, without crashing | `test_the_own_share_is_a_reading_and_the_door_can_refuse_it`, and the door's own `validate` |
-| Only the levels above the walked ones are asked | `test_in_an_own_lesson_the_loss_is_asked_for_the_levels_above_the_walked_ones_only` |
-| ONE walk, the exam's own, in eval mode; the model back in the mode it was in, whatever happens; at depth zero no walk at all | `test_a_micro_batch_on_its_own_codes_uses_the_exam_s_own_walk_in_eval_mode_and_asks_what_is_above` |
-| The first asked level reads the walk's last input, and the levels after it read the conditioning over the walk's latent | `test_a_lesson_carried_on_from_the_walk_reads_what_the_walk_wrote` |
+| The same step draws the same flags; the share is served, one in eight over many steps | the same test |
+| The share and the ceiling are readings of the file; the door refuses a word, a share out of range, a negative or broken ceiling, and a ceiling that leaves nothing to stand on or points past the lesson, without crashing | `test_the_own_share_and_its_ceiling_are_readings_and_the_door_can_refuse_them`, and the door's own `validate` |
+| Only the levels under the ceiling are asked | `test_an_own_lesson_asks_the_levels_under_its_ceiling_and_the_plain_lesson_asks_every_level` |
+| ONE walk, the exam's own, from level 1, in eval mode, over the true codes; every level under the ceiling asked over exactly what it read there; the model back in its mode, whatever happens; a plain micro-batch walks not at all | `test_a_micro_batch_on_its_own_codes_is_the_exam_with_the_answer_marked` |
+| The walk hands back what each level read, in the walk's order, and last what the level after would read | `test_the_walk_hands_back_what_each_level_read` |
 | The share is in every row, asked and served | `test_a_row_holds_the_own_lesson_s_asked_and_served_shares` |
 
 The first judge rule of Check 7 needs no test here: the exam runs every 100 steps in the trainer's own
 loop, and the own lesson does not touch that loop's exam.
 
-Each rule is also a wrong copy in `tests/mutation_check.py`, m21 to m26, and each copy turns a named test
-red.
+Each rule is also a wrong copy in `tests/mutation_check.py`: m21 (drawn at a share of zero), m22 (the
+ceiling forgotten), m23 (the model left in the walk's mode), m24 (the asked levels reading the teacher's
+codes below), m27 (a walk that hands each level the teacher's input).
 
-## 5. What was measured, on the processor, on 13 December
+## 6. What was measured, on the processor, on 13 December
 
-- Tests: the printer's four files went from 47 passed to 56. The door's own tests and the phases: 26
-  passed. The wrong copies check: its unbroken copy 114 passed, then 26 of 26 caught.
-- A fault a test found before any run could: a file whose share was a word crashed the new check,
-  because the older level check reads the same file first. Mended: the door says it and never crashes.
-  A crash at a window of a run nobody watches is the one thing a door must never do.
-- Three smokes on the real geometry (the codebook v2.0, 6,000 training pages, 48 judge pages), with a
-  very small printer, 12 steps each, on the processor:
-  - the lesson ON at a share of 0.5: the run said "own lessons 0.5 of the micro-batches"; its row held
-    asked 50.0 and served 66.67, which is 8 of the 12 micro-batches;
-  - the lesson OFF, the new code: one batch before any step read 14.203188641866047 nats a code; the
-    rows read 0.602 at step 0 and 13.942191527021018 at step 12;
-  - the lesson OFF, the old code on main (`e2f2738`): the same three numbers, digit for digit.
+- Tests of the corrected shape: the printer's four files and the reading page, 114 passed. The door's
+  own tests and the phases: 26 passed.
+- Three slips found by running the new tests against themselves, before any run: a shape compared
+  against a level the small model does not have; one message written with a colon the door does not
+  print; one forward the test itself caused. All three were in the tests. None in the code.
+- The wrong copies, first run: 26 of 27 caught. The one that got away was a copy that could not load:
+  its line was replaced by one that left the next line indented under nothing. The same slip as in the
+  afternoon (m23), and the same rule: a copy that cannot load proves nothing. Mended, and the harness
+  itself now refuses to start on any wrong copy that cannot load. Second run: the unbroken copy 114
+  passed, then 27 of 27 caught. Third run, with that guard in place: the same.
+- The printer's adversarial tests, which drive the door and the loop with edited files: 29 passed.
+  Three of them launch the trainer as a program and look for the codebook in the folder's own
+  `runs/`; the branch folder has it by a link, read only, with the three cache files linked the
+  same way (the trainer only writes a cache file that is missing, and by rename).
+- Three smokes, run one after another (a small printer of 50,928 parameters on the real geometry: the
+  codebook v2.0, 6,000 training pages, 48 judge pages; 12 steps each):
+  - OFF, the new code: the needle 0.602 at step 0 and at step 12, the hole's tokens 1.383, the loss
+    13.942191527021018 at step 12, and one batch before any step 14.203188641866047;
+  - OFF, the old code on main (`20d6f24`), the same evening: the same four numbers. Of every key in
+    the rows only the three that hold seconds differ.
+  - OFF, the old code before pull request 1 (`e2f2738`), the afternoon: the same four numbers.
+  - ON, a share of 0.5 and a ceiling of 3, the lesson asking to level 4: the run said "own lessons 0.5
+    of the micro-batches, asking the levels 1 to 3"; its row held asked 50.0 and served 66.67, which
+    is 8 of the 12 micro-batches; the loss 16.18047081600423 at step 12 against 13.94 with the
+    lesson off, an own lesson being a harder lesson; the exam the same as off, 0.602 and 1.383; the
+    pace 7.43 against 8.26 pages a second.
+- A wrong test, caught by its first number: the first smoke of the evening ran the full size printer
+  (85,581,360 parameters, width 768, twelve layers) because its launch line lacked the afternoon's
+  switches for the small model, and its first batch read 15.148567008972169. Stopped; the launch
+  record compared with the afternoon's, field by field; run again right. It had also run beside the
+  wrong copies check, which filled the machine's memory: 935,401 page faults in one smoke. The two
+  now run one after another.
 
-That last line is the whole of "off by default": a relaunch after a power cut loads the new code and
-teaches the old lesson.
-
-## 6. How it goes live
+## 7. How it goes live
 
 Not from here. Only by the runbook in `~/.hermes/plans/2026-12-13_164717-printer-own-lesson-and-scale.md`,
-Part E, by the owner's word, at the boundary of the first phase. The order in that runbook matters: the
-running trainer holds the old code, so it is stopped first, then the gym file is edited, then it is
-launched. The other way round the old code meets a setting it does not know and stops the run.
+Part E, by the owner's word. The order in that runbook matters: the running trainer holds the old code,
+so it is stopped first, then the gym file is edited, then it is launched. The other way round the old
+code meets a setting it does not know and stops the run. The phase's set carries both lines,
+`"signals.ce_codes.own_share"` and `"signals.ce_codes.own_upto"`.
 
-## 7. The reading rule of the leg, written before any number
+## 8. The reading rule of the leg, written before any number
 
-- The start: the needle at the last exam of the first phase. Near 3 of 100 on 13 December.
+- The start: the levels 2 to 18 as the tool reads them at the end of the first phase. On 13 December,
+  in the exam, level 2 about 46 of 100 and falling steadily to about 10 at level 18.
 - Read with the one tool only: `uv run python scripts/codec_v2_progress.py --printer --levels 60`, and
   the windows of 40 beside it.
-- ALIVE: at least three of levels 19 to 32 UP by the tool's own rule in two of three windows, within six
-  hours of the phase's start (about 5,600 steps), and the hole's tokens rising with them. Then the leg
-  runs its two days.
-- WEAK: a rise of 1 to 3 points on the needle, or one level only. The owner decides: keep it, or raise
+- ALIVE: at least three of levels 2 to 18 UP by the tool's own rule in two of three windows, within six
+  hours of the phase's start (about 5,600 steps). Then the leg runs on.
+- The needle is expected to move LITTLE while the ceiling is at 18: three quarters of it is levels 27
+  to 32, which this leg does not ask on own codes. A flat needle here is not by itself a failure.
+- WEAK: one or two coarse levels up, or a move in one window only. The owner decides: keep it, or raise
   the share to 0.25, one change, by the file.
-- FLAT for six hours: this share of own lessons does not move the printer. Tell the owner. Touch nothing.
-- Expected, and not a fault: the lesson's loss rises by a few tenths at the switch, because an own
-  lesson is a harder lesson; and the served share wobbles round 12.5 in a window, a window being about
-  a hundred micro-batches.
+- FLAT for six hours: this share of own lessons does not move the coarse levels. Tell the owner. Touch
+  nothing.
+- The ceiling rises, by the owner's word, when the levels under it stand right in the exam.
+- Expected, and not a fault: the lesson's loss rises a little at the switch, because an own lesson is a
+  harder lesson; and the served share wobbles round 12.5 in a window, a window being about a hundred
+  micro-batches.
 
-## 8. What is not claimed
+## 9. What is not claimed
 
 That it works. Nothing here has been run for more than twelve steps. Check 7 read 1.9 in 500 steps on a
 smaller model and was never run longer. The leg's reading, by the rule above, is the only thing that can
