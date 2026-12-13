@@ -171,8 +171,9 @@ reason. The page was opened in the owner's Firefox on the run's own model-metric
 | `printer week the end` (`f7a1703d538a`) | 19 Dec, 22:00 | one turn; it fills section 9 |
 | `printer week: did the room answer` (`e74b528a5bce`) | 13 Dec, 08:40, once, done | one small turn, read only |
 | `printer week: did the room answer 2` (`c6a5863b47d6`) | 13 Dec, 18:40, once | one small turn, read only |
+| `printer week: the verdict at eighteen hours` (`995f31fbcd38`) | 13 Dec, 18:50, once | one small turn, read only |
 
-All eight deliver into the owner's chat and nowhere else. No other channel is connected on this machine: a test
+All nine deliver into the owner's chat and nowhere else. No other channel is connected on this machine: a test
 line sent to `all` at 01:34 and to `telegram` at 01:37 both resolved to no target, while the jobs looked armed
 in the scheduler's list. A third test line, sent on the chat's road at 01:42, arrived. So the watchdog's lines
 appear in the chat at the owner's next turn, or when he reopens it; they are not a push to a phone.
