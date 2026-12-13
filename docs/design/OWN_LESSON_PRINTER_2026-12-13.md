@@ -193,6 +193,17 @@ code meets a setting it does not know and stops the run. The phase's set carries
 
 ## 8. The reading rule of the leg, written before any number
 
+- The yardstick is the owner's (13 December, about 21:55): "the scale of learning can be less the direction
+  has to satisfy"; "not learning in 1 hour is okk not learning in 2.5 or more is a signal". A small rise
+  counts. The direction is read on floors 2 to the ceiling, by the tool's verdicts over the exams since the
+  switch: LEARNING when no floor is DOWN, or more are UP than DOWN. NOT LEARNING when two or more are DOWN,
+  or none is UP and at least one is DOWN.
+- He also ruled: "let it run till the switch point and if it does not change significantly anyways we need
+  to trigger the second fix". So the alarm ladder's second fix (alpha 1, every level the same weight in
+  class) is NOT held back to keep the leg single-change. If the alarm stays quiet by a lucky wobble of the
+  needle and the direction is not learning, the look applies that fix by hand, through the door.
+- After a cut the row file keeps the rows of the thrown away steps. The rows of a phase are those after the
+  first row that carries the phase's mark; never draw a window by step number alone.
 - The start: the levels 2 to the ceiling as the tool reads them at the switch. On 13 December at step
   36,500, in the exam: floor 2 at 50 of 100 and floor 10 at 32, with floors 3 to 8 near 30.
 - Read with the one tool only: `uv run python scripts/codec_v2_progress.py --printer --levels 60`, and
