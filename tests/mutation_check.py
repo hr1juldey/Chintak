@@ -81,6 +81,17 @@ PAGE_MUTANTS = {
         "scripts/codec_v2_progress.py",
         [('PRINTER_LAUNCH_LINE = re.compile(r"^=== \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d launch", re.M)',
           'PRINTER_LAUNCH_LINE = re.compile(r"^=== ", re.M)  # THE MUTANT: every banner line is a launch')]),
+    "m18_a_level_that_moves_on_any_shift_at_all": (
+        "scripts/codec_v2_progress.py",
+        [("bar = PRINTER_LEVEL_SIGMA * wobble * (2.0 * (1.0 + phi) / (1.0 - phi) / m) ** 0.5",
+          "    bar = 0.0  # THE MUTANT: every shift of the typical value counts, however small")]),
+    "m19_a_wobble_that_forgets_the_reading_s_own_noise": (
+        "scripts/codec_v2_progress.py",
+        [("wobble = (sum(d * d for d in diffs) / len(diffs)) ** 0.5 / 2 ** 0.5",
+          "    wobble = (sum(d * d for d in diffs) / len(diffs)) ** 0.5  # THE MUTANT: the root mean square is the wobble")]),
+    "m20_every_level_judged_as_one_that_merely_jitters": (
+        "scripts/codec_v2_progress.py",
+        [("phi = _persist(vals)", "    phi = 0.0  # THE MUTANT: a level that walks is judged as one that jitters")]),
 }
 
 

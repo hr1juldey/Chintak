@@ -135,6 +135,26 @@ from the trainer's own stamped lines, the exam's and the checkpoint's seconds in
 last launch count: the dead minutes of a relaunch are never read as training time, and for its first window or two
 the pace says it is not read.
 
+The owner, 13 December, 11:15: "Some levels are going up, some levels are in the middle are going down,
+other middle layers are going up. What is happening?" Two parameters answer that from the same exam rows:
+
+```
+uv run python scripts/codec_v2_progress.py --printer --levels 40                         # every level over the last 40 exams
+uv run python scripts/codec_v2_progress.py --printer --levels 1000 --levels-plot out.svg  # the whole run, as one drawing
+```
+
+A level is UP or DOWN only when the change of its typical value (the mean of its last third of the window
+against the mean of its first third) is more than three times what its own wobble would shift it by chance,
+widened when the level walks. Everything else is FLAT, however its last jump looks. The page also says how
+many codes a level's reading rests on: levels 1, 2 and 6 rest on 48 codes, so one code is 2.08 points; that
+is the up and down the eye sees on the dashboard. Read on 13 December at 11:39 (204 exams, step 0 to
+20,100): over the whole run 29 levels up (2 to 18, and small ones among 22 to 35) and none down; over the
+last 40 exams (step 16,200 on) 48 flat, none up, none down. The drawings are
+`docs/research/LEVELS_WHOLE_RUN_2026-12-13.svg` and `docs/research/LEVELS_LAST_40_EXAMS_2026-12-13.svg`
+(opened in the owner's Firefox at 11:42). Rule: believe a level that moves in more than one window; a lone
+mover at the edge of its bar is chance, since 48 levels are judged at once. Tests are in
+`tests/test_codec_v2_progress.py`; wrong copies m18 to m20 in `tests/mutation_check.py`.
+
 The dashboard is MLflow at `http://127.0.0.1:5020`, experiment 19, `chintak.printer`. The live run is
 `bd0f50a9ee984629ace53208be94d32b`. The first launch of the night, `bb37ff6d602b`, is marked KILLED with the
 reason. The page was opened in the owner's Firefox on the run's own model-metrics tab.
@@ -198,3 +218,6 @@ Until then it holds nothing.
    `scripts/preflight_g1c.py` or `scripts/g1c_nib_train.py` before rerunning such a script.
 6. A stop by the guard's `stop` word does not save a checkpoint first: it costs up to the hour, like a cut. The
    codebook's trainer saved on a stop as well (5 December); the printer does not yet.
+7. The level reading (section 6) was built on 13 December at 11:40 on the owner's question. What it says of
+   the run so far: the early rise of levels 2 to 18 is real and happened in the first part of the run; over
+   the last 40 exams (step 16,200 to 20,100) no level moved beyond its own jumping. The needle agrees: flat.

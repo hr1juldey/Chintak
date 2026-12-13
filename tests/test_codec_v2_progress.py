@@ -841,3 +841,92 @@ def test_the_printer_flag_prints_the_page_and_the_json(tmp_path, capsys):
     (run / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     assert P.main(["--printer", str(run)]) == 0
     assert "the lesson asks levels 1 to 48 of 48: A, every level" in capsys.readouterr().out
+
+
+def level_rows(series: dict) -> list:
+    """Exam rows 100 steps apart: the needle 2.5 throughout and one line a level."""
+    return [{"step": 100 * i, "sketch_codes_right_percent": 2.5, "hole_tokens_right_percent": 2.0,
+             **{f"level_{k}_codes_right_percent": v[i] for k, v in series.items()}} for i in range(12)]
+
+
+def test_a_level_moves_only_when_its_change_beats_what_its_own_wandering_would_drift():
+    """The owner, 13 Dec: some levels up, some middle ones down: progress or noise? Level 1 rises a point an
+    exam (up); level 2 wanders two points either way and ends on a jump of four (flat: the change of its typical
+    value is half a point, under its bar); level 3 falls a point an exam (down); level 4 never
+    changes (flat, and nothing divides by zero)."""
+    wander = [10, 12, 10, 12, 10, 12, 10, 12, 10, 12, 10, 14]
+    t = P.level_trends(level_rows({1: [10 + i for i in range(12)], 2: wander, 3: [20 - i for i in range(12)], 4: [7.0] * 12}), exams=12)
+    assert t["exams"] == 12 and (t["from_step"], t["to_step"]) == (0, 1100)
+    assert [t["levels"][k]["verdict"] for k in (1, 2, 3, 4)] == ["up", "flat", "down", "flat"]
+    assert (t["up"], t["down"], t["flat"]) == ([1], [3], [2, 4])
+    assert t["levels"][1]["change"] == 11.0 and t["levels"][1]["net"] == 8.0 and t["levels"][1]["first"] == 10.0
+    assert t["levels"][1]["last"] == 21.0 and t["levels"][1]["bar"] == 1.5
+    assert t["levels"][2]["change"] == 4.0 and t["levels"][2]["net"] == 0.5 and t["levels"][2]["wobble"] == pytest.approx(1.595, abs=0.001)
+    assert t["levels"][4]["change"] == 0.0 and t["levels"][4]["net"] == 0.0 and t["levels"][4]["wobble"] == 0.0 and t["levels"][4]["bar"] == 0.0
+
+
+def test_a_level_that_walks_is_held_to_a_wider_bar_than_one_that_merely_jitters():
+    """The persistence of a level is read from what a straight line through it leaves over: a slow wave keeps most
+    of it (a wide bar); an alternation keeps none, and the reading is never negative and never above 0.9. How many
+    codes a level rests on is read from the smallest step its reading ever took: 6.25 points is one code in 16; a
+    step too fine to tell from the rounding (under a fifth of a point) is not read."""
+    assert P._persist([0, 1, 2, 1, 0, -1, -2, -1, 0, 1, 2, 1]) > 0.3
+    assert P._persist([1, -1, 1, -1, 1, -1, 1, -1]) == 0.0
+    assert P._persist([0, 0, 0, 0, 0, 0]) == 0.0
+    assert P._level_codes([18.75, 12.5, 25.0, 6.25, 18.75]) == 16
+    assert P._level_codes([50.0, 50.0]) is None and P._level_codes([2.0, 2.47, 2.53, 3.1]) is None
+
+
+def test_an_arch_is_flat_where_the_same_shift_in_a_jittering_level_would_be_a_move():
+    """An arch: up fast, then walking slowly back. Its typical value moved 2.5, which is over the bar a merely
+    jittering level would get (three times its wobble by the square root of two over four); but a level that walks
+    is held to a wider bar, and under that bar the arch is flat."""
+    arch = [10, 12, 14, 16, 18, 20, 19, 18, 17, 16, 15, 14]
+    v = P._level_verdict(arch, arch)
+    assert v["net"] == 2.5 and v["wobble"] == pytest.approx(1.087, abs=0.001)
+    assert v["bar"] > 3.0 * v["wobble"] * (2.0 / 4) ** 0.5 and v["verdict"] == "flat"
+
+
+def test_a_level_with_too_few_exams_is_not_read_and_the_window_says_how_many_it_got():
+    """Four exams are the least a level can be judged on. Fewer: not read, and in no list. No exam rows at all:
+    an empty reading whose count says zero, never a guess."""
+    rows = level_rows({5: [10 + i for i in range(12)]})
+    short = P.level_trends(rows, exams=3)
+    assert short["exams"] == 3 and short["levels"][5]["verdict"] == "not read"
+    assert (short["up"], short["down"], short["flat"]) == ([], [], [])
+    assert P.level_trends([], exams=12) == {"exams": 0, "from_step": None, "to_step": None, "levels": {}, "up": [], "down": [], "flat": []}
+    assert P.level_trends(rows, exams=0)["exams"] == 0
+
+
+def test_the_levels_flag_prints_each_level_s_verdict_on_the_page_and_in_the_json(tmp_path, capsys):
+    """--levels N on the printer page: the two levels the fake run carries never move, so both are flat; the page
+    says over how many exams it read them; without --printer the flag is refused."""
+    run = write_printer(tmp_path)
+    assert P.main(["--printer", str(run), "--exams", "2", "--levels", "5"]) == 0
+    page = capsys.readouterr().out
+    assert "levels over the last 5 exams (step 800 to 1,200): 2 read, 0 up, 0 down, 2 flat" in page
+    assert "  flat: levels 32, 48" in page
+    assert P.main(["--printer", str(run), "--levels", "5", "--json"]) == 0
+    j = json.loads(capsys.readouterr().out)
+    assert j["levels_trend"]["flat"] == [32, 48] and j["levels_trend"]["exams"] == 5
+    with pytest.raises(SystemExit) as refused:
+        P.main(["--levels", "5"])
+    assert refused.value.code == 2 and "--levels goes with --printer" in capsys.readouterr().err
+
+
+def test_the_levels_as_a_picture_is_one_drawing_with_a_panel_a_level(tmp_path, capsys):
+    """--levels-plot writes one drawing: a panel a level, each stamped with its verdict and, where it is known, how
+    many codes the level rests on; two marks show the typical value at each end of the window. The page says where
+    it wrote. Without --levels the flag is refused."""
+    rows = level_rows({1: [10 + i for i in range(12)], 2: [7.0] * 12})
+    drawing = P.levels_svg(P.level_trends(rows, exams=12, keep=True))
+    assert drawing.startswith("<svg") and drawing.rstrip().endswith("</svg>") and drawing.count('class="panel"') == 2
+    assert drawing.count(">UP<") == 1 and drawing.count(">FLAT<") == 1 and ">DOWN<" not in drawing
+    run = write_printer(tmp_path)
+    out = tmp_path / "levels.svg"
+    assert P.main(["--printer", str(run), "--levels", "5", "--levels-plot", str(out)]) == 0
+    assert out.read_text().count('class="panel"') == 2
+    assert f"the levels as a picture: {out}" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as refused:
+        P.main(["--printer", str(run), "--levels-plot", str(out)])
+    assert refused.value.code == 2 and "--levels-plot goes with --levels" in capsys.readouterr().err

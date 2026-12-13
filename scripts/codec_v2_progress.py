@@ -1189,6 +1189,81 @@ def _printer_by_level(row: dict) -> dict:
     return {"coarse_1_32": _r3(sum(coarse) / len(coarse)) if coarse else None, "fine_33_48": _r3(sum(fine) / len(fine)) if fine else None}
 
 
+PRINTER_LEVEL_SIGMA = 3.0   # a level counts as moving only when the change of its typical value is more than this
+                            # many times what its own wobble would shift it by chance (the owner, 13 Dec)
+
+
+def _level_codes(history: list) -> int | None:
+    """How many codes a level's reading rests on, read from the smallest step the reading has ever taken over the
+    run: 6.25 points is one code in 16. A step under a fifth of a point cannot be told from the rounding: None."""
+    uniq = sorted({round(float(v), 2) for v in history})
+    gaps = [b - a for a, b in zip(uniq[:-1], uniq[1:], strict=True) if b - a > 0.0]
+    grain = min(gaps) if gaps else None
+    return round(100.0 / grain) if grain is not None and grain >= 0.2 else None
+
+
+def _persist(vals: list) -> float:
+    """How much of a level a straight line through it leaves over: the correlation of what is left between two
+    exams. Near 0 for a level that merely jitters, near 0.9 for one that walks. Never negative, never above 0.9."""
+    xs = list(range(len(vals)))
+    mx, my = mean(xs), mean(vals)
+    vx = sum((x - mx) ** 2 for x in xs)
+    slope = sum((x - mx) * (v - my) for x, v in zip(xs, vals, strict=True)) / vx if vx else 0.0
+    res = [v - (my + slope * (x - mx)) for x, v in zip(xs, vals, strict=True)]
+    den = sum(r * r for r in res)
+    return min(0.9, max(0.0, sum(a * b for a, b in zip(res[:-1], res[1:], strict=True)) / den)) if den > 1e-12 else 0.0
+
+
+def _level_verdict(vals: list, history: list) -> dict:
+    """One level over the window. change: where it began against where it is. net: the change of its typical value,
+    the mean of its last third against the mean of its first third, so one jump cannot move it. wobble: the root
+    mean square of its change between two exams, less the half of it that is the reading's own noise. bar: what
+    its typical value would shift by chance, PRINTER_LEVEL_SIGMA times, widened when the level walks (by its
+    persistence). A level moves only when its net beats its bar: up, or down; everything else is flat, however its
+    last jump looks. Four exams are the least it is judged on."""
+    out = {"first": _r3(vals[0]) if vals else None, "last": _r3(vals[-1]) if vals else None, "change": None, "net": None,
+           "wobble": None, "bar": None, "codes": _level_codes(history), "verdict": "not read"}
+    if len(vals) < 4:
+        return out
+    diffs = [b - a for a, b in zip(vals[:-1], vals[1:], strict=True)]
+    wobble = (sum(d * d for d in diffs) / len(diffs)) ** 0.5 / 2 ** 0.5
+    m = max(1, len(vals) // 3)
+    net = mean(vals[-m:]) - mean(vals[:m])
+    phi = _persist(vals)
+    bar = PRINTER_LEVEL_SIGMA * wobble * (2.0 * (1.0 + phi) / (1.0 - phi) / m) ** 0.5
+    verdict = "flat" if abs(net) <= bar else ("up" if net > 0 else "down")
+    return dict(out, change=_r3(vals[-1] - vals[0]), net=_r3(net), wobble=_r3(wobble), bar=_r3(bar), verdict=verdict)
+
+
+def level_trends(exam_rows: list, exams: int = 20, keep: bool = False) -> dict:
+    """Each level over the last `exams` exams (the owner, 13 Dec: some levels up, some middle ones down: progress,
+    or noise?). A level counts as moving only when the change of its typical value beats its bar (_level_verdict);
+    everything else is flat, however big its last jump looks. The levels are those the last exam row carries.
+    keep: also each level's readings over the window, for the drawing; never in the JSON. No exam row: an empty
+    reading whose count says zero, never a guess."""
+    out = {"exams": 0, "from_step": None, "to_step": None, "levels": {}, "up": [], "down": [], "flat": []}
+    if keep:
+        out["series"] = {}
+    rows = exam_rows[-exams:] if exams > 0 else []
+    out["exams"] = len(rows)
+    if not rows:
+        return out
+    out["from_step"], out["to_step"] = rows[0].get("step"), rows[-1].get("step")
+    ks = sorted({int(k[PRINTER_LEVEL[0]:-PRINTER_LEVEL[1]]) for k in rows[-1]
+                 if k.startswith("level_") and k.endswith("_codes_right_percent")})
+    for k in ks:
+        key = f"level_{k}_codes_right_percent"
+        hist = [r[key] for r in exam_rows if r.get(key) is not None]
+        vals = hist[-exams:] if exams > 0 else []
+        out["levels"][k] = _level_verdict(vals, hist)
+        if keep:
+            out["series"][k] = vals
+    out["up"] = [k for k in ks if out["levels"][k]["verdict"] == "up"]
+    out["down"] = [k for k in ks if out["levels"][k]["verdict"] == "down"]
+    out["flat"] = [k for k in ks if out["levels"][k]["verdict"] == "flat"]
+    return out
+
+
 def _printer_phase(phases: list, idx, step: int) -> dict:
     """The phase the run is in, by the row's own index; nothing is guessed when the file is not read."""
     cur = phases[idx] if idx is not None and 0 <= idx < len(phases) else None
@@ -1241,7 +1316,7 @@ def _printer_flags(s: dict) -> list:
     return out + ([f"a beam fired: {', '.join(s['beams'])}"] if s["beams"] else [])
 
 
-def printer_summary(run: Path, exams: int = 8, now: float | None = None) -> dict:
+def printer_summary(run: Path, exams: int = 8, now: float | None = None, levels: int = 0, plot: Path | None = None) -> dict:
     """A printer run (scripts/writer_exp/printer_train.py: rows.jsonl, run.log, gym.toml, gym_changes.jsonl,
     summary.json): where it is, the lesson it asks, the needle, the pace and the road ahead. A number that cannot
     be read stays None: never a zero, never a guess."""
@@ -1261,6 +1336,7 @@ def printer_summary(run: Path, exams: int = 8, now: float | None = None) -> dict
          "needle": _printer_needle(exam_rows), "hole_tokens": _r3(exam_rows[-1].get("hole_tokens_right_percent")) if exam_rows else None,
          "loss": _r3(live[-1].get("train_loss_codes_nats")) if live else None,
          "by_level": _printer_by_level(exam_rows[-1]) if exam_rows else {"coarse_1_32": None, "fine_33_48": None},
+         "levels_trend": level_trends(exam_rows, levels, keep=plot is not None) if levels > 0 else None,
          "pace": dict(_printer_pace(clock, rows, int(args.get("window") or 100)), pages_a_second=live[-1]["pages_a_second"] if live else None),
          "stale_hours": None, "beams": _printer_beams(rows), "changes": _printer_changes(read_jsonl(run / "gym_changes.jsonl")),
          "n_exams": len(exam_rows), "exams": [_printer_exam(e) for e in (exam_rows[-exams:] if exams > 0 else [])],
@@ -1289,6 +1365,94 @@ def _printer_kind(s: dict) -> str:
     return "A, every level" if top >= k else "B, the sketch alone"
 
 
+def _show_levels(t: dict) -> None:
+    """The levels over the window: those that moved, the flat ones, the largest moves among the flat, and the level
+    that rests on the fewest codes."""
+    print(f"levels over the last {t['exams']} exams (step {_i(t['from_step'])} to {_i(t['to_step'])}): {len(t['levels'])} read, "
+          f"{len(t['up'])} up, {len(t['down'])} down, {len(t['flat'])} flat; a level moves only when the change of its typical value beats its bar")
+    for k in t["up"] + t["down"]:
+        v = t["levels"][k]
+        print(f"  level {k}: {v['verdict']}, {v['first']} -> {v['last']}; its typical value moved {sg(v['net'])} (wobble {v['wobble']}, the bar {v['bar']})")
+    print(f"  flat: levels {', '.join(str(k) for k in t['flat'])}" if t["flat"] else "  flat: none")
+    near = sorted(t["flat"], key=lambda k: -abs(t["levels"][k]["net"] or 0.0))[:3]
+    if near:
+        print("  the largest moves among the flat, each under its bar: "
+              + "; ".join(f"level {k} {sg(t['levels'][k]['net'])} (bar {t['levels'][k]['bar']})" for k in near))
+    few = sorted((v["codes"], k) for k, v in t["levels"].items() if v["codes"])
+    if few:
+        c, k = few[0]
+        print(f"  level {k} rests on the fewest codes, {c}: one code is {_n(100.0 / c)} points, so one code moving is what an up or a down looks like there")
+
+
+SVG_COLORS = {"up": "#1a7f37", "down": "#b42318", "flat": "#5b6470", "not read": "#9aa1ab"}
+
+
+def _svg_panel(t: dict, k, x0: int, y0: int, pw: int, ph: int, top: int, bottom: int, left: int) -> str:
+    """One level's panel: its border, its number, its verdict, its line over the window, the two marks of its typical
+    value at the ends of the window, its height scale at the left edge, and how many codes it rests on."""
+    v, series = t["levels"][k], t.get("series", {}).get(k, [])
+    iw, ih = pw - left - 8, ph - top - bottom
+    high = max(series) * 1.08 if series and max(series) > 0 else 1.0
+
+    def px(i: int) -> float:
+        return x0 + left + iw * i / max(1, len(series) - 1)
+
+    def py(val: float) -> float:
+        return y0 + top + ih * (1.0 - val / high)
+
+    marks = ""
+    if series:
+        m = max(1, len(series) // 3)
+        marks = (f'<line x1="{px(0):.1f}" x2="{px(m - 1):.1f}" y1="{py(mean(series[:m])):.1f}" y2="{py(mean(series[:m])):.1f}" '
+                 f'stroke="#1d4ed8" stroke-width="3"/>'
+                 f'<line x1="{px(len(series) - m):.1f}" x2="{px(len(series) - 1):.1f}" y1="{py(mean(series[-m:])):.1f}" '
+                 f'y2="{py(mean(series[-m:])):.1f}" stroke="#ea580c" stroke-width="3"/>')
+    points = " ".join(f"{px(i):.1f},{py(val):.1f}" for i, val in enumerate(series))
+    note = (f"rests on {v['codes']} codes; one code is {_n(100.0 / v['codes'])} points" if v["codes"]
+            else "rests on more codes than the reading can tell")
+    return (f'<g class="panel"><rect x="{x0}" y="{y0}" width="{pw}" height="{ph}" fill="#fbfbfb" stroke="#d9dce1"/>'
+            f'<text x="{x0 + 8}" y="{y0 + 20}" font-size="15" font-weight="bold" fill="#111">L{k}</text>'
+            f'<text x="{x0 + pw - 8}" y="{y0 + 20}" font-size="14" font-weight="bold" fill="{SVG_COLORS[v["verdict"]]}" '
+            f'text-anchor="end">{v["verdict"].upper()}</text>'
+            f'<polyline points="{points}" fill="none" stroke="#222" stroke-width="1.3"/>{marks}'
+            f'<text x="{x0 + left - 5}" y="{y0 + top + ih + 4}" font-size="10" fill="#777" text-anchor="end">0</text>'
+            f'<text x="{x0 + left - 5}" y="{y0 + top + 4}" font-size="10" fill="#777" text-anchor="end">{high:.1f}</text>'
+            f'<text x="{x0 + 8}" y="{y0 + ph - 8}" font-size="11" fill="#555">{note}</text></g>')
+
+
+def levels_svg(t: dict) -> str:
+    """The levels as one drawing a browser opens: a panel a level, in order. Plain text and no library, so nothing
+    here fails on a machine without a plotting package."""
+    pw, ph, top, bottom, left, gap, cols = 236, 150, 30, 26, 36, 8, 8
+    ks = sorted(t["levels"], key=int)
+    width, height = cols * (pw + gap) + gap, 100 + max(1, -(-len(ks) // cols)) * (ph + gap) + gap
+    return "\n".join(
+        [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
+         f'font-family="Atkinson Hyperlegible, Verdana, DejaVu Sans, sans-serif">',
+         f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
+         f'<text x="14" y="28" font-size="21" font-weight="bold" fill="#111">every level of the printer: step '
+         f'{_i(t["from_step"])} to {_i(t["to_step"])}, {_i(t["exams"])} exams</text>',
+         '<text x="14" y="50" font-size="13" fill="#222">A level is stamped UP or DOWN only when the change of its '
+         'typical value beats what its own jumping explains. Everything else is FLAT.</text>',
+         '<text x="14" y="70" font-size="13" fill="#222">Each panel has its own height scale, the two numbers at its '
+         'left edge. One exam is one point of the line.</text>',
+         '<line x1="14" x2="40" y1="82" y2="82" stroke="#1d4ed8" stroke-width="3"/>'
+         '<text x="46" y="86" font-size="12" fill="#222">typical value at the start of the window</text>',
+         '<line x1="300" x2="326" y1="82" y2="82" stroke="#ea580c" stroke-width="3"/>'
+         '<text x="332" y="86" font-size="12" fill="#222">typical value at the end of it</text>']
+        + [_svg_panel(t, k, gap + (i % cols) * (pw + gap), 100 + (i // cols) * (ph + gap), pw, ph, top, bottom, left)
+           for i, k in enumerate(ks)]) + "\n</svg>\n"
+
+
+def _write_levels_picture(t: dict | None, path: Path | None) -> None:
+    """The levels as one drawing at the path asked for; the page is told where on its error stream, so a JSON page
+    stays pure JSON. Nothing to draw: nothing written, nothing said."""
+    if path is None or not t or not t["exams"]:
+        return
+    path.write_text(levels_svg(t))
+    print(f"the levels as a picture: {path}", file=sys.stderr)
+
+
 def show_printer(s: dict) -> None:
     """The printer's page: what must be heard first, then where the run is, the needle, the pace and the road."""
     st, ph, n, p, r = s["steps"], s["phase"], s["needle"], s["pace"], s["road"]
@@ -1309,6 +1473,9 @@ def show_printer(s: dict) -> None:
     print(f"the hole's tokens: {_n(s['hole_tokens'])} of 100; the loss {_n(s['loss'])} nats a code")
     b = s["by_level"]
     print(f"by level, the last exam: coarse 1 to 32 mean {_n(b['coarse_1_32'])}; fine 33 to 48 mean {_n(b['fine_33_48'])}")
+    t = s.get("levels_trend")
+    if t and t["exams"]:
+        _show_levels(t)
     pace = (f"pace: {_n(p['pages_a_second'], 4)} pages a second; {_n(p['seconds_a_step'])} s a step, a window of {_i(s['window'])} "
             f"updates {_n(p['window_seconds'])} s (the exam and the checkpoint included), over the last {p['windows']} windows")
     print(pace)
@@ -1356,10 +1523,18 @@ def main(argv=None) -> int:
     ap.add_argument("--kinds", nargs="?", type=int, const=500, default=None, help="the loss of every lesson by kind (kinds.jsonl): the first window of steps against the last; the window in steps (default 500)")
     ap.add_argument("--e2e", action="store_true", help="read a B run (rows.jsonl, exams.jsonl, exam_final.json, summary.json): B's page; the run folder or the newest under runs/e2e")
     ap.add_argument("--printer", action="store_true", help="read a printer run (rows.jsonl, run.log, gym.toml, summary.json): the printer's page; the run folder or the newest under runs/printer")
+    ap.add_argument("--levels", type=int, default=0, help="with --printer: each level over the last N exams, up, down or flat against its own wobble (default 0 = off)")
+    ap.add_argument("--levels-plot", type=Path, default=None, help="with --levels: also write the levels as one drawing (an SVG a browser opens) at this path")
     a = ap.parse_args(argv)
     hours = a.hours if a.hours == "seg" else (None if float(a.hours) == 0 else float(a.hours))
     if a.kinds is not None and int(a.kinds) < 1:
         ap.error("--kinds takes a window in steps, 1 or more")
+    if a.levels < 0:
+        ap.error("--levels takes a number of exams, 0 or more")
+    if a.levels and not a.printer:
+        ap.error("--levels goes with --printer")
+    if a.levels_plot is not None and a.levels <= 0:
+        ap.error("--levels-plot goes with --levels")
     if a.kinds is not None:
         show_or_json(kinds_summary(Path(a.run) if a.run else ROOT / "runs" / "writer_v1", int(a.kinds)), a.json)
         return 0
@@ -1367,7 +1542,9 @@ def main(argv=None) -> int:
         show_e2e_or_json(e2e_summary(_e2e_run(a.run), a.exams), a.json)
         return 0
     if a.printer:
-        show_printer_or_json(printer_summary(_printer_run(a.run), a.exams), a.json)
+        s = printer_summary(_printer_run(a.run), a.exams, levels=a.levels, plot=a.levels_plot)
+        _write_levels_picture(s["levels_trend"], a.levels_plot)
+        show_printer_or_json(s, a.json)
         return 0
     if a.writer:
         whours: float | None = None if a.hours == "seg" or hours is None else float(hours)
