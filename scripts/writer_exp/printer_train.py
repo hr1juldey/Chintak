@@ -57,7 +57,7 @@ IST = PT0.IST
 # What this build reads from the gym's file. A setting it does not read stops the run at launch: a knob
 # that does nothing is worse than none (the owner: it must never go on silently).
 READ = {"run": {"window_steps"}, "optim": set(LC.OPTIM_KEYS), "walk": {"mode", "temperature"},
-        "corruption": {"hi", "lo"}, "signals": {"kind", "enabled", "weight", "alpha", "asked", "top_level", "own_share"}}
+        "corruption": {"hi", "lo"}, "signals": {"kind", "enabled", "weight", "alpha", "asked", "top_level", "own_share", "own_upto"}}
 STRICT = ("run", "optim", "walk", "corruption", "pull_up", "plasticity")
 
 
@@ -88,6 +88,7 @@ class Readings:
     asked: str = "hole"
     top_level: int | None = None           # the last level the lesson asks for. Not written: every level (the paper)
     own_share: float = 0.0                 # the share of micro-batches taught on the generator's OWN codes in the hole (0: none)
+    own_upto: int = 0                      # the last level an OWN lesson asks (the ceiling): the coarse floors first (the owner, 13 Dec)
     clip: float = 1.0
     weight_decay: float = 0.1
     lr_scale: float = 1.0
@@ -109,14 +110,16 @@ class Readings:
                    hole_sizes=tuple(int(x) for x in (sizes or SIZES)),
                    warmup=(int(o["warmup"]) if o.get("warmup") is not None else None),
                    top_level=(int(s["top_level"]) if s.get("top_level") is not None else None),
-                   own_share=float(s.get("own_share", 0.0)))
+                   own_share=float(s.get("own_share", 0.0)),
+                   own_upto=(int(s["own_upto"]) if s.get("own_upto") is not None else 0))
 
     def in_words(self) -> str:
         own = "" if self.lr is None else f" x{self.lr:g}"
         asks = "every level" if self.top_level is None else f"levels 1 to {self.top_level}"
+        ceiling = f", asking the levels 1 to {self.own_upto}" if self.own_upto else ""
         return (f"the codes weigh {self.weight:g}; corruption {self.corrupt_hi:g} at level 1 falling to {self.corrupt_lo:g} "
                 f"at the last; alpha {self.alpha:g}; asked: {self.asked}; asks {asks}; clip {self.clip:g}; weight decay {self.weight_decay:g}; "
-                f"learning rate x{self.lr_scale:g}{own}; walk {self.walk}; own lessons {self.own_share:g} of the micro-batches")
+                f"learning rate x{self.lr_scale:g}{own}; walk {self.walk}; own lessons {self.own_share:g} of the micro-batches{ceiling}")
 
 
 def level_weights(read: Readings, levels: list) -> list[float]:
@@ -153,9 +156,11 @@ def readings_problem(cfg: dict, k: int) -> list[str]:
         bad, read = level_problem(cfg, k), Readings.from_config(cfg)
     except (TypeError, ValueError) as e:
         return [f"signal {SIGNAL}: a reading is not a number: {e}"]
-    if not bad and read.own_share > 0 and asked_levels(read, k)[-1] < 2:
-        bad.append(f"signal {SIGNAL}: own_share {read.own_share:g}, but the lesson asks for one level only: "
-                   "an own lesson needs a level above the walked ones")
+    if not bad and read.own_share > 0:
+        top = asked_levels(read, k)[-1]
+        if not 2 <= read.own_upto <= top:
+            bad.append(f"signal {SIGNAL}: own_share {read.own_share:g}, but own_upto {read.own_upto}: an own lesson asks a last "
+                       f"level from 2 to the lesson's last ({top}), since a level needs one below it to stand on")
     return bad
 
 
@@ -169,12 +174,12 @@ def release_levels(release: Path) -> int:
 
 
 def lesson_call(model, inp: dict, teacher: list, read: Readings, levels: list, k: int, scale: float, info: dict,
-                below: int = 0) -> None:
-    """What one micro-batch asks of the loss: the levels the file names, no more, and none at or under `below`
-    (an own lesson: the generator wrote those levels itself, and they are its conditioning, not its lesson).
-    Read at the window, so an edit of the last level asked lands at the next window like every other setting,
-    with no stop."""
-    which = [lev for lev in asked_levels(read, k) if lev > int(below)]
+                upto: int = 0) -> None:
+    """What one micro-batch asks of the loss: the levels the file names, no more; in an OWN lesson (`upto` above
+    zero) only the levels 1 to the ceiling, each over the generator's own codes below it, the truth as labels.
+    Read at the window, so an edit of the ceiling or of the last level asked lands at the next window like
+    every other setting, with no stop."""
+    which = [lev for lev in asked_levels(read, k) if not int(upto) or lev <= int(upto)]
     PR.printer_loss(model, inp, teacher, level_weights(read, levels), which, backward_each=True,
                     scale=scale, ask_all=read.asked == "all", info=info)
 
@@ -299,19 +304,19 @@ def lesson_plan(seed: int, step: int, n_train: int, pages: int, sizes=SIZES, jud
             for i, p in enumerate(pick)]
 
 
-def own_depths(seed: int, step: int, share: float, n_micro: int, top: int) -> list[int]:
-    """How deep each micro-batch of one update walks on its OWN codes (0: the teacher's codes below, the lesson
-    as before). A pure function of (seed, step, share, n_micro, top) from a generator of its own: the same run
-    draws the same lessons, the corruption's draws never move, and a share of zero draws nothing at all. One
-    depth for each micro-batch, so the two lists always meet."""
+def own_flags(seed: int, step: int, share: float, n_micro: int) -> list[bool]:
+    """Which micro-batches of one update are OWN lessons (the teacher's codes below in the others, the lesson as
+    before). A pure function of (seed, step, share, n_micro) from a generator of its own: the same run draws the
+    same lessons, the corruption's draws never move, and a share of zero draws nothing at all. One flag for each
+    micro-batch, so the two lists always meet."""
     if not 0.0 <= float(share) <= 1.0:
         raise ValueError(f"own share {share}: 0 to 1")
     if int(n_micro) < 1:
         return []
-    if float(share) <= 0 or int(top) < 2:
-        return [0] * int(n_micro)
+    if float(share) <= 0:
+        return [False] * int(n_micro)
     rng = DT.seeded_rng("printer-own", seed, step)
-    return [rng.randint(1, int(top) - 1) if rng.random() < float(share) else 0 for _ in range(int(n_micro))]
+    return [rng.random() < float(share) for _ in range(int(n_micro))]
 
 
 def guard_batch(info: dict, step: int) -> None:
@@ -574,36 +579,41 @@ class Run:
             z = PD.frames_of(self.rel.model._encode_pre_quant, x, spans, self.pad_id)
         return PD.page_inputs(self.vq, codes, z, PD.level_masks_batch(spans, self.levels, FRAME), self.levels)
 
-    def micro(self, model, read: Readings, plan, scale: float, info: dict, own: int = 0) -> None:
+    def micro(self, model, read: Readings, plan, scale: float, info: dict, own: bool = False) -> None:
         """One micro-batch: the conditioning codes corrupted (the paper, Algorithm 1, step 2), the true codes
         kept as labels, the loss sent backward a level at a time, for the levels the file asks and no more.
-        `own` above zero is an OWN lesson (the owner, 13 Dec): the generator first writes the hole's codes of
-        the levels 1 to `own` itself, and the lesson asks for the levels above, over what it wrote."""
+        `own` is an OWN lesson (the owner, 13 Dec: copy the exam exactly, coarse first): the exam done slowly
+        with the answer marked. The generator first writes the hole's codes of the levels 1 to under the
+        ceiling itself, by the exam's own walk, over the true codes everywhere else; then every level under the
+        ceiling is asked over exactly what it read in that walk, the truth as labels."""
         model.train()
         idx = self.train_idx[np.asarray([p for p, _ in plan])]
         spans = [s for _, s in plan]
         codes = self.bank[torch.as_tensor(idx)].to(self.dev)
-        shown = PR.corrupt_codes(codes, self.levels, read.corrupt_hi, read.corrupt_lo, self.n_codes, self.gen)
-        inp, shown = self.inputs(shown, self.pool[idx], spans), TG.split_codes(shown, self.levels)
         if own:
-            inp, shown = self.walked(model, inp, shown, read, own)
+            inp = self.walked(model, codes, self.pool[idx], spans, read)
+        else:
+            shown = PR.corrupt_codes(codes, self.levels, read.corrupt_hi, read.corrupt_lo, self.n_codes, self.gen)
+            inp = self.inputs(shown, self.pool[idx], spans)
         with autocast_ctx(self.dev, self.amp):
             lesson_call(model, inp, TG.split_codes(codes, self.levels), read, self.levels, self.K, scale, info,
-                        below=own)
+                        upto=int(read.own_upto) if own else 0)
 
-    def walked(self, model, inp: dict, shown: list, read: Readings, depth: int) -> tuple[dict, list]:
+    def walked(self, model, codes, pages_np, spans, read: Readings) -> dict:
         """An OWN lesson's first half: the exam's own walk, call for call (soft or hard as the file says, in
-        eval mode, no gradient), over the levels 1 to `depth`. Back comes what the asked levels read: the
-        walk's latent under them, its own codes in the hole, the lesson's conditioning everywhere else."""
-        was = model.training
+        eval mode, no gradient), from level 1 up to under the ceiling `own_upto`, over the TRUE codes everywhere
+        outside the hole. Back come the inputs of the levels 1 to the ceiling: each one exactly what it read in
+        the walk, its own codes below it in the hole and nothing handed."""
+        was, upto = model.training, int(read.own_upto)
+        inp = self.inputs(codes, pages_np, spans)
         model.eval()
         try:
             with autocast_ctx(self.dev, self.amp):
-                out = PR.walk(model, self.vq, inp, shown, list(range(1, int(depth) + 1)),
+                out = PR.walk(model, self.vq, inp, TG.split_codes(codes, self.levels), list(range(1, upto)),
                               soft=read.walk == "soft", temperature=read.temperature)
         finally:
             model.train(was)
-        return PR.carry_inputs(self.vq, inp, shown, int(depth) + 1, out["z_hat"], out["x"]), out["codes"] + shown[int(depth):]
+        return {**inp, "x": out["xs"] + list(inp["x"][upto:])}
 
     def fit_micro(self, model, read: Readings) -> int:
         """The most pages that fit on the card at once, found by trying."""
@@ -749,13 +759,13 @@ class Run:
                 g["lr"], g["weight_decay"] = lr_, self.read.weight_decay
             t_step = time.time()
             opt.zero_grad(set_to_none=True)
-            depths = own_depths(a.seed, step, self.read.own_share, -(-len(plan) // micro), asked_levels(self.read, self.K)[-1])
-            for s, depth in zip(range(0, len(plan), micro), depths, strict=True):
+            flags = own_flags(a.seed, step, self.read.own_share, -(-len(plan) // micro))
+            for s, own in zip(range(0, len(plan), micro), flags, strict=True):
                 info: dict = {}
-                self.micro(model, self.read, plan[s:s + micro], 1.0 / int(a.pages), info, own=depth)
+                self.micro(model, self.read, plan[s:s + micro], 1.0 / int(a.pages), info, own=own)
                 guard_batch(info, step)
                 train_ce, train_units = train_ce + info["ce"], train_units + info["units"]
-                own_n, micro_n = own_n + (depth > 0), micro_n + 1
+                own_n, micro_n = own_n + own, micro_n + 1
             torch.nn.utils.clip_grad_norm_(model.parameters(), self.read.clip)
             opt.step()
             state["step"], state["examples"] = step, state["examples"] + len(plan)

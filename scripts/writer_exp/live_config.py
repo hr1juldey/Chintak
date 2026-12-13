@@ -111,6 +111,8 @@ def validate(cfg: dict, frozen: dict | None = None) -> list[str]:
             bad.append(f"signal {name}: alpha 0 to 1")
         if not 0.0 <= _num(bad, f"signal {name}: own_share", s.get("own_share", 0.0), 0.0) <= 1.0:
             bad.append(f"signal {name}: own_share 0 to 1")
+        if s.get("own_upto") is not None and _int(bad, f"signal {name}: own_upto", s["own_upto"], 0) < 0:
+            bad.append(f"signal {name}: own_upto 0 or more")
         if s.get("asked", "hole") not in ("hole", "all"):
             bad.append(f"signal {name}: asked is hole or all")
         if s.get("top_level") is not None and _int(bad, f"signal {name}: top_level", s["top_level"], 1) < 1:

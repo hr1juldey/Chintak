@@ -49,20 +49,24 @@ TRAIN_MUTANTS = {
           "        return since_save >= 6.0 * float(save_minutes)  # THE MUTANT: ten saves an hour")]),
     "m21_an_own_lesson_drawn_even_when_the_share_is_zero": (
         "scripts/writer_exp/printer_train.py",
-        [("if float(share) <= 0 or int(top) < 2:",
-          "    if int(top) < 2:  # THE MUTANT: a share of zero still draws")]),
-    "m22_an_own_lesson_that_asks_for_the_levels_it_walked": (
+        [("if float(share) <= 0:",
+          "    if False:  # THE MUTANT: a share of zero still draws")]),
+    "m22_an_own_lesson_whose_ceiling_is_forgotten": (
         "scripts/writer_exp/printer_train.py",
-        [("which = [lev for lev in asked_levels(read, k) if lev > int(below)]",
-          "    which = asked_levels(read, k)  # THE MUTANT: the walked levels are asked again over the generator's own codes")]),
+        [("which = [lev for lev in asked_levels(read, k) if not int(upto) or lev <= int(upto)]",
+          "    which = asked_levels(read, k)  # THE MUTANT: the ceiling is forgotten and every level is asked")]),
     "m23_a_model_left_in_the_walk_s_mode": (
         "scripts/writer_exp/printer_train.py",
         [("model.train(was)",
           "            pass  # THE MUTANT: the model is left in the walk's mode")]),
-    "m24_a_lesson_whose_first_asked_level_reads_the_teacher_s_latent": (
+    "m24_a_lesson_whose_levels_read_the_teacher_s_codes_below": (
+        "scripts/writer_exp/printer_train.py",
+        [('return {**inp, "x": out["xs"] + list(inp["x"][upto:])}',
+          "        return inp  # THE MUTANT: the asked levels read the teacher's codes below, not their own")]),
+    "m27_a_walk_that_hands_each_level_the_teacher_s_input": (
         "scripts/writer_exp/printer.py",
-        [('out["x"][first - 1] = x',
-          "    pass  # THE MUTANT: the first asked level reads the teacher's latent, not the walk's")]),
+        [("xs.append(x)",
+          "        xs.append(inputs[\"x\"][k])  # THE MUTANT: a level is handed the teacher's input, not its own")]),
     "m25_a_hole_that_starts_the_page": (
         "scripts/writer_exp/printer_sizes.py",
         [("return DT.Span(a, a + int(size))",
@@ -127,6 +131,24 @@ def break_one_line(text: str, start: str, new_line: str) -> str:
     return "\n".join(lines)
 
 
+def broken_text(file: Path, edits) -> str:
+    """The file as the wrong copy would have it."""
+    text = file.read_text()
+    for start, new_line in edits:
+        text = break_one_line(text, start, new_line)
+    return text
+
+
+def why_it_does_not_load(text: str, file: Path) -> str:
+    """'' if the broken copy still loads, else Python's word. Seen twice on 13 December: a wrong copy
+    written so that the file cannot load catches nothing and proves nothing."""
+    try:
+        compile(text, str(file), "exec")
+        return ""
+    except SyntaxError as e:
+        return f"{e.msg} at line {e.lineno}"
+
+
 def fresh(name: str) -> Path:
     d = SCRATCH / name
     if d.exists():
@@ -172,14 +194,17 @@ caught = 0
 every = ([(name, "scripts/writer_exp/printer.py", idea) for name, idea in MUTANTS.items()]
          + [(name, file, idea) for name, (file, idea) in TRAIN_MUTANTS.items()]
          + [(name, file, idea) for name, (file, idea) in PAGE_MUTANTS.items()])
+for name, file, wrong_idea in every:                     # first, that every wrong copy still loads
+    edits = wrong_idea if isinstance(wrong_idea[0], tuple) else [wrong_idea]     # one line, or lines that belong together
+    why = why_it_does_not_load(broken_text(REPO / file, edits), REPO / file)
+    if why:
+        print(f"NO VERDICT: the wrong copy {name} does not load ({why}). A copy that cannot load proves nothing.")
+        raise SystemExit(1)
 for name, file, wrong_idea in every:
     d = fresh(name)
     f = d / file
     edits = wrong_idea if isinstance(wrong_idea[0], tuple) else [wrong_idea]     # one line, or lines that belong together
-    text = f.read_text()
-    for start, new_line in edits:
-        text = break_one_line(text, start, new_line)
-    f.write_text(text)
+    f.write_text(broken_text(f, edits))
     code, summary, failed, errored = run_tests(d)
     if failed:
         caught += 1

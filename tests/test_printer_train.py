@@ -7,6 +7,7 @@ from scripts.writer_exp import data as DT
 from scripts.writer_exp import live_config as LC
 from scripts.writer_exp import printer as PR
 from scripts.writer_exp import printer_train as PT
+from scripts.writer_exp import targets as TG
 from scripts.writer_exp.metrics_registry import Registry
 
 from tests.test_printer import _inp, _teachers, _tiny
@@ -164,57 +165,70 @@ def test_a_checkpoint_is_put_in_place_whole_and_a_failed_write_keeps_the_last_go
 
 
 def test_an_own_lesson_is_drawn_from_a_generator_of_its_own_and_a_share_of_zero_draws_nothing(monkeypatch):
-    """The share (the owner, 11 Dec: constant). A pure function of seed and step: the same step draws the
-    same depths and another step others. With the share at zero no generator is drawn at all, so the old
-    lesson stands bit for bit."""
+    """Which micro-batches of an update are OWN lessons (the owner, 11 Dec: a constant share). A pure function
+    of seed and step: the same step the same draw, another step another. With the share at zero no generator
+    is drawn at all, so the old lesson stands bit for bit."""
     def never(name, seed, step):
         raise AssertionError(f"a generator of {name} was drawn at a share of zero")
 
     monkeypatch.setattr(PT.DT, "seeded_rng", never)
-    assert PT.own_depths(42, 7, 0.0, 5, 32) == [0] * 5 and PT.own_depths(42, 7, 0.0, 5, 1) == [0] * 5
+    assert PT.own_flags(42, 7, 0.0, 5) == [False] * 5
     monkeypatch.undo()
-    assert PT.own_depths(42, 7, 0.5, 0, 32) == []
-    deep = PT.own_depths(42, 7, 1.0, 200, 32)
-    assert deep == PT.own_depths(42, 7, 1.0, 200, 32) and deep != PT.own_depths(42, 8, 1.0, 200, 32)
-    assert all(1 <= d <= 31 for d in deep) and len(set(deep)) > 20
-    drawn = [d for step in range(300) for d in PT.own_depths(42, step, 0.125, 4, 32)]
-    assert 0.075 < sum(d > 0 for d in drawn) / len(drawn) < 0.175                 # one in eight, over many steps
+    assert PT.own_flags(42, 7, 0.5, 0) == [] and PT.own_flags(42, 7, 1.0, 200) == [True] * 200
+    draw = PT.own_flags(42, 7, 0.5, 200)
+    assert draw == PT.own_flags(42, 7, 0.5, 200) and draw != PT.own_flags(42, 8, 0.5, 200)
+    assert 60 < sum(draw) < 140                                           # about half, in 200 draws
+    drawn = [own for step in range(300) for own in PT.own_flags(42, step, 0.125, 4)]
+    assert 0.075 < sum(drawn) / len(drawn) < 0.175                        # one in eight, over many steps
     for wrong in (-0.1, 1.5):
         with pytest.raises(ValueError, match="own share"):
-            PT.own_depths(42, 7, wrong, 4, 32)
+            PT.own_flags(42, 7, wrong, 4)
 
 
-def test_the_own_share_is_a_reading_and_the_door_can_refuse_it():
-    assert PT.Readings().own_share == 0.0
-    assert PT.Readings.from_config({"signals": {"ce_codes": {"own_share": 0.125}}}).own_share == 0.125
-    assert "own lessons 0.125 of the micro-batches" in PT.Readings(own_share=0.125).in_words()
-    good = {"signals": {"ce_codes": {"kind": "ce_codes", "own_share": 0.5, "top_level": 32}}}
+def test_the_own_share_and_its_ceiling_are_readings_and_the_door_can_refuse_them():
+    """The ceiling (the owner, 13 Dec: first the coarse, then the fine): an own lesson asks the levels 1 to it,
+    each over exactly its own codes below. The door refuses a share or a ceiling that is not a number, a
+    negative ceiling, and a share with a ceiling that leaves no level to ask or points above the lesson."""
+    assert PT.Readings().own_share == 0.0 and PT.Readings().own_upto == 0
+    plain, own = PT.Readings(own_share=0.125), PT.Readings(own_share=0.125, own_upto=18)
+    assert plain.in_words().endswith("own lessons 0.125 of the micro-batches")
+    assert own.in_words().endswith("own lessons 0.125 of the micro-batches, asking the levels 1 to 18")
+    read = PT.Readings.from_config({"signals": {"ce_codes": {"own_share": 0.125, "own_upto": 18}}})
+    assert read.own_share == 0.125 and read.own_upto == 18
+    good = {"signals": {"ce_codes": {"kind": "ce_codes", "own_share": 0.5, "own_upto": 18, "top_level": 32}}}
     assert PT.readings_problem(good, 48) == [] and PT.unread(good) == []
-    assert PT.unread_plan({"phases": [{"name": "p", "set": {"signals.ce_codes.own_share": 0.5}}]}) == []
-    alone = {"signals": {"ce_codes": {"kind": "ce_codes", "own_share": 0.5, "top_level": 1}}}
-    assert PT.readings_problem(alone, 48) == ["signal ce_codes: own_share 0.5, but the lesson asks for one level only: "
-                                              "an own lesson needs a level above the walked ones"]
-    word = {"signals": {"ce_codes": {"kind": "ce_codes", "own_share": "many"}}}
-    assert "signal ce_codes: own_share: a number, not 'many'" in LC.validate(word)
-    assert PT.readings_problem(word, 48)                                     # said, never a crash at a window
-    for wrong in (-0.5, 1.5):
-        assert "signal ce_codes: own_share 0 to 1" in LC.validate({"signals": {"ce_codes": {"kind": "ce_codes", "own_share": wrong}}})
+    both = {"signals.ce_codes.own_share": 0.5, "signals.ce_codes.own_upto": 18}
+    assert PT.unread_plan({"phases": [{"name": "p", "set": both}]}) == []
+    ce = {"kind": "ce_codes"}
+    assert "signal ce_codes: own_share: a number, not 'many'" in LC.validate({"signals": {"ce_codes": {**ce, "own_share": "many"}}})
+    assert "signal ce_codes: own_upto: a number, not 'many'" in LC.validate({"signals": {"ce_codes": {**ce, "own_upto": "many"}}})
+    assert "signal ce_codes: own_upto: a whole number, not 2.5" in LC.validate({"signals": {"ce_codes": {**ce, "own_upto": 2.5}}})
+    assert "signal ce_codes: own_upto 0 or more" in LC.validate({"signals": {"ce_codes": {**ce, "own_upto": -1}}})
+    assert "signal ce_codes: own_share 0 to 1" in LC.validate({"signals": {"ce_codes": {**ce, "own_share": -0.5}}})
     assert PT.readings_problem({}, 48) == []
+    assert PT.readings_problem({"signals": {"ce_codes": {"own_upto": 18}}}, 48) == []      # a ceiling without a share asks nothing
+    why = ": an own lesson asks a last level from 2 to the lesson's last (%s), since a level needs one below it to stand on"
+    low = {"signals": {"ce_codes": {**ce, "own_share": 0.5, "own_upto": 1}}}
+    assert PT.readings_problem(low, 48) == ["signal ce_codes: own_share 0.5, but own_upto 1" + why % 48]
+    high = {"signals": {"ce_codes": {**ce, "own_share": 0.5, "own_upto": 40, "top_level": 32}}}
+    assert PT.readings_problem(high, 48) == ["signal ce_codes: own_share 0.5, but own_upto 40" + why % 32]
+    assert PT.readings_problem({"signals": {"ce_codes": {**ce, "own_share": 0.5, "own_upto": "many"}}}, 48)   # said, never a crash
     assert PT.readings_problem({"signals": {"ce_codes": {"top_level": 64}}}, 48) == ["signal ce_codes: top_level 64: this codebook has 48 levels"]
 
 
-def test_in_an_own_lesson_the_loss_is_asked_for_the_levels_above_the_walked_ones_only(monkeypatch):
+def test_an_own_lesson_asks_the_levels_under_its_ceiling_and_the_plain_lesson_asks_every_level(monkeypatch):
     seen = []
     monkeypatch.setattr(PR, "printer_loss", lambda model, inp, teacher, weights, which, **kw: seen.append(list(which)))
-    PT.lesson_call(None, {}, [], PT.Readings(top_level=4), [1] * 4, 4, 1.0, {}, below=2)
+    PT.lesson_call(None, {}, [], PT.Readings(top_level=4), [1] * 4, 4, 1.0, {}, upto=2)
     PT.lesson_call(None, {}, [], PT.Readings(top_level=4), [1] * 4, 4, 1.0, {})
-    assert seen == [[3, 4], [1, 2, 3, 4]]
+    assert seen == [[1, 2], [1, 2, 3, 4]]                     # the coarse floors on their own; then the plain lesson
 
 
-def test_a_micro_batch_on_its_own_codes_uses_the_exam_s_own_walk_in_eval_mode_and_asks_what_is_above(monkeypatch):
-    """ONE walk, the exam's (the chronicle of 11 Dec: two roads disagreed over near ties): eval mode, no
-    gradient, the model back in the mode it was in, whatever happens. The loss is asked for the levels above
-    the depth. With the depth at zero none of this happens: the lesson is the old one, call for call."""
+def test_a_micro_batch_on_its_own_codes_is_the_exam_with_the_answer_marked(monkeypatch):
+    """The exam's own walk, call for call (soft or hard as the file says, in eval mode, no gradient), from level
+    1 up to under the ceiling, over the TRUE codes everywhere outside the hole. Every level under the ceiling is
+    then asked over exactly what it read in the walk: its own codes below it, the truth nowhere (the owner, 13
+    Dec). The model is back in the mode it was in, whatever happens. A plain micro-batch walks not at all."""
     model, tabs = tiny(levels=(1, 2, 8), seed=3)
     inp, _ = inputs_for((1, 2, 8))
     modes = []
@@ -223,26 +237,31 @@ def test_a_micro_batch_on_its_own_codes_uses_the_exam_s_own_walk_in_eval_mode_an
     S.dev, S.amp, S.vq = torch.device("cpu"), False, FakeVQ(tabs, levels=(1, 2, 8))
     S.train_idx, S.pool, S.n_codes, S.K, S.levels = np.array([0, 1]), np.zeros((2, 8), dtype=np.int64), 20, 3, [1, 2, 8]
     S.bank = torch.randint(0, 20, (2, 11), generator=torch.Generator().manual_seed(6))
-    S.gen, S.inputs = torch.Generator().manual_seed(0), (lambda shown_codes, pages, spans: inp)
-    read, plan, seen = PT.Readings(top_level=3, corrupt_hi=0.0, corrupt_lo=0.0, walk="hard"), [(0, DT.Span(2, 6)), (1, DT.Span(2, 6))], []
-    monkeypatch.setattr(PR, "printer_loss", lambda m_, inp_, teacher, weights, which, **kw: seen.append(list(which)))
-    S.micro(model, read, plan, 1.0, {}, own=2)
-    assert seen == [[3]] and modes == [False, False] and model.training       # two levels walked in eval mode, one asked
-    S.micro(model, read, plan, 1.0, {})
-    assert seen == [[3], [1, 2, 3]] and modes == [False, False]              # the old lesson: no walk at all
+    S.gen = torch.Generator().manual_seed(0)
+    S.inputs = lambda codes, pages_np, spans: inp
+    read, plan, seen, given = PT.Readings(top_level=3, corrupt_hi=0.0, corrupt_lo=0.0, walk="hard", own_upto=2), [(0, DT.Span(2, 6)), (1, DT.Span(2, 6))], [], []
 
-    shown = [torch.randint(0, 20, (2, n), generator=torch.Generator().manual_seed(5)) for n in (1, 2, 8)]
-    _, codes = S.walked(model, inp, shown, PT.Readings(walk="hard"), 2)
-    again = PR.walk(model.eval(), S.vq, inp, shown, [1, 2], soft=False)
-    assert all(torch.equal(a, b) for a, b in zip(codes[:2], again["codes"], strict=True))   # the exam's walk, call for call
-    assert torch.equal(codes[2], shown[2])                                   # above the depth: the lesson's own conditioning
+    def loss(m_, inp_, teacher, weights, which, **kw):
+        seen.append(list(which))
+        given.append([x.clone() for x in inp_["x"]])
+
+    monkeypatch.setattr(PR, "printer_loss", loss)
+    S.micro(model, read, plan, 1.0, {}, own=True)
+    assert seen == [[1, 2]] and modes == [False] and model.training    # one level walked in eval mode, two asked
+    again = PR.walk(model.eval(), S.vq, inp, TG.split_codes(S.bank, S.levels), [1], soft=False)
+    assert torch.equal(given[0][1], again["xs"][1]) and not torch.equal(given[0][1], inp["x"][1])   # level 2 on its own level 1
+    assert torch.equal(given[0][0], inp["x"][0]) and torch.equal(given[0][2], inp["x"][2])          # the rest as it was
+    modes.clear()                                                     # the test's own second walk is not the lesson's
+    S.micro(model, read, plan, 1.0, {})
+    assert seen == [[1, 2], [1, 2, 3]] and modes == []                 # the plain lesson: no walk, every level
 
     def broken(*a, **k):
         raise RuntimeError("the card's word")
 
+    model.eval()
     monkeypatch.setattr(PR, "walk", broken)
     with pytest.raises(RuntimeError, match="the card's word"):
-        S.walked(model, inp, shown, PT.Readings(walk="hard"), 1)
+        S.walked(model, S.bank, S.pool, DT.Span(2, 6), read)
     assert not model.training                                                 # left in the mode it was in, even then
 
 

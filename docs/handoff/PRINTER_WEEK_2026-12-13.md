@@ -226,8 +226,11 @@ Until then it holds nothing.
    tests"), not the paper's random corruption. Why: Check 4 of 10 December fell on random codes under the
    taught level (free writing 21.29 to 19.21 in 3,000 steps), and Check 7 of 11 December, the own codes
    lesson on the older writer, was never shown to work or to fail. The lesson is built and tested on the
-   processor (`docs/design/OWN_LESSON_PRINTER_2026-12-13.md`), off by default: with its share at zero the
-   lesson is the old one, digit for digit on the real geometry. It goes live only by the runbook in
+   processor (`docs/design/OWN_LESSON_PRINTER_2026-12-13.md`), off by default, and corrected the same
+   evening on the owner's word: it is the exam done slowly with the answer marked, coarse first, asking
+   only the levels up to a ceiling (`own_upto`). Its first shape, which asked mostly the upper levels with
+   the truth still under them, was never switched on. With its share at zero the lesson is the old one,
+   digit for digit on the real geometry. It goes live only by the runbook in
    `~/.hermes/plans/2026-12-13_164717-printer-own-lesson-and-scale.md`, Part E, by the owner's word. The
    live gym file was not touched. The power cut of about 16:36 cost about four minutes: the guard
    relaunched at 16:40:16 from step 29,500, and the resumed exam was the pre-cut one to the last digit.

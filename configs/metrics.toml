@@ -27,7 +27,7 @@ low = "The lessons show the teacher's codes below, as before the own lesson."
 
 [metric.own_lessons_served_percent]
 unit = "percent of micro-batches"
-meaning = "Micro-batches of the window that were taught on the generator's OWN codes: it wrote the hole's codes of the levels below a drawn depth itself, by the exam's own walk, and was asked for the levels above. Against every micro-batch served."
+meaning = "Micro-batches of the window that were taught on the generator's OWN codes: it wrote the hole's codes of the levels 1 to under the ceiling (signals.ce_codes.own_upto) itself, by the exam's own walk, and every level under the ceiling was asked over what it read there. Against every micro-batch served."
 high = "The share was served: the lessons stand on what the generator writes."
 low = "None or few were served: a window is a hundred micro-batches, so the share wobbles by a few points."
 
