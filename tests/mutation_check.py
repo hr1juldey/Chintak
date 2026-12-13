@@ -58,7 +58,7 @@ TRAIN_MUTANTS = {
     "m23_a_model_left_in_the_walk_s_mode": (
         "scripts/writer_exp/printer_train.py",
         [("model.train(was)",
-          "        pass  # THE MUTANT: the model is left in the walk's mode")]),
+          "            pass  # THE MUTANT: the model is left in the walk's mode")]),
     "m24_a_lesson_whose_first_asked_level_reads_the_teacher_s_latent": (
         "scripts/writer_exp/printer.py",
         [('out["x"][first - 1] = x',
