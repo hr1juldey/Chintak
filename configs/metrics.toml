@@ -19,6 +19,18 @@ meaning = "The last level the NEXT window's lesson asks for. The exam walks ever
 high = "Every level is asked: the fine levels are being taught too."
 low = "The sketch alone is asked: the levels above it are not taught yet."
 
+[metric.own_lessons_asked_percent]
+unit = "percent of micro-batches"
+meaning = "The share the gym's file asks for: micro-batches to be taught on the generator's OWN codes in the hole. The setting signals.ce_codes.own_share, in percent."
+high = "Many lessons stand on what the generator writes, as the exam does."
+low = "The lessons show the teacher's codes below, as before the own lesson."
+
+[metric.own_lessons_served_percent]
+unit = "percent of micro-batches"
+meaning = "Micro-batches of the window that were taught on the generator's OWN codes: it wrote the hole's codes of the levels below a drawn depth itself, by the exam's own walk, and was asked for the levels above. Against every micro-batch served."
+high = "The share was served: the lessons stand on what the generator writes."
+low = "None or few were served: a window is a hundred micro-batches, so the share wobbles by a few points."
+
 [metric.train_loss_codes_nats]
 unit = "nats a code"
 meaning = "Cross-entropy on codes, all levels, the true codes shown below, the window's mean."

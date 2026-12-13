@@ -222,3 +222,12 @@ Until then it holds nothing.
 7. The level reading (section 6) was built on 13 December at 11:40 on the owner's question. What it says of
    the run so far: the early rise of levels 2 to 18 is real and happened in the first part of the run; over
    the last 40 exams (step 16,200 to 20,100) no level moved beyond its own jumping. The needle agrees: flat.
+8. The second phase is to mean the own codes lesson (the owner, 13 December, about 16:30: "B with scales and
+   tests"), not the paper's random corruption. Why: Check 4 of 10 December fell on random codes under the
+   taught level (free writing 21.29 to 19.21 in 3,000 steps), and Check 7 of 11 December, the own codes
+   lesson on the older writer, was never shown to work or to fail. The lesson is built and tested on the
+   processor (`docs/design/OWN_LESSON_PRINTER_2026-12-13.md`), off by default: with its share at zero the
+   lesson is the old one, digit for digit on the real geometry. It goes live only by the runbook in
+   `~/.hermes/plans/2026-12-13_164717-printer-own-lesson-and-scale.md`, Part E, by the owner's word. The
+   live gym file was not touched. The power cut of about 16:36 cost about four minutes: the guard
+   relaunched at 16:40:16 from step 29,500, and the resumed exam was the pre-cut one to the last digit.

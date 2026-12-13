@@ -10,7 +10,7 @@ from pathlib import Path
 # Run from anywhere: uv run python tests/mutation_check.py. The copies are made under $CHINTAK_MUTANTS_DIR, else under $TMPDIR.
 REPO = Path(__file__).resolve().parents[1]                       # the repository this file lives in
 SCRATCH = Path(os.environ.get("CHINTAK_MUTANTS_DIR") or Path(os.environ.get("TMPDIR") or "/tmp") / "chintak_mutants")
-TESTS = ["tests/test_printer_unit.py", "tests/test_printer.py", "tests/test_printer_train.py", "tests/test_codec_v2_progress.py"]
+TESTS = ["tests/test_printer_unit.py", "tests/test_printer.py", "tests/test_printer_train.py", "tests/test_printer_sizes.py", "tests/test_codec_v2_progress.py"]
 MUTANTS = {
     "m1_a_corruption_that_can_return_the_true_code": (
         "other = other + (other >= part).long()", "        pass  # THE MUTANT: the true code may come back"),
@@ -47,6 +47,30 @@ TRAIN_MUTANTS = {
         "scripts/writer_exp/printer_train.py",
         [("return since_save >= 60.0 * float(save_minutes)",
           "        return since_save >= 6.0 * float(save_minutes)  # THE MUTANT: ten saves an hour")]),
+    "m21_an_own_lesson_drawn_even_when_the_share_is_zero": (
+        "scripts/writer_exp/printer_train.py",
+        [("if float(share) <= 0 or int(top) < 2:",
+          "    if int(top) < 2:  # THE MUTANT: a share of zero still draws")]),
+    "m22_an_own_lesson_that_asks_for_the_levels_it_walked": (
+        "scripts/writer_exp/printer_train.py",
+        [("which = [lev for lev in asked_levels(read, k) if lev > int(below)]",
+          "    which = asked_levels(read, k)  # THE MUTANT: the walked levels are asked again over the generator's own codes")]),
+    "m23_a_model_left_in_the_walk_s_mode": (
+        "scripts/writer_exp/printer_train.py",
+        [("model.train(was)",
+          "            pass  # THE MUTANT: the model is left in the walk's mode")]),
+    "m24_a_lesson_whose_first_asked_level_reads_the_teacher_s_latent": (
+        "scripts/writer_exp/printer.py",
+        [('out["x"][first - 1] = x',
+          "    pass  # THE MUTANT: the first asked level reads the teacher's latent, not the walk's")]),
+    "m25_a_hole_that_starts_the_page": (
+        "scripts/writer_exp/printer_sizes.py",
+        [("return DT.Span(a, a + int(size))",
+          "    return DT.Span(0, int(size))  # THE MUTANT: the hole starts the page")]),
+    "m26_a_sweep_that_leaves_the_judge_s_hole_changed": (
+        "scripts/writer_exp/printer_sizes.py",
+        [("PT.JUDGE_HOLE = own",
+          "        pass  # THE MUTANT: the judge's hole is left changed")]),
 }
 # The reading page (the progress tool's --printer): wrong ideas that would still print a page, in
 # scripts/codec_v2_progress.py. A page that lies is worse than no page: the owner reads it and decides.

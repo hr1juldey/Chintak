@@ -218,4 +218,18 @@ def walk(model, vq, inputs: dict, teacher: list, which, soft: bool = True, tempe
             expected = soft_embedding(logits, vq.embeddings[j].weight, temperature).to(embedded.dtype)
             embedded = embedded.masked_scatter(rows[..., None].expand_as(embedded), expected)
         z_hat, x = vq.get_next_autoregressive_input(j, z_hat, embedded)
-    return {"codes": codes, "z_hat": z_hat, "right": right, "units": units}
+    return {"codes": codes, "z_hat": z_hat, "x": x, "right": right, "units": units}   # x: what the level after the last would read
+
+
+def carry_inputs(vq, inputs: dict, shown: list, first: int, z_hat: torch.Tensor, x) -> dict:
+    """The inputs of an OWN lesson once `walk` has written the levels below `first` (1-based). The level
+    `first` reads the walk's last input; every level after it reads the conditioning codes `shown` over the
+    latent the walk left, which holds the generator's own codes in the hole. The loop is `page_inputs`'s own
+    (p1_codes.cum_latent without its first levels). A new dictionary comes back: the frame, the holes and the
+    lesson's own inputs are not touched."""
+    out = {**inputs, "x": list(inputs["x"])}
+    out["x"][first - 1] = x
+    for k in range(first, len(inputs["x"])):
+        j = k - 1
+        z_hat, out["x"][k] = vq.get_next_autoregressive_input(j, z_hat, vq.embeddings[j](shown[j]))
+    return out

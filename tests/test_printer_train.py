@@ -1,12 +1,16 @@
 """The printer trainer's hands, each on its own with no card (the plan's Task P8)."""
+import numpy as np
 import pytest
 import torch
 
+from scripts.writer_exp import data as DT
+from scripts.writer_exp import live_config as LC
 from scripts.writer_exp import printer as PR
 from scripts.writer_exp import printer_train as PT
 from scripts.writer_exp.metrics_registry import Registry
 
 from tests.test_printer import _inp, _teachers, _tiny
+from tests.test_printer_unit import FakeVQ, inputs_for, tiny
 
 CFG = {"signals": {"ce_codes": {"enabled": True, "weight": 2.0, "alpha": 1.0, "asked": "all"}},
        "corruption": {"hi": 0.5, "lo": 0.5}, "optim": {"clip": 0.5, "lr_scale": 2.0}, "walk": {"mode": "hard"}}
@@ -157,3 +161,92 @@ def test_a_checkpoint_is_put_in_place_whole_and_a_failed_write_keeps_the_last_go
         PT.save_checkpoint(path, {"step": 2})
     assert torch.load(path, weights_only=True) == {"step": 1}      # the last good one, whole
     assert not path.with_suffix(".tmp").exists()                   # and no half file left beside it
+
+
+def test_an_own_lesson_is_drawn_from_a_generator_of_its_own_and_a_share_of_zero_draws_nothing(monkeypatch):
+    """The share (the owner, 11 Dec: constant). A pure function of seed and step: the same step draws the
+    same depths and another step others. With the share at zero no generator is drawn at all, so the old
+    lesson stands bit for bit."""
+    def never(name, seed, step):
+        raise AssertionError(f"a generator of {name} was drawn at a share of zero")
+
+    monkeypatch.setattr(PT.DT, "seeded_rng", never)
+    assert PT.own_depths(42, 7, 0.0, 5, 32) == [0] * 5 and PT.own_depths(42, 7, 0.0, 5, 1) == [0] * 5
+    monkeypatch.undo()
+    assert PT.own_depths(42, 7, 0.5, 0, 32) == []
+    deep = PT.own_depths(42, 7, 1.0, 200, 32)
+    assert deep == PT.own_depths(42, 7, 1.0, 200, 32) and deep != PT.own_depths(42, 8, 1.0, 200, 32)
+    assert all(1 <= d <= 31 for d in deep) and len(set(deep)) > 20
+    drawn = [d for step in range(300) for d in PT.own_depths(42, step, 0.125, 4, 32)]
+    assert 0.075 < sum(d > 0 for d in drawn) / len(drawn) < 0.175                 # one in eight, over many steps
+    for wrong in (-0.1, 1.5):
+        with pytest.raises(ValueError, match="own share"):
+            PT.own_depths(42, 7, wrong, 4, 32)
+
+
+def test_the_own_share_is_a_reading_and_the_door_can_refuse_it():
+    assert PT.Readings().own_share == 0.0
+    assert PT.Readings.from_config({"signals": {"ce_codes": {"own_share": 0.125}}}).own_share == 0.125
+    assert "own lessons 0.125 of the micro-batches" in PT.Readings(own_share=0.125).in_words()
+    good = {"signals": {"ce_codes": {"kind": "ce_codes", "own_share": 0.5, "top_level": 32}}}
+    assert PT.readings_problem(good, 48) == [] and PT.unread(good) == []
+    assert PT.unread_plan({"phases": [{"name": "p", "set": {"signals.ce_codes.own_share": 0.5}}]}) == []
+    alone = {"signals": {"ce_codes": {"kind": "ce_codes", "own_share": 0.5, "top_level": 1}}}
+    assert PT.readings_problem(alone, 48) == ["signal ce_codes: own_share 0.5, but the lesson asks for one level only: "
+                                              "an own lesson needs a level above the walked ones"]
+    word = {"signals": {"ce_codes": {"kind": "ce_codes", "own_share": "many"}}}
+    assert "signal ce_codes: own_share: a number, not 'many'" in LC.validate(word)
+    assert PT.readings_problem(word, 48)                                     # said, never a crash at a window
+    for wrong in (-0.5, 1.5):
+        assert "signal ce_codes: own_share 0 to 1" in LC.validate({"signals": {"ce_codes": {"kind": "ce_codes", "own_share": wrong}}})
+    assert PT.readings_problem({}, 48) == []
+    assert PT.readings_problem({"signals": {"ce_codes": {"top_level": 64}}}, 48) == ["signal ce_codes: top_level 64: this codebook has 48 levels"]
+
+
+def test_in_an_own_lesson_the_loss_is_asked_for_the_levels_above_the_walked_ones_only(monkeypatch):
+    seen = []
+    monkeypatch.setattr(PR, "printer_loss", lambda model, inp, teacher, weights, which, **kw: seen.append(list(which)))
+    PT.lesson_call(None, {}, [], PT.Readings(top_level=4), [1] * 4, 4, 1.0, {}, below=2)
+    PT.lesson_call(None, {}, [], PT.Readings(top_level=4), [1] * 4, 4, 1.0, {})
+    assert seen == [[3, 4], [1, 2, 3, 4]]
+
+
+def test_a_micro_batch_on_its_own_codes_uses_the_exam_s_own_walk_in_eval_mode_and_asks_what_is_above(monkeypatch):
+    """ONE walk, the exam's (the chronicle of 11 Dec: two roads disagreed over near ties): eval mode, no
+    gradient, the model back in the mode it was in, whatever happens. The loss is asked for the levels above
+    the depth. With the depth at zero none of this happens: the lesson is the old one, call for call."""
+    model, tabs = tiny(levels=(1, 2, 8), seed=3)
+    inp, _ = inputs_for((1, 2, 8))
+    modes = []
+    model.register_forward_pre_hook(lambda mod, args: modes.append(mod.training))
+    S = PT.Run.__new__(PT.Run)
+    S.dev, S.amp, S.vq = torch.device("cpu"), False, FakeVQ(tabs, levels=(1, 2, 8))
+    S.train_idx, S.pool, S.n_codes, S.K, S.levels = np.array([0, 1]), np.zeros((2, 8), dtype=np.int64), 20, 3, [1, 2, 8]
+    S.bank = torch.randint(0, 20, (2, 11), generator=torch.Generator().manual_seed(6))
+    S.gen, S.inputs = torch.Generator().manual_seed(0), (lambda shown_codes, pages, spans: inp)
+    read, plan, seen = PT.Readings(top_level=3, corrupt_hi=0.0, corrupt_lo=0.0, walk="hard"), [(0, DT.Span(2, 6)), (1, DT.Span(2, 6))], []
+    monkeypatch.setattr(PR, "printer_loss", lambda m_, inp_, teacher, weights, which, **kw: seen.append(list(which)))
+    S.micro(model, read, plan, 1.0, {}, own=2)
+    assert seen == [[3]] and modes == [False, False] and model.training       # two levels walked in eval mode, one asked
+    S.micro(model, read, plan, 1.0, {})
+    assert seen == [[3], [1, 2, 3]] and modes == [False, False]              # the old lesson: no walk at all
+
+    shown = [torch.randint(0, 20, (2, n), generator=torch.Generator().manual_seed(5)) for n in (1, 2, 8)]
+    _, codes = S.walked(model, inp, shown, PT.Readings(walk="hard"), 2)
+    again = PR.walk(model.eval(), S.vq, inp, shown, [1, 2], soft=False)
+    assert all(torch.equal(a, b) for a, b in zip(codes[:2], again["codes"], strict=True))   # the exam's walk, call for call
+    assert torch.equal(codes[2], shown[2])                                   # above the depth: the lesson's own conditioning
+
+    def broken(*a, **k):
+        raise RuntimeError("the card's word")
+
+    monkeypatch.setattr(PR, "walk", broken)
+    with pytest.raises(RuntimeError, match="the card's word"):
+        S.walked(model, inp, shown, PT.Readings(walk="hard"), 1)
+    assert not model.training                                                 # left in the mode it was in, even then
+
+
+def test_a_row_holds_the_own_lesson_s_asked_and_served_shares():
+    row = PT.example_row({}, n_levels=3)
+    assert row["own_lessons_asked_percent"] is None and row["own_lessons_served_percent"] is None
+    assert PT.undeclared(row, Registry()) == []

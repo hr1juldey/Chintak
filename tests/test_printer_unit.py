@@ -279,3 +279,25 @@ def test_the_soft_walk_stamps_its_hard_codes_into_a_table_of_another_precision()
     full = PR.walk(m, FakeVQ(tabs), inp, teacher, [1, 2, 3], soft=True)
     assert all(torch.equal(a, b) for a, b in zip(out["codes"], full["codes"], strict=True))   # the same walk: every hard code the same
     assert torch.allclose(out["z_hat"].float(), full["z_hat"].float(), atol=0.06)   # and the same latent, to half precision
+
+
+def test_a_lesson_carried_on_from_the_walk_reads_what_the_walk_wrote():
+    """The own lesson (the owner, 13 Dec): the levels a micro-batch is asked for read the walk's latent, which
+    holds the generator's own codes in the hole, not the teacher's. The first asked level reads exactly the
+    walk's last input; each level after it reads the shown codes over that latent. The frame, the holes, the
+    levels below and the lesson's own inputs are left as they were."""
+    m, tabs = tiny(seed=12)
+    inp, teacher = inputs_for((1, 2, 4))
+    before = inp["x"][2].clone()
+    vq = FakeVQ(tabs)
+    m.eval()
+    two = PR.walk(m, vq, inp, teacher, [1, 2], soft=False)
+    out = PR.carry_inputs(vq, inp, teacher, 3, two["z_hat"], two["x"])
+    assert torch.equal(out["x"][2], two["x"]) and not torch.equal(out["x"][2], inp["x"][2])
+    one = PR.walk(m, vq, inp, teacher, [1], soft=False)
+    out2 = PR.carry_inputs(vq, inp, teacher, 2, one["z_hat"], one["x"])
+    z, x2 = vq.get_next_autoregressive_input(1, one["z_hat"], vq.embeddings[1](teacher[1]))
+    assert torch.equal(out2["x"][1], one["x"]) and torch.equal(out2["x"][2], x2)
+    assert torch.equal(out["x"][0], inp["x"][0]) and torch.equal(out["x"][1], inp["x"][1])
+    assert all(torch.equal(a, b) for a, b in zip(out["frame"] + out["hole"], inp["frame"] + inp["hole"], strict=True))
+    assert inp["x"][2] is not out["x"][2] and torch.equal(inp["x"][2], before)
