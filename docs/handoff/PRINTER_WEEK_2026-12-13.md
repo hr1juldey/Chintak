@@ -230,7 +230,17 @@ Until then it holds nothing.
    evening on the owner's word: it is the exam done slowly with the answer marked, coarse first, asking
    only the levels up to a ceiling (`own_upto`). Its first shape, which asked mostly the upper levels with
    the truth still under them, was never switched on. With its share at zero the lesson is the old one,
-   digit for digit on the real geometry. It goes live only by the runbook in
-   `~/.hermes/plans/2026-12-13_164717-printer-own-lesson-and-scale.md`, Part E, by the owner's word. The
-   live gym file was not touched. The power cut of about 16:36 cost about four minutes: the guard
+   digit for digit on the real geometry. It went live by the owner's word on 13 December at 21:04:32 IST. The
+   run was cut by hand at 20:48:43 (about 700 steps lost, the owner's allowance). The card's one test
+   passed in a minute on a copy of the saved point. The door said `refused: nothing` to the live file.
+   The run started again at 21:00:44 from step 36,400, after ten minutes of cooling. The first phase's
+   budget was cut to 36,400, so it ended at 36,500 and `sketch-paper` entered: own lessons 0.125 of the
+   micro-batches, asking the levels 1 to 10 (`own_upto` 10, the owner's number; where the first ceiling
+   sits is measured in section 4 of the design note), corruption 0.1/0.0 kept, the ladder's doubled
+   learning rate carried. First window: asked 12.5 of 100, served 14.0. So the third phase (A) begins
+   on 15 December some hours earlier than planned, if the first window's pace holds (173 seconds a
+   hundred steps, against 192 before). The reading rule is section 8 of the design note: the levels 2 to
+   the ceiling, harm above it. Two read only looks are armed, 13 December 23:25 and 14 December 03:15.
+   Read what is live from `gym.toml` with `gym.overlay.json`, never from the changes file. The power cut
+   of about 16:36 cost about four minutes: the guard
    relaunched at 16:40:16 from step 29,500, and the resumed exam was the pre-cut one to the last digit.
