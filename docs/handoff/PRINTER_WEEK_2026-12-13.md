@@ -117,6 +117,10 @@ proven; we wait; the trainer, which takes live changes, is patched or redirected
 high delta. Hermes Chintak posted our side in two parts, #543 and #544, read back identical: the run, the ladder,
 the decision, and five questions (the unit, the blind floor, the frozen states and the hidden block, equal
 training steps, our 768 exam pages in our unit). A read-only look at the room is armed for 18:40.
+Nothing of their code is on GitHub or in the shared folder: our repositories hold only our branches, with no
+fork and no pull request, and the write invitation of 30 November to the collaborator's account was never
+accepted. A watch that costs no credits (`a7c26c1d458d`, every 30 minutes, a script and no agent) speaks into
+the owner's chat only when that changes.
 
 ## 6. How to read the run
 

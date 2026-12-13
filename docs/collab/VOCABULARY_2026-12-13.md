@@ -66,3 +66,12 @@ Asked on 13 December as Q7 of #546: the code of Arms 0 to 6, as it ran, on a bra
 repository we can fetch, with its address and branch name posted. We bring it into a worktree here and read it.
 Access to our own repository (`https://github.com/hr1juldey/Chintak`) is the owner's to give. The table of 223
 rows was asked for as Q8. Until it arrives this section holds no address.
+
+What was found on 13 December at 10:55 IST, each fact read by a tool: neither of our two repositories
+(`hr1juldey/Chintak`, `hr1juldey/ncm`) holds a branch of theirs, a fork or a pull request; the only account that
+may push to them is `hr1juldey`; the owner's write invitation of 30 November to `steamed-p0tato` (Ariyan Basu)
+is still open; that account's public repositories show nothing pushed since 18 October (a private push would be
+invisible from here); in eighty-seven messages of theirs the only repository ever named is ours, which they
+fetch from; the shared folder `/work/chintak/` holds only our files. So their code of Arms 0 to 6 exists only on
+their own machine. A watch that uses no model (`~/.hermes/scripts/collab_push_watch.sh`, job `a7c26c1d458d`,
+every thirty minutes) reports a change in any of this into the owner's chat.
