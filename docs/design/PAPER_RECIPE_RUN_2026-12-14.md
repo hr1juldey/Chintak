@@ -97,7 +97,20 @@ work"), which is the own-codes lesson, as a second run against this one.
 
 ## 6. Time
 
-Measured by the card smoke before the launch; filled in below from its own lines.
+From the card smoke of 22:58 to 23:08, real size, from zero, two updates of 256 pages with three exams and the
+judge on the card: 410 seconds a window of two updates, 1.25 pages a second with the compile inside; 8 pages fit
+on the card at once at 48 levels, so an update is 32 micro-batches; the peak 10,191 MiB of 12,288, at the exam.
+The lesson's loss of a fresh model under this recipe is 4.15 nats a code (every code weighed alike, so the fine
+levels, the many, dominate). Before the first step the needle 0.452, ROUGE-L 1.29 of 100, the spelled text's
+perplexity 2.38 under GPT-2; after two updates ROUGE-L 1.76, perplexity 6.42.
+
+The steady seconds an update takes are not in the smoke (the compile hides them); the run's first windows will
+say. By the smoke's upper bound (205 seconds an update) and a lower one (the compile taking most of the window,
+about 60 seconds an update): the station of 500 updates in 8 to 28 hours, 2,500 in 1.7 to 6 days, 5,000 in 3.5 to
+12 days, 10,000 in 7 to 24 days. ESTIMATES, by arithmetic on the smoke; the one tool reads the truth from the
+trainer's own lines after the first window. The paper's whole budget of 250,000 updates of 256 pages (64 million
+pages) is about 150 days at even 5 pages a second: this card will not reach it. The stations are the honest
+horizon, and the first is tomorrow.
 
 ## 7. What would count as "something"
 

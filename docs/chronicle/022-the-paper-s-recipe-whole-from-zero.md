@@ -72,4 +72,8 @@ honest only if the rule above is kept.
 
 ## Time
 
-From the card smoke before the launch, and from the run's own first windows.
+From the card smoke before the launch: two updates of 256 pages with three exams and the judge in 410 seconds,
+the compile inside; 8 pages fit on the card at once; the peak 10,191 of 12,288 MiB. The steady seconds an update
+takes the run's own first windows will say; by arithmetic on the smoke, the station of 500 updates in 8 to 28
+hours and 10,000 in 7 to 24 days. The paper's whole budget, 64 million pages, is about 150 days on this card: the
+stations are the horizon.
