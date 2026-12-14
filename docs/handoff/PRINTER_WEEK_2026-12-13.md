@@ -16,7 +16,36 @@ day        1          2          3          4          5          6          7
            about one day         about two days            about four days
 ```
 
-Evidence: `configs/gym.week_2026-12-13.toml` (the three phases), `runs/printer/week_b_then_a/run.log`.
+Evidence: `configs/gym.week_2026-12-13.toml` (the three phases as planned), `runs/printer/week_b_then_a/run.log`.
+
+AS IT RUNS since 14 December 09:26. The owner's words of 13 and 14 December changed the plan above. Every
+change is lines in the live `gym.toml`, taken through the door with the run alive, and each is an accepted
+entry in `runs/printer/week_b_then_a/gym_changes.jsonl`:
+
+- The first phase was cut short at step 36,400. The second, `sketch-paper`, entered at step 36,500 on
+  13 December at 21:04:32 with the own codes lesson ON: one micro-batch in eight writes the hole on the
+  printer's own codes from level 1 and is asked for floors 1 to 10.
+- 14 December 01:41: the weight line, alpha 1 (every level the same weight), put in by hand.
+- 14 December 09:26: THE FORCING of floors 1 to 18. The class asks floors 1 to 18 only (`top_level` 18).
+  The weight line stays. The learning rate is doubled by hand (`optim.lr_scale` 2.0, since 09:51). The
+  alarm ladder is TELL ONLY: its list of fixes is empty and its last word is notify, so it can neither
+  fix nor stop. The sketch number cannot rise while floors 19 to 32 are untaught, and the alarm would
+  have fixed, and then stopped, the run for that. Put the list and the word back when the class asks
+  past 18 again (the four fixes are kept in a comment in the file).
+- The exam still walks all 48 levels. Floors 19 to 48 are not taught during the forcing and are expected
+  to read lower in the exam. That is not harm.
+- A step now takes 0.49 s (a window 51 s), three times faster than before, because only 18 floors are
+  asked. So a budget in steps is no longer a clock: count in hours.
+- The phase's budget is a backstop of 499,000 steps, about twelve hours after the two days the owner
+  named (to Wednesday 16 December about 09:30). The owner's plan after that: unlock ONE level at a
+  time, as things get better, by his word.
+- The run's step ceiling was 181,500 at its launch and, at this speed, ends the run near 01:40 on
+  15 December. Raising it is one number in `scripts/printer_launch.sh` and one relaunch. Asked of the
+  owner on 14 December at 09:55. A guard look at 00:30 holds the run right after a save if the ceiling
+  is still the old one, so that the nurse cannot loop on a finished run.
+
+Evidence: `runs/printer/week_b_then_a/gym.toml` with `gym.overlay.json` (what is live: read it the
+trainer's way, never from the changes file alone), `runs/printer/week_b_then_a/gym_changes.jsonl`.
 
 ## 2. The order this follows
 
