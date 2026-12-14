@@ -36,13 +36,16 @@ entry in `runs/printer/week_b_then_a/gym_changes.jsonl`:
   to read lower in the exam. That is not harm.
 - A step now takes 0.49 s (a window 51 s), three times faster than before, because only 18 floors are
   asked. So a budget in steps is no longer a clock: count in hours.
-- The phase's budget is a backstop of 499,000 steps, about twelve hours after the two days the owner
-  named (to Wednesday 16 December about 09:30). The owner's plan after that: unlock ONE level at a
-  time, as things get better, by his word.
-- The run's step ceiling was 181,500 at its launch and, at this speed, ends the run near 01:40 on
-  15 December. Raising it is one number in `scripts/printer_launch.sh` and one relaunch. Asked of the
-  owner on 14 December at 09:55. A guard look at 00:30 holds the run right after a save if the ceiling
-  is still the old one, so that the nurse cannot loop on a finished run.
+- The phase's budget is a BACKSTOP. A phase's budget is a count of steps from where that phase began
+  (`phases.due` reads `ran = step - phase_start`), so the 470,000 of `sketch-paper` is spent at step 506,500,
+  about Wednesday 16 December 21:30 at 0.49 s a step: twelve hours after the two days the owner named, so
+  that the switch to all 48 levels cannot come by itself before he has read the two day look. The owner's
+  plan after that: unlock ONE level at a time, as things get better, by his word.
+- The run's step ceiling (`--steps` in `scripts/printer_launch.sh`) is also the last step of the learning
+  rate's curve: a warm-up, then a cosine fall to a tenth. It was 181,500 at the launch and, at this speed,
+  would have ended the run near 02:00 on 15 December. Raised to 900,000 by the owner's word on 14 December
+  at 10:20, with one relaunch right after a save. With it the rate stays above 60 percent of its peak
+  through the two days of the forcing, then settles.
 
 Evidence: `runs/printer/week_b_then_a/gym.toml` with `gym.overlay.json` (what is live: read it the
 trainer's way, never from the changes file alone), `runs/printer/week_b_then_a/gym_changes.jsonl`.
