@@ -193,3 +193,41 @@ either way: the card was already full at eight pages a step. The meal changes
 how often the weights move for the same food, not how much food an hour brings.
 At this pace the 36th exam of the test falls at about 22:31, and the four-hour
 look at 23:45 will have about fifty.
+
+**22:15, the reading at 32 exams, and the end.** The lesson's loss fell from
+2.98 to 2.17 in 3,200 steps, 27 percent; the old meal had fallen 4 percent in
+25,000. The exam on the printer's own codes went the other way: over the 32
+exams since the relaunch, eight forced floors down (4, 7, 8, 10, 11, 15, 16,
+17), none up; before the meal change the same number of pages had read five up
+and one down. The needle 1.58. By the rule fixed above this is "not learning",
+and the mechanism was visible in the config's own words: the lesson shows the
+true codes below, the exam shows nothing, and a lesson learned faster leans
+harder on what the exam takes away. The owner's word at 22:20: "end it".
+Stopped at 22:29:03 from the save of 22:18:52 (step 136,700), relaunched at
+22:29:06 with 8 pages a step (pull request 12). Ten minutes of work lost.
+
+The owner's second thought that night, not an order: "only focusing on initial
+levels is also doing harm ... the upper levels are not being drained, they are
+frozen, they are degrading ... if others have done something and we are not
+doing that, there is a problem."
+
+**What the paper does, read that night.** Two things the week's phase B had set
+aside, each in the paper's own sentences. It trains "on all levels in one
+forward pass" (section 3.4): no level is ever frozen. And its "Conditioning
+Corruption" (section 3.4 and Appendix F.3): a fraction of the conditioning
+codes replaced by other codes of the same level, the labels kept clean, with
+"a linearly decreasing corruption rate across levels", the selected recipe at
+a mean rate of 0.50; "moderate corruption greatly improves generation quality".
+Phase B ran at 0.1 falling to 0.0, a tenth of that, by its own design ("the
+clean conditioning of the first phase"). F.3 names the week's wall in its first
+sentence: "During training, NCM uses teacher forcing and conditions on clean
+input codes; during inference, it conditions on its own generated codes. This
+difference creates opportunities for errors to accumulate across levels." And
+it names the own-codes lesson as its future work: "Corruption based on the
+model's actual errors may better match inference conditions; we leave this to
+future work." The paper's ablation of corruption is an 88.6M transformer, the
+printer's size, 10,000 steps of 1,024 sequences, on 128-token stories with a
+12-level tokenizer. It judges generation by the perplexity of the generated
+text under another model and by its entropy, never by exact agreement with one
+encoding. The week's needle, codes equal to the codebook's on a hole the model
+cannot see, is this project's own invention, and no paper claims it.
