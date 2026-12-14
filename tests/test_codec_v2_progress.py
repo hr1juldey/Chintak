@@ -734,6 +734,28 @@ def test_the_printer_page_reads_the_papers_judge_when_the_rows_carry_it_and_none
                                                "text_ppl": 3.0, "truth_ppl": 5.5}
 
 
+def test_the_printer_page_reads_the_models_grade_and_none_before_the_first_one(tmp_path):
+    """The model's grade on the printer page (15 December 2026, the owner's "do it like that"): from grades.jsonl, a
+    hole a line; the last exam graded whole, its best and where, the truth's own grade, the dollars over every line,
+    the incomplete ones included. An unreadable answer is not a zero in the mean. No grades: none, never a zero."""
+    run = write_printer(tmp_path)
+    none = {"step": None, "score": None, "valid": None, "fits": None, "holes": None, "best": None, "best_step": None,
+            "truth_score": None, "dollars": 0.0, "n_exams": 0}
+    assert P.printer_summary(run)["model_grade"] == none
+
+    def hole(step, score, valid, fits, read=True, cal=False, done=True, dollars=0.001):
+        return {"step": step, "hole": 0, "calibration": cal, "scored": read, "valid_code": valid, "fits": fits, "score": score,
+                "why": "", "tokens_in": 1600, "tokens_out": 80, "dollars": dollars, "complete": done}
+    rows = [hole(0, 9, 1, 1, cal=True), hole(50, 8, 1, 1), hole(50, 4, 0, 0), hole(50, 0, 0, 0, read=False),
+            hole(100, 2, 0, 1), hole(100, 2, 0, 0), hole(150, 5, 1, 0, done=False, dollars=0.01)]
+    (run / "grades.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert P.printer_summary(run)["model_grade"] == {"step": 100, "score": 2.0, "valid": 0, "fits": 1, "holes": 2, "read": 2,
+                                                     "best": 6.0, "best_step": 50, "truth_score": 9.0, "dollars": 0.016, "n_exams": 2}
+    rows = rows[:1]                                                 # only the calibration: spelled still none
+    (run / "grades.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert P.printer_summary(run)["model_grade"] == {**none, "truth_score": 9.0, "dollars": 0.001}
+
+
 def test_the_printer_page_reads_a_live_run_its_plan_its_needle_and_its_road(tmp_path):
     """Every number against what the fake run holds: the plan ends at 178,500 (42,500 + 84,500 + 51,500), the run
     is 1,200 steps into the first phase; the needle rose 2.5 over the last ten exams and sits on the floor; the

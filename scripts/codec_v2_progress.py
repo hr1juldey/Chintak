@@ -1320,6 +1320,43 @@ def _printer_judge(exam_rows: list) -> dict:
             "truth_ppl": _r3(scored[-1].get("truth_text_ppl"))}
 
 
+def _printer_model_grade(run: Path) -> dict:
+    """The model's grade (15 December 2026, the owner: "do it like that"): GLM-5.3-Flash, a bare call, reading what
+    the exam kept (scripts/writer_exp/paper_grade.py; grades.jsonl beside the run, a hole a line). The last exam
+    graded whole: the mean score of the holes that were read, how many parse and fit, the holes, the step; the best
+    and where; the truth's own grade (the calibration); the dollars spent over every line. A run with no grade
+    yet reads None, never a zero."""
+    none = {"step": None, "score": None, "valid": None, "fits": None, "holes": None, "best": None, "best_step": None,
+            "truth_score": None, "dollars": 0.0, "n_exams": 0}
+    f = run / "grades.jsonl"
+    if not f.is_file():
+        return none
+    exams, out = {}, {"dollars": 0.0}
+    for r in read_jsonl(f):
+        out["dollars"] += float(r.get("dollars") or 0.0)
+        if r.get("complete"):
+            exams.setdefault((int(r["step"]), bool(r.get("calibration"))), []).append(r)
+    if not exams:
+        return {**none, **out}
+
+    def one(rows: list) -> dict:
+        read = [x for x in rows if x.get("scored")]
+        return {"score": (sum(x["score"] for x in read) / len(read)) if read else None, "valid": sum(x["valid_code"] for x in read),
+                "fits": sum(x["fits"] for x in read), "holes": len(rows), "read": len(read)}
+
+    spelled = sorted((s, one(rs)) for (s, c), rs in exams.items() if not c)
+    truth = sorted((s, one(rs)) for (s, c), rs in exams.items() if c)
+    out.update(n_exams=len(spelled))
+    if spelled:
+        s, last = spelled[-1]
+        best = max(spelled, key=lambda t: (t[1]["score"] is not None, t[1]["score"] or 0))
+        out.update(step=s, **{k: _r3(v) if k == "score" else v for k, v in last.items()},
+                   best=_r3(best[1]["score"]), best_step=best[0])
+    if truth:
+        out["truth_score"] = _r3(truth[-1][1]["score"])
+    return {**none, **{k: v for k, v in out.items() if v is not None}}
+
+
 def _printer_flags(s: dict) -> list:
     """What a person must hear first, in plain words; an empty list when there is nothing to flag."""
     n, out = s["needle"], []
@@ -1356,6 +1393,7 @@ def printer_summary(run: Path, exams: int = 8, now: float | None = None, levels:
          "stale_hours": None, "beams": _printer_beams(rows), "changes": _printer_changes(read_jsonl(run / "gym_changes.jsonl")),
          "n_exams": len(exam_rows), "exams": [_printer_exam(e) for e in (exam_rows[-exams:] if exams > 0 else [])],
          "judge": _printer_judge(exam_rows),
+         "model_grade": _printer_model_grade(run),
          "end": {k: summ.get(k) for k in PRINTER_END} if summ else None}
     s["road"] = _printer_road(s["phase"], phases, s["steps"]["run"], s["pace"])
     s["stale_hours"] = _printer_stale(run, s["pace"]["window_seconds"], live, now or time.time())
@@ -1491,6 +1529,14 @@ def show_printer(s: dict) -> None:
         print(f"the judge (the paper's): the spelled hole's ROUGE-L {_n(j['rouge_l'])} of 100, its best {_n(j['rouge_l_best'])} "
               f"at step {_i(j['rouge_l_best_step'])}; the spelled text's perplexity {_n(j['text_ppl'])} against the "
               f"true text's {_n(j['truth_ppl'])} (lower is better text; read it beside ROUGE-L, repetition scores low too)")
+    m = s.get("model_grade") or {}
+    if m.get("score") is not None:
+        print(f"the model's grade (GLM-5.3-Flash, a bare call, on the holes the exam kept): the spelled hole scores {_n(m['score'])} "
+              f"of 10 at step {_i(m['step'])}, {_i(m['valid'])} of {_i(m['holes'])} parse, {_i(m['fits'])} fit; its best {_n(m['best'])} "
+              f"at step {_i(m['best_step'])}; the truth graded {_n(m.get('truth_score'))} of 10; {m['n_exams']} exam(s), "
+              f"${m['dollars']:.2f} spent")
+    else:
+        print("the model's grade: none yet (the grader reads the kept exams after a window; it waits out the 12 to 18 curfew)")
     print(f"the hole's tokens: {_n(s['hole_tokens'])} of 100; the loss {_n(s['loss'])} nats a code")
     b = s["by_level"]
     print(f"by level, the last exam: coarse 1 to 32 mean {_n(b['coarse_1_32'])}; fine 33 to 48 mean {_n(b['fine_33_48'])}")

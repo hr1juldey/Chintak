@@ -122,6 +122,26 @@ def test_the_exam_carries_the_papers_judge_and_says_none_never_zero(tmp_path):
         assert 0.0 <= r["hole_rouge_l_percent"] <= 100.0 and r["hole_text_ppl"] is None and r["truth_text_ppl"] is None
     assert json.loads((a / "args.json").read_text())["judge_model"] == "gpt2"
     assert all(PT.undeclared(r, Registry()) == [] for r in rows(a) + rows(b))
+    # WHAT THE EXAM SPELLED IS KEPT (the owner, 15 Dec: "Okay do it. Do it like that"): the model's grade reads it
+    # from the disk; the trainer never talks to the network. One file an exam; the truth is the page's own hole.
+    import torch
+    from transformers import AutoTokenizer
+    from scripts.writer_exp import paper_grade as PG
+    tok = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-Coder-1.5B")
+    for d in (a, b):
+        kept = sorted((d / "exams").glob("step_*.pt"))
+        steps = [int(f.stem.split("_")[1]) for f in kept]
+        assert steps == sorted({r["step"] for r in rows(d) if "hole_rouge_l_percent" in r}), steps
+        for f in kept:
+            ex = torch.load(f, weights_only=True)
+            n = ex["spelled"].shape[0]
+            assert ex["spelled"].dtype == torch.int32 and ex["spelled"].shape == (n, 640 - 384) == tuple(ex["truth"].shape)
+            assert tuple(ex["page"].shape) == (n, 1024) and ex["a"] == 384
+            assert torch.equal(ex["page"][:, 384:640].to(torch.int64), ex["truth"].to(torch.int64)), "the truth is the page's hole"
+        asked = []
+        s = PG.grade_exam(d, steps[0], lambda sys, u: (asked.append(u) or ('{"valid_code": 1, "fits": 1, "score": 9, "why": "ok"}',
+                                                                           {"prompt_tokens": 5, "completion_tokens": 2})), tok)
+        assert s["holes"] == n and len(asked) == n and "<<<HOLE>>>" in asked[0] and s["score_mean"] == 9 and s["dollars"] > 0
 
 
 def test_the_real_loop_takes_a_hand_edit_under_the_run(tmp_path):
