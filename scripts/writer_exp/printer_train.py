@@ -706,16 +706,19 @@ class Run:
         raise SystemExit("not even one page fits on the card at this size")
 
     @torch.no_grad()
-    def exam(self, model, read: Readings) -> dict:
+    def exam(self, model, read: Readings, step: int | None = None) -> dict:
         """THE NEEDLE. The printer walks all 48 levels on the judge pages' holes with nothing handed, its own
         codes feeding the next level. sketch_codes_right_percent: its coarse codes (levels 1 to 32) that equal
         the codebook's. Then the reader spells the hole and its tokens are counted.
         Every level is walked whatever the lesson asks (the owner, 12 Dec: B, then A). The coarse levels never
         look at the fine ones, so the needle is one quantity on both sides of a switch, and no true fine code
-        is ever handed to the reader: in B the token number reads LOW, and that is the truth about the product."""
+        is ever handed to the reader: in B the token number reads LOW, and that is the truth about the product.
+        WHAT IT SPELLED IS KEPT (the owner, 15 Dec: "Okay do it. Do it like that"): exams/step_*.pt holds the
+        spelled hole, the true hole and the page, so the model's grade (scripts/writer_exp/paper_grade.py) reads
+        them from the disk; the trainer itself never talks to the network, and a failing write is said, not fatal."""
         model.eval()
         right, units = [0] * self.K, [0] * self.K
-        tok_right, exact, spelled, truths = [], 0, [], []
+        tok_right, exact, spelled, truths, pages = [], 0, [], [], []
         for s in range(0, len(self.judge_pages), int(self.a.exam_batch)):
             sl = slice(s, s + int(self.a.exam_batch))
             pages_np = self.judge_pages[sl]
@@ -733,6 +736,7 @@ class Run:
             units = [a + int(b) for a, b in zip(units, out["units"], strict=True)]
             spelled.append(toks.cpu())
             truths.append(truth[:, JUDGE_HOLE.a:JUDGE_HOLE.b].cpu())
+            pages.append(np.asarray(pages_np, dtype=np.int32))
         sketch = sum(right[:32]) / max(1, sum(units[:32]))
         row = {"sketch_codes_right_percent": round(100.0 * sketch, 3),
                "hole_tokens_right_percent": round(100.0 * float(np.mean(tok_right)), 3),
@@ -741,7 +745,21 @@ class Run:
         # THE PAPER'S JUDGE (the owner, 14 Dec: data ours, recipe theirs): both measures on the spelled holes, once
         # for the whole exam, so the means are over holes and tokens and not over batches.
         row.update(self.judge.score(torch.cat(spelled), torch.cat(truths), self.rel.tokenizer))
+        if step is not None:
+            self.keep_exam(int(step), torch.cat(spelled), torch.cat(truths), pages, JUDGE_HOLE.a)
         return row
+
+    def keep_exam(self, step: int, spelled: torch.Tensor, truth: torch.Tensor, pages: list, a: int) -> None:
+        """exams/step_*.pt: what the exam spelled, the truth and the page, for the model's grade to read."""
+        try:
+            d = self.out / "exams"
+            d.mkdir(parents=True, exist_ok=True)
+            f = d / f"step_{step:09d}.pt"
+            torch.save({"spelled": spelled.to(torch.int32), "truth": truth.to(torch.int32),
+                        "page": torch.as_tensor(np.concatenate(pages) if pages else np.zeros((0, 0), dtype=np.int32)),
+                        "a": int(a)}, f)
+        except Exception as e:                                    # the needle is never lost for a kept file
+            self.say(f"THE EXAM: the spelled holes of step {step} could not be kept: {type(e).__name__}: {e}")
 
     def peak_mib(self) -> int | None:
         return int(torch.cuda.max_memory_allocated(self.dev) // 2**20) if self.amp else None
@@ -825,7 +843,7 @@ class Run:
         for name in shares:
             if name not in feeders:
                 self.say(f"source '{name}' has no feeder in this build: it serves nothing. Only the cached local pages serve.")
-        first = {"step": state["step"], **self.exam(model, self.read)}
+        first = {"step": state["step"], **self.exam(model, self.read, step=state["step"])}
         first_row = dict(example_row(self.gym.cfg if self.gym else {}, self.K), **first,
                          gym_config_version=self.gym.version if self.gym else None, gym_phase_index=state["phase"],
                          asked_top_level=self.lesson_top(), card_memory_peak_mebibytes=self.peak_mib())
@@ -870,7 +888,7 @@ class Run:
                 row[f"mix_{name}_asked_percent"] = asked
                 row[f"mix_{name}_served_percent"] = served if name in feeders else 0.0
             if step % int(a.exam_every) == 0 or step == int(a.steps):
-                row.update(self.exam(model, self.read))
+                row.update(self.exam(model, self.read, step=state["step"]))
             done = False
             try:
                 end_of_window(self.gym, state, row, self.out, self.say, live=live)
@@ -902,7 +920,7 @@ class Run:
         rows = self._rows()
         if rows and rows[-1].get("sketch_codes_right_percent") is None:     # a run that ended before an exam was due
             final = dict(example_row(self.gym.cfg if self.gym else {}, self.K), step=state["step"],
-                         examples_seen_count=state["examples"], gym_phase_index=state["phase"], **self.exam(model, self.read),
+                         examples_seen_count=state["examples"], gym_phase_index=state["phase"], **self.exam(model, self.read, step=state["step"]),
                          gym_config_version=self.gym.version if self.gym else None)
             final.update({f"mix_{k}_served_percent": 0.0 for k in mix_shares(self.gym.cfg if self.gym else NO_GYM)})
             self.add_cfg(final, self.live(self.last_lr))

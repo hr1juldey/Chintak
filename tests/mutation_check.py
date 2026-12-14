@@ -16,7 +16,8 @@ TESTS = ["tests/test_printer_unit.py", "tests/test_printer.py", "tests/test_prin
 TRACK_TESTS = ["tests/test_printer_track.py", "-k", "not the_real_loop"]
 # Every test file a scratch copy must carry: the lanes' own, and the ones they import.
 COPY_TESTS = sorted({t for t in TESTS} | {"tests/test_printer_track.py", "tests/test_printer_adversarial.py",
-                                          "tests/test_printer_integration.py", "tests/test_printer_judge.py"})
+                                          "tests/test_printer_integration.py", "tests/test_printer_judge.py",
+                                          "tests/test_paper_grade.py"})
 MUTANTS = {
     "m1_a_corruption_that_can_return_the_true_code": (
         "other = other + (other >= part).long()", "        pass  # THE MUTANT: the true code may come back"),
@@ -210,6 +211,38 @@ JUDGE_MUTANTS = {
         "            base = ppl  # THE MUTANT: the data row copies the spelling"),
 }
 
+# The model's grade lane (15 December 2026): the separate caller, its ledger, its cap, its curfew, its money.
+GRADE_TESTS = ["tests/test_paper_grade.py"]
+GRADE_MUTANTS = {
+    "m49_an_unreadable_answer_counts_as_a_zero_in_the_mean": (
+        '"score_mean": (sum(scores) / len(scores)) if scores else None,',
+        '"score_mean": (sum(scores) / spelled.shape[0]) if spelled.shape[0] else None,  # THE MUTANT: the unreadable as zeros'),
+    "m50_the_ledger_is_ignored_and_a_step_is_graded_twice": (
+        "if step in graded_steps(run, calibrate):",
+        "    if False and step in graded_steps(run, calibrate):  # THE MUTANT: no ledger"),
+    "m51_the_spend_cap_never_trips": (
+        "if cost(t_in, t_out, price) > max_dollars and i + 1 < spelled.shape[0]:",
+        "        if False and cost(t_in, t_out, price) > max_dollars and i + 1 < spelled.shape[0]:  # THE MUTANT: no cap"),
+    "m52_the_weekend_has_a_curfew_too": (
+        "return t.weekday() < 5 and 12 <= t.hour < 18",
+        "    return 12 <= t.hour < 18  # THE MUTANT: the weekend too"),
+    "m53_six_in_the_evening_is_still_inside_the_curfew": (
+        "return t.weekday() < 5 and 12 <= t.hour < 18",
+        "    return t.weekday() < 5 and 12 <= t.hour <= 18  # THE MUTANT: six o'clock still inside"),
+    "m54_the_two_prices_are_swapped": (
+        "PRICE_IN, PRICE_OUT = 0.15e-6, 0.50e-6",
+        "PRICE_IN, PRICE_OUT = 0.50e-6, 0.15e-6             # THE MUTANT: swapped"),
+    "m55_a_score_out_of_range_is_taken": (
+        "if valid is None or fits is None or isinstance(score, bool)",
+        "    if valid is None or fits is None or isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:  # THE MUTANT: any score"),
+    "m56_the_calibration_is_written_as_a_spelled_grade": (
+        'rows.append({"step": step, "hole": i, "calibration": calibrate, "scored": scored, **g,',
+        '        rows.append({"step": step, "hole": i, "calibration": False, "scored": scored, **g,  # THE MUTANT: the truth as a spelling'),
+    "m57_an_incomplete_exam_counts_as_graded": (
+        'if r.get("complete") and bool(r.get("calibration")) == calibrate}',
+        'if bool(r.get("calibration")) == calibrate}  # THE MUTANT: the incomplete counts as graded'),
+}
+
 
 def broken_text(file: Path, edits) -> str:
     """The file as the wrong copy would have it."""
@@ -302,8 +335,9 @@ printer = ([(name, "scripts/writer_exp/printer.py", idea) for name, idea in MUTA
            + [(name, file, idea) for name, (file, idea) in PAGE_MUTANTS.items()])
 trend = [(name, file, idea) for name, (file, idea) in TRACK_MUTANTS.items()]
 judge = [(name, "scripts/writer_exp/printer_judge.py", idea) for name, idea in JUDGE_MUTANTS.items()]
+grade = [(name, "scripts/writer_exp/paper_grade.py", idea) for name, idea in GRADE_MUTANTS.items()]
 only = sys.argv[1] if len(sys.argv) > 1 else "all"          # `trend` runs the trend's lane alone; `printer` the printer's;
-                                                          # `judge` the judge's
+                                                          # `judge` the judge's; `grade` the model's grade's
 caught = total = 0
 if only in ("all", "printer"):
     caught += lane("printer", printer, TESTS)
@@ -314,4 +348,7 @@ if only in ("all", "trend"):
 if only in ("all", "judge"):
     caught += lane("judge", judge, JUDGE_TESTS)
     total += len(judge)
+if only in ("all", "grade"):
+    caught += lane("grade", grade, GRADE_TESTS)
+    total += len(grade)
 print(f"{caught} of {total} caught")

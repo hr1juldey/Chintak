@@ -120,3 +120,26 @@ Not the product. Two things can come out of this run, and both are honest only i
    small printer stand on its own codes: the week's exam, run without it, fell as the lesson was learned faster.
 2. A baseline with the paper's judge, against which the paper's future work (the own-codes lesson) can be measured
    in a second run on the same data, the same seed, the same budget.
+
+## 8. The model's grade (added 15 December 2026, 00:20)
+
+The owner, asked what the grading would cost: "Okay do it. Do it like that." The shape he ruled on:
+
+1. The judge must be outside the pipeline: the reader that spells the hole is built on Qwen2.5-Coder-1.5B, and a
+   model always finds its own words likely. So GLM-5.3-Flash, a bare call to the general API, paid per token.
+2. A SEPARATE caller beside the run (`scripts/writer_exp/paper_grade.py`). The trainer never talks to the network,
+   its law; the exam now keeps what it spelled (`exams/step_*.pt`: the spelled hole, the true hole, the page), and
+   the grader reads those files at the exam's cadence. Never a Hermes agent: an agent's scaffold is ten to twenty
+   times the tokens of the bare prompt.
+3. The calls are rare because the paper's batch is big: an exam every 50 updates of 256 pages, hours apart. Measured
+   from the judge pages: a hole is 256 tokens, about 980 characters; the page around it about 2,900; a question about
+   1,650 tokens in and 80 out; an exam of 48 holes about 79,000 in and 4,000 out, about a cent and a half at list
+   price. Ten to forty cents a day; under three dollars to the 10,000-update station.
+4. The curfew: no calls from 12:00 to 18:00 IST on ordinary days, when the API is billed three to five times; the
+   queue waits and is graded after. A spend cap an invocation (0.50 dollars from the cron). The key is read from
+   the environment or `~/.hermes/.env` and never printed.
+5. What the model sees that ROUGE-L cannot: whether the spelling parses as code, whether it fits the page's names,
+   indentation and purpose, and a score from 0 to 10. The calibration grades the TRUTH as if spelled: the paper's
+   Data row for this judge too. A deterministic parse floor (tree-sitter) is not built; its saving is a cent an exam.
+6. The reading: `codec_v2_progress.py --printer` prints "the model's grade" from `grades.jsonl`; a hole nobody could
+   read is not a zero in the mean; the step stays in the queue when the cap stops it. Wrong copies m49 to m57.
