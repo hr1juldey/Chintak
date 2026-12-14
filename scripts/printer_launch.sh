@@ -23,7 +23,13 @@ LOG=$OUT/run.log
 # tenth). 181,500 at the launch on 13 December. 30,000,000 by the owner's word on 14 December at 10:35 ("Make the
 # ceiling 30 million, not 900,000"), after 900,000 at 10:20. At that length the curve is flat for the week: the
 # rate stays at its full doubled value (the factor is at or above 0.99 until step 2,017,381).
-FLAGS="--pages 8 --micro 8 --steps 30000000 --exam-every 100 --exam-batch 24 --save-minutes 55 --compile on --mlflow --gym-config $GYM"
+# --pages is the meal an update eats, --micro how many pages sit on the card at once: the loop adds the gradients of
+# the micro-batches, each weighed one over the pages. 8 and 8 from the launch on 13 December until 14 December, 19:25.
+# 64 and 8 from then: ROAD B, the owner's word on 14 December at 18:55 ("I choose B ... you implement the path of B,
+# test the path of B, and then you go forward"), after nine hours of flat floors with every prepared fix spent: the
+# record is docs/chronicle/021, written before the test. ONE thing changes, the meal. To return to the old meal, put
+# 8 back here and relaunch after a save.
+FLAGS="--pages 64 --micro 8 --steps 30000000 --exam-every 100 --exam-batch 24 --save-minutes 55 --compile on --mlflow --gym-config $GYM"
 export XDG_RUNTIME_DIR=/run/user/$(id -u)      # cron has no bus for systemctl --user without this
 mkdir -p "$OUT"
 say() { echo "$(date '+%F %T') $*" >> "$OUT/guard.log"; }
