@@ -193,6 +193,19 @@ code meets a setting it does not know and stops the run. The phase's set carries
 
 ## 8. The reading rule of the leg, written before any number
 
+- THE FORCING, from 14 December 09:26 (the owner: "hold to the weight line of first 18 levels and force
+  it to learn there only", "one or two more days", "only the double learning rate has to be loaded", then
+  "slowly unlock one level at a time"): the class asks floors 1 to 18 only, the weight line stays, the
+  learning rate is doubled by hand, the alarm ladder is tell only. The forced band is floors 2 to 18.
+  The direction is read on that band by the tool's verdicts over the rows of the forcing (those whose
+  `asked_top_level` is 18) and over the last 175 exams (about two and a half hours at a window of 51 s).
+  Floors 19 to 48 are not taught and are expected to read lower: that is not harm.
+- The unlock rule, PROPOSED and not yet the owner's: ready to unlock ONE level when at least half of
+  floors 2 to 18 are UP since the forcing began, none is DOWN, and the band has settled (no floor of the
+  band UP or DOWN over the last 175 exams). The owner's word unlocks.
+- During the forcing, HARM means the forced band itself falling: at least two of floors 2 to 18 DOWN by
+  the tool's own verdict in two of three windows. Then the own lesson goes off (its share to 0.0 in the
+  entered phase's table) and the class forcing stays.
 - The yardstick is the owner's (13 December, about 21:55): "the scale of learning can be less the direction
   has to satisfy"; "not learning in 1 hour is okk not learning in 2.5 or more is a signal". A small rise
   counts. The direction is read on floors 2 to the ceiling, by the tool's verdicts over the exams since the
