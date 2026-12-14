@@ -36,6 +36,7 @@ from scripts.writer_exp import live_config as LC
 from scripts.writer_exp import p1_codes as P1
 from scripts.writer_exp import phases as PH
 from scripts.writer_exp import printer as PR
+from scripts.writer_exp import printer_judge as PJ
 from scripts.writer_exp import printer_track as PK
 from scripts.writer_exp import predictor as PD
 from scripts.writer_exp import predictor_train as PT0
@@ -456,6 +457,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--save-every", type=int, default=1, help="a checkpoint every this many windows")
     p.add_argument("--save-minutes", type=int, default=0, help="a checkpoint once this many minutes have passed since the last one, whatever the window count (0: by --save-every)")
     p.add_argument("--exam-batch", type=int, default=8)
+    p.add_argument("--judge-model", default="none",
+                   help="the paper's judge: the name of a language model in the local cache that is not ours (gpt2), whose "
+                        "perplexity of the spelled hole's text is written as hole_text_ppl; none leaves it None. ROUGE-L "
+                        "(hole_rouge_l_percent) is always taken. The trainer never talks to the network for it.")
     p.add_argument("--gym-config", default="", help="the live gym's file beside the run (runs/<run>/gym.toml)")
     p.add_argument("--gym-card", action="store_true", help="say what the run would read from --gym-config, and exit")
     p.add_argument("--mlflow", action="store_true", help="a long run: MLflow on (the owner's rule)")
@@ -502,6 +507,7 @@ class Run:
         self.n_codes = int(self.rel.config["model"]["codes"])
         self.K = len(self.levels)
         self.every = list(range(1, self.K + 1))                  # the EXAM walks every level, whatever the lesson asks
+        self.judge = PJ.Judge(str(getattr(a, "judge_model", "none")), device=str(self.dev), say=self.say)
         self.vq = self.rel.model.vq
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(BODY)
@@ -709,7 +715,7 @@ class Run:
         is ever handed to the reader: in B the token number reads LOW, and that is the truth about the product."""
         model.eval()
         right, units = [0] * self.K, [0] * self.K
-        tok_right, exact = [], 0
+        tok_right, exact, spelled, truths = [], 0, [], []
         for s in range(0, len(self.judge_pages), int(self.a.exam_batch)):
             sl = slice(s, s + int(self.a.exam_batch))
             pages_np = self.judge_pages[sl]
@@ -725,11 +731,16 @@ class Run:
             exact += int(eq.all(1).sum())
             right = [a + int(b) for a, b in zip(right, out["right"], strict=True)]
             units = [a + int(b) for a, b in zip(units, out["units"], strict=True)]
+            spelled.append(toks.cpu())
+            truths.append(truth[:, JUDGE_HOLE.a:JUDGE_HOLE.b].cpu())
         sketch = sum(right[:32]) / max(1, sum(units[:32]))
         row = {"sketch_codes_right_percent": round(100.0 * sketch, 3),
                "hole_tokens_right_percent": round(100.0 * float(np.mean(tok_right)), 3),
                "holes_exact_percent": round(100.0 * exact / max(1, len(tok_right)), 3)}
         row.update({f"level_{k + 1}_codes_right_percent": round(100.0 * r / max(1, u), 2) for k, (r, u) in enumerate(zip(right, units))})
+        # THE PAPER'S JUDGE (the owner, 14 Dec: data ours, recipe theirs): both measures on the spelled holes, once
+        # for the whole exam, so the means are over holes and tokens and not over batches.
+        row.update(self.judge.score(torch.cat(spelled), torch.cat(truths), self.rel.tokenizer))
         return row
 
     def peak_mib(self) -> int | None:

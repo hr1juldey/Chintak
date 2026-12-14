@@ -136,7 +136,16 @@ one lesson that cost a night or a week.
   read twice and was withdrawn. The owner chose to measure the one
   thing not yet measured, the food per step, and asked that the choice
   and its reason be chronicled before the test ran. Written before the
-  result, with the rule of reading fixed in advance.
+  result, with the rule of reading fixed in advance. The result, that
+  night: the lesson's loss fell 27 percent in 3,200 updates and the exam
+  fell on eight forced floors; the owner ended Road B at 22:20.
+
+- **022 — The Paper's Recipe, Whole, From Zero** (2026-12-14): after the
+  week ran the paper's trainer with the paper's recipe set aside, the
+  owner ordered the recipe itself, data ours and recipe theirs, built as
+  a pull request and launched from zero. Every line beside the paper's
+  table; the paper's judge on the spelled hole; the rule of reading fixed
+  before the first step. Written before the launch.
 
 ## Maintenance law
 

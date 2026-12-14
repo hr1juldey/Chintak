@@ -1302,7 +1302,22 @@ def _printer_changes(changes: list) -> dict:
 
 
 def _printer_exam(e: dict) -> dict:
-    return {"step": e["step"], "needle": _r3(e["sketch_codes_right_percent"]), "hole_tokens": _r3(e.get("hole_tokens_right_percent"))}
+    return {"step": e["step"], "needle": _r3(e["sketch_codes_right_percent"]), "hole_tokens": _r3(e.get("hole_tokens_right_percent")),
+            "rouge_l": _r3(e.get("hole_rouge_l_percent")), "text_ppl": _r3(e.get("hole_text_ppl"))}
+
+
+def _printer_judge(exam_rows: list) -> dict:
+    """The paper's judge (14 December 2026, the recipe run): ROUGE-L of the spelled hole against the truth, its best
+    and where; the spelled text's perplexity and the true text's own, from the last exam that carries them. A run
+    that never measured them reads None, never a zero."""
+    none = {"rouge_l": None, "rouge_l_best": None, "rouge_l_best_step": None, "text_ppl": None, "truth_ppl": None}
+    scored = [e for e in exam_rows if e.get("hole_rouge_l_percent") is not None]
+    if not scored:
+        return none
+    best = max(scored, key=lambda e: e["hole_rouge_l_percent"])
+    return {"rouge_l": _r3(scored[-1]["hole_rouge_l_percent"]), "rouge_l_best": _r3(best["hole_rouge_l_percent"]),
+            "rouge_l_best_step": best["step"], "text_ppl": _r3(scored[-1].get("hole_text_ppl")),
+            "truth_ppl": _r3(scored[-1].get("truth_text_ppl"))}
 
 
 def _printer_flags(s: dict) -> list:
@@ -1340,6 +1355,7 @@ def printer_summary(run: Path, exams: int = 8, now: float | None = None, levels:
          "pace": dict(_printer_pace(clock, rows, int(args.get("window") or 100)), pages_a_second=live[-1]["pages_a_second"] if live else None),
          "stale_hours": None, "beams": _printer_beams(rows), "changes": _printer_changes(read_jsonl(run / "gym_changes.jsonl")),
          "n_exams": len(exam_rows), "exams": [_printer_exam(e) for e in (exam_rows[-exams:] if exams > 0 else [])],
+         "judge": _printer_judge(exam_rows),
          "end": {k: summ.get(k) for k in PRINTER_END} if summ else None}
     s["road"] = _printer_road(s["phase"], phases, s["steps"]["run"], s["pace"])
     s["stale_hours"] = _printer_stale(run, s["pace"]["window_seconds"], live, now or time.time())
@@ -1470,6 +1486,11 @@ def show_printer(s: dict) -> None:
     print(needle if n["last"] is not None else "the needle: not read (no exam yet)")
     moved = f"over the last {PRINTER_FLAT[0]} exams it moved {_n(n['moved'])}" + (", flat" if n["flat"] else "")
     print(moved if n["moved"] is not None else "")
+    j = s["judge"]
+    if j["rouge_l"] is not None:
+        print(f"the judge (the paper's): the spelled hole's ROUGE-L {_n(j['rouge_l'])} of 100, its best {_n(j['rouge_l_best'])} "
+              f"at step {_i(j['rouge_l_best_step'])}; the spelled text's perplexity {_n(j['text_ppl'])} against the "
+              f"true text's {_n(j['truth_ppl'])} (lower is better text; read it beside ROUGE-L, repetition scores low too)")
     print(f"the hole's tokens: {_n(s['hole_tokens'])} of 100; the loss {_n(s['loss'])} nats a code")
     b = s["by_level"]
     print(f"by level, the last exam: coarse 1 to 32 mean {_n(b['coarse_1_32'])}; fine 33 to 48 mean {_n(b['fine_33_48'])}")
@@ -1486,7 +1507,8 @@ def show_printer(s: dict) -> None:
     print(ahead if r["days_at_this_pace"] is not None else "")
     print("last exams (the needle of 100 coarse codes right; the hole's tokens of 100):")
     for e in s["exams"]:
-        print(f"  step {_i(e['step'])}: needle {_n(e['needle'])}, the hole's tokens {_n(e['hole_tokens'])}")
+        more = f", ROUGE-L {_n(e['rouge_l'])}" if e.get("rouge_l") is not None else ""
+        print(f"  step {_i(e['step'])}: needle {_n(e['needle'])}, the hole's tokens {_n(e['hole_tokens'])}{more}")
     e = s["end"]
     if e:
         print(f"end: {_i(e['steps_run'])} steps, {_i(e['seconds'])} s, {_n(e['pages_a_second'], 4)} pages a second, phase "

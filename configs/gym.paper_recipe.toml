@@ -1,0 +1,54 @@
+# THE PAPER'S RECIPE, WHOLE (the owner, 14 December 2026, 22:50: "Build a pull request where we follow the paper
+# fully and see what happens ... Data is ours, recipe is theirs, that is the thing. ... this has to run in a clean
+# way, proper way from start"). One phase, nothing overridden from the trainer's base, which was built on the paper:
+# a fresh printer of the paper's size (768 wide, 12 blocks, 12 heads; 85,581,360 parameters with its head tied to
+# codebook v2.0), every level asked in one pass, the conditioning codes corrupted as the paper corrupts them, the
+# paper's optimizer and rate curve, and nothing of ours on top: no forcing, no weight line, no doubled rate, no own
+# lessons, no alarm ladder. Each choice with the paper's table and line is in docs/design/PAPER_RECIPE_RUN_2026-12-14.md.
+#
+# WHAT IS OURS: the data (code pages of 1,024 tokens with a hole cut out), the codebook (v2.0, 48 levels), the hole
+# sizes, the judge pages. WHAT IS THEIRS: everything that says how the printer is taught and how its spelling is judged.
+
+[run]
+window_steps = 50             # a row, an exam and a reading of this file every 50 updates (the paper reads its ablations at 10,000 updates)
+
+[data.sources.local_pages]
+kind = "local_pages"
+enabled = true
+weight = 1.0
+
+[data.mix]
+hole_sizes = [64, 128, 256, 512]     # ours (the owner, 8 Dec). One lesson in four is the judge's own hole.
+
+[signals.ce_codes]                  # the paper's equation 10
+kind = "ce_codes"
+enabled = true
+weight = 1.0
+alpha = 0.0                  # the paper's default: every code position weighs the same (Appendix F.2.3)
+asked = "hole"               # ours: only the hole's units are asked
+top_level = 48               # the paper, section 3.4: "we train the NCM transformer on all levels in one forward pass"
+
+[corruption]
+hi = 0.9                     # the paper, Appendix F.3: a shifted linearly decreasing rate, its recipe at a mean of 0.50.
+lo = 0.1                     # Ours by the level being written: 0.9 at level 1 falling to 0.1 at level 48.
+
+[optim]
+clip = 1.0                   # the paper, Table 6
+weight_decay = 0.1           # the paper, Table 6: OpenWebText, LM1B, TinyStories
+lr_scale = 1.0               # no hand on the rate: the launch's --lr is the paper's peak of 3e-4, the curve falls to 3e-5
+
+[walk]
+mode = "soft"
+temperature = 1.0
+
+[[phases]]
+name = "paper"
+why = "The paper's recipe, whole, from zero. It ends by its budget alone."
+max_steps = 250000           # the paper, Table 6: OpenWebText, 250,000 updates of a global batch of 256
+
+[phases.gate]
+metric = "sketch_codes_right_percent"
+windows = 10
+tolerance = 0.5
+above = 6.0
+min_steps = 250000           # the only phase: it ends by its budget alone, whatever the needle does
