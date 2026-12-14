@@ -36,6 +36,7 @@ from scripts.writer_exp import live_config as LC
 from scripts.writer_exp import p1_codes as P1
 from scripts.writer_exp import phases as PH
 from scripts.writer_exp import printer as PR
+from scripts.writer_exp import printer_track as PK
 from scripts.writer_exp import predictor as PD
 from scripts.writer_exp import predictor_train as PT0
 from scripts.writer_exp import release as R
@@ -49,7 +50,7 @@ JUDGE_HOLE = DT.Span((FRAME - HOLE_JUDGE) // 2, (FRAME + HOLE_JUDGE) // 2)   # t
 SIZES = (64, 128, 256, 512)                                   # the holes of training, mixed (the owner, 8 Dec)
 EVAL_PER_LANG, REF_PER_LANG, HELDOUT_EVERY = 208, 192, 26     # the predictor ladder's split of the 624 eval pages
 PAPER_SMALLEST_PAGES, HALF_MILLION = 10_240_000, 500_000       # the paper's smallest teaching: 40,000 updates of 256 pages
-EXPERIMENT = "chintak.printer"
+EXPERIMENT = PK.REAL_EXPERIMENT                        # named once, in the trend module; kept for the tests that import it
 NO_GYM = {"data": {"sources": {"local_pages": {}}}}                # without a gym's file the cached local pages serve alone
 SIGNAL = "ce_codes"
 IST = PT0.IST
@@ -334,10 +335,25 @@ def per_asked(ce: float, units: float) -> float | None:
     return None if not units > 0 else ce / units
 
 
-def end_of_window(gym: LC.Gym | None, state: dict, row: dict, run_dir: Path, say) -> list[dict]:
+def cfg_line(gym: LC.Gym, state: dict, run_dir: Path, live: dict) -> dict:
+    """The settings the NEXT window runs on, as numbers for the row (docs/design/MLFLOW_ONE_TRAINING_2026-12-14.md):
+    read the trainer's way, from the live config after this window's changes. `live` carries what the config cannot
+    know: the rate the last step ran at, the launch's step ceiling, the codebook's level count. The version rises by
+    one at every taken change; the relaunch is the count of launches, this one included. A setting that is no number
+    raises HERE, when the line is built, never inside the registry."""
+    read = Readings.from_config(gym.cfg)
+    top = live.get("levels") if read.top_level is None else int(read.top_level)
+    return PK.cfg_numbers(lr=live.get("lr"), lr_scale=read.lr_scale, alpha=read.alpha, top_level=top,
+                          own_share=read.own_share, own_upto=read.own_upto, corruption_hi=read.corrupt_hi,
+                          corruption_lo=read.corrupt_lo, phase=state["phase"], version=gym.version,
+                          relaunch=PK.launches(run_dir), steps_ceiling=live.get("steps"))
+
+
+def end_of_window(gym: LC.Gym | None, state: dict, row: dict, run_dir: Path, say, live: dict | None = None) -> list[dict]:
     """The gym's hands, once a window, after the row's readings are in it and BEFORE it is written: the file,
     the phase, then the alarms. `state` is the run's own memory. Fills the row's version, phase and alarm
-    keys. Raises StopRun when a beam says stop, or when the file now holds what this build cannot read."""
+    keys, and, when `live` is given, the row's cfg.* line (the settings the next window runs on). Raises StopRun
+    when a beam says stop, or when the file now holds what this build cannot read."""
     if gym is None:
         return []
     run_dir, step = Path(run_dir), int(row["step"])
@@ -375,6 +391,11 @@ def end_of_window(gym: LC.Gym | None, state: dict, row: dict, run_dir: Path, say
             say("  its fix " + ("is live: " + ", ".join(change.diff) if change.accepted else "was REFUSED: " + "; ".join(change.reasons)))
     bad = unread(gym.cfg) + unread_plan(gym.cfg) + unwritten(gym.cfg, row)
     row["gym_config_version"] = gym.version                         # the version the NEXT window runs on
+    if live is not None:                                             # the settings the next window runs on, as numbers
+        try:
+            row.update(cfg_line(gym, state, run_dir, live))
+        except (TypeError, ValueError) as e:                         # a setting that is no number: said, the row stays whole
+            say(f"TRACKER OFF for this window: the settings line could not be built ({type(e).__name__}: {e})")
     if bad:
         raise StopRun("the file now holds what this build does not read: " + ", ".join(bad))
     stops = [e for e in events if e["then"] == "stop"]
@@ -456,7 +477,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def apply_smoke(a) -> None:
-    a.steps, a.pages, a.micro, a.exam_every, a.save_every, a.mlflow = 12, 8, 8, 12, 1, False
+    a.steps, a.pages, a.micro, a.exam_every, a.save_every = 12, 8, 8, 12, 1
+    # A smoke carries tracking only when it names its own database (PRINTER_TRACK_DB): then it lands in
+    # chintak.smoke, never beside the real runs. Without the variable the smoke is without tracking, as before.
+    a.mlflow = bool(os.environ.get("PRINTER_TRACK_DB"))
 
 
 class Run:
@@ -496,6 +520,10 @@ class Run:
         if bad:
             raise SystemExit(f"this run may not start: {bad}")
         self.state = {"phase": 0, "phase_start": 0, "beams": {}, "step": 0, "examples": 0}
+        self.ml: PK.Guard | None = None                            # the trend's guard
+        self.trend: PK.Trend | None = None                         # the lock it holds, alive as long as this process
+        self.last_lr: float | None = None                          # the rate the last step ran at
+        self.cfg_version_said: float | None = None                 # the version whose words were last written to the store
         names = [p["name"] for p in cfg.get("phases", [])]
         if self.gym is not None and names and not any(e.get("phase") == names[0] for e in self.gym.overlay):
             change = self.gym.enter_phase(names[0])              # the first phase begins with the run
@@ -557,6 +585,48 @@ class Run:
         counts = PR.live_counts(self.bank[torch.as_tensor(self.train_idx)], self.levels, self.n_codes)
         self.bias = PR.prior_bias(counts, PR.valid_mask(counts))
         self.dead = (~PR.valid_mask(counts)).sum(-1).tolist()
+
+    def live(self, lr: float | None) -> dict:
+        """What the config cannot know for the row's cfg.* line: the rate a step ran at, the ceiling, the levels."""
+        return {"lr": lr, "steps": int(self.a.steps), "levels": self.K}
+
+    def cfg_line(self, live: dict) -> dict:
+        """The row's cfg.* line from the run's own state; without a gym, the launch's numbers alone."""
+        if self.gym is None:
+            return PK.cfg_numbers(lr=live.get("lr"), steps_ceiling=live.get("steps"), top_level=live.get("levels"),
+                                  phase=self.state["phase"], version=0, relaunch=PK.launches(self.out))
+        return cfg_line(self.gym, self.state, self.out, live)
+
+    def add_cfg(self, row: dict, live: dict) -> None:
+        try:
+            row.update(self.cfg_line(live))
+        except (TypeError, ValueError) as e:                         # a setting that is no number: said, the row stays whole
+            self.say(f"TRACKER OFF for this window: the settings line could not be built ({type(e).__name__}: {e})")
+
+    def refresh_tags(self) -> None:
+        """The words the line is read against: the phases with their steps, the door's own changes, newest last.
+        Written when the version changes, never at every window."""
+        if self.ml is None:
+            return
+        phases = list(self.gym.cfg.get("phases", [])) if self.gym else []
+        names = [p.get("name") for p in phases]
+        file = self.out / "gym_changes.jsonl"
+        starts: dict[int, int] = {}
+        if file.exists() and names:
+            try:
+                lines = file.read_text(errors="replace").splitlines()
+            except OSError:
+                lines = []
+            for raw in lines:
+                try:
+                    c = json.loads(raw)
+                except ValueError:
+                    continue
+                origin = str(c.get("origin", "")) if isinstance(c, dict) else ""
+                if isinstance(c, dict) and c.get("accepted") and origin.startswith("phase:") and origin[6:] in names:
+                    starts.setdefault(names.index(origin[6:]), int(c["step"]))
+        self.ml.set_tags({"phases": PK.phase_words(phases, starts, self.state["step"], window=self.window_steps()),
+                          "changes": PK.changes_words(file)})
 
     def readings(self) -> Readings:
         return Readings.from_config(self.gym.cfg if self.gym else {})
@@ -745,9 +815,11 @@ class Run:
             if name not in feeders:
                 self.say(f"source '{name}' has no feeder in this build: it serves nothing. Only the cached local pages serve.")
         first = {"step": state["step"], **self.exam(model, self.read)}
-        self.write_row(dict(example_row(self.gym.cfg if self.gym else {}, self.K), **first,
-                            gym_config_version=self.gym.version if self.gym else None, gym_phase_index=state["phase"],
-                            asked_top_level=self.lesson_top(), card_memory_peak_mebibytes=self.peak_mib()), ml)
+        first_row = dict(example_row(self.gym.cfg if self.gym else {}, self.K), **first,
+                         gym_config_version=self.gym.version if self.gym else None, gym_phase_index=state["phase"],
+                         asked_top_level=self.lesson_top(), card_memory_peak_mebibytes=self.peak_mib())
+        self.add_cfg(first_row, self.live(step_rates(self.read, state["step"] + 1, a.lr, a.warmup, a.steps)[0]))
+        self.write_row(first_row, ml)
         self.say(f"before the first step: the needle {first['sketch_codes_right_percent']} of 100 coarse codes right, "
                  f"the hole's tokens {first['hole_tokens_right_percent']}")
         t_window, t_train, pages_window, train_ce, train_units, windows = time.time(), 0.0, 0, 0.0, 0, 0
@@ -755,6 +827,7 @@ class Run:
         for step in range(state["step"] + 1, int(a.steps) + 1):
             plan = lesson_plan(a.seed, step, len(self.train_idx), int(a.pages), self.read.hole_sizes)
             lrs = step_rates(self.read, step, a.lr, a.warmup, a.steps)
+            live, self.last_lr = self.live(lrs[0]), lrs[0]        # the rate a step of this window ran at, for the row's line
             for g, lr_ in zip(opt.param_groups, lrs, strict=True):
                 g["lr"], g["weight_decay"] = lr_, self.read.weight_decay
             t_step = time.time()
@@ -789,14 +862,18 @@ class Run:
                 row.update(self.exam(model, self.read))
             done = False
             try:
-                end_of_window(self.gym, state, row, self.out, self.say)
+                end_of_window(self.gym, state, row, self.out, self.say, live=live)
                 row["asked_top_level"] = self.lesson_top()   # the lesson the NEXT window runs on
             except Finished as e:                               # the last phase ended by its own gate: complete, not stopped
                 self.say(str(e))
                 done = True
                 row["asked_top_level"] = self.lesson_top()
+                self.add_cfg(row, live)
             finally:
                 self.write_row(row, ml)
+            if self.ml is not None and row.get("cfg.version") != self.cfg_version_said:   # a setting changed: its words
+                self.cfg_version_said = row.get("cfg.version")
+                self.refresh_tags()
             windows += 1
             if save_due(windows, a.save_every, time.monotonic() - saved_at, a.save_minutes):
                 self.save(model, opt, state)
@@ -817,6 +894,7 @@ class Run:
                          examples_seen_count=state["examples"], gym_phase_index=state["phase"], **self.exam(model, self.read),
                          gym_config_version=self.gym.version if self.gym else None)
             final.update({f"mix_{k}_served_percent": 0.0 for k in mix_shares(self.gym.cfg if self.gym else NO_GYM)})
+            self.add_cfg(final, self.live(self.last_lr))
             self.write_row(final, ml)
             self.say(f"the last reading at step {state['step']}: the needle {final['sketch_codes_right_percent']}, "
                      f"the hole's tokens {final['hole_tokens_right_percent']}")
@@ -831,17 +909,30 @@ class Run:
 
 
 def open_mlflow(a, S: Run):
+    """The ONE run of this training (docs/design/MLFLOW_ONE_TRAINING_2026-12-14.md): reopened by the id in the run
+    folder, so every relaunch continues the same line; a new run only when that id is missing or cannot be believed.
+    The experiment is the printer's only for a run under runs/printer; a smoke or a probe lands in chintak.smoke,
+    and carries tracking only when PRINTER_TRACK_DB names its own database. Returns the guard the rows are logged
+    through, or None when the trend cannot be kept: then the training goes on and says TRACKER OFF once."""
     import mlflow
 
     from src.tracking import git_sha
-    mlflow.set_tracking_uri(f"sqlite:///{ROOT / 'runs' / 'mlflow.db'}")
-    mlflow.set_experiment(EXPERIMENT)
-    run = mlflow.start_run(run_name=f"printer.{S.run}")
-    mlflow.log_params({"width": a.width, "layers": a.layers, "heads": a.heads, "lr": a.lr, "warmup": a.warmup, "seed": a.seed,
-                       "pages": a.pages, "micro": S.micro_n, "steps": a.steps, "release_sha256": S.rel.sha256, "git": git_sha(),
-                       "plan": "the printer trainer plan of 12 Dec, Task P8"})
-    (S.out / "mlflow_run.json").write_text(json.dumps({"run_id": run.info.run_id, "experiment": EXPERIMENT}))
-    return mlflow
+    db = os.environ.get("PRINTER_TRACK_DB")
+    mlflow.set_tracking_uri(f"sqlite:///{db}" if db else f"sqlite:///{ROOT / 'runs' / 'mlflow.db'}")
+    experiment = PK.experiment_for(S.out, ROOT)
+    params = {"width": a.width, "layers": a.layers, "heads": a.heads, "lr": a.lr, "warmup": a.warmup, "seed": a.seed,
+              "pages": a.pages, "micro": S.micro_n, "steps": a.steps, "release_sha256": S.rel.sha256, "git": git_sha(),
+              "plan": "the printer trainer plan of 12 Dec, Task P8", "trend_experiment": experiment}
+    trend = PK.open_trend(mlflow, experiment, f"printer.{S.run}", S.out / "mlflow_run.json", params, say=S.say,
+                          resume_step=int(S.state["step"]) or None, watch_key="sketch_codes_right_percent")
+    S.trend = trend                        # the lock lives as long as this process: the object must never be collected
+    if trend.run_id is None:
+        return None
+    S.ml = PK.Guard(mlflow, S.say)
+    refresh = getattr(S, "refresh_tags", None)
+    if refresh is not None:
+        refresh()
+    return S.ml
 
 
 def try_compile(model, run_one, a):
@@ -937,7 +1028,7 @@ def main(argv=None) -> int:
                                               f"{ran['days']['500_000_pages']}")
     S.say(f"DONE, {ran['steps_run']} steps in {(time.time() - t0) / 60:.1f} min: {pace}{at_pace}; "
           f"the needle {ran['last_exam'].get('sketch_codes_right_percent')}")
-    if a.mlflow:
+    if S.ml is not None:                     # a run that ended by DONE is closed; a stop or a kill never closes it
         S.ml.end_run()
     return 0
 

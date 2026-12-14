@@ -5,12 +5,18 @@ caught mutant, and until it is green there is NO VERDICT. Nothing in the reposit
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 # Run from anywhere: uv run python tests/mutation_check.py. The copies are made under $CHINTAK_MUTANTS_DIR, else under $TMPDIR.
 REPO = Path(__file__).resolve().parents[1]                       # the repository this file lives in
 SCRATCH = Path(os.environ.get("CHINTAK_MUTANTS_DIR") or Path(os.environ.get("TMPDIR") or "/tmp") / "chintak_mutants")
 TESTS = ["tests/test_printer_unit.py", "tests/test_printer.py", "tests/test_printer_train.py", "tests/test_printer_sizes.py", "tests/test_codec_v2_progress.py"]
+# The trend's own lane: fast tests only (the real loop, three launches of the trainer, runs once in the whole suite).
+TRACK_TESTS = ["tests/test_printer_track.py", "-k", "not the_real_loop"]
+# Every test file a scratch copy must carry: the lanes' own, and the ones they import.
+COPY_TESTS = sorted({t for t in TESTS} | {"tests/test_printer_track.py", "tests/test_printer_adversarial.py",
+                                          "tests/test_printer_integration.py"})
 MUTANTS = {
     "m1_a_corruption_that_can_return_the_true_code": (
         "other = other + (other >= part).long()", "        pass  # THE MUTANT: the true code may come back"),
@@ -122,6 +128,46 @@ PAGE_MUTANTS = {
         [("phi = _persist(vals)", "    phi = 0.0  # THE MUTANT: a level that walks is judged as one that jitters")]),
 }
 
+# The trend (one training, one run, one line: docs/design/MLFLOW_ONE_TRAINING_2026-12-14.md): wrong ideas that would
+# still write a line, a line that lies. Each names its file. Caught by tests/test_printer_track.py.
+TRACK_MUTANTS = {
+    "m30_the_trend_throws_the_id_away_and_opens_a_new_run": (
+        "scripts/writer_exp/printer_track.py",
+        [("mlflow.start_run(run_id=rid)", "                rid = None  # THE MUTANT: the id is thrown away, a new run opens")]),
+    "m31_the_guard_reraises": (
+        "scripts/writer_exp/printer_track.py",
+        [("self._bad(failed=True, waited=(time.perf_counter() - t0) >= self.slow_s, err=e)",
+          "            raise  # THE MUTANT: a refused write stops the training")]),
+    "m32_the_guard_never_opens_its_circuit": (
+        "scripts/writer_exp/printer_track.py",
+        [("if not self.off and self._in_row >= self.patience:", "        if False:  # THE MUTANT: the circuit never opens")]),
+    "m33_the_rate_never_reaches_the_line": (
+        "scripts/writer_exp/printer_track.py",
+        [("if value is None:", "        if value is None or key == 'lr':  # THE MUTANT: the rate is never on the line")]),
+    "m34_a_refused_change_is_shown_as_taken": (
+        "scripts/writer_exp/printer_track.py",
+        [("""kept.append(f"step {_n(step)} by {_who(origin)}, {'taken' if accepted else 'REFUSED'}: {said}")""",
+          """        kept.append(f"step {_n(step)} by {_who(origin)}, taken: {said}")  # THE MUTANT: a refusal reads as taken""")]),
+    "m35_the_lock_is_never_taken": (
+        "scripts/writer_exp/printer_track.py",
+        [("fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)", "        pass  # THE MUTANT: the lock is never taken")]),
+    "m36_every_run_lands_in_the_printer_s_experiment": (
+        "scripts/writer_exp/printer_track.py",
+        [("return REAL_EXPERIMENT if inside else SMOKE_EXPERIMENT", "    return REAL_EXPERIMENT  # THE MUTANT: a smoke lands beside the real runs")]),
+    "m37_at_a_doubled_step_the_earlier_point_wins": (
+        "scripts/writer_exp/printer_track.py",
+        [("if cur is None or m.timestamp >= cur.timestamp:", "        if cur is None or m.timestamp < cur.timestamp:  # THE MUTANT: the abandoned branch wins")]),
+    "m38_a_dead_trainer_closes_its_run": (
+        "scripts/writer_exp/printer_track.py",
+        [("""lock = getattr(self, "_lock", None)""", """        __import__('mlflow').end_run()  # THE MUTANT: a stop closes the run""")]),
+    "m39_the_settings_never_reach_the_row": (
+        "scripts/writer_exp/printer_train.py",
+        [("row.update(cfg_line(gym, state, run_dir, live))", "            pass  # THE MUTANT: the settings never reach the row")]),
+    "m40_a_smoke_writes_into_the_real_database": (
+        "scripts/writer_exp/printer_train.py",
+        [("""db = os.environ.get("PRINTER_TRACK_DB")""", """    db = None  # THE MUTANT: the smoke's database is the real one""")]),
+}
+
 
 def break_one_line(text: str, start: str, new_line: str) -> str:
     lines = text.split("\n")
@@ -160,7 +206,7 @@ def fresh(name: str) -> Path:
                 continue
             (d / f.relative_to(REPO)).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, d / f.relative_to(REPO))
-    for t in TESTS:
+    for t in COPY_TESTS:                                          # every test a lane runs, and every test those import
         shutil.copy2(REPO / t, d / t)
     (d / "configs").mkdir()
     for c in sorted((REPO / "configs").glob("*.toml")):
@@ -168,11 +214,11 @@ def fresh(name: str) -> Path:
     return d
 
 
-def run_tests(d: Path) -> tuple[int, str, list[str], list[str]]:
+def run_tests(d: Path, tests=TESTS) -> tuple[int, str, list[str], list[str]]:
     """The exit code, pytest's last line, the tests that FAILED, and the lines that tell of errors (a copy
     that will not load). A mutant is caught by a failing test, never by a copy that will not load."""
-    env = dict(os.environ, CUDA_VISIBLE_DEVICES="", HF_HUB_OFFLINE="1", UV_NO_SYNC="1")
-    r = subprocess.run(["uv", "run", "--project", str(REPO), "python", "-m", "pytest", *TESTS, "-q", "-rf", "--tb=no",
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES="", HF_HUB_OFFLINE="1", UV_NO_SYNC="1", MLFLOW_DISABLE_AGENT_HINT="1")
+    r = subprocess.run(["uv", "run", "--project", str(REPO), "python", "-m", "pytest", *tests, "-q", "-rf", "--tb=no",
                         "-p", "no:cacheprovider"], cwd=d, env=env, capture_output=True, text=True, timeout=900)
     lines = r.stdout.splitlines()
     summary = [ln for ln in lines if " passed" in ln or " failed" in ln or " error" in ln]
@@ -181,36 +227,52 @@ def run_tests(d: Path) -> tuple[int, str, list[str], list[str]]:
     return r.returncode, (summary[-1] if summary else r.stdout[-300:] + r.stderr[-300:]), failed, errored
 
 
-SCRATCH.mkdir(parents=True, exist_ok=True)
-base = fresh("base_unbroken")
-code, summary, failed, errored = run_tests(base)
-print(f"the unbroken copy: exit {code} | {summary}")
-if code != 0 or failed or errored:
-    print("NO VERDICT: the unbroken copy itself is not green. Nothing is caught until it is.")
-    for ln in (failed + errored)[:8]:
-        print(f"    {ln}")
-    raise SystemExit(1)
-caught = 0
-every = ([(name, "scripts/writer_exp/printer.py", idea) for name, idea in MUTANTS.items()]
-         + [(name, file, idea) for name, (file, idea) in TRAIN_MUTANTS.items()]
-         + [(name, file, idea) for name, (file, idea) in PAGE_MUTANTS.items()])
-for name, file, wrong_idea in every:                     # first, that every wrong copy still loads
-    edits = wrong_idea if isinstance(wrong_idea[0], tuple) else [wrong_idea]     # one line, or lines that belong together
-    why = why_it_does_not_load(broken_text(REPO / file, edits), REPO / file)
-    if why:
-        print(f"NO VERDICT: the wrong copy {name} does not load ({why}). A copy that cannot load proves nothing.")
+def lane(title: str, every: list, tests: list) -> int:
+    """One lane: its unbroken copy first (no verdict until it is green), then every wrong copy. Returns how many
+    wrong copies were caught."""
+    base = fresh(f"base_{title}")
+    code, summary, failed, errored = run_tests(base, tests)
+    print(f"the unbroken copy, {title}: exit {code} | {summary}")
+    if code != 0 or failed or errored:
+        print(f"NO VERDICT, {title}: the unbroken copy itself is not green. Nothing is caught until it is.")
+        for ln in (failed + errored)[:8]:
+            print(f"    {ln}")
         raise SystemExit(1)
-for name, file, wrong_idea in every:
-    d = fresh(name)
-    f = d / file
-    edits = wrong_idea if isinstance(wrong_idea[0], tuple) else [wrong_idea]     # one line, or lines that belong together
-    f.write_text(broken_text(f, edits))
-    code, summary, failed, errored = run_tests(d)
-    if failed:
-        caught += 1
-    print(f"{name}: exit {code} | {'CAUGHT' if failed else 'NOT CAUGHT'} | {summary}")
-    for t in failed[:6]:
-        print(f"    red: {t}")
-    for ln in errored[:3]:
-        print(f"    {ln}")
-print(f"{caught} of {len(every)} caught")
+    for name, file, wrong_idea in every:                     # first, that every wrong copy still loads
+        edits = wrong_idea if isinstance(wrong_idea[0], tuple) else [wrong_idea]     # one line, or lines that belong together
+        why = why_it_does_not_load(broken_text(REPO / file, edits), REPO / file)
+        if why:
+            print(f"NO VERDICT: the wrong copy {name} does not load ({why}). A copy that cannot load proves nothing.")
+            raise SystemExit(1)
+    caught = 0
+    for name, file, wrong_idea in every:
+        d = fresh(name)
+        f = d / file
+        edits = wrong_idea if isinstance(wrong_idea[0], tuple) else [wrong_idea]
+        f.write_text(broken_text(f, edits))
+        code, summary, failed, errored = run_tests(d, tests)
+        if failed:
+            caught += 1
+        print(f"{name}: exit {code} | {'CAUGHT' if failed else 'NOT CAUGHT'} | {summary}")
+        for t in failed[:6]:
+            print(f"    red: {t}")
+        for ln in errored[:3]:
+            print(f"    {ln}")
+    print(f"{title}: {caught} of {len(every)} caught")
+    return caught
+
+
+SCRATCH.mkdir(parents=True, exist_ok=True)
+printer = ([(name, "scripts/writer_exp/printer.py", idea) for name, idea in MUTANTS.items()]
+           + [(name, file, idea) for name, (file, idea) in TRAIN_MUTANTS.items()]
+           + [(name, file, idea) for name, (file, idea) in PAGE_MUTANTS.items()])
+trend = [(name, file, idea) for name, (file, idea) in TRACK_MUTANTS.items()]
+only = sys.argv[1] if len(sys.argv) > 1 else "all"          # `trend` runs the trend's lane alone; `printer` the printer's
+caught = total = 0
+if only in ("all", "printer"):
+    caught += lane("printer", printer, TESTS)
+    total += len(printer)
+if only in ("all", "trend"):
+    caught += lane("trend", trend, TRACK_TESTS)
+    total += len(trend)
+print(f"{caught} of {total} caught")

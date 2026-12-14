@@ -85,6 +85,82 @@ meaning = "Which phase of the training was live in that window. 0 is the first p
 high = "The run is in a late phase: the job itself."
 low = "The run is in an early phase: the plain form."
 
+# The settings on the line (docs/design/MLFLOW_ONE_TRAINING_2026-12-14.md). MLflow refuses a changed parameter
+# inside a run, so every setting the owner changes by hand rides IN the window's row, at the step it changed.
+# A setting that is not a number in that window leaves its key out: never a zero on the line.
+
+[metric."cfg.lr"]
+unit = "the rate of a step"
+meaning = "The learning rate a step of this window actually ran at: the schedule at this step, times the phase's lr_scale, times the file's lr over the launch lr. The parameter lr is the launch number, never this."
+high = "A fast phase, or the owner doubled it by hand."
+low = "The curve is settling."
+
+[metric."cfg.lr_scale"]
+unit = "a factor"
+meaning = "optim.lr_scale, the multiplier the phase or the owner set on the schedule. 2.0 since 14 Dec 09:51: the double learning rate of the forcing. 1.0 is the plain schedule."
+high = "Intense learning, by the owner's word."
+low = "The plain schedule."
+
+[metric."cfg.alpha"]
+unit = "0 to 1"
+meaning = "signals.ce_codes.alpha: how much of the codes loss is weighted by units, every level the same. 1.0 is the weight line (14 Dec 01:41). 0.0 is the lesson as it was."
+high = "The weight line is on: the coarse levels count more."
+low = "The lesson as it was: every code the same."
+
+[metric."cfg.top_level"]
+unit = "a level's number"
+meaning = "The last level the lesson asks for (the class's ceiling). 48 is the paper's way, 32 the sketch alone, 18 the forcing of floors 1 to 18 (14 Dec 09:26). The exam walks every level whatever this is."
+high = "Every level is taught."
+low = "Only the first floors are taught."
+
+[metric."cfg.own_share"]
+unit = "a share of micro-batches"
+meaning = "signals.ce_codes.own_share: the share of micro-batches taught on the printer's OWN codes in the hole. 0.125 since 13 Dec, 0.25 since 14 Dec 11:14, 0.0 since 14 Dec 15:03 by the harm rule."
+high = "Lessons stand on what the printer writes."
+low = "The lessons show the teacher's codes below."
+
+[metric."cfg.own_upto"]
+unit = "a level's number"
+meaning = "signals.ce_codes.own_upto: the last level an own lesson asks for. 10 by the owner's word of 13 Dec. 0 is none."
+high = "Own lessons reach into the middle floors."
+low = "Own lessons stay on the coarse floors, or there are none."
+
+[metric."cfg.corruption_hi"]
+unit = "0 to 1"
+meaning = "corruption.hi: the largest share of codes the lesson hides below the asked level, so the printer learns to stand on imperfect codes. 0.1 since the sketch phases."
+high = "Hard lessons: much is hidden."
+low = "Clean lessons: little is hidden."
+
+[metric."cfg.corruption_lo"]
+unit = "0 to 1"
+meaning = "corruption.lo: the smallest share of codes the lesson hides below the asked level. 0.0 since the sketch phases."
+high = "Even the easiest lesson hides something."
+low = "The easiest lesson is clean."
+
+[metric."cfg.phase"]
+unit = "a count"
+meaning = "The index of the phase that taught this window. The phases' names and steps are in the run's phases tag."
+high = "A late phase: the job itself."
+low = "An early phase: the plain form."
+
+[metric."cfg.version"]
+unit = "a count"
+meaning = "How many settings the door has taken since the launch, one a change. The door's own words are in the run's changes tag, newest last."
+high = "Much was changed by hand or by an alarm."
+low = "Nothing was changed."
+
+[metric."cfg.relaunch"]
+unit = "a count"
+meaning = "Which launch of this folder's trainer taught this window. One line a launch is in the run's launches tag: the time, the step resumed from, the code, the ceiling."
+high = "A late launch of the training."
+low = "The first launch."
+
+[metric."cfg.steps_ceiling"]
+unit = "steps"
+meaning = "The launch's steps ceiling. It is also the last step of the learning rate curve, so the curve stays near full while it is far away. 181,500 at launch, 900,000 at 14 Dec 10:20, 30,000,000 at 10:35."
+high = "The curve is flat: no settling by itself."
+low = "The curve falls: the rate settles toward a tenth."
+
 [pattern.level_codes]
 regex = '^level_[0-9]+_codes_right_percent$'
 unit = "percent of codes at that level"

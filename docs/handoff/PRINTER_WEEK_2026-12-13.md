@@ -277,3 +277,50 @@ Until then it holds nothing.
    Read what is live from `gym.toml` with `gym.overlay.json`, never from the changes file. The power cut
    of about 16:36 cost about four minutes: the guard
    relaunched at 16:40:16 from step 29,500, and the resumed exam was the pre-cut one to the last digit.
+
+## 11. The trend in MLflow: one training, one run, one line (14 December, the owner's "two lies")
+
+The owner's words of 14 December: the configurations are updating and the graph shows a lie that they are
+not; the trends change and new graphs are drawn for them, and that is a lie too. The cause was measured on a
+copy of the database (11:16): every launch opened a NEW run of the same name, so the week read as six runs,
+five never closed; the fifteen settings the owner changed by hand stood on no chart; the rate in use was
+written nowhere. The plan is `docs/design/MLFLOW_ONE_TRAINING_2026-12-14.md`. This is step 1, the trainer.
+
+**What the trainer now does with its trend** (`scripts/writer_exp/printer_track.py`, wired in
+`printer_train.py`; the tests are `tests/test_printer_track.py`, the catalogue of ways a line can lie):
+
+- ONE run, reopened by its id. The id lives in the run folder (`mlflow_run.json`), written whole (beside,
+  flushed, renamed over). A relaunch finds it, checks that the run is alive and belongs to this experiment,
+  and continues the same line. A missing, unreadable, lying or deleted id opens a new run and says why.
+- A lock beside the id file (`mlflow.lock`). A second trainer on the same folder stays out of the run and
+  says so. The lock dies with the process: a power cut, a kill, the nurse's stop all leave it free, and the
+  run stays IN PROGRESS (the owner's law of the sixth: a pause is not a finish). Only a run that ends by
+  DONE is closed.
+- Every setting the owner can change by hand rides IN the window's row, as a number, at the step it changed:
+  `cfg.lr` (the rate a step actually ran at), `cfg.lr_scale`, `cfg.alpha`, `cfg.top_level`, `cfg.own_share`,
+  `cfg.own_upto`, `cfg.corruption_hi`, `cfg.corruption_lo`, `cfg.phase`, `cfg.version` (one a taken change),
+  `cfg.relaunch` (the count of launches, this one included), `cfg.steps_ceiling`. On the page each is a
+  staircase under the needle, so a trend is read against what changed and when. A None or a non-finite
+  number leaves its key out: never a zero on the line.
+- Three tags carry the words: `phases` (each phase with its steps), `changes` (the door's own words, newest
+  last, a refusal marked REFUSED, cut to 5,000 characters with the newest kept), `launches` (one line a
+  launch: the time, the step resumed from, the code, the ceiling). The parameters of the FIRST launch stay
+  as they were: MLflow refuses a changed parameter inside a run, so a relaunch's changes ride in `launches`.
+- The tracking may never stop or slow the training. A guard sits in front of the store: a write the store
+  refuses is counted and costs nothing more (the next window asks once more, so a store that comes back is
+  picked up without a relaunch); a write that WAITS is counted, and after three bad writes in a row the
+  guard turns itself off for the rest of the launch and says once that the training goes on. Tags ride only
+  behind a write that succeeded. It says twice at most. The row is written to `rows.jsonl` first, so the
+  witness is whole whatever the store does.
+- Where a run lands: `chintak.printer` only for a folder under `runs/printer`; anything else (a smoke, a
+  probe by hand) lands in `chintak.smoke`, and a smoke carries tracking only when the environment names its
+  own database (`PRINTER_TRACK_DB=<a sqlite path>`). Without it the smoke is without tracking, as before.
+
+**How to read the line after the next relaunch:** one run named `printer.week_b_then_a`; the needle
+(`sketch_codes_right_percent`) from the relaunch's step onward; the `cfg.*` staircases beside it; the tags
+for the words. Until step 2 (the past merged once) the six older runs are still there, untouched: the week
+before the relaunch is read from `rows.jsonl` through `scripts/codec_v2_progress.py --printer`, as before.
+
+**What this step does NOT do:** the past is not merged (step 2, `merge_printer_runs.py`, with one relaunch
+after a save); the tool does not yet read the database (step 3); the drawing with bands is not built
+(step 4). The live run was not touched by this change: it picks the new trainer up at its next relaunch.
