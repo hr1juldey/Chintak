@@ -167,3 +167,29 @@ minutes, right after a save.
 
 Not yet known at the time of writing. The reading will be appended with its
 own hour, in the order it came.
+
+**19:23 to 19:33, the stop and the relaunch.** The run went on to step 133,400
+on the old meal while the record was written, and was stopped six seconds after
+the trainer's own save line of 19:23:00, the checkpoint three seconds old. The
+baselines were taken again at that exact step. Over the last 36 exams (3,600
+steps at 8 pages): floor 3 down, no forced floor up. Over the last 288 exams
+(230,400 pages): floors 7, 15, 16, 17 and 18 up, floor 2 down. So the old meal,
+in its last three hours and a half, read five forced floors up and one down:
+not nothing, and the number the test at 64 pages is judged against.
+
+The card's own test ran on a copy of the checkpoint between the stop and the
+relaunch: resumed at 133,400, two updates of 64 pages each counted, the card at
+7.2 GB, exit 0, and the copies removed. It had been given the bare config file,
+without the run's overlay, so it read the old lesson of 32 levels; that is why
+its two updates took 28 seconds. The relaunch read the live lesson exactly: the
+weight line, floors 1 to 18, the rate doubled, own lessons none.
+
+Relaunched at 19:26:40 from 133,400. The tracker reopened the run of 11:03 by
+its id: the seventh launch on one line, and every setting rode on the first row.
+The first window of the new meal: 100 steps in 306 seconds, 3.06 seconds a step,
+6,400 pages counted in a hundred steps, the card at 6.5 GB, the training loss
+2.81 against 2.98 on the last window of the old meal. Twenty one pages a second
+either way: the card was already full at eight pages a step. The meal changes
+how often the weights move for the same food, not how much food an hour brings.
+At this pace the 36th exam of the test falls at about 22:31, and the four-hour
+look at 23:45 will have about fifty.
