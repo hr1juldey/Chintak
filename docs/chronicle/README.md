@@ -129,6 +129,14 @@ one lesson that cost a night or a week.
   report line that bent the result into a reading was corrected before
   anything was built on it. The owner's question exposed the blind
   spot: levels 1 to 27 were handed to every model.
+- **021 — Nine Hours Flat, and the Road Called B** (2026-12-14): the
+  forcing of floors 1 to 18 and four knobs, read by the one tool: the
+  floors fell, then held; nothing climbed in nine hours; the ladder of
+  prepared fixes was spent. A "classroom holds" number was the exam
+  read twice and was withdrawn. The owner chose to measure the one
+  thing not yet measured, the food per step, and asked that the choice
+  and its reason be chronicled before the test ran. Written before the
+  result, with the rule of reading fixed in advance.
 
 ## Maintenance law
 
