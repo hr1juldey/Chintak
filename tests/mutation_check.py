@@ -16,7 +16,7 @@ TESTS = ["tests/test_printer_unit.py", "tests/test_printer.py", "tests/test_prin
 TRACK_TESTS = ["tests/test_printer_track.py", "-k", "not the_real_loop"]
 # Every test file a scratch copy must carry: the lanes' own, and the ones they import.
 COPY_TESTS = sorted({t for t in TESTS} | {"tests/test_printer_track.py", "tests/test_printer_adversarial.py",
-                                          "tests/test_printer_integration.py"})
+                                          "tests/test_printer_integration.py", "tests/test_printer_judge.py"})
 MUTANTS = {
     "m1_a_corruption_that_can_return_the_true_code": (
         "other = other + (other >= part).long()", "        pass  # THE MUTANT: the true code may come back"),
@@ -177,6 +177,40 @@ def break_one_line(text: str, start: str, new_line: str) -> str:
     return "\n".join(lines)
 
 
+# The judge's own lane: the paper's measures (ROUGE-L on tokens, the spelled text's perplexity), fast tests only.
+JUDGE_TESTS = ["tests/test_printer_judge.py"]
+JUDGE_MUTANTS = {
+    "m41_rouge_l_sums_the_holes_instead_of_averaging": (
+        "return 100.0 * sum(_lcs_f1(a, b) for a, b in zip(p, t, strict=True)) / len(p)",
+        "    return 100.0 * sum(_lcs_f1(a, b) for a, b in zip(p, t, strict=True))  # THE MUTANT: a sum, not a mean"),
+    "m42_the_common_run_counts_a_token_anywhere_not_in_place": (
+        "new.append(best[j] + 1 if x == y else max(best[j + 1], new[j]))",
+        "            new.append(best[j] + 1 if x in true else max(best[j + 1], new[j]))  # THE MUTANT: membership, not position"),
+    "m43_the_first_token_is_scored_with_nothing_before_it": (
+        'return float(torch.nn.functional.cross_entropy(logits[:-1], ids[0, 1:], reduction="mean").exp())',
+        '    return float(torch.nn.functional.cross_entropy(logits, ids[0], reduction="mean").exp())  # THE MUTANT: the first token scored with nothing before it'),
+    "m44_a_perplexity_the_judge_does_not_have_is_written_as_zero": (
+        'out["hole_text_ppl"] = round(ppl, 3) if ppl is not None and ppl == ppl else None',
+        '        out["hole_text_ppl"] = round(ppl, 3) if ppl is not None and ppl == ppl else 0.0  # THE MUTANT: a zero for a number it does not have'),
+    "m45_a_failing_language_model_stops_the_training": (
+        'self._failed("a hole could not be read by its language model", e)',
+        "                raise  # THE MUTANT: the judge stops the training"),
+    "m46_the_perplexity_is_a_mean_of_the_holes_not_of_the_tokens": [
+        ('total += float(torch.nn.functional.cross_entropy(logits[:-1], ids[0, 1:], reduction="sum"))',
+         '                total += float(torch.nn.functional.cross_entropy(logits[:-1], ids[0, 1:], reduction="mean").exp())  # THE MUTANT: each hole\'s perplexity'),
+        ("count += ids.shape[1] - 1", "                count += 1"),
+        ("return float(torch.tensor(total / count).exp()) if count else None",
+         "        return total / count if count else None  # THE MUTANT: a mean of the holes' perplexities"),
+    ],
+    "m47_a_shape_mismatch_is_trimmed_to_fit_not_refused": (
+        'raise ValueError(f"rouge_l wants two [holes, tokens] with the same number of tokens, got {tuple(pred.shape)} "',
+        "        n = min(pred.shape[1], true.shape[1]); pred, true = pred[:, :n], true[:, :n]; _ = (  # THE MUTANT: trimmed to fit"),
+    "m48_the_truths_perplexity_is_the_spellings_own_number": (
+        "base = self.perplexity(truth, tokenizer)",
+        "            base = ppl  # THE MUTANT: the data row copies the spelling"),
+}
+
+
 def broken_text(file: Path, edits) -> str:
     """The file as the wrong copy would have it."""
     text = file.read_text()
@@ -267,7 +301,9 @@ printer = ([(name, "scripts/writer_exp/printer.py", idea) for name, idea in MUTA
            + [(name, file, idea) for name, (file, idea) in TRAIN_MUTANTS.items()]
            + [(name, file, idea) for name, (file, idea) in PAGE_MUTANTS.items()])
 trend = [(name, file, idea) for name, (file, idea) in TRACK_MUTANTS.items()]
-only = sys.argv[1] if len(sys.argv) > 1 else "all"          # `trend` runs the trend's lane alone; `printer` the printer's
+judge = [(name, "scripts/writer_exp/printer_judge.py", idea) for name, idea in JUDGE_MUTANTS.items()]
+only = sys.argv[1] if len(sys.argv) > 1 else "all"          # `trend` runs the trend's lane alone; `printer` the printer's;
+                                                          # `judge` the judge's
 caught = total = 0
 if only in ("all", "printer"):
     caught += lane("printer", printer, TESTS)
@@ -275,4 +311,7 @@ if only in ("all", "printer"):
 if only in ("all", "trend"):
     caught += lane("trend", trend, TRACK_TESTS)
     total += len(trend)
+if only in ("all", "judge"):
+    caught += lane("judge", judge, JUDGE_TESTS)
+    total += len(judge)
 print(f"{caught} of {total} caught")

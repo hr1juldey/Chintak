@@ -716,6 +716,24 @@ def write_printer(tmp_path, needles=None):
     return run
 
 
+def test_the_printer_page_reads_the_papers_judge_when_the_rows_carry_it_and_none_when_they_do_not(tmp_path):
+    """The paper's judge on the printer page (14 December 2026): ROUGE-L of the spelled hole with its best and where,
+    the spelled text's perplexity and the true text's own, from the exam rows. A run that never measured them reads
+    none, never a zero."""
+    run = write_printer(tmp_path)
+    assert P.printer_summary(run)["judge"] == {"rouge_l": None, "rouge_l_best": None, "rouge_l_best_step": None,
+                                               "text_ppl": None, "truth_ppl": None}
+    rows = P.read_jsonl(run / "rows.jsonl")
+    k = 0
+    for r in rows:
+        if r.get("sketch_codes_right_percent") is not None:
+            r["hole_rouge_l_percent"], r["hole_text_ppl"], r["truth_text_ppl"] = 2.0 + 0.5 * k, 9.0 - 0.5 * k, 5.5
+            k += 1
+    (run / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert P.printer_summary(run)["judge"] == {"rouge_l": 8.0, "rouge_l_best": 8.0, "rouge_l_best_step": 1200,
+                                               "text_ppl": 3.0, "truth_ppl": 5.5}
+
+
 def test_the_printer_page_reads_a_live_run_its_plan_its_needle_and_its_road(tmp_path):
     """Every number against what the fake run holds: the plan ends at 178,500 (42,500 + 84,500 + 51,500), the run
     is 1,200 steps into the first phase; the needle rose 2.5 over the last ten exams and sits on the floor; the

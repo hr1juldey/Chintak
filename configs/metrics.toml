@@ -7,6 +7,24 @@ meaning = "With nothing handed, the printer walks all levels and the reader spel
 high = "The sketch is right."
 low = "About 21 is the old writer, about 2 is from nothing at small teaching: the coarse levels sit on the common-code floor."
 
+[metric.hole_rouge_l_percent]
+unit = "percent"
+meaning = "The paper's judge for conditional generation (NCM, section 4.3): ROUGE-L of the hole the reader spells from the printer's own codes against the true hole, on tokens, a mean over the judge pages. A hole can be spelled rightly in more ways than one: this moves where exact agreement cannot. Read in configs/metrics.toml beside hole_text_ppl, from 15 December 2026 (the paper's recipe run)."
+high = "The spelled hole shares its runs of tokens with the truth."
+low = "Nothing in common. The true text scores 100 by construction; the common-code guesser scores near zero."
+
+[metric.hole_text_ppl]
+unit = "perplexity"
+meaning = "The paper's generation quality (NCM, section 4.2 and Appendix E.1): the perplexity of the spelled hole's text under a language model that is not ours, from the local cache (GPT-2 unless the flag names another). Lower is better text; None when the model is off or could not read a hole."
+high = "The spelled text is strange to the model."
+low = "The spelled text reads like text the model was trained on. A low number alone also belongs to repetitive text: read it beside truth_text_ppl and hole_rouge_l_percent."
+
+[metric.truth_text_ppl]
+unit = "perplexity"
+meaning = "The paper's Data row (NCM, Table 8): the TRUE hole's text under the same language model as hole_text_ppl, in the same exam. The spelling's perplexity is read against it. None when the model is off."
+high = "The true code is strange to the model."
+low = "The true code reads like text the model was trained on."
+
 [metric.sketch_codes_right_percent]
 unit = "percent of the hole's coarse codes"
 meaning = "THE NEEDLE. The printer's own coarse codes, levels 1 to 32, that equal the codebook's codes for the true text. The bar is 80."

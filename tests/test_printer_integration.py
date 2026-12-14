@@ -103,6 +103,27 @@ def test_a_resume_goes_on_with_the_same_numbers_as_a_straight_run_and_the_files_
     assert summary["steps_run"] == 2 and summary["days"]["500_000_pages"] > 0
 
 
+def test_the_exam_carries_the_papers_judge_and_says_none_never_zero(tmp_path):
+    """The owner, 14 Dec: data ours, recipe theirs. The exam scores the spelled holes as the paper does: ROUGE-L
+    against the true hole always; the perplexity of the spelled text under GPT-2 from the local cache when asked;
+    None, never a zero, when no model is asked. Every name a row carries stays declared."""
+    a, b = tmp_path / "judge", tmp_path / "no_model"
+    for d in (a, b):
+        d.mkdir()
+        (d / "gym.toml").write_text(gym_text())
+    assert cli(tiny_args(a, a / "gym.toml", 2) + ["--judge-model", "gpt2"], a / "run.log") == 0, (a / "run.log").read_text()[-3000:]
+    assert cli(tiny_args(b, b / "gym.toml", 2), b / "run.log") == 0, (b / "run.log").read_text()[-3000:]
+    exams = [r for r in rows(a) if "hole_rouge_l_percent" in r]
+    assert exams, "no exam row carries the judge"
+    for r in exams:
+        assert 0.0 <= r["hole_rouge_l_percent"] <= 100.0 and r["hole_text_ppl"] is not None and r["hole_text_ppl"] > 1.0
+        assert r["truth_text_ppl"] is not None and r["truth_text_ppl"] > 1.0
+    for r in [r for r in rows(b) if "hole_rouge_l_percent" in r]:
+        assert 0.0 <= r["hole_rouge_l_percent"] <= 100.0 and r["hole_text_ppl"] is None and r["truth_text_ppl"] is None
+    assert json.loads((a / "args.json").read_text())["judge_model"] == "gpt2"
+    assert all(PT.undeclared(r, Registry()) == [] for r in rows(a) + rows(b))
+
+
 def test_the_real_loop_takes_a_hand_edit_under_the_run(tmp_path):
     d, gym = tmp_path / "hot", tmp_path / "hot" / "gym.toml"
     d.mkdir()
