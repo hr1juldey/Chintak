@@ -43,9 +43,10 @@ entry in `runs/printer/week_b_then_a/gym_changes.jsonl`:
   plan after that: unlock ONE level at a time, as things get better, by his word.
 - The run's step ceiling (`--steps` in `scripts/printer_launch.sh`) is also the last step of the learning
   rate's curve: a warm-up, then a cosine fall to a tenth. It was 181,500 at the launch and, at this speed,
-  would have ended the run near 02:00 on 15 December. Raised to 900,000 by the owner's word on 14 December
-  at 10:20, with one relaunch right after a save. With it the rate stays above 60 percent of its peak
-  through the two days of the forcing, then settles.
+  would have ended the run near 02:00 on 15 December. Raised to 30,000,000 by the owner's words on
+  14 December (900,000 at 10:20, then "Make the ceiling 30 million, not 900,000" at 10:35), with one
+  relaunch right after a save. At that length the curve is flat for the week: the rate stays at its full
+  doubled value (the factor is at or above 0.99 until step 2,017,381) and does not settle by itself.
 
 Evidence: `runs/printer/week_b_then_a/gym.toml` with `gym.overlay.json` (what is live: read it the
 trainer's way, never from the changes file alone), `runs/printer/week_b_then_a/gym_changes.jsonl`.

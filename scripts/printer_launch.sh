@@ -20,11 +20,10 @@ OUT=$ROOT/runs/printer/week_b_then_a
 GYM=$OUT/gym.toml
 LOG=$OUT/run.log
 # --steps is the run's ceiling AND the last step of the learning rate's curve (a warm-up, then a cosine fall to a
-# tenth). 181,500 at the launch on 13 December. 900,000 by the owner's word on 14 December at 10:20 ("yes we need to
-# increase the steps"): with floors 1 to 18 asked a step takes 0.49 s, so the old ceiling would have ended the run
-# near 02:00 on 15 December, and with this one the rate stays above 60 percent of its peak through the two days of
-# the forcing, then settles.
-FLAGS="--pages 8 --micro 8 --steps 900000 --exam-every 100 --exam-batch 24 --save-minutes 55 --compile on --mlflow --gym-config $GYM"
+# tenth). 181,500 at the launch on 13 December. 30,000,000 by the owner's word on 14 December at 10:35 ("Make the
+# ceiling 30 million, not 900,000"), after 900,000 at 10:20. At that length the curve is flat for the week: the
+# rate stays at its full doubled value (the factor is at or above 0.99 until step 2,017,381).
+FLAGS="--pages 8 --micro 8 --steps 30000000 --exam-every 100 --exam-batch 24 --save-minutes 55 --compile on --mlflow --gym-config $GYM"
 export XDG_RUNTIME_DIR=/run/user/$(id -u)      # cron has no bus for systemctl --user without this
 mkdir -p "$OUT"
 say() { echo "$(date '+%F %T') $*" >> "$OUT/guard.log"; }
