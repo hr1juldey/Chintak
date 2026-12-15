@@ -507,7 +507,7 @@ class Run:
         self.n_codes = int(self.rel.config["model"]["codes"])
         self.K = len(self.levels)
         self.every = list(range(1, self.K + 1))                  # the EXAM walks every level, whatever the lesson asks
-        self.judge = PJ.Judge(str(getattr(a, "judge_model", "none")), device=str(self.dev), say=self.say)
+        self.judge = PJ.Judge(str(getattr(a, "judge_model", "none")), device="cpu", say=self.say)   # the judge never sits on the card (15 Dec 2026)
         self.vq = self.rel.model.vq
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(BODY)

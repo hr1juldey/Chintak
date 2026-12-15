@@ -209,6 +209,15 @@ JUDGE_MUTANTS = {
     "m48_the_truths_perplexity_is_the_spellings_own_number": (
         "base = self.perplexity(truth, tokenizer)",
         "            base = ppl  # THE MUTANT: the data row copies the spelling"),
+    "m58_the_judge_trusts_the_tokenizer_with_the_cut_and_the_text_runs_past_the_window": (
+        "ids = ids[:self.window]", "                pass  # THE MUTANT: no cut of the judge's own"),
+    "m59_a_token_beyond_the_vocabulary_reaches_the_model": (
+        "if int(ids.max()) >= self.vocab:", "                if False and int(ids.max()) >= self.vocab:  # THE MUTANT: unchecked"),
+    "m60_the_judge_s_model_sits_on_the_card_again": [
+        ('self.say, self.device, self.lm, self.tok = say, "cpu", None, None',
+         "        self.say, self.device, self.lm, self.tok = say, device, None, None  # THE MUTANT: the device as asked"),
+        ("self.lm = self.lm.eval()", "            self.lm = self.lm.to(device).eval()  # THE MUTANT: on the card"),
+    ],
 }
 
 # The model's grade lane (15 December 2026): the separate caller, its ledger, its cap, its curfew, its money.
