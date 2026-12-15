@@ -77,3 +77,25 @@ the compile inside; 8 pages fit on the card at once; the peak 10,191 of 12,288 M
 takes the run's own first windows will say; by arithmetic on the smoke, the station of 500 updates in 8 to 28
 hours and 10,000 in 7 to 24 days. The paper's whole budget, 64 million pages, is about 150 days on this card: the
 stations are the horizon.
+
+## The night of 14 to 15 December: three attempts lost at the end of their first window
+
+Found at 08:02 on 15 December, on the owner's question "what is running". The first window takes 2 hours 43
+minutes (9,792 seconds of training for 50 updates of 256 pages: 1.31 pages a second). Three times the run reached
+its first exam at update 50, wrote its row, and died before its first save; the nurse started it from zero again
+each time, at 03:30:01 and 06:15:01; nothing was kept. The trainer's own words: "THE JUDGE: a hole could not be
+read by its language model: AcceleratorError: CUDA error: device-side assert triggered", then the save at the
+window's end raised the same sticky error and the process exited.
+
+The fault was in the judge, built on 14 December, not in the training. The judge cuts the spelled text to
+2,048 tokens before GPT-2 reads it; GPT-2's window is 1,024. A fresh printer spells a short text, so the first
+exam passed; at update 50 its spelled text crossed 1,024 of GPT-2's tokens, the position lookup went out of
+range, and a card's assert is sticky: every call after it fails, whatever catches the exception. The judge's
+promise, "a failing model never stops the training", was true of every error but this one.
+
+The repair (branch `judge-window`): the judge cuts the text to the model's own window, by its own hand and not
+the tokenizer's; a token beyond the vocabulary is refused on the processor before any model is asked; and the
+judge's model lives on the processor for good, where a failure is an exception and nothing else. Three tests
+written first and seen red; wrong copies m58 to m60 caught. The readings of perplexity before the fault stand:
+the step-0 numbers were real readings of a short text. The third attempt was stopped by hand at 08:05:57, before
+its appointed death at about 09:00, and the run started from zero again on the repaired code.

@@ -17,6 +17,7 @@ import torch
 
 MAX_TEXT_TOKENS = 2048
 _FAILS_ALLOWED = 3
+_DEFAULT_WINDOW, _DEFAULT_VOCAB = 1024, 50257        # GPT-2 small's own; a model's config overrides both
 
 
 def _f1_of_run(common: int, a: int, b: int) -> float:
@@ -73,7 +74,11 @@ class Judge:
     perplexity reads None. ROUGE-L never depends on it. The training is never stopped."""
 
     def __init__(self, model_name: str = "gpt2", device: str = "cpu", say=print):
-        self.say, self.device, self.lm, self.tok = say, device, None, None
+        # THE JUDGE'S MODEL LIVES ON THE PROCESSOR, whatever device is asked (15 December 2026). A card's assert is
+        # sticky: every call after it fails, and three attempts of the recipe run died at their first save for one
+        # raised inside this judge. On the processor a failure is an exception and nothing else.
+        self.say, self.device, self.lm, self.tok = say, "cpu", None, None
+        self.window, self.vocab = _DEFAULT_WINDOW, _DEFAULT_VOCAB
         self.fails, self.off = 0, None
         if model_name in ("", "none"):
             self.off = "no language model asked (--judge-model none)"
@@ -81,13 +86,14 @@ class Judge:
         try:
             os.environ.setdefault("HF_HUB_OFFLINE", "1")
             from transformers import AutoModelForCausalLM, AutoTokenizer
-            dt = torch.bfloat16 if (device.startswith("cuda") and torch.cuda.is_bf16_supported()) else torch.float32
             self.tok = AutoTokenizer.from_pretrained(model_name)
             try:
-                self.lm = AutoModelForCausalLM.from_pretrained(model_name, dtype=dt)
+                self.lm = AutoModelForCausalLM.from_pretrained(model_name)
             except TypeError:                                     # an older library spells it the old way
-                self.lm = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=dt)
-            self.lm = self.lm.to(device).eval()
+                self.lm = AutoModelForCausalLM.from_pretrained(model_name)
+            self.lm = self.lm.eval()
+            self.window = int(getattr(self.lm.config, "max_position_embeddings", None) or _DEFAULT_WINDOW)
+            self.vocab = int(getattr(self.lm.config, "vocab_size", None) or _DEFAULT_VOCAB)
             for p in self.lm.parameters():
                 p.requires_grad_(False)
         except Exception as e:                                    # the cache, the memory, the architecture
@@ -98,6 +104,10 @@ class Judge:
     def with_model(cls, lm, tok=None, say=print) -> "Judge":
         j = cls("none", "cpu", say=say)
         j.off, j.lm, j.tok = None, lm, tok
+        cfg = getattr(lm, "config", None)
+        if cfg is not None:
+            j.window = int(getattr(cfg, "max_position_embeddings", None) or _DEFAULT_WINDOW)
+            j.vocab = int(getattr(cfg, "vocab_size", None) or _DEFAULT_VOCAB)
         return j
 
     def _failed(self, where: str, e: Exception) -> None:
@@ -116,15 +126,18 @@ class Judge:
         for row in spelled.cpu().tolist():
             try:
                 text = tokenizer.batch_decode([row], skip_special_tokens=True)[0]
-                ids = self.tok(text, add_special_tokens=False, truncation=True, max_length=MAX_TEXT_TOKENS)["input_ids"]
+                # cut to the model's OWN window: GPT-2's is 1,024, and beyond it a card's position lookup asserts
+                ids = self.tok(text, add_special_tokens=False, truncation=True, max_length=min(MAX_TEXT_TOKENS, self.window))["input_ids"]
                 if torch.is_tensor(ids):
                     ids = ids.tolist()
                 if ids and isinstance(ids[0], (list, tuple)):      # one text comes back as a batch of one
                     ids = ids[0]
+                ids = ids[:self.window]                           # the cut is the judge's own, never the tokenizer's
                 if len(ids) < 2:
                     continue
-                dev = _device_of(self.lm)
-                ids = torch.tensor([ids], device=dev)
+                ids = torch.tensor([ids])                         # on the processor, checked before any model is asked
+                if int(ids.max()) >= self.vocab:
+                    raise ValueError(f"a token {int(ids.max())} is beyond the model's vocabulary of {self.vocab}")
                 logits = self.lm(input_ids=ids).logits[0].float()
                 total += float(torch.nn.functional.cross_entropy(logits[:-1], ids[0, 1:], reduction="sum"))
                 count += ids.shape[1] - 1
